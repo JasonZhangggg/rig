@@ -16,7 +16,7 @@ export function factsForAsk(units: readonly UnitFacts[] | undefined): AskFacts[]
   return withoutPrivate(units).map((u) => {
     const groups = sheetOf(u).groups.filter((g) => g.rows.some((r) => r.value !== undefined));
     const facts = Object.fromEntries(groups.filter((g) => !g.deep).map((g) => [g.title, Object.fromEntries(g.rows.flatMap((r) => (r.text !== undefined && !isTable(r.value) && r.text.length <= SHORT ? [[r.label, r.text]] : [])))]));
-    const bar = u.part === "gpu" ? rebarAdvice(u) : undefined;
+    const bar = u.part === "gpu" ? rebarAdvice(u, units.find((x) => x.part === "motherboard")?.name, units.find((x) => x.part === "cpu")?.name) : undefined;
     const more = groups.filter((g) => g.deep || g.rows.some((r) => r.text !== undefined && (isTable(r.value) || r.text.length > SHORT))).map((g) => g.title);
     return { part: u.part, name: u.name, facts, ...(bar?.state === "off" ? { resizableBar: bar.next } : {}), ...(more.length ? { more } : {}) };
   });

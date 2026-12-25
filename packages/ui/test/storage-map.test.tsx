@@ -1,4 +1,4 @@
-// Storage on My PC: each drive a line, all of the picked one beside them, and what fills it in its sheet.
+// Storage on My PC: every drive side by side, all of the picked one under them, and what fills it in its sheet.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -32,7 +32,7 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => cleanup());
 
 describe("Storage", { timeout: 20_000 }, () => {
-  it("is titled Storage, since it covers every drive, with a line for each, Windows' drive first", async () => {
+  it("is titled Storage, since it covers every drive, with every drive in a row, Windows' drive first", async () => {
     await openStorage();
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Storage");
     expect(document.querySelector(".part-kind")).toBeNull();
@@ -40,12 +40,13 @@ describe("Storage", { timeout: 20_000 }, () => {
     expect(await driveNames()).toEqual(["C: Samsung 990 PRO 2 TB", "D: Seagate BarraCuda 4 TB"]);
   });
 
-  it("says on each line how the drive is and its free space", async () => {
+  it("says on each drive how it is and its free space, and the whole of it on its card", async () => {
     await openStorage();
     const [ssd, hdd] = await linesOf("Drives");
-    expect(ssd.textContent).toContain("726 GB free of 1.8 TB");
-    expect(ssd.textContent).toContain("98% life");
-    expect(hdd.textContent).toMatch(/Healthy.*Games, 1\.9 TB free of 3\.6 TB/);
+    expect(ssd.textContent).toMatch(/^726 GB freeC: 990 PROSlower than it could be, \d+°C98% life left$/);
+    expect(hdd.textContent).toMatch(/^1\.9 TB freeD: BarraCuda.*Healthy/);
+    fireEvent.pointerEnter(ssd, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")!.textContent).toMatch(/Used1\.1 TB of 1\.8 TB.*LinkPCIe 4\.0 x2.*SlotM2_1/);
     // Free space is said as space, never as a count of games that might fit.
     expect(document.body.textContent).not.toMatch(/Room for|big game/);
   });
@@ -105,10 +106,10 @@ describe("Storage", { timeout: 20_000 }, () => {
     ];
     await openStorage(older(client));
     expect(await driveNames()).toEqual(["C: Seagate NVMe SSD 960 GB", "D: Crucial MX500 500 GB"]);
-    // Well used but fine: the line says both, so 55% doesn't read as a fault.
+    // Well used but fine, so 55% doesn't read as a fault.
     const sata = (await linesOf("Drives"))[1];
-    expect(sata.textContent).toContain("Healthy");
-    expect(sata.textContent).toContain("55% life left");
+    expect(sata.textContent).toContain("55% life");
+    expect(sata.querySelector(".is-look, .is-bad")).toBeNull();
     expect(factsOf(within(document.body), /^Health of/)).toEqual(expect.arrayContaining(["Written so far: 7.6 TB", "Read so far: 6.8 TB", "Powered on: 42,356 hours"]));
     await press("MX500");
     const sheet = within(document.body);
@@ -122,12 +123,14 @@ describe("Storage", { timeout: 20_000 }, () => {
     const a = (id: number, raw: number) => ({ id, current: 100, worst: 100, raw });
     (client as unknown as { pcs: Record<string, { inv: Inventory }> }).pcs["demo-atlas"].inv.disks[1].smart = [a(5, 1_840), a(9, 23_201), a(187, 12), a(197, 96), a(198, 96)];
     await openStorage(client);
-    const line = (await linesOf("Drives"))[1];
+    // The drive in trouble comes first, the page opens on it, and it says what to do first.
+    const line = (await linesOf("Drives"))[0];
     expect(line.textContent).toContain("May be failing");
-    // The page opens on the drive in trouble, and says what to do first beside the list.
     expect(line.getAttribute("aria-pressed")).toBe("true");
     expect(within(screen.getByRole("region", { name: "What to do" })).getByText("Copy anything you need off it now.")).toBeTruthy();
-    // Nothing is offered to move onto it.
+    // Nothing is offered to move onto it, and what Windows leaves behind isn't on it.
+    expect((await linesOf("Ways to make room")).map(nameOf)).toEqual(["Find big files"]);
+    await press("990 PRO");
     expect((await linesOf("Ways to make room")).map(nameOf)).toEqual(["Clear leftovers", "Find big files"]);
     const sheet = await openSheet("BarraCuda");
     expect(sheet.getByText("96 spots it can't read, 1,840 spots went bad and were moved to spare room, 12 reads it gave up on over its life.")).toBeTruthy();

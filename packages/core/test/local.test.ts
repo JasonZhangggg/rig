@@ -334,6 +334,18 @@ describe("LocalClient", () => {
     client.stop();
   }, 10_000);
 
+  it("knows how fast a drive is written to once it has watched it for two weeks", async () => {
+    let day = 0;
+    const { client, advance } = setup({
+      partFacts: async () => ({ reading: false, at: 1, units: [{ part: "ssd", id: "0", name: "Samsung SSD 990 PRO 2TB", kind: "nvme", main: true, facts: { "ssd.written": 14e12 + day * 25e9, "ssd.hours": 3000 + day * 6 } }] }),
+    });
+    await client.start();
+    const pace = async () => (await client.machines())[0].drivePace;
+    for (day = 1; day <= 20; day++) { advance(864e5); await client.tick(); await new Promise((r) => setTimeout(r, 0)); if (day === 5) expect(await pace()).toBeUndefined(); }
+    await vi.waitFor(async () => expect((await pace())?.["0"]).toMatchObject({ gbADay: expect.closeTo(25, 0), hoursADay: expect.closeTo(6, 0) }));
+    client.stop();
+  });
+
   it("uploads to the account, and says what to do when no AI is chosen to chat with", async () => {
     const synced: MachineSync[] = [];
     const cloud = { signedIn: async () => true, sync: async (_id: string, p: MachineSync) => { synced.push(p); }, machines: async () => [], account: async () => null } as unknown as CloudClient;

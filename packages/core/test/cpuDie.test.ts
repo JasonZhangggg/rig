@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coresOf, cpuLive, dieOf, type DieGroup, type Reading } from "../src";
+import { coresIn, coresOf, dieOf, type DieGroup, type Reading } from "../src";
 import { cpuUnits } from "../src/demo/units/cpu";
 import { i713700k, i79700, r5600x, r7950x3d } from "./fixtures/units/cpu";
 
@@ -65,7 +65,7 @@ describe("the processor drawn as its cores sit", () => {
     const cores = coresOf(hybrid());
     expect(cores).toHaveLength(16);
     expect(cores[8]).toMatchObject({ label: "E-core 1", load: { value: 16 }, clock: { value: 3908 } });
-    expect(cpuLive(hybrid()).cores.map((c) => c.short).join(" ")).toBe("P1 P2 P3 P4 P5 P6 P7 P8 E1 E2 E3 E4 E5 E6 E7 E8");
+    expect(coresIn(dieOf(undefined, hybrid())).map((c) => c.short).join(" ")).toBe("P1 P2 P3 P4 P5 P6 P7 P8 E1 E2 E3 E4 E5 E6 E7 E8");
     // Where Windows counts an E-core first, the clocks' own numbers say so.
     const turned = [r("/intelcpu/0/load/2", "CPU Core #1", "load", 9), r("/intelcpu/0/load/3", "CPU Core #2", "load", 70), r("/intelcpu/0/clock/1", "E-Core #1", "clock", 3000), r("/intelcpu/0/clock/2", "P-Core #1", "clock", 5000)];
     expect(coresOf(turned).map((c) => [c.label, c.load?.value])).toEqual([["P-core 1", 70], ["E-core 1", 9]]);

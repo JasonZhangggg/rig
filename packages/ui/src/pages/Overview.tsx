@@ -19,6 +19,7 @@ import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, 
 import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, type TileBox } from "./overview/widgets";
 import { focusSection } from "./settings/sections";
 import { HomeTitle } from "./overview/Readout";
+import { UnderWay } from "./tuning/UnderWay";
 import { openGuides } from "../components/Guided";
 import { PickContext, type HomePick } from "./overview/PCStage";
 
@@ -392,6 +393,7 @@ export function Overview() {
           <button type="button" className="f-act primary" aria-haspopup="dialog" onClick={openGuides}><Pulse /><span>What's wrong?</span></button>
         </div>
       </header>
+      <UnderWay />
 
       {/* The widgets go on showing the week as it was last read, so it's said once, over all of them. */}
       {read.state === "read" && shown.some((w) => ON_WEEK.has(w.kind)) && <ReadFailed read={read} what="this week's history" />}

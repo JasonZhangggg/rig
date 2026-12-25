@@ -109,13 +109,13 @@ export function CardModel({ model, source, likely }: { model: string; source: st
   if (!input) return null;
   const pickable = canPick(pc);
   const named = source === "detected" || source === "picked";
-  const how = likely ? `Rig's guess. Windows says ${model.split(/ |'s /)[0]} made it, but not which model.` : source === "detected" ? "Windows names it" : source === "picked" ? "You picked it" : undefined;
+  const how = likely ? "Rig's guess" : source === "detected" ? "Windows names it" : source === "picked" ? "You picked it" : undefined;
   return (
     <div className="gp-model">
       <div className="gp-model-text">
         <span className="label">{likely ? "Likely model" : named ? "Model" : "Model not known"}</span>
         <b>{named ? model : `Rig can't tell which ${gpuChip(input.name) ?? "card"} this is`}</b>
-        {how && <span className="faint">{how}</span>}
+        {how && <span className="faint" title={likely ? `Windows says ${model.split(/ |'s /)[0]} made it, not which model` : undefined}>{how}</span>}
       </div>
       {pickable && <button ref={btn} className="f-link" type="button" onClick={() => setOpen(true)}>{source === "picked" ? "Change…" : "Pick your card…"}</button>}
       {open && <CardPicker pc={pc} onClose={close} />}

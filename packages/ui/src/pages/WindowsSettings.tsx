@@ -16,7 +16,9 @@ import { CheckAgain, ReadFailed, useRead, type Read } from "../reads";
 import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
 import { useHere } from "./logs/Recorder";
 import { KeyboardMouse, keyboardMouseShown } from "./windows/KeyboardMouse";
-import { ABOUT, ABOUT_TITLE, useWindowsName } from "./windows/WindowsSheet";
+import { ABOUT, ABOUT_TITLE, useWindowsLine, useWindowsName } from "./windows/WindowsSheet";
+import { ToolRow } from "../components/sheet";
+import { StateLine } from "./PartPage";
 import { useUnits } from "./sheets";
 import { goBack, useKept } from "../nav";
 
@@ -223,20 +225,28 @@ const BackToAll = () => (
   </button>
 );
 
-/** What Windows this is, whole: nothing here changes anything. */
+/** What Windows this is, whole: nothing here changes anything. Its head is a part's. */
 function About({ name }: { name: string }) {
   const { def, units, unit } = useUnits("windows");
+  const line = useWindowsLine(unit);
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (!document.activeElement || document.activeElement === document.body) h.current?.focus({ preventScroll: true }); }, []);
   return (
-    <>
-      <div className="page-head"><div><BackToAll /><h1 ref={h} tabIndex={-1}>{ABOUT_TITLE}</h1><p className="sub">Its version, what guards it, its page file and timers on {name}.</p></div></div>
-      <div className="tn-main ws-about">
-        {/* Windows isn't one of the PC's parts, so it has no readings or specs beside these. */}
-        {def && unit ? <def.Page id="windows" part={{ type: "Windows", name: unit.name, specs: [], modelSource: "generic", manual: [] }} sheet="windows" what={def.what} unit={unit} units={units} />
-          : <p className="ps-card ps-strip-note">Rig shows this once the Rig app on {name} has read it.</p>}
-      </div>
-    </>
+    <div className="part-page ws-about">
+      <div className="page-head part-head"><div className="part-head-text">
+        <BackToAll />
+        <div className="ps-kind"><p className="part-kind">{ABOUT_TITLE}</p></div>
+        <h1 ref={h} tabIndex={-1}>{unit?.name || "Windows"}</h1>
+        <StateLine {...line} />
+      </div></div>
+      <ToolRow>
+        <div className="part-body">
+          {/* Windows isn't one of the PC's parts, so it has no readings or specs beside these. */}
+          {def && unit ? <def.Page id="windows" part={{ type: "Windows", name: unit.name, specs: [], modelSource: "generic", manual: [] }} sheet="windows" unit={unit} units={units} />
+            : <p className="ps-card ps-strip-note">Rig shows this once the Rig app on {name} has read it.</p>}
+        </div>
+      </ToolRow>
+    </div>
   );
 }
 

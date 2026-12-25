@@ -10,6 +10,7 @@ import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 import type { UnitFacts } from "./sheet/model";
 
+import type { DrivePace } from "./driveLife";
 export type Severity = "warn" | "info" | "ok" | "bad";
 export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "running" | "manuals" | "safety" | "devices" | "sleep" | "apps" | "test" | "web" | "signin" | "settings";
 
@@ -257,6 +258,8 @@ export interface PC {
   storage?: { slices: StorageSlice[]; totalGb: number };
   /** Each drive with what fills it and its health, for the storage map. */
   drives?: DriveMap[];
+  /** How much each drive was written to lately, by its disk number, once Rig has seen two weeks of it (driveLife.ts). */
+  drivePace?: Record<string, DrivePace>;
   /** The PC's Intel Optane Memory module, when it has one (optane.ts). */
   optane?: OptaneView;
   model?: { source: "library" | "generic"; label: string };

@@ -1,12 +1,12 @@
-// The motherboard's Specs page, Storage's drives and About this Windows, as someone reads them: on the demo PCs, and with
-// what Jason's helper sends for his (an MSI Z370 board, an RTX 3070, a Seagate, an Optane module and an MX500 at 55%).
+// The motherboard's facts, Storage's drives and About this Windows, as someone reads them: on the demo PCs, and with what
+// Jason's helper sends for his drives. The board's drawing has its own tests (board-page.test.tsx).
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
-import { fieldsOf, healthRecord, laneMap, sheetOf, type FactTable, type UnitFacts } from "@rig/core";
-import { z370 } from "../../core/test/fixtures/units/motherboard";
+import { fieldsOf, healthRecord, sheetOf, type FactTable, type UnitFacts } from "@rig/core";
 import { jasonDrives } from "../../core/test/fixtures/units/ssd";
 import { windows11 } from "../../core/test/fixtures/units/windows";
+import { drawnFacts } from "./facts-drawn";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -15,31 +15,12 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { LaneMap } = await import("../src/pages/board/LaneMap");
 const { HealthRecord } = await import("../src/pages/drives/HealthRecord");
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); });
 afterEach(cleanup);
 
 const text = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
-
-describe("the map of the board's lanes", () => {
-  it("says what each of Jason's slots holds, how fast it runs, and what Rig can't place", () => {
-    render(<LaneMap groups={laneMap({ units: [z370, ...jasonDrives] })!} />);
-    expect(screen.getAllByRole("heading", { level: 3 }).map(text)).toEqual(["Straight to the processorLanes of their own", "Through the chipsetAll share the chipset's one link to the processor", "Rig can't tell where these goThe board doesn't say"]);
-    expect(screen.getAllByRole("listitem").map(text)).toEqual([
-      "PCI_E1RTX 3070x16 3.01.1 at rest", "M.2Seagate FireCuda 520 SSD ZP2000GM30002 C:x4 3.0slot x4 3.0", "M.2INTEL MEMPEK1J016GAHx2 3.0slot x4 3.0",
-      "SATACT500MX500SSD1 D:6 Gb/sdrive takes 6 Gb/s", "PCI_E2Freex1 3.0when filled",
-    ]);
-    // His board and drives are as fast as they go together, so nothing on it is amber.
-    expect(document.querySelector(".is-look")).toBeNull();
-  });
-  it("tells the whole link on hover, and why a card's is slow at the desktop", () => {
-    render(<LaneMap groups={laneMap({ units: [z370, ...jasonDrives] })!} />);
-    fireEvent.focus(screen.getAllByRole("listitem")[0]);
-    expect(text(screen.getByRole("status"))).toBe("RTX 3070Nowx16 1.1It can dox16 4.0Slot can dox16 3.0At most now4.0 GB/sA graphics card slows its link at rest to save power.");
-  });
-});
 
 describe("the health record", () => {
   it("lists every counter of the MX500 with its marks and what it means, and marks none of it", () => {
@@ -60,23 +41,18 @@ function clientWith(units: (own: UnitFacts[]) => UnitFacts[] | undefined, o = {}
 }
 const open = (hash: string, client = new DemoClient()) => { location.hash = hash; render(<RigApp client={client} />); };
 
-/** Every fact of a unit's groups that aren't deep is on the page by its id, with its value or in the reasons. */
+/** The facts of a unit's groups that aren't deep that can't be reached from its page. */
 function missing(unit: UnitFacts, skip: string[] = []) {
-  const drawn = new Set([...document.querySelectorAll("[data-fact]")].flatMap((e) => (e.getAttribute("data-fact") ?? "").split(" ")));
+  const drawn = drawnFacts();
   return sheetOf(unit).groups.filter((g) => !g.deep).flatMap((g) => g.rows).map((r) => r.id).filter((id) => !drawn.has(id) && !skip.includes(id));
 }
 
 describe("the motherboard's page", { timeout: 30000 }, () => {
-  it("opens on Specs with the lane map, and draws every fact the board has", async () => {
+  it("opens on Specs, and reaches every fact the board has", async () => {
     open("pc/motherboard");
-    await screen.findByRole("heading", { name: "Where everything plugs in" });
-    const board = (await new DemoClientUnits().of("motherboard"))[0];
-    expect(missing(board)).toEqual([]);
+    await screen.findByRole("region", { name: "The board" });
+    expect(missing((await new DemoClientUnits().of("motherboard"))[0])).toEqual([]);
     expect(screen.getByRole("tab", { name: "Specs" }).getAttribute("aria-selected")).toBe("true");
-    const slow = document.querySelector(".lm-lane.is-look")!;
-    expect(text(slow)).toBe("M2_1Samsung 990 PRO 2 TB C:x2 4.0can do x4 4.0");
-    expect(text(screen.getByRole("table", { name: "Heat and volts" }))).toMatch(/VRM MOS.*43°C/);
-    expect(text(screen.getByRole("table", { name: "Fan headers" }))).toMatch(/Fan #1.*rpm/);
   });
   it("opens every deep group in its own sheet", async () => {
     open("pc/motherboard");
@@ -108,24 +84,30 @@ describe("Storage", { timeout: 30000 }, () => {
     const units = await new DemoClientUnits().of("ssd");
     expect(list.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     expect(missing(units.find((u) => u.id === "0")!)).toEqual([]);
-    expect(text(screen.getByRole("list", { name: /^Health of/ }))).toBe("Life left98%100% of spares leftWritten14.2 TBof 1,200 TB coveredPowered on3,120 h612 startsErrors031 sudden power-offs");
+    const sofar = () => text(screen.getByRole("region", { name: "Its life so far" }));
+    expect(sofar()).toMatch(/Switched on3,120 hours, 612 starts.*Lost power31 times.*Data14\.2 TB written.*Wear2% used, 100% spare left/);
     fireEvent.click(list[1]);
-    await waitFor(() => expect(screen.getByRole("list", { name: /^Health of/ }).textContent).toMatch(/^Bad spots0/));
+    // On a hard disk its bad sectors lead, and there's no year it runs out.
+    await waitFor(() => expect(sofar()).toMatch(/countersBad sectors0 waiting/));
+    expect(text(screen.getByRole("region", { name: "How long it'll last" }))).toContain("Writing doesn't wear a hard disk");
     expect(missing(units.find((u) => u.id === "1")!)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /^All \d+ counters/ }));
     expect(screen.getByRole("row", { name: /Head parks/ })).toBeTruthy();
   });
-  it("shows a drive's raw bytes on a press", async () => {
+  it("opens the health table on the counter pressed, and shows its raw bytes on a press", async () => {
     open("pc/ssd");
     await drives();
+    fireEvent.click(screen.getByRole("button", { name: "3,120 hours. Hours powered on" }));
+    expect(screen.getByRole("row", { name: /Hours powered on/ }).className).toBe("is-at");
     fireEvent.click(screen.getByRole("button", { name: "Raw values" }));
     expect(text(screen.getByRole("row", { name: /Hours powered on/ }))).toContain("00000000000C30");
   });
-  it("says a link that's slower than both ends in the drive's own card", async () => {
+  it("says what a slow link runs at against what it could, with the slot among its facts", async () => {
     open("pc/ssd");
     await drives();
-    const link = screen.getByRole("list", { name: "The drive's link" });
-    expect([...link.querySelectorAll("li")].map(text)).toEqual(["Drivex4 4.07.9 GB/s", "Slotx4 4.07.9 GB/s", "Nowx2 4.03.9 GB/s"]);
-    expect(text(link.parentElement!)).toContain("M2_1, straight to the processor. It runs at x2 4.0, though it and its slot can do x4 4.0.");
+    expect(text(screen.getByRole("list", { name: "Worth a look" }))).toBe("Runs at x2 4.0 of x4 4.0");
+    const card = screen.getByRole("heading", { name: "Interface" }).closest("section")!;
+    expect(text(card)).toMatch(/SlotM2_1Slot at mostx4 4\.0, 7\.9 GB\/sLanes fromProcessor/);
   });
   it("keeps a drive's space, upkeep and speed test in its sheet, and a link to one drive picks it", async () => {
     open("pc/ssd");
@@ -144,6 +126,8 @@ describe("Storage", { timeout: 30000 }, () => {
       return { ...u, facts: { ...u.facts, "ssd.table": { ...t, rows: t.rows.map((r) => (r[0] === "03" ? [r[0], r[1], "4%", r[3]] : r)) } } };
     })));
     await drives();
+    expect(document.querySelector('.tale [data-fact="ssd.spare"]')!.className).toBe("is-bad");
+    fireEvent.click(screen.getByRole("button", { name: /^All \d+ counters/ }));
     const row = screen.getByRole("row", { name: /Spare space left/ });
     expect(row.className).toBe("is-bad");
     expect(text(row)).toContain("past the drive's own limit");
@@ -151,7 +135,8 @@ describe("Storage", { timeout: 30000 }, () => {
   it("still shows what an older helper gives: the drive's space, wear and figures", async () => {
     open("pc/ssd", clientWith(() => undefined));
     await drives();
-    expect(screen.getByRole("region", { name: /^Samsung 990 PRO/ }).textContent).toMatch(/Written so far14\.2 TB/);
+    expect(text(screen.getByRole("list", { name: "Drives" }))).toContain("726 GB free");
+    expect(document.querySelector(".drv")!.textContent).toMatch(/Written so far14\.2 TB/);
     expect(screen.queryByRole("searchbox", { name: /^Find any/ })).toBeNull();
   });
 });
@@ -160,9 +145,9 @@ describe("About this Windows", { timeout: 30000 }, () => {
   it("is a tile in Windows settings, and draws every fact about Windows but its deep lists", async () => {
     open("windows", clientWith((own) => [...own.filter((u) => u.part !== "windows"), windows11]));
     fireEvent.click(await screen.findByRole("button", { name: /^About this Windows/ }));
-    await screen.findByRole("heading", { name: "Start and protection" });
+    await screen.findByRole("list", { name: "From power-on up" });
     expect(missing(windows11)).toEqual([]);
-    expect(text(document.querySelector('[data-fact="windows.vbs"]'))).toMatch(/^VBSRunning/);
+    expect(text(document.querySelector('[data-fact="windows.vbs"]'))).toMatch(/^Core isolation \(VBS\)Running/);
     fireEvent.click(screen.getByRole("button", { name: /^Timers/ }));
     expect((await screen.findByRole("dialog")).textContent).toContain("Main timer");
   });

@@ -52,9 +52,9 @@ function headerText(s: SlotUse) {
 /** How near the drawing's positions are, in a person's words, from where Rig got them. */
 function whereFrom(from: string) {
   const page = /page (\d+) of the manual/.exec(from)?.[1];
-  if (page) return `Positions are read from page ${page} of the manual.`;
-  if (/typical/i.test(from)) return "Positions are a typical board's, so yours may differ.";
-  return "Positions on the drawing are close, not exact.";
+  if (page) return `Positions from page ${page} of the manual.`;
+  if (/typical/i.test(from)) return "A typical board's positions. Yours may differ.";
+  return "Positions are close, not exact.";
 }
 
 /**
@@ -145,7 +145,7 @@ export function BoardUsage() {
       </ul>
       <UpgradePlan board={board} groups={groups} />
       <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see{checks.some((c) => c.items.length) && <><i className="is-slow" />Below full speed</>}</p>
-      <p className="faint bu-from">Windows doesn't always say which slot a part is in. {whereFrom(board.layoutFrom)}</p>
+      <p className="faint bu-from">{whereFrom(board.layoutFrom)}</p>
     </div>
   );
 }
@@ -394,7 +394,7 @@ function UpgradePlan({ board, groups }: { board: BoardShape; groups: UsageGroup[
         </div>
       </div>
       <p className="bu-plan-says" aria-live="polite">
-        {on ? <><b>{on.title}.</b> {on.says}{on.check && <span className="bu-plan-check"> {on.check}</span>}</> : <span className="faint">Pick a part to see its slot on the board.</span>}
+        {on ? <><b>{on.title}.</b> {on.says}{on.check && <span className="bu-plan-check"> {on.check}</span>}</> : <span className="faint">Pick a part to see its slot.</span>}
       </p>
     </section>
   );

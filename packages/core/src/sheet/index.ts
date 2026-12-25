@@ -6,6 +6,8 @@ export * from "./readings";
 export * from "./rebar";
 export * from "./ask";
 export { builtIn, chipBlocks, memoryClockNow } from "./derive/gpu";
+export { primaries as screenPrimaries } from "./derive/other";
 export * from "./screen";
 export * from "./healthRecord";
 export * from "./lanes";
+export * from "./boardLanes";

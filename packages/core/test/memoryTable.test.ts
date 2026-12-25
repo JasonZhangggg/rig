@@ -33,10 +33,11 @@ describe("the memory's timings in one table", () => {
       "Speed, MT/s": "3000 | 3000 | 2133", "CAS, tCL": "- | 15 | 15", tRCD: "- | 17 | 15", tRP: "- | 17 | 15", tRAS: "- | 35 | 36",
       tRC: "- | 52 | 50", tRFC: "- | 525 | 374", "Voltage, VDD": "1.35 V | 1.35 V | 1.20 V", "Real wait": "- | 10.0 ns | 14.1 ns",
     });
-    expect(t.says).toBe("Now matches XMP 1, DDR4-3000, the speed these sticks are sold for.");
+    // The page's figures say its profile is on.
+    expect(t.says).toBeUndefined();
     expect(t.slower).toBe(false);
     // One line says why the Now column has gaps, not one a row.
-    expect(t.gaps).toMatch(/^The timings the board really set are kept in the processor's memory controller/);
+    expect(t.gaps).toBe("The board's own timings can't be read yet");
   });
   it("lists every XMP and EXPO profile by name, with the memory's own voltage of three, and AMD's command rate", () => {
     expect(memoryTimings(ramUnits("atlas"))!.cols.map((c) => c.name)).toEqual(["Now", "XMP 1", "EXPO 1", "JEDEC"]);
@@ -44,7 +45,7 @@ describe("the memory's timings in one table", () => {
   });
   it("says so when the memory runs at its safe speed", () => {
     const t = memoryTimings(change(jasonRam, 0, { "ram.speed": 2133, "ram.voltage": 1.2, "ram.profile": "Standard speed, DDR4-2133. XMP 1 is DDR4-3000", "ram.fast": false }))!;
-    expect([t.slower, t.says]).toEqual([true, "Now matches JEDEC, the safe speed it starts at. XMP 1 is what you paid for."]);
+    expect([t.slower, t.says]).toEqual([true, "Slower than XMP 1, 3000 MT/s"]);
   });
   it("shows only the speed and voltage until the sticks' own chips can be read", () => {
     const no: NoValue = { why: "pawnio" };
@@ -54,7 +55,7 @@ describe("the memory's timings in one table", () => {
     expect(t.rows.map((r) => [r.label, r.cells[0]])).toEqual([["Speed, MT/s", "3000"], ["Voltage, VDD", "1.35 V"]]);
     expect(t.gaps).toBeUndefined();
     // The part number says what the kit is made for all the same, and whether it runs under that.
-    expect([t.slower, t.says]).toEqual([false, "By its part number this kit is made for 3000 MT/s, CL15."]);
+    expect([t.slower, t.says]).toEqual([false, "Sold as 3000 MT/s, CL15"]);
     expect(memoryTimings(change(shut, 0, { "ram.speed": 2133 }))!.slower).toBe(true);
   });
   it("gives a mixed kit's sticks columns of their own, six at most", () => {
@@ -64,8 +65,8 @@ describe("the memory's timings in one table", () => {
     expect(t.cols.map((c) => c.name)).toEqual(["Now", "A2 XMP 1", "A2 JEDEC", "B2 XMP 1", "B2 JEDEC"]);
     // Every stick runs at one speed: 3000 is the most this pair can do together, so nothing is wrong.
     expect(t.slower).toBe(false);
-    expect(t.says).toMatch(/, the most these sticks can do together\.$/);
-    expect(memoryTimings(change(mixed, 0, { "ram.speed": 2666 }))).toMatchObject({ slower: true, says: "Now is slower than A2 XMP 1, which is 3000 MT/s." });
+    expect(t.says).toBeUndefined();
+    expect(memoryTimings(change(mixed, 0, { "ram.speed": 2666 }))).toMatchObject({ slower: true, says: "Slower than A2 XMP 1, 3000 MT/s" });
   });
 });
 

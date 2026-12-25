@@ -92,8 +92,6 @@ export interface PCScene {
   setTempUnit(unit: TempUnit): void;
   /** Lights a part up and keeps it lit, without showing it alone: a page's own pick, such as a pin or a ruler on Home. */
   mark(id: string | null): void;
-  /** Lights up one drive inside, by its place in the PC's drive list (pc.drives), even with the storage shown alone. */
-  markDrive(index: number | null): void;
   /**
    * Where each part's anchor is on the stage, every time the view is drawn, so a page can pin its own marks to the parts.
    * Returns a function that stops it.
@@ -394,9 +392,8 @@ export function createScene(
     labels: {} as Record<string, Label>,
     pulses: [] as THREE.Sprite[],
     tempUnit: "c" as TempUnit,
-    /** Each drive's own pieces, by its place in pc.drives, so one drive can light up on its own; the one lit. */
+    /** Each drive's own pieces, by its place in pc.drives. */
     drives: new Map<number, THREE.Object3D[]>(),
-    drive: null as number | null,
   };
   /** Keeps a drive's pieces apart from the other drives', under its place in pc.drives. */
   function drawnDrive(pc: PC, d: object | undefined, o: THREE.Object3D) {
@@ -1366,15 +1363,6 @@ export function createScene(
         m.depthWrite = op >= 0.5 && !m.userData.cutout && !m.userData.blend;
       });
     }
-    // One drive pointed at in a list lights up among the others, also while the storage is shown alone.
-    for (const o of state.drive == null ? [] : state.drives.get(state.drive) ?? []) {
-      o.traverse((x) => {
-        const m = x instanceof THREE.Mesh ? (x.material as THREE.MeshStandardMaterial) : undefined;
-        if (!m?.userData || m.userData.baseEmissive === undefined || m.userData.glow) return;
-        m.emissive.set(theme().highlight);
-        m.emissiveIntensity = 0.5;
-      });
-    }
   }
 
   function applyExplode(instant: boolean) {
@@ -1822,12 +1810,6 @@ export function createScene(
       const next = id && parts()[id] ? id : null;
       if (next === state.marked) return;
       state.marked = next;
-      applyHighlights();
-      invalidate();
-    },
-    markDrive(i) {
-      if (i === state.drive) return;
-      state.drive = i;
       applyHighlights();
       invalidate();
     },

@@ -1,73 +1,122 @@
-// The processor's Specs page: its cores and caches drawn as they sit, running now, then what CPU-Z and HWiNFO show of it
-// in cards. Facts come from its sheet (packages/core/src/sheet/fields/cpu.json), what runs now from its sensors.
-import { useMemo } from "react";
-import { coresIn, cpuLive, dieOf, isTable, kbWords, type Die, type FactTable, type Reading } from "@rig/core";
-import { useApp } from "../../state";
+// The processor's page: its figures, its floor plan with each core lit by its work (FloorPlan.tsx), what it uses of what it
+// may, and under them the facts of the place that's picked. Facts come from its sheet (packages/core/src/sheet/fields/cpu.json),
+// what runs now from its sensors.
+import { useMemo, useRef, useState } from "react";
+import { coresIn, dieOf, formatTemp, isTable, kbWords, type CpuNow, type Die, type DieCore, type FactTable, type SensorRow } from "@rig/core";
+import { useApp, useTempUnit } from "../../state";
 import { cpuHotFrom, lastOnly } from "../../heatWords";
-import { Doors, HasList, LineEnds, MiniTable, PartSheet, ScaleLine, SheetCard, Stack, Stacks, useFact, useSheet, type MiniCell, type SheetProps } from "../../components/sheet";
-import { DieMap } from "./DieMap";
+import { Cols, Doors, Figures, HasList, LiveRows, MiniTable, PartSheet, Places, SheetCard, useFact, usePlace, useRowsOf, useSheet, type MiniCell, type Place, type SheetProps, type TableRow } from "../../components/sheet";
+import { TempRange } from "../TempRange";
+import { Budget } from "./Budget";
+import { FloorPlan, useMoves } from "./FloorPlan";
+import { useCpuNow } from "./useCpuNow";
 
 const grouped = (n: number, digits = 0) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const number = (v: unknown) => (typeof v === "number" ? v : undefined);
+const PLACES = ["cores", "memory", "power", "chip"];
 
 export function CpuSheet(props: SheetProps) {
   const { pc } = useApp();
+  const { unit, part } = props;
+  const { now, rows } = useCpuNow(part, unit);
   const readings = useMemo(() => (pc.readings ?? []).filter((r) => r.part === "cpu"), [pc.readings]);
-  const die = useMemo(() => dieOf(props.unit, readings), [props.unit, readings]);
-  const live = useMemo(() => cpuLive(readings), [readings]);
+  const die = useMemo(() => dieOf(unit, readings), [unit, readings]);
+  const place = usePlace("cpu", PLACES), stage = useRef<HTMLDivElement>(null);
+  useMoves(stage);
+  // It opens on the core with the most to do, and stays on it: a list that changes under your eyes is worse than one a moment old.
+  const [picked, pick] = useState<string>(), all = coresIn(die), first = useRef<string>();
+  first.current ??= die?.busiest?.label;
+  const core = all.find((c) => c.label === picked) ?? all.find((c) => c.label === first.current) ?? all[0];
+  const toCore = useRef((label: string) => { pick(label); place.pick("cores"); }).current;
+  const last = lastOnly(pc);
   return (
     <PartSheet {...props}>
-      <div className="ps-grid is-even">
-        <div className="s8"><CoresCard die={die} spread={live.spread} /></div>
-        <div className="s4"><ChipCard soldered={props.part.soldered} /></div>
+      <div ref={stage} className={`cpu${last ? " is-last" : ""}`}>
+        <Now now={now} die={die} last={last} hot={cpuHotFrom(pc)} />
+        {die && <FloorPlan die={die} hot={cpuHotFrom(pc)} last={last} place={place} core={core?.label} onCore={toCore} />}
+        <Budget watts={now.watts} sensor={rows.find((r) => r.id === "cpu.power.package")?.reading?.id} held={now.hold?.place === "power"} last={last} />
       </div>
-      <Stacks>
-        <Stack><ClocksCard die={die} readings={readings} /><SheetCard title="Memory and lanes" of={["cpu.memory", "cpu.pcie"]} words={{ "cpu.memory": { name: "Memory" } }} /></Stack>
-        <Stack><PowerCard readings={readings} /><CanCard /></Stack>
-        <Stack><CachesCard /><WindowsCard /></Stack>
-      </Stacks>
-      <Doors title="Everything else it says" />
+      <Facts die={die} core={core} rows={rows} place={place} part={part} hold={now.hold} />
+      <Doors />
     </PartSheet>
   );
 }
 
-function CoresCard({ die, spread }: { die: Die | null; spread?: string }) {
-  const { pc } = useApp();
-  const last = lastOnly(pc), hot = cpuHotFrom(pc);
-  const warm = coresIn(die).filter((c) => c.temp !== undefined && c.temp >= hot);
+function Now({ now, die, last, hot }: { now: CpuNow; die: Die | null; last: boolean; hot: number }) {
+  const unit = useTempUnit(), boost = useFact("cpu.boostMhz").num, tdp = useFact("cpu.tdp").text, cores = useFact("cpu.cores").text, threads = useFact("cpu.threads").text;
   return (
-    <SheetCard title="Cores and caches" of={[]} always={!!die}
-      note={warm.length ? undefined : die && `${die.says}${last && die.live ? ", at the last reading" : ""}`}
-      chip={warm.length ? <span className="chip warn">{warm.length === 1 ? `${warm[0].label} near its limit` : `${warm.length} cores near their limit`}</span> : undefined}>
-      {die && <DieMap die={die} hot={hot} last={last} />}
-      {spread && <p className="ps-note">{spread}</p>}
+    <Figures label={last ? "At the last reading" : "Now"} figures={[
+      now.temp !== undefined && { name: "Temperature", value: formatTemp(now.temp, unit, { mark: "none" }), unit: unit === "f" ? "°F" : "°C", look: now.temp >= hot },
+      now.mhz !== undefined && { name: "Fastest core", value: (now.mhz / 1000).toFixed(2), unit: "GHz", ...(boost ? { of: `of ${(boost / 1000).toFixed(1)} at most` } : {}) },
+      now.load !== undefined && { name: "Load", value: Math.round(now.load), unit: "%" },
+      now.watts !== undefined && { name: "Power", value: now.watts.toFixed(1), unit: "W", ...(tdp ? { of: `${tdp} base` } : {}) },
+      { name: "Cores", value: cores ?? coresIn(die).length, ...(threads ? { of: `${threads} threads` } : {}) },
+    ]} />
+  );
+}
+
+const LIVE = {
+  all: ["cpu.load.total", "cpu.load.utility", "cpu.clock.effective", "cpu.clock.average", "cpu.clock.bus"],
+  memory: ["cpu.clock.memory", "cpu.clock.uncore", "cpu.clock.fabric", "cpu.power.memory", "cpu.power.soc", "cpu.volt.soc", "cpu.temp.l3", "cpu.temp.soc"],
+  power: ["cpu.temp.package", "cpu.temp.max", "cpu.temp.ccd", "cpu.power.package", "cpu.power.ppt", "cpu.power.cores", "cpu.power.platform", "cpu.limits"],
+  volts: ["cpu.volt.core", "cpu.amps.tdc", "cpu.amps.edc", "cpu.amps.soc", "cpu.volt.misc", "cpu.power.rest"],
+};
+
+function Facts({ die, core, rows, place, part, hold }: { die: Die | null; core?: DieCore; rows: readonly TableRow[]; place: ReturnType<typeof usePlace>; part: SheetProps["part"]; hold: CpuNow["hold"] }) {
+  const all = useRowsOf(rows, LIVE.all), memory = useRowsOf(rows, LIVE.memory), power = useRowsOf(rows, LIVE.power), volts = useRowsOf(rows, LIVE.volts);
+  const heat = part.temp !== undefined && part.limit ? { ...part, temp: part.temp, limit: part.limit } : null;
+  const places: Place[] = [
+    { id: "cores", title: "Cores", body: <Cols>{core && <Core core={core} rows={rows} />}<Clocks die={die} rows={rows} /><div className="ps-stack"><Ladder die={die} /><LiveRows title="All cores" rows={all} /></div></Cols> },
+    { id: "memory", title: "Caches and memory", body: <Cols><Caches /><SheetCard title="Memory and lanes" of={["cpu.memory", "cpu.pcie"]} words={{ "cpu.memory": { name: "Memory" } }} /><LiveRows title="Right now" rows={memory} /></Cols> },
+    { id: "power", title: "Power and heat", ...(hold?.look ? { look: "Heat holds it back" } : {}), body: <Cols>{heat && <TempRange part={heat} id="cpu" />}<Limits /><LiveRows title="Right now" rows={power} /><LiveRows title="Volts and amps" rows={volts} /></Cols> },
+    { id: "chip", title: "Chip", body: <Cols><Chip soldered={part.soldered} /><InWindows /><Can /></Cols> },
+  ];
+  return <Places label="Places in the processor" place={place} places={places} />;
+}
+
+/** The picked core: what it does now, and what it has of its own. */
+function Core({ core: c, rows }: { core: DieCore; rows: readonly SensorRow[] }) {
+  const kinds = useFact("cpu.kinds").value, s = c.sensors;
+  const live = useMemo(() => {
+    const row = (id: string | undefined, label: string) => rows.flatMap((r) => (id && r.reading?.id === id ? [{ ...r, label }] : []));
+    return [...row(s?.clock, "Clock"), ...(s?.load ?? []).flatMap((id, i, all) => row(id, all.length > 1 ? `Thread ${i + 1} busy` : "Busy")), ...row(s?.temp, "Temperature"), ...row(s?.power, "Power")];
+  }, [rows, s?.clock, s?.load?.join(), s?.temp, s?.power]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kind = c.label.replace(/ \d+$/, ""), own = isTable(kinds) ? kinds.rows.find((r) => r[0] === kind) ?? (kinds.rows.length === 1 ? kinds.rows[0] : undefined) : undefined;
+  const at = (name: string) => { const i = isTable(kinds) ? kinds.cols.indexOf(name) : -1; return own && i >= 0 && own[i] != null ? String(own[i]) : undefined; };
+  const has = ([["L1 data", at("L1 data")], ["L1 code", at("L1 instruction")], ["L2", c.l2Kb ? kbWords(c.l2Kb) : undefined], ["Threads", c.threads ? String(c.threads) : undefined]] as const).filter(([, v]) => v);
+  return (
+    <div className="ps-stack cpu-core">
+      <LiveRows title={c.label} rows={live} />
+      {has.length > 0 && <section className="ps-card" aria-label={`${c.label}'s own`}>{!live.length && <div className="ps-h"><h2>{c.label}</h2></div>}<dl className="ps-rows">{has.map(([name, v]) => <div key={name} className="ps-row"><dt>{name}</dt><dd>{v}</dd></div>)}</dl></section>}
+    </div>
+  );
+}
+
+/** "47x with 1 core, 46x with 2, 45x with 3 to 4" as the most it allows with each number of cores busy, MHz. */
+function ladderOf(text: string | undefined, bus: number): number[] {
+  const out: number[] = [];
+  for (const m of (text ?? "").matchAll(/(\d+)x with (\d+)(?: to (\d+))?/g)) for (let n = Number(m[2]); n <= Number(m[3] ?? m[2]); n++) out[n - 1] = Number(m[1]) * bus;
+  return out.length && Array.from(out).every(Boolean) ? out : [];
+}
+/** From here a core counts as in use. */
+const IN_USE = 25;
+function Ladder({ die }: { die: Die | null }) {
+  const ratios = useFact("cpu.turboRatios"), bus = useFact("cpu.busMhz").num ?? 100, steps = useMemo(() => ladderOf(ratios.text, bus), [ratios.text, bus]);
+  if (!steps.length) return <SheetCard title="Boost by cores in use" of={["cpu.turboRatios"]} />;
+  const busy = Math.max(1, coresIn(die).filter((c) => (c.load ?? 0) >= IN_USE).length), on = Math.min(steps.length, busy);
+  // The bars start a step under the lowest one: the steps are what's worth seeing.
+  const top = Math.max(...steps), foot = Math.min(...steps) - 5 * bus;
+  return (
+    <SheetCard title="Boost by cores in use" note="GHz" of={["cpu.turboRatios"]} drawn={["cpu.turboRatios"]} always>
+      <div className="cpu-ladder" data-fact="cpu.turboRatios"><span className="sr-only">{ratios.text}</span>
+        <ol aria-hidden="true">{steps.map((mhz, i) => <li key={i} className={i + 1 === on ? "is-on" : undefined}>{steps.length <= 12 || i === 0 || steps[i - 1] !== mhz ? (mhz / 1000).toFixed(1) : ""}<i style={{ height: `${((mhz - foot) / (top - foot)) * 64}px` }} />{steps.length <= 12 || i % 2 === 0 ? i + 1 : ""}</li>)}</ol>
+      </div>
     </SheetCard>
   );
 }
 
-/** What it is: the few facts people check it by. The name is the page's own title. */
-function ChipCard({ soldered }: { soldered?: boolean }) {
-  const { rows } = useSheet();
-  const revision = useFact("cpu.revision").text, turbo = useFact("cpu.maxTurboPower").text, [family, model, stepping] = [useFact("cpu.extFamily").text, useFact("cpu.extModel").text, useFact("cpu.stepping").text];
-  const vmin = rows.get("cpu.vminFix");
-  // A fix that's missing is a warning, so it's on the page though the rest of its group is behind a press.
-  const missing = typeof vmin?.value === "string" && vmin.value.startsWith("Missing");
-  return (
-    <SheetCard title="Chip" className="cpu-chip" drawn={["cpu.maxTurboPower"]}
-      of={[...(missing ? ["cpu.vminFix"] : []), "cpu.codeName", "cpu.socket", "cpu.process", "cpu.tdp", "cpu.maxTurboPower", "cpu.released", "cpu.signature", "cpu.microcode", "cpu.tjmax", "cpu.unlocked"]}
-      words={{
-        "cpu.vminFix": { name: "Vmin fix", look: true },
-        "cpu.codeName": { note: revision },
-        "cpu.tdp": { name: "Base power", ...(turbo ? { note: `${turbo} turbo`, noteId: "cpu.maxTurboPower" } : {}) },
-        "cpu.signature": { ...(family && model && stepping ? { note: `${family} / ${model} / ${stepping}` } : {}) },
-        "cpu.tjmax": { name: "Heat limit" },
-      }}
-      after={soldered ? <p className="ps-note">Soldered to the board, so it can't be upgraded.</p> : undefined} />
-  );
-}
-
 /** Base, boost and now for each kind of core, then how it picks them. */
-function ClocksCard({ die, readings }: { die: Die | null; readings: readonly Reading[] }) {
+function Clocks({ die, rows: sensors }: { die: Die | null; rows: readonly SensorRow[] }) {
   const base = useFact("cpu.baseMhz").num, boost = useFact("cpu.boostMhz").num, bus = useFact("cpu.busMhz").num;
   const table = useFact("cpu.kinds").value, off = !!useFact("cpu.boostState").text?.startsWith("Off");
   const mhz = (v: number | undefined): string | null => (v === undefined ? null : grouped(v));
@@ -78,10 +127,10 @@ function ClocksCard({ die, readings }: { die: Die | null; readings: readonly Rea
   const kinds = isTable(table) && table.rows.length > 1 ? table.rows.map(([kind, , , b, m]) => ({ kind: String(kind), base: number(b), boost: number(m) })) : [];
   // The published figures are the fast cores' own, where the chip doesn't give them itself.
   const rows = kinds.length ? kinds.map((k, i) => [`${k.kind}s`, mhz(k.base ?? (i ? undefined : base)), mhz(k.boost ?? (i ? undefined : boost)), mhz(now(k.kind))]) : [["Fastest core", mhz(base), mhz(boost), mhz(now(""))]];
-  const busNow = readings.find((r) => r.type === "clock" && /^bus speed$/i.test(r.name))?.value;
+  const busNow = sensors.find((r) => r.id === "cpu.clock.bus")?.reading?.value;
   const ids = ["cpu.baseMhz", "cpu.boostMhz"], fact = (i: number) => ({ 1: ids[0], 2: ids[1] })[i];
   return (
-    <SheetCard title="Clocks" note="MHz" of={["cpu.baseMhz", "cpu.boostMhz", "cpu.busMhz", "cpu.multiplier", "cpu.boostState", "cpu.speedShift", "cpu.turboRatios", "cpu.bestCores"]} drawn={[...ids, "cpu.busMhz"]}
+    <SheetCard title="Clocks" note="MHz" of={["cpu.baseMhz", "cpu.boostMhz", "cpu.busMhz", "cpu.multiplier", "cpu.boostState", "cpu.speedShift", "cpu.bestCores"]} drawn={[...ids, "cpu.busMhz"]}
       words={{ "cpu.multiplier": { name: "Multiplier" }, "cpu.boostState": { look: off }, "cpu.speedShift": { name: "Picks its own" } }}>
       <MiniTable label="Clocks, MHz" cols={[{ name: "" }, { name: "Base" }, { name: "Boost" }, { name: "Now", now: true }]}
         rows={[
@@ -92,42 +141,20 @@ function ClocksCard({ die, readings }: { die: Die | null; readings: readonly Rea
   );
 }
 
-/** What it draws now on the way to the limits it's set to. */
-function PowerCard({ readings }: { readings: readonly Reading[] }) {
-  const pl1 = useFact("cpu.pl1"), pl2 = useFact("cpu.pl2"), tau = useFact("cpu.tau").text, tdp = useFact("cpu.tdp").num, turbo = useFact("cpu.maxTurboPower").num;
-  const now = readings.find((r) => r.type === "power" && /^(cpu )?package$/i.test(r.name))?.value ?? undefined;
-  const top = pl2.num ?? pl1.num ?? turbo, name = pl2.num ? "short limit" : pl1.num ? "long limit" : "turbo limit";
-  // With no limit read, the published base power is something to hold it against. With neither, the watts are on the Sensors tab.
-  const mark = top ?? tdp, line = now !== undefined && mark ? { now, mark } : null;
-  const ticks = [pl1.num, pl2.num].filter((v): v is number => v !== undefined);
+function Limits() {
+  const tau = useFact("cpu.tau").text, pl1 = useFact("cpu.pl1").value;
   return (
-    <SheetCard title="Power and heat limits" always={!!line} of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.powerLock", "cpu.pl4", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjOffset"]} drawn={tau && pl1.value !== undefined ? ["cpu.tau"] : []}
+    <SheetCard title="Limits" of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.powerLock", "cpu.pl4", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjmax", "cpu.tjOffset"]} drawn={tau && pl1 !== undefined ? ["cpu.tau"] : []}
       words={{
         "cpu.pl1": { name: "Long limit (PL1)", ...(tau ? { note: tau, noteId: "cpu.tau" } : {}) }, "cpu.pl2": { name: "Short limit (PL2)" },
-        "cpu.ppt": { name: "Socket limit (PPT)" }, "cpu.tdc": { name: "Long current (TDC)" }, "cpu.edc": { name: "Peak current (EDC)" },
-      }}>
-      {line && (
-        <>
-          <ScaleLine now={line.now} max={Math.max(line.mark, line.now) * 1.04} ticks={ticks.length ? ticks : [line.mark]} text={`${grouped(line.now, 1)} W now, ${top ? `with a ${name} of ${grouped(top)} W` : `made for ${tdp} W at its base speed`}`} />
-          <LineEnds><span><b>{grouped(line.now, 1)} W</b> now</span><span><b>{grouped(line.mark)} W</b> {top ? name : "base power"}</span></LineEnds>
-        </>
-      )}
-    </SheetCard>
-  );
-}
-
-/** How Windows sees it: its cores and threads, and what it runs on them. */
-function WindowsCard() {
-  const threads = useFact("cpu.threads").text, amd = /\bAMD\b/i.test(useSheet().unit.name);
-  return (
-    <SheetCard title="In Windows" of={["cpu.cores", "cpu.threads", "cpu.coreKinds", "cpu.smt", "cpu.virtualization", "cpu.npu"]} drawn={threads ? ["cpu.threads"] : []}
-      words={{ "cpu.cores": threads ? { note: `${threads} threads`, noteId: "cpu.threads" } : {}, "cpu.smt": { name: amd ? "SMT" : "Hyper-Threading" } }} />
+        "cpu.ppt": { name: "Socket limit (PPT)" }, "cpu.tdc": { name: "Long current (TDC)" }, "cpu.edc": { name: "Peak current (EDC)" }, "cpu.tjmax": { name: "Heat limit" },
+      }} />
   );
 }
 
 const col = (t: FactTable, name: string) => t.cols.indexOf(name);
 /** "8 × 48 KB, 12 ways", a row for each cache of each kind of core. */
-function CachesCard() {
+function Caches() {
   const t = useFact("cpu.caches").value;
   if (!isTable(t)) return <SheetCard title="Caches" of={["cpu.caches"]} />;
   const [name, kind, count, kb, ways, line, share] = ["Cache", "Cores", "Count", "KB", "Ways", "Line bytes", "Shared by"].map((c) => col(t, c));
@@ -137,17 +164,44 @@ function CachesCard() {
     return { key: String(i), cells: [`${r[name]}${whose}`, `${n > 1 ? `${n} × ` : ""}${kbWords(Number(r[kb]))}`, String(r[ways] || "Full"), String(r[share])] };
   });
   return (
-    <SheetCard title="Caches" of={["cpu.caches"]} drawn={["cpu.caches"]}
-      after={lines.size === 1 ? <p className="ps-note">Every line is {[...lines][0]} bytes.</p> : undefined}>
+    <SheetCard title="Caches" note={lines.size === 1 ? `${[...lines][0]} bytes a line` : undefined} of={["cpu.caches"]} drawn={["cpu.caches"]}>
       <div data-fact="cpu.caches"><MiniTable label="Caches" cols={[{ name: "", width: "29%" }, { name: "Size" }, { name: "Ways", width: "16%" }, { name: "Shared by", width: "26%" }]} rows={rows} /></div>
     </SheetCard>
+  );
+}
+
+/** What it is: the few facts people check it by. The name is the page's own title. */
+function Chip({ soldered }: { soldered?: boolean }) {
+  const { rows } = useSheet();
+  const revision = useFact("cpu.revision").text, turbo = useFact("cpu.maxTurboPower").text, [family, model, stepping] = [useFact("cpu.extFamily").text, useFact("cpu.extModel").text, useFact("cpu.stepping").text];
+  const vmin = rows.get("cpu.vminFix");
+  // A fix that's missing is a warning, so it's on the page though the rest of its group is behind a press.
+  const missing = typeof vmin?.value === "string" && vmin.value.startsWith("Missing");
+  return (
+    <SheetCard title="Chip" note={soldered ? "Soldered to the board" : undefined} drawn={turbo ? ["cpu.maxTurboPower"] : []}
+      of={[...(missing ? ["cpu.vminFix"] : []), "cpu.codeName", "cpu.socket", "cpu.process", "cpu.tdp", "cpu.maxTurboPower", "cpu.released", "cpu.signature", "cpu.microcode", "cpu.unlocked"]}
+      words={{
+        "cpu.vminFix": { name: "Vmin fix", look: true },
+        "cpu.codeName": { note: revision },
+        "cpu.tdp": { name: "Base power", ...(turbo ? { note: `${turbo} turbo`, noteId: "cpu.maxTurboPower" } : {}) },
+        "cpu.signature": { ...(family && model && stepping ? { note: `${family} / ${model} / ${stepping}` } : {}) },
+      }} />
+  );
+}
+
+/** How Windows sees it: its cores and threads, and what it runs on them. */
+function InWindows() {
+  const threads = useFact("cpu.threads").text, amd = /\bAMD\b/i.test(useSheet().unit.name);
+  return (
+    <SheetCard title="In Windows" of={["cpu.cores", "cpu.threads", "cpu.coreKinds", "cpu.smt", "cpu.virtualization", "cpu.npu"]} drawn={threads ? ["cpu.threads"] : []}
+      words={{ "cpu.cores": threads ? { note: `${threads} threads`, noteId: "cpu.threads" } : {}, "cpu.smt": { name: amd ? "SMT" : "Hyper-Threading" } }} />
   );
 }
 
 /** The kinds of work people look for by name; a feature of the other maker's isn't listed for this one. */
 const LOOKED_FOR = ["SSE4.2", "AVX", "AVX2", "FMA3", "AVX-512F", "AVX-VNNI", "AVX10", "AMX-TILE", "AES-NI", "SHA", "BMI2", "APX"];
 const SHORT: Record<string, string> = { "AVX-512F": "AVX-512", "AMX-TILE": "AMX", "AES-NI": "AES" };
-function CanCard() {
+function Can() {
   const t = useFact("cpu.features").value, level = useFact("cpu.level"), wide = useFact("cpu.avx512");
   const items = isTable(t) ? LOOKED_FOR.flatMap((f) => { const r = t.rows.find((x) => x[col(t, "Feature")] === f); return r ? [{ key: f, has: r[col(t, "Here")] === "Yes", text: SHORT[f] ?? f }] : []; }) : [];
   // A "No" is the dash in the list; the kinds of AVX-512 a processor has are worth a row.

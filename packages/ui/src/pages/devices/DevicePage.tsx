@@ -1,9 +1,8 @@
-// A screen's, network adapter's or sound device's own page, built as a part's page is: what it is, its one verdict, a
-// sentence that carries its readings, then every fact Rig has of it. Its settings stay on the Devices tab's side sheet.
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+// A screen's, network adapter's or sound device's own page, built as a part's page is: what it is, its one verdict, its
+// readings as figures, then every fact Rig has of it. Its settings stay on the Devices tab's side sheet.
+import { useEffect, useMemo, useRef } from "react";
 import { screenNow, type Part, type UnitFacts } from "@rig/core";
-import { UnitSwitch, unitSheet } from "../../components/sheet";
-import { Lede, LedeBlock } from "../../components/Lede";
+import { Figures, ToolRow, UnitSwitch, unitSheet, type Figure } from "../../components/sheet";
 import { openDetail } from "../../components/DetailSheet";
 import { goBack, replaceHash } from "../../nav";
 import { useApp } from "../../state";
@@ -21,9 +20,10 @@ export interface DeviceHead {
   /** The one verdict under its name. `look` when something could be better and the person can do something about it. */
   verdict: string | null;
   look?: boolean;
-  /** Under the verdict, what to try. */
+  /** What to try, in a few words after the verdict. */
   next?: string;
-  say: ReactNode | null;
+  /** Its readings, over its facts. */
+  figures: Figure[];
 }
 /** A device's facts by id: their words, or undefined. */
 export type Says = (id: string) => string | undefined;
@@ -66,20 +66,21 @@ export function DevicePage({ kind, slug }: { kind: DeviceKind; slug: string }) {
             <UnitSwitch units={units} at={shown.id} onPick={pick} label={`Which ${kind === "network" ? "network adapter" : kind === "sound" ? "sound device" : "screen"}`} />
           </div>
           <h1 ref={h} tabIndex={-1}>{shown.name}</h1>
-          <div className={`part-status${head.look ? " is-look" : ""}`} role="status">
-            {head.verdict && <p>{head.verdict}</p>}
+          <div className="part-status" role="status">
+            {head.verdict && <p className={head.look ? "is-look" : undefined}>{head.verdict}{head.next && `. ${head.next}`}</p>}
             {issue && head.look && <button type="button" className="btn primary sm" onClick={() => openIssue(issue)}>{issueAction(issue)}</button>}
             {kind === "network" && head.look && <button type="button" className="btn primary sm" onClick={() => set({ netCheck: true })}>Check the connection</button>}
             {settings && unit && <button type="button" className="btn sm" onClick={() => { openDetail("devices", settings); go("devices"); }}>Change its settings</button>}
           </div>
-          {head.next && <p className="ps-sub dvp-next">{head.next}</p>}
         </div>
       </div>
-      {head.say && <LedeBlock className="part-lede"><div className="lede-main"><Lede>{head.say}</Lede></div></LedeBlock>}
-      <div className="part-body">
-        {none && !pc.units ? <p className="ps-card ps-strip-note">Update Rig on {pc.name} to see everything about this device.</p>
-          : <def.Page key={shown.id} id={kind} part={part} sheet={def.sheet} what={def.what} unit={shown} units={[shown]} />}
-      </div>
+      <ToolRow>
+        <div className="part-body">
+          {!def.live && <Figures label="Now" figures={head.figures} />}
+          {none && !pc.units ? <p className="ps-card ps-strip-note">Update Rig on {pc.name} to see everything about this device.</p>
+            : <def.Page key={shown.id} id={kind} part={part} sheet={def.sheet} unit={shown} units={[shown]} />}
+        </div>
+      </ToolRow>
     </div>
   );
 }

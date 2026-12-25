@@ -1,6 +1,6 @@
 // The small drawings a sheet's cards share. Each has one blue mark: now, or in use. The rest is grey.
-import type { ReactNode } from "react";
-import { Dash, LookMark, Tick } from "./parts";
+import { useId, useState, type ReactNode } from "react";
+import { Dash, Down, Tick } from "./parts";
 
 const pct = (v: number, max: number) => Math.min(100, Math.max(0, max > 0 ? (v / max) * 100 : 0));
 
@@ -73,17 +73,23 @@ export function HasList({ items, label }: { items: HasItem[]; label: string }) {
   );
 }
 
-export interface StepItem { key: string; state: "ok" | "todo" | "unknown"; text: ReactNode; /** What to do, or what it means. */ more?: ReactNode; fact?: string }
-/** What something needs before it works: what's left stands out, what's right is ticked and quiet. */
+export interface StepItem { key: string; state: "ok" | "todo" | "unknown"; text: string; /** What can go wrong with it, always in view. */ careful?: string; /** How and why, on a press. */ more?: string; fact?: string }
+/** What something needs before it works, a short line each: what's left is numbered, what's right is ticked and quiet. */
 export function StepList({ items, label }: { items: StepItem[]; label: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const id = useId();
+  let n = 0;
   return (
     <ul className="ps-check" aria-label={label}>
-      {items.map((i) => (
-        <li key={i.key} className={i.state === "todo" ? "is-look" : undefined} data-fact={i.fact}>
-          {i.state === "todo" ? <LookMark /> : i.state === "ok" ? <Tick /> : <Dash />}
-          <div>{i.text}{i.more != null && <p>{i.more}</p>}</div>
-        </li>
-      ))}
+      {items.map((i) => {
+        const line = <>{i.state === "todo" ? <span className="ps-step">{++n}</span> : i.state === "ok" ? <Tick /> : <Dash />}<span>{i.text}{i.careful && <em>{i.careful}</em>}</span></>;
+        return (
+          <li key={i.key} className={i.state === "todo" ? "is-todo" : undefined} data-fact={i.fact}>
+            {i.more ? <button type="button" aria-expanded={open === i.key} aria-controls={`${id}-${i.key}`} onClick={() => setOpen(open === i.key ? null : i.key)}>{line}<Down /></button> : <div>{line}</div>}
+            {i.more && <p id={`${id}-${i.key}`} hidden={open !== i.key}>{i.more}</p>}
+          </li>
+        );
+      })}
     </ul>
   );
 }

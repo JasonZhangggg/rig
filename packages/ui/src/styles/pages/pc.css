@@ -77,10 +77,6 @@
 .live-hit { margin: -8px 0; padding: 8px 0; }
 .part-note { margin: 0; font-size: 13px; }
 
-.dust { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.dust p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
-.dust-done { min-height: 32px; }
-
 /* Upgrades under the PC: Rig's pick, then one line per idea, each opening its part. */
 .pc-up-ideas { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .pc-up-idea { display: flex; flex-direction: column; gap: 6px; }
@@ -157,21 +153,13 @@
   .pc-head .pc-title { padding-right: 104px; }
 }
 
-/* A laptop's battery: the charge and the time left as figures, then today's story and ways to stretch it (pages/battery). */
-.batt { display: flex; flex-direction: column; gap: 20px; }
+/* Stopping charging short of full: the firmware step's card under its row (pages/battery/Savers.tsx). */
 .batt-card { list-style: none; padding: 4px 0 12px; }
 /* The firmware step's card sits in the part panel's narrow column, so it stacks the way it does on a phone. */
 .batt-card .cc-glance { grid-template-columns: minmax(0, 1fr); }
 .batt-card .cc-glance > div + div { border-left: 0; border-top: 1px solid var(--line); }
 .batt-card :is(.cc-touch, .cc-edit) { grid-template-columns: minmax(0, 1fr); }
 .batt-card .cc-values { grid-column: 1; }
-.batt-savers, .batt-sleeps { display: flex; flex-direction: column; gap: 2px; }
-:is(.batt-savers, .batt-sleeps) .label { margin-bottom: 2px; }
-/* The heavy night's next step, under its why: a plain text button lined up with the words above. */
-.batt-ask { align-self: flex-start; min-height: 32px; }
-/* A sleep that used a lot: its words in terracotta, no badge. */
-.batt-heavy { color: var(--look-text); font-size: 13px; font-weight: 500; }
-.batt-foot { margin-top: 6px; font-size: 13px; }
 
 @media (hover: hover) and (pointer: fine) {
   .live-hit:hover > * { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); }
@@ -225,78 +213,48 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
 }
 
 /* ---------- A part's page (PartPage.tsx) ----------
-   Head: back to all parts, what it is, its name, its one verdict, and for some a small picture. Then the sentence and
-   its heat line across the page, the tabs, and the tab's body, close enough that the first cards show on opening. The big 3D view only on the board's Slots and Cables and the card's Ports. */
+   Head: back to all parts, what it is, its name, and how it is in one line. Then the row of tabs with the tools at its
+   right end, and the tab's body. Its drawings and the rest of what its page is built from are in lively.css and
+   part-sheet.css. The big 3D view is only on the board's Slots and Cables and the card's Ports. */
 .part-page { gap: 16px; }
-/* Opening a part: its head, sentence, tabs and body rise in one after another, as Home's tiles do. A part opened from
-   another part keeps the page, so this runs only when the page opens. */
+/* Opening a part: its head, tabs and body rise in one after another, as Home's tiles do. A part opened from another part
+   keeps the page, so this runs only when the page opens. */
 @media (prefers-reduced-motion: no-preference) {
   .part-page > * { animation: part-in 220ms var(--ease-out) both; }
   .part-page > :nth-child(2) { animation-delay: 40ms; }
   .part-page > :nth-child(3) { animation-delay: 80ms; }
-  .part-page > :nth-child(n + 4) { animation-delay: 120ms; }
-  /* The sentence comes in with its block, not again on its own. */
-  .part-page .part-lede .lede { animation: none; }
 }
 @keyframes part-in { from { opacity: 0; translate: 0 6px; } }
-/* Its words start at the top on every part, so All parts and the name sit at one height whether or not the part has
-   a picture beside them, and moving from part to part doesn't shift them. */
-.part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 32px; padding-bottom: 0; }
-/* A part that shows its picture on some tabs keeps its row as tall as the picture on all of them. */
-.part-head.can-thumb { grid-template-rows: minmax(116px, auto); }
+/* Its words start at the top on every part, so All parts and the name sit at one height, and moving from part to part
+   doesn't shift them. */
+.part-head { padding-bottom: 0; }
 .part-head-text { display: grid; gap: 6px; min-width: 0; }
 .part-kind { margin: 6px 0 0; color: var(--text-3); font: var(--t-label); }
 .part-head h1:focus { outline: none; }
 .part-back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin-left: -4px; color: var(--text-2); font-size: 13px; font-weight: 500; }
 .part-back svg { width: 16px; height: 16px; }
-/* The verdict: plain words at the size of the line under any page's title, a terracotta dot before them when it needs a
-   look, its one next step beside them. */
-.part-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 2px 0 0; color: var(--text-2); font: var(--t-sub); }
+/* The one line: how it is now, and beside it what needs doing, a terracotta dot before that when it's a problem. The line
+   is as tall as its button whether or not there is one. */
+.part-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 28px; margin: 2px 0 0; color: var(--text-2); font: var(--t-sub); font-size: 15px; font-variant-numeric: tabular-nums; }
 .part-status p { margin: 0; }
-.part-status > .btn:not(.primary) { margin-left: calc(-1 * var(--hang)); }
-div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-items: baseline; gap: 8px; color: var(--text); font-weight: 500; }
-:is(div.part-status.is-look p, p.part-status.is-look)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
-/* The small picture of the part, drawn from the same 3D scene, still. */
-.part-thumb { position: relative; width: 168px; height: 116px; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.part-thumb .stage-slot { position: absolute; inset: 0; --fit-inset: 12px; }
+.part-todo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.part-status :is(p.is-look, .is-look p) { display: inline-flex; align-items: baseline; gap: 8px; color: var(--text); font-weight: 500; }
+.part-status :is(p.is-look, .is-look p)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
 
-/* The lede: a sentence carrying the part's readings, with a quiet ruled list of facts at its right. */
-.part-lede { padding: 0; }
-.part-lede .lede { max-width: none; font-size: 24px; line-height: 1.3; }
-/* Under the small heat line, its cool end and the limit, named, so it reads without the Sensors tab's key. */
-.part-hl-ends { position: relative; height: 16px; margin-top: 4px; color: var(--text-3); font-size: 12px; line-height: 16px; }
-.part-hl-ends > span { position: absolute; top: 0; white-space: nowrap; }
-.part-hl-limit { padding-right: 2px; }
-/* A mark's name sits centred under it: the week's hottest under its tick, where it usually sits under its band. */
-.part-hl-mark { transform: translateX(-50%); }
-.part-lede .lede-main { gap: 0; }
-.part-lede .lede-main > * + * { margin-top: 12px; }
-/* Memory: what's in use as a pill along all of it, as Home's evenings are drawn, the figure after it; on a phone the
-   figure sits over the bar so the bar keeps the width. The track's length doesn't follow the figure's, so 9.9 to
-   10.0 GB doesn't move it. */
+/* Memory: what's in use as a pill along all of it, under its figures. The battery's has what it holds after it; on a phone
+   that sits over the bar so the bar keeps the width. The track's length doesn't follow the figure's, so 9.9 to 10.0
+   doesn't move it. */
 .mem-bar { display: grid; grid-template-columns: minmax(0, 480px) auto; justify-content: start; align-items: center; gap: 8px 16px; }
 .mem-bar-track { position: relative; height: 10px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
 /* The fill is the whole track slid left by what's free, so it moves by transform and keeps its round end. */
 .mem-bar-track > i { position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--hi); transition: transform .8s var(--ease-out); }
 .mem-bar.is-look .mem-bar-track > i { background: var(--look); }
-.mem-bar-said { color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap; }
-.mem-bar-said > b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-/* The battery's charge on the same bar, a tick where charging stops when it stops short of full. */
-.batt-track { position: relative; display: block; }
-.batt-track > .mem-bar-track { display: block; }
-.batt-stop { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-2); }
-/* Its health on the Specs tab: what a full charge holds against new, in words over the bar. */
-.batt-health { display: grid; gap: 10px; padding: 14px 0 8px; }
-.batt-health > .mem-bar-track { max-width: 480px; }
-.batt-health-said { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.4; }
-.batt-health-said > b { color: var(--text); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .mem-bar-track > i { transition: none; } }
 @container page (max-width: 449px) {
   .mem-bar { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
-  .mem-bar-said { order: -1; }
 }
 
-.part-tabs { gap: 24px; margin: 0; box-shadow: inset 0 -1px 0 var(--line); }
+.part-tabs { gap: 24px; margin: 0; box-shadow: none; }
 .part-tabs button { height: 40px; padding: 0; font-size: 14px; }
 .part-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .part-body:focus { outline: none; }
@@ -328,23 +286,15 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .spec-grid dd { margin: 0; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 .part-driver { padding-top: 8px; }
 
-/* Two cards side by side under the figures: memory's slots and its upgrade, the fans' dust and upgrade, the battery's nights and savers. */
-.part-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
-.fp-main .part-card { display: grid; gap: 10px; padding: 16px 20px 16px; }
-.fp-main .part-card .part-card-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
 /* Beside a part in 3D: its table, then a quiet label over each thing to do with it, as the board's notes sit. */
 .part-side-sec { display: grid; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .part-side-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
-/* The table's card opens with its label as Home's cards do. */
 /* A button under a sentence starts where the sentence does. */
-.part-side-sec > .btn, .dust-done, .gm-memtest .btn { justify-self: start; align-self: start; }
-:is(.part-side-sec, .gm-memtest .detail-actions, .dust) > .btn:not(.primary):first-child, .part-side-sec > .btn:not(.primary), .dust > .btn.dust-done { margin-left: calc(-1 * var(--hang, 11px)); }
+.part-side-sec > .btn, .gm-memtest .btn { justify-self: start; align-self: start; }
+:is(.part-side-sec, .gm-memtest .detail-actions) > .btn:not(.primary):first-child, .part-side-sec > .btn:not(.primary) { margin-left: calc(-1 * var(--hang, 11px)); }
 .part-side > .part-side-h { display: flex; align-items: center; min-height: 44px; padding: 8px 0 4px; }
 .fp-main .card.part-side { padding-bottom: 16px; }
 .part-side .part-empty { justify-items: start; margin: 4px 0 0; text-align: left; }
-.dust { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.dust p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
-.dust-done { min-height: 32px; }
 /* The power supply and case before Rig knows the model: what's missing, why, and the way to add it. */
 .part-empty { display: grid; justify-items: center; gap: 10px; max-width: 560px; margin: 32px auto 0; text-align: center; }
 .part-empty h2 { margin: 8px 0 0; font: var(--t-title); font-size: 18px; }
@@ -355,16 +305,9 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-named { display: grid; gap: 2px; }
 .part-named h2 { margin: 0; font: var(--t-title); }
 .part-named p { margin: 0; font-size: 13px; }
-/* Already in a white card, so it's a part of it under a hairline, not a box of its own. */
-:is(.part-empty, .part-model) .shop-psu { justify-self: stretch; padding: 16px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; text-align: left; }
-.part-empty .shop-psu { margin-top: 8px; }
 /* A link that leaves Rig for the browser, with the small arrow that says so. */
 .opens-link { display: inline-flex; align-items: center; gap: 4px; }
 .opens-out { width: 14px; height: 14px; flex: none; }
-.batt-story { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
-.batt-head { display: grid; gap: 6px; }
-.batt-wear { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
-.batt-wear > b { color: var(--text); font-weight: 600; }
 
 @container page (max-width: 789px) {
   /* Stacked, the twelve columns' gaps alone would be wider than a small phone. */
@@ -379,19 +322,11 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
   .part-page:is([data-part="motherboard"], [data-part="gpu"]) .part-split > .part-stage { height: clamp(320px, calc(56dvh / var(--z)), 520px); }
   /* Picking a slot in the list brings the board back up under the bar (showOnBoard). */
   .part-split > .part-stage { scroll-margin-top: calc(var(--stick) + 4px); }
-  .part-head { grid-template-columns: minmax(0, 1fr); }
-  /* No small picture over the title on a phone, where it pushed the tabs down on some tabs: the big view is a tab away. */
-  .part-head.can-thumb { grid-template-rows: none; }
-  .part-thumb { display: none; }
+  /* What needs doing starts a line of its own, so the line over it can change its words without moving it. */
+  .part-todo { flex-basis: 100%; }
   .part-tabs { gap: 20px; scroll-margin-top: calc(var(--stick) + 4px); }
   .spec-grid { grid-template-columns: minmax(0, 1fr); }
-  .part-cols { grid-template-columns: minmax(0, 1fr); }
 }
-/* The one upgrade worth making, in a card beside the part's own facts. */
-.part-up { display: grid; gap: 6px; }
-.part-up p { margin: 0; }
-.part-up-title { font: var(--t-title); font-size: 16px; }
-.part-up .detail-actions { margin-top: 6px; }
 
 /* Storage from an older helper: one bar of how full the drives are, above its rows. */
 .space { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }

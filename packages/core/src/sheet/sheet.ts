@@ -96,7 +96,7 @@ const row = (unit: UnitFacts, f: FieldDef): SheetRow => {
 };
 
 /** The groups of the part's table that this unit has: a drive's NVMe facts are only for an NVMe drive. */
-const groupsFor = (unit: UnitFacts) => fieldsOf(unit.part).groups.filter((g) => !g.only || (unit.kind !== undefined && g.only.includes(unit.kind)));
+export const groupsFor = (unit: UnitFacts) => fieldsOf(unit.part).groups.filter((g) => !g.only || (unit.kind !== undefined && g.only.includes(unit.kind)));
 
 /** A unit's sheet: every field its part's table lists. */
 export function sheetOf(unit: UnitFacts): Sheet {

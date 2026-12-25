@@ -19,6 +19,7 @@ import { parseSettingsRead, settingsPartRead, settingsReadScripts, type Settings
 import { emptySteady, loadLately, READING_GAP_MS, stepSteady, type Steady } from "./steady";
 import { believable } from "./sensors";
 import { TraceKeeper } from "./sensorTrace";
+import { CardVoltKeeper, cleanCardVolts } from "./cardVolts";
 import { boardTemp, coolestPart, unplugged } from "./boardTemp";
 import { coolerDevice } from "./coolerGuess";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
@@ -75,6 +76,7 @@ import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
 import { shopFor } from "./shop";
 import { spotHistory, withDriveFacts, type SpotLog } from "./smart";
+import { writtenPace, type DrivePace, type WrittenLog } from "./driveLife";
 import { buildPC, type DayMax, type Identity } from "./view";
 import { SLOW_LOUD_APPS } from "./slowLoud";
 import { kvChats, type ChatStore } from "./chats";
@@ -235,6 +237,8 @@ const QUIET_PARTS_MS = 30 * 60_000;
 const PAUSED_MS = 15_000;
 /** The parts are read again when Rig's window comes to the front and they're older than this, or this long after a read that failed. */
 const PARTS_FRESH_MS = 60_000;
+/** The cards' voltage table is written down this often while one is at work. */
+const VOLTS_SAVE_MS = 5 * 60_000;
 /** On battery, the busiest apps are read for the history this often. */
 const APPS_EVERY_MS = 2 * 60_000;
 
@@ -262,6 +266,9 @@ export class LocalClient implements RigClient {
   private recent: HistoryPoint[] = [];
   private snap: Snapshot | null = null;
   private trace = new TraceKeeper();
+  /** What the graphics cards run at under load, by voltage. On this PC only: nothing uploads it. */
+  private volts = new CardVoltKeeper();
+  private voltsSaved = 0;
   /** The helper's mark for the graphics drivers the parts were last read with (Snapshot.graphics). */
   private graphics?: string;
   /** Every part's facts for its sheet, and when they were read. Kept in the store, so the next start shows them at once. */
@@ -273,6 +280,8 @@ export class LocalClient implements RigClient {
   private unitsStale = false;
   /** Names the facts as they are now in an upload, and the ones the account keeps (PC.unitsId). */
   private unitsId?: string;
+  /** How fast each drive is written to, by its disk number (driveLife.ts). */
+  private drivePace?: Record<string, DrivePace>;
   private sentUnits?: string;
   /** When the last reading came in, by this app's clock, and whether the screens were told that readings stopped. */
   private snapAt = 0;
@@ -486,6 +495,7 @@ export class LocalClient implements RigClient {
         this.explained = cleanExplained(await this.store.get("stopsExplained"));
         this.cardLimit = await this.store.get<typeof this.cardLimit>("cardPowerLimit") ?? null;
         await this.followLimit();
+        this.volts = new CardVoltKeeper(cleanCardVolts(await this.store.get("cardVolts")));
         this.recent = await this.store.history(this.o.now() - USUAL.baselineFrom * 864e5);
         this.fromLog = (await this.store.get<HistoryPoint[]>("historyFromLog")) ?? [];
         this.syncedTo = await this.store.get<number>("syncedTo") ?? await this.fromUnsynced();
@@ -610,6 +620,7 @@ export class LocalClient implements RigClient {
           const has = new Set(read.units.map((u) => u.part));
           this.units = reading ? [...read.units, ...(this.units ?? []).filter((u) => !has.has(u.part))] : read.units;
           this.unitsId = undefined;
+          if (!reading) void this.followWrites(this.units);
           this.emit();
         }
         if (!reading && !this.unitsStale) {
@@ -641,6 +652,17 @@ export class LocalClient implements RigClient {
       if (changed) await this.store.set("driveSpots", log);
       return out;
     } catch { return inv; }
+  }
+
+  /** Keeps what each drive's counters say once a day, for how fast each one is written to. */
+  private async followWrites(units: readonly UnitFacts[]) {
+    try {
+      const { pace, log, changed } = writtenPace(units, await this.store.get<WrittenLog>("driveWrites") ?? {}, this.o.now());
+      if (changed) await this.store.set("driveWrites", log);
+      const was = this.drivePace;
+      this.drivePace = Object.keys(pace).length ? pace : undefined;
+      if (was || this.drivePace) this.emit();
+    } catch { /* Without the store there's no pace, and the page goes by the drive's whole life. */ }
   }
 
   /** Notes when the graphics card's power limit moves, so "it stays on since you set it back" can be said. */
@@ -763,6 +785,7 @@ export class LocalClient implements RigClient {
       this.snap = this.believed(await this.link.snapshot());
       this.snapAt = this.o.now();
       this.trace.add(this.snap);
+      await this.keepVolts(now);
       this.saidPaused = false;
       await this.followGraphics();
       if (this.lastError) this.o.log("info", "sensors: reading again");
@@ -790,6 +813,13 @@ export class LocalClient implements RigClient {
     }
     this.emit();
     this.schedule();
+  }
+
+  /** Adds the reading to the cards' voltage table, and writes it down every few minutes of work. */
+  private async keepVolts(now: number) {
+    if (!this.volts.add(this.snap!) || Math.abs(now - this.voltsSaved) < VOLTS_SAVE_MS) return;
+    this.voltsSaved = now;
+    await this.store.set("cardVolts", this.volts.cards).catch(() => {});
   }
 
   /** A graphics driver put in or updated while Rig is open: the parts are read again right then, not at their next turn. */
@@ -856,7 +886,7 @@ export class LocalClient implements RigClient {
     const paused = this.pausedNow();
     const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { ...this.evidence(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList, driveFrom: this.driveKept?.from, steady: this.steady, paused });
     // An alert about heat or a fan is about now, so it isn't said from readings that stopped; a full or worn drive still is.
-    const pc = withAlerts({ ...built, id: this.id, ...(this.units?.length ? { units: this.units } : {}), ...(this.link.partFacts && this.unitsAt < 0 ? { unitsReading: true as const } : {}) }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
+    const pc = withAlerts({ ...built, id: this.id, ...(this.units?.length ? { units: this.units } : {}), ...(this.drivePace ? { drivePace: this.drivePace } : {}), ...(this.link.partFacts && this.unitsAt < 0 ? { unitsReading: true as const } : {}) }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
     if (paused) pc.summary = `${pc.lastSync}. The temperatures and speeds here are from then.`;
     if (this.lastError && !this.snap) {
       pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
@@ -1042,6 +1072,7 @@ export class LocalClient implements RigClient {
   }
 
   traces(id: string) { return id === this.id ? this.trace : null; }
+  cardVolts(id: string) { return id === this.id ? this.volts.cards : null; }
 
   async rename(id: string, patch: Identity) {
     if (!(await this.isLocal(id))) return this.cloud?.rename(id, patch);
@@ -2204,6 +2235,8 @@ export class LocalClient implements RigClient {
       const busy = this.recorder.list().find((r) => r.state === "pending" || r.state === "recording");
       return busy ? { info: busy, created: false } : { info: await this.begin(req), created: true };
     },
+    cardVolts: (id) => this.cardVolts(id),
+    history: (id) => this.history(id, "7d"),
     manuals: (id) => this.manuals(id),
     changes: (id) => this.changes(id),
     searchManuals: (id, q, o) => this.searchManuals(id, q, o),

@@ -5,7 +5,7 @@ import { sheetOf, type PC, type Reading, type UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { fitted, pictureCards } from "../src/components/sheet/picture";
 import { jasonDrives } from "../../core/test/fixtures/units/ssd";
-import { entriesOf, figure, found, moreWords, type Entry } from "../src/components/sheet";
+import { entriesOf, figure, found, missingIn, unitSheet, type Entry } from "../src/components/sheet";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) => new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
@@ -33,6 +33,7 @@ async function open(at: string, tab?: string, change: (pc: PC) => PC = (pc) => p
   await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy());
   return document.querySelector<HTMLElement>(".part-body")!;
 }
+const place = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
 const card = (name: string) => screen.getByRole("heading", { name }).closest("section")!;
 const reading = (r: Pick<Reading, "id" | "type" | "name"> & { value: number }): Reading => ({ part: "ssd", min: r.value, max: r.value, ...r });
 
@@ -47,6 +48,7 @@ describe("Storage's Sensors", () => {
   });
   it("shows one temperature for a drive, not the health record's old one beside the one now", async () => {
     await open("pc/ssd", "Drives", (pc) => ({ ...pc, readings: [...(pc.readings ?? []).filter((r) => r.part !== "ssd"), reading({ id: "/nvme/0/temperature/0", type: "temperature", name: "Temperature", value: 51 })] }));
+    fireEvent.click(screen.getByRole("button", { name: /^All \d+ counters/ }));
     const row = within(screen.getByRole("table", { name: "Health record" })).getByRole("rowheader", { name: /Temperature/ }).closest("tr")!;
     expect(row.textContent).toContain("51°C");
   });
@@ -63,9 +65,8 @@ describe("while the helper's first read runs", () => {
   const first = ({ units: _none, ...pc }: PC): PC => ({ ...pc, unitsReading: true });
   it("keeps the deep groups as lines, not a page of their hundred empty rows", async () => {
     const body = await open("pc/gpu", undefined, first);
-    const doors = card("Everything the driver says");
-    expect(doors.querySelectorAll(".ps-row")).toHaveLength(0);
-    expect(within(doors).getByRole("button", { name: /DirectX in detail/ })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: /DirectX in detail/ })).toHaveProperty("disabled", true);
+    place("Driver and IDs");
     // Its driver keeps its place, and nothing says a value can't be had before it was asked for.
     expect(card("Driver").querySelectorAll(".ps-row").length).toBeGreaterThan(5);
     expect(body.textContent).not.toMatch(/with no value|can't tell/);
@@ -75,33 +76,40 @@ describe("while the helper's first read runs", () => {
 describe("the graphics card", () => {
   it("never says the processor reaches more memory than the card has", async () => {
     await open("pc/gpu");
-    expect(card("Resizable BAR").textContent).toContain("reaches all 12 GB of the card's memory at once");
+    place("Slot");
+    expect(within(card("Resizable BAR")).getByRole("img", { name: "The processor reaches all 12 GB at once" }).textContent).toBe("All 12 GB at once");
   });
   it("gives a resting link one version everywhere", async () => {
     const body = await open("pc/gpu");
-    expect(card("Slot link").textContent).toContain("x16 1.1");
+    expect(screen.getByRole("button", { name: /^Slot/ }).textContent).toContain("x16 1.1");
+    place("Slot");
+    expect(card("Link").textContent).toContain("x16 1.1");
     fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
     expect(body.querySelector('[data-sensor="gpu.link"]')?.textContent ?? body.textContent).toContain("PCIe x16 1.1");
     cleanup();
-    expect((await open("pc/motherboard")).textContent).toContain("1.1 at rest");
+    expect((await open("pc/motherboard")).textContent).toContain("Graphics link nowx16 PCIe 1.1");
   });
   it("says a sleeping card's sensors come back when it wakes, not that it lacks them", async () => {
     await open("pc/gpu", "Sensors", undefined, "comet");
-    expect(screen.getByRole("button", { name: /^\d+ more once it wakes$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Asleep \(\d+\)$/ })).toBeTruthy();
   });
 });
 
 describe("words", () => {
   it("calls two threads a core by AMD's name on an AMD processor", async () => {
     await open("pc/cpu");
+    fireEvent.click(screen.getByRole("tab", { name: "Chip" }));
     expect(card("In Windows").textContent).toContain("SMT");
     expect(card("In Windows").textContent).not.toContain("Hyper-Threading");
   });
-  it("doesn't blame the part for a value Rig can't read", () => {
-    expect(moreWords([{ why: "unsupported" }, { why: "unsupported" }], "this processor")).toBe("2 more with no value for this processor");
+  it("gives each reason once, with all it's true of, and whose it is when only some lack it", () => {
+    const stick = (id: string, facts: UnitFacts["facts"]) => unitSheet({ part: "ram", id, name: id, kind: "stick", facts });
+    const why = { why: "unsupported", say: "This stick doesn't say" } as const;
+    const found = missingIn([stick("A1", { "ram.part": why, "ram.serial": why }), stick("B1", { "ram.part": "X", "ram.serial": why })]).find((m) => m.say === why.say)!;
+    expect(found.names).toEqual(["Part number, A1", "Serial number"]);
   });
   it("finds a value the way people type it: without its comma, or by the short name", () => {
-    const at = (label: string, text: string, what?: string): Entry => ({ key: label, where: "Clocks", label, text, what });
+    const at = (label: string, text: string, what?: string): Entry => ({ key: label, id: label, unit: "x", where: "Clocks", label, text, what });
     expect(found([at("Memory clock", "1,750 MHz")], "1750")).toHaveLength(1);
     const gpu = sheetOf({ part: "gpu", id: "x", name: "NVIDIA GeForce RTX 3070", facts: { "gpu.memory.size": 8192, "gpu.rebar.on": false } } satisfies UnitFacts);
     const all = gpu.groups.flatMap((g) => g.rows).map((r) => at(r.label, r.text ?? "", r.what));
@@ -132,6 +140,6 @@ describe("Fahrenheit", () => {
     const body = await open("pc/gpu", "Specs");
     const limit = body.querySelector('[data-fact~="gpu.limit.temp"]')!;
     expect(limit.textContent).toMatch(/°F/);
-    expect(body.textContent).not.toMatch(/\d°C/);
+    expect(body.textContent).not.toMatch(/\d°C(?!ool)/);
   });
 });

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sheetOf, type UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { demoUnits } from "../../core/src/demo/units";
+import { drawnFacts } from "./facts-drawn";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -28,7 +29,6 @@ async function open(pc: Pc, hash: string, tab?: string) {
   await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy(), { timeout: 15000 });
 }
 const unitsOf = (pc: Pc, part: UnitFacts["part"]) => demoUnits(pc).filter((u) => u.part === part);
-const drawn = (id: string) => document.querySelector(`#main [data-fact~="${id}"]`);
 /** A device's page for each kind the demo PCs differ in, and the parts' Specs tabs. */
 const pages: [Pc, UnitFacts["part"], string, string?][] = [
   ["atlas", "display", "devices/screen"], ["pebble", "display", "devices/screen"], ["atlas", "network", "devices/network"], ["pebble", "network", "devices/network"],
@@ -38,15 +38,8 @@ const pages: [Pc, UnitFacts["part"], string, string?][] = [
 describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
   it.each(pages)("%s's %s: no fact goes missing between the helper and the page", async (pc, part, hash, tab) => {
     await open(pc, hash, tab);
-    for (const g of sheetOf(unitsOf(pc, part)[0]).groups) {
-      const has = g.rows.filter((r) => r.value !== undefined), door = document.querySelector<HTMLElement>(`[data-door="${g.id}"]`);
-      if (!g.deep || !has.length) { for (const r of g.rows) expect(drawn(r.id), r.id).toBeTruthy(); continue; }
-      expect(door, g.id).toBeTruthy();
-      fireEvent.click(door!);
-      const sheet = await screen.findByRole("dialog", { name: g.title });
-      for (const r of g.rows) expect(sheet.querySelector(`[data-fact~="${r.id}"]`), r.id).toBeTruthy();
-      fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
-    }
+    const seen = drawnFacts();
+    expect(sheetOf(unitsOf(pc, part)[0]).groups.flatMap((g) => g.rows).map((r) => r.id).filter((id) => !seen.has(id))).toEqual([]);
   });
 
   it("opens a screen from Devices, says first that it could run faster, and Review fixes it", async () => {
@@ -56,14 +49,17 @@ describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
     expect(link.getAttribute("href")).toBe("#devices/screen/lg-27gp850");
     location.hash = link.getAttribute("href")!;
     expect(await screen.findByRole("heading", { level: 1, name: "LG 27GP850" })).toBeTruthy();
-    expect(screen.getByText("Running at 60 Hz, it can do 165 Hz")).toBeTruthy();
-    expect(document.querySelector(".part-lede .lede")!.textContent).toBe("2560 × 1440 at 60 Hz over DisplayPort, in 8-bit color with HDR off.");
-    expect(screen.getByText("There's room for 165 Hz on this cable.")).toBeTruthy();
+    expect(screen.getByText("60 Hz, it can do 165")).toBeTruthy();
+    const glance = () => document.querySelector(".glance")!.textContent;
+    expect(glance()).toBe("Resolution2560 × 1440Refresh60 Hz of 165Color8-bit RGBHDROff HDR10Variable refreshReady 60 to 165");
+    // The cable has room for it.
+    fireEvent.click(within(screen.getByRole("region", { name: "The cable" })).getByRole("button", { name: "165 Hz" }));
+    expect(screen.getByRole("region", { name: "The cable" }).textContent).toMatch(/^The cable[\d.]+ of 25\.9 Gb\/s, [\d.]+ to spare/);
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apply/ }));
     // The sheet was read before the change; the page says what Windows says now.
-    await waitFor(() => expect(screen.getByText("Running at its best refresh rate")).toBeTruthy(), { timeout: 10000 });
-    expect(within(screen.getByRole("table", { name: "Now, and the best it can do" })).getAllByText("165 Hz")).toHaveLength(2);
+    await waitFor(() => expect(screen.getByText("At its best refresh rate")).toBeTruthy(), { timeout: 10000 });
+    expect(glance()).toContain("Refresh165 Hz of 165");
   });
 
   it("moves between screens over the name, and the address follows", async () => {
@@ -95,7 +91,7 @@ describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: write } }));
     try {
       await open("pebble", "devices/network");
-      expect(screen.getByText("The signal is weak, 34%")).toBeTruthy();
+      expect(screen.getByText(/^Weak signal, 34%/)).toBeTruthy();
       expect(document.body.textContent).not.toContain("Pebble's home");
       fireEvent.click(screen.getByRole("button", { name: /^Copy all/ }));
       await waitFor(() => expect(write).toHaveBeenCalled());
@@ -108,10 +104,13 @@ describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
 
   it("finds a value anywhere in a screen's sheet, the modes behind a door included", async () => {
     await open("atlas", "devices/screen");
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "gamma" } });
-    expect((await screen.findAllByText("2.2")).length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "720" } });
-    await waitFor(() => expect(document.querySelector(".ps-found")!.textContent).toContain("1280 × 720"));
+    const box = screen.getByRole("combobox", { name: /^Find any of/ });
+    fireEvent.change(box, { target: { value: "gamma" } });
+    expect(within(screen.getByRole("listbox", { name: "Found" })).getAllByRole("option")[0].textContent).toContain("2.2");
+    fireEvent.change(box, { target: { value: "720" } });
+    // Picking one opens the group it's in.
+    fireEvent.click(within(screen.getByRole("listbox", { name: "Found" })).getAllByRole("option").find((o) => o.textContent!.includes("1280 × 720"))!);
+    expect((await screen.findByRole("dialog")).textContent).toContain("1280 × 720");
   });
 
   it("opens the Devices tab for a device this PC doesn't have a page for", async () => {
@@ -134,16 +133,16 @@ describe("what a device's page says first", () => {
   const says = (u: UnitFacts) => { const { verdict, look } = headOf("network", u); return [verdict, !!look]; };
 
   it("warns of a cable held under a gigabit or to one way, not of a gigabit router", () => {
-    expect(says(net({ speed: "100 Mb/s", speedMax: "2.5 Gb/s" }))).toEqual(["Linked at 100 Mb/s, it can do 2.5 Gb/s", true]);
-    expect(says(net({ speed: "1 Gb/s", speedMax: "1 Gb/s", duplex: "No, half duplex" }))).toEqual(["Sending one way at a time (half duplex)", true]);
+    expect(says(net({ speed: "100 Mb/s", speedMax: "2.5 Gb/s" }))).toEqual(["100 Mb/s, it can do 2.5 Gb/s", true]);
+    expect(says(net({ speed: "1 Gb/s", speedMax: "1 Gb/s", duplex: "No, half duplex" }))).toEqual(["Half duplex, one way at a time", true]);
     expect(says(net({ speed: "1 Gb/s", speedMax: "2.5 Gb/s" }))[1]).toBe(false);
-    expect(says(net({ speed: "100 Mb/s", speedMax: "100 Mb/s" }))).toEqual(["Linked at its fastest", false]);
+    expect(says(net({ speed: "100 Mb/s", speedMax: "100 Mb/s" }))).toEqual(["At its fastest", false]);
     expect(says(net({ state: false }))).toEqual(["Not connected", false]);
   });
 
   it("says a screen under its own resolution is, and leaves 60 of 60.5 Hz alone", () => {
     const scr = (f: Record<string, string | number>): UnitFacts => ({ part: "display", id: "s", name: "S", facts: Object.fromEntries(Object.entries(f).map(([k, v]) => [`display.${k}`, v])) });
-    expect(headOf("screen", scr({ resolution: "1920 × 1080", native: "3840 × 2160", refresh: 60, refreshMax: 60 })).verdict).toBe("Running at 1920 × 1080, it's made for 3840 × 2160");
+    expect(headOf("screen", scr({ resolution: "1920 × 1080", native: "3840 × 2160", refresh: 60, refreshMax: 60 })).verdict).toBe("1920 × 1080, it's made for 3840 × 2160");
     expect(headOf("screen", scr({ resolution: "1920 × 1080", native: "1920 × 1080", refresh: 143.98, refreshMax: 144 })).look).toBe(false);
   });
 
