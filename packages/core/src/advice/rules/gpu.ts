@@ -1,4 +1,5 @@
 // The graphics card: its power limit, voltage, memory clock, fans and frame cap. One change at a time, tested before the next.
+import { mhzDigits } from "../../units";
 import { unstable } from "../gate";
 import { cardOf, cardWatts, isAmd, isNvidia } from "../log";
 import { POWER_STEP, type KeptAt, type PowerTool } from "../tools";
@@ -116,7 +117,7 @@ const undervolt: Rule = {
       basis: [{ kind: "maker", say: "AMD: it lowers the voltage and keeps the clocks.", url: from.amdTuning.url }],
     };
     if (!isNvidia(card.name)) return null;
-    const table = voltsOf(l.input.volts, card.name), at = voltTry(table), mhz = (n: number) => `${n.toLocaleString("en-US")} MHz`, mv = (n: number) => `${Math.round(n)} mV`;
+    const table = voltsOf(l.input.volts, card.name), at = voltTry(table), mhz = (n: number) => `${mhzDigits(n)} MHz`, mv = (n: number) => `${Math.round(n)} mV`;
     const maker: Basis = { kind: "maker", say: "MSI: go down 25 or 50 mV at a time.", url: from.voltSteps.url };
     if (!at) return { ...base, state: "waiting", need: table ? `Play for ${toLearn(table)} more minutes` : "Play for 20 minutes", seen: { have: Math.floor((table?.ms ?? 0) / 60_000), of: LEARN_MS / 60_000 }, basis: [maker] };
     return {

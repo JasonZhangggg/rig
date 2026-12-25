@@ -7,6 +7,7 @@ import { found, type Entry } from "./facts";
 import { Camera, Glass } from "./parts";
 import { savePicture, type Picture } from "./picture";
 import { Tools } from "./Tools";
+import { Words } from "./Words";
 
 /** A box that narrows a table on the page. */
 export function FilterBox({ q, onFind, placeholder }: { q: string; onFind: (q: string) => void; placeholder: string }) {
@@ -89,8 +90,9 @@ export function SheetBar({ entries, values, onPick, onAsk, copy, children }: { e
 /** The words searched for, marked where they are. */
 function Marked({ text, q }: { text: string; q: string }) {
   const words = q.trim().split(/\s+/).filter(Boolean).map((w) => (/^\d{4,}$/.test(w) ? w.split("").join(",?") : w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  if (!words.length) return <>{text}</>;
-  return <>{text.split(new RegExp(`(${words.join("|")})`, "gi")).map((t, i) => (i % 2 ? <mark key={i}>{t}</mark> : <Fragment key={i}>{t}</Fragment>))}</>;
+  if (!words.length) return <Words text={text} />;
+  const at = new RegExp(`(${words.join("|")})`, "gi");
+  return <Words text={text} draw={(s) => s.split(at).map((t, i) => (i % 2 ? <mark key={i}>{t}</mark> : <Fragment key={i}>{t}</Fragment>))} />;
 }
 
 export function EntryRows({ entries, q }: { entries: readonly Entry[]; q: string }) {

@@ -117,8 +117,8 @@ sealed class NvidiaLive(Nvml.Kept? nvml, NvApi.Rails? rails, string id) : ILiveG
         return said;
     }
 
-    /// NVIDIA's driver counts half of what each memory pin moves (7,000 MHz on 14 Gbps memory). The memory's own clock, which
-    /// GPU-Z shows (1,750 MHz) and Rig's facts do too, is that over this, by the driver's number for the kind of memory:
+    /// NVIDIA's driver counts half of what each memory pin moves (7000 MHz on 14 Gbps memory). The memory's own clock, which
+    /// GPU-Z shows (1750 MHz) and Rig's facts do too, is that over this, by the driver's number for the kind of memory:
     /// GDDR5, GDDR5X, GDDR6, GDDR6X, GDDR7. Null for a kind whose number isn't documented.
     internal static int? Beats(uint? memory) => memory switch { 8 => 2, 10 or 14 => 4, 15 or 16 => 8, _ => null };
 

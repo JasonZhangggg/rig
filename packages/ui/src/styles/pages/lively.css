@@ -32,7 +32,7 @@
 .ps-hits [role="option"] { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: baseline; gap: 16px; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 400 13px/18px var(--font); text-align: left; cursor: pointer; }
 .ps-hits [role="option"][aria-selected="true"] { background: var(--hover); }
 .ps-hits b { display: block; font-weight: 500; } .ps-hits small { display: block; color: var(--text-3); font-size: 12px; line-height: 16px; }
-.ps-hits em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ps-hits em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; }
 .ps-hits .is-none em { color: var(--text-3); }
 @container page (max-width: 640px) { .ps-hits { left: 0; right: auto; } }
 
@@ -86,7 +86,7 @@
 .lv-live li + li { box-shadow: 0 -1px 0 var(--hair); }
 .lv-live button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 72px; align-items: center; gap: 12px; width: 100%; min-height: 28px; padding: 4px 0; border: 0; background: none; color: var(--text-2); font: 400 13px/20px var(--font); text-align: left; cursor: pointer; }
 .lv-live button::before { content: ""; position: absolute; inset: 0 -8px; border-radius: var(--r-sm); pointer-events: none; }
-.lv-live button > span { overflow-wrap: anywhere; }
+.lv-live button > span { min-width: 0; overflow-wrap: break-word; }
 .lv-live b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .lv-live b.is-words { grid-column: 2 / -1; white-space: normal; }
 .lv-live b small { display: inline-block; width: 32px; margin-left: 4px; color: var(--text-3); font-size: 12px; font-weight: 400; text-align: left; }

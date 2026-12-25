@@ -132,8 +132,8 @@ describe("an undervolt", () => {
     const a = find(ownerWeek({ volts: ownerVolts }), "gpu.undervolt"), t = toolOf(a, "volts") as VoltsTool;
     expect(t.stops).toEqual([950, 925]);
     expect([voltsAt(t, 100).to, voltsAt(t, 2000).to]).toEqual([925, 950]);
-    expect(typed(a, voltsAt(t, 925))).toEqual(["* Dot at 925 mV", "* Drag it up to 1,905 MHz", "* Dots to its right Flat"]);
-    expect(settingSteps(a, voltsAt(t, 925))[0]).toContain("925 mV dot up to 1,905 MHz");
+    expect(typed(a, voltsAt(t, 925))).toEqual(["* Dot at 925 mV", "* Drag it up to 1905 MHz", "* Dots to its right Flat"]);
+    expect(settingSteps(a, voltsAt(t, 925))[0]).toContain("925 mV dot up to 1905 MHz");
   });
   it("has no number until Rig has seen the card work, only how far it is", () => {
     expect(adviceFor(ownerWeek()).find((a) => a.id === "gpu.undervolt")).toMatchObject({ state: "waiting", need: "Play for 20 minutes", seen: { have: 0, of: 20 } });
@@ -186,8 +186,8 @@ describe("the run", () => {
   });
   it("reads the memory's speed back, and says it when it didn't take", () => {
     const r = nextStep(startRun(faster, startOf(faster.tool!), NOW), NOW);
-    expect(readBack(r, at(3200), NOW + HOUR)).toEqual({ took: true, say: "Memory runs at 3,200. It took." });
-    expect(readBack(r, at(3000), NOW + HOUR)).toEqual({ took: false, say: "Memory still runs at 3,000." });
+    expect(readBack(r, at(3200), NOW + HOUR)).toEqual({ took: true, say: "Memory runs at 3200. It took." });
+    expect(readBack(r, at(3000), NOW + HOUR)).toEqual({ took: false, say: "Memory still runs at 3000." });
     // Nothing is claimed before the PC has restarted.
     expect(readBack(r, at(3000), NOW - HOUR)).toBeNull();
   });

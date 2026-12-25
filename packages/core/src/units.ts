@@ -37,6 +37,9 @@ export function formatTemp(celsius: number | null | undefined, unit: TempUnit, o
   return `${plus}${text}${mark === "none" ? "" : mark === "degree" ? "°" : tempMark(unit)}`;
 }
 
+/** A clock or a transfer rate in digits, with no comma, as PC tools write them: "2933", "4699.9". Goes before MHz or MT/s. */
+export const mhzDigits = (n: number, digits = 0, least = 0) => n.toLocaleString("en-US", { useGrouping: false, minimumFractionDigits: least, maximumFractionDigits: digits });
+
 /** "65 to 91°C": the first end carries no mark of its own. */
 const range = /(-?\d+(?:\.\d+)?) to (?=-?\d+(?:\.\d+)?\s?°C\b)/g;
 const absolute = /(-?\d+(?:\.\d+)?)\s?°C\b/g;

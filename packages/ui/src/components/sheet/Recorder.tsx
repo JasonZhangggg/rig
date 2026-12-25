@@ -2,8 +2,10 @@
 // through them all at once. Along the top, when something held the part back. It draws what Rig kept while it's open, so
 // the website, which gets a reading now and then, has none.
 import { Fragment, memo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { TRACE_MS, type SensorRow, type SensorTrace } from "@rig/core";
+import { mhzDigits, TRACE_MS, type SensorRow, type SensorTrace } from "@rig/core";
 import { strain, useSensorWords } from "./SensorTable";
+
+const round = (v: number, unit: string) => (unit === "MHz" ? mhzDigits(v) : Math.round(v).toLocaleString("en-US"));
 
 /** One reading as a line. */
 export interface LineLane {
@@ -65,8 +67,8 @@ export function Recorder({ of }: { of: Recording }) {
   const key = (e: KeyboardEvent) => { const by = STEP[e.key as keyof typeof STEP]; if (by === undefined || e.ctrlKey || e.altKey || e.metaKey) return; e.preventDefault(); go(by === -Infinity ? 0 : by === Infinity ? times.length - 1 : at + by); };
 
   const when = agoWords(end - times[at]), reason = of.held && calm(traces.words(of.held.reading!.id, value(of.held)));
-  const plain = (r: SensorRow, v: number) => { const u = unit(r), n = r.reading!.type === "temperature" && u === "°F" ? v * 1.8 + 32 : v; return `${(u === "V" ? Math.round(n * 10) / 10 : Math.round(n)).toLocaleString("en-US")}${u.startsWith("°") ? "" : " "}${u}`; };
-  const figure = (l: LineLane) => { const v = value(l.row); return l.round && v !== null ? Math.round(v).toLocaleString("en-US") : say(l.row, v); };
+  const plain = (r: SensorRow, v: number) => { const u = unit(r), n = r.reading!.type === "temperature" && u === "°F" ? v * 1.8 + 32 : v; return `${u === "V" ? Math.round(n * 10) / 10 : round(n, u)}${u.startsWith("°") ? "" : " "}${u}`; };
+  const figure = (l: LineLane) => { const v = value(l.row); return l.round && v !== null ? round(v, unit(l.row)) : say(l.row, v); };
   const name = (l: LineLane) => l.name ?? l.row.label;
   const spoken = [when, ...(reason ? [reason] : []), ...lanes.flatMap((l) => ("rows" in l ? [] : [`${name(l)} ${words(l.row)}`]))].join(", ");
   return (

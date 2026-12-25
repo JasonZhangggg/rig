@@ -1,5 +1,6 @@
 // A graphics chip's published figures, and the ones worked out from what its driver says. The driver's own figure is
 // always used first: a card maker may clock its card higher than the chip's maker does.
+import { mhzDigits } from "../../units";
 import { cardMakers, resolveBuild } from "../../build";
 import { fullestOn, gpuCardOf, gpuChipOf, PER_CLOCK, type FigureSpan, type GpuCard } from "../../partData";
 import type { Derive } from "../derive";
@@ -30,8 +31,8 @@ export const builtIn = (u: UnitFacts) => because(u, "gpu.bus.card")?.say?.includ
 
 const one = (v: FigureSpan | undefined) => (typeof v === "number" ? v : undefined);
 /** A figure laptop makers choose from a span says the span. */
-const spanned = (v: FigureSpan | undefined, unit: string): number | NoValue | undefined =>
-  Array.isArray(v) ? { why: "nofigure", say: `${v[0].toLocaleString("en-US")} to ${v[1].toLocaleString("en-US")} ${unit}, as the laptop's maker chose` } : v;
+const spanned = (v: FigureSpan | undefined, unit: "MHz" | "W"): number | NoValue | undefined =>
+  Array.isArray(v) ? { why: "nofigure", say: `${mhzDigits(v[0])} to ${mhzDigits(v[1])} ${unit}, as the laptop's maker chose` } : v;
 
 const listed = <K extends keyof GpuCard>(key: K) => (u: UnitFacts) => gpuCard(u)?.[key] as FactValue | undefined;
 const chip = (key: "architecture" | "process" | "processNm" | "dieMm2" | "transistorsM") => (u: UnitFacts) => gpuChipFacts(u)?.[key];
@@ -43,8 +44,8 @@ const rate = (u: UnitFacts) => parseFloat(str(u, "gpu.memory.rate") ?? "") || gp
 const busBits = (u: UnitFacts) => parseInt(str(u, "gpu.memory.bus") ?? "", 10) || gpuCard(u)?.busBits;
 
 const digits = (n: number, d = 1) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-const mhz = (n: number) => `${Math.round(n).toLocaleString("en-US")} MHz`;
-const signed = (n: number) => `${n > 0 ? "+" : "-"}${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
+const mhz = (n: number) => `${mhzDigits(n)} MHz`;
+const signed = (n: number) => `${n > 0 ? "+" : "-"}${mhzDigits(Math.abs(n))}`;
 
 /** The memory's own clock, as GPU-Z shows it. Kinds of memory differ in how many bits a pin moves each beat. */
 function memoryClock(u: UnitFacts, gbps: number | undefined): number | undefined {
@@ -183,7 +184,7 @@ export const gpuDerived: Derive = {
   "gpu.clock.defaultMemory": (u) => memoryDefault(u) ?? because(u, "gpu.memory.rate"),
   "gpu.clock.overclock": overclock,
   "gpu.clock.rated": (u) => {
-    const c = gpuCard(u), t = (v: FigureSpan | undefined, what: string) => v && `${Array.isArray(v) ? `${v[0].toLocaleString("en-US")} to ${mhz(v[1])}` : mhz(v)} ${what}`;
+    const c = gpuCard(u), t = (v: FigureSpan | undefined, what: string) => v && `${Array.isArray(v) ? `${mhzDigits(v[0])} to ${mhz(v[1])}` : mhz(v)} ${what}`;
     return [t(c?.baseMhz, "base"), t(c?.gameMhz, "in games"), t(c?.boostMhz, "boost")].filter(Boolean).join(", ") || undefined;
   },
 

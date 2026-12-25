@@ -17,7 +17,7 @@
 .sound-path button::before { content: ""; position: absolute; left: 0; right: 0; top: 14px; height: 2px; background: var(--line-strong); } .sound-path button:last-child::before { right: auto; width: 0; }
 .sound-path button::after { content: ""; position: absolute; left: 0; top: 9px; box-sizing: border-box; width: 12px; height: 12px; border: 2.5px solid var(--data-quiet); border-radius: 50%; background: var(--ground); transition: transform 120ms var(--ease-out); }
 .sound-path button:active::after { transform: scale(.85); } .sound-path button[aria-pressed="true"]::after { border-color: var(--hi); background: var(--hi); }
-.sound-path b { font: 600 14px/19px var(--font); overflow-wrap: anywhere; } .sound-path span { color: var(--text-3); }
+.sound-path b { font: 600 14px/19px var(--font); overflow-wrap: break-word; } .sound-path span { color: var(--text-3); }
 /* A jack as it looks on the back: its ring in its own color, dark in the middle. */
 .sound-path .is-jack::after { top: 3px; width: 24px; height: 24px; border: 8px solid var(--jack); background: var(--obj-0); } .sound-path .is-jack[aria-pressed="true"]::after { border-color: var(--jack); background: var(--obj-0); box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--hi); }
 @media (hover: hover) and (pointer: fine) { .sound-path button:not([aria-pressed="true"]):not(.is-jack):hover::after { border-color: var(--text); } .sound-rates button:not([aria-pressed="true"]):hover { color: var(--text); } }

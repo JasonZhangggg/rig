@@ -25,7 +25,7 @@ describe("memory", () => {
   it("says what's in the PC and whether it runs at the speed it was sold for", () => {
     const u = jasonRam[0];
     expect(["Total", "Type", "Sticks", "Slots in use", "Channels", "Speed now", "Clock now", "Profile in use", "XMP or EXPO on", "Timings of that profile", "Real wait", "Bandwidth at most"].map((l) => says(u, l))).toEqual([
-      "16 GB", "DDR4", "2 × 8 GB", "2 of 4", "Dual channel (2 × 64-bit)", "3000 MT/s", "1,500 MHz", "XMP 1, DDR4-3000", "Yes", "15-17-17-35", "10 ns", "48 GB/s",
+      "16 GB", "DDR4", "2 × 8 GB", "2 of 4", "Dual channel (2 × 64-bit)", "3000 MT/s", "1500 MHz", "XMP 1, DDR4-3000", "Yes", "15-17-17-35", "10 ns", "48 GB/s",
     ]);
   });
   it("lists each stick's own chip: who made it, its ranks and every speed it offers", () => {

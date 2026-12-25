@@ -15,7 +15,7 @@ const read = async (ctx: ChatContext, input: Record<string, unknown>) => (await 
 describe("what Ask knows of the parts", () => {
   it("has the graphics card's VBIOS, clocks and Resizable BAR with what to change, and no serial number", async () => {
     const ctx = await context([rtx3070]), card = block(ctx).partFacts[0];
-    expect(card).toMatchObject({ part: "gpu", name: "NVIDIA GeForce RTX 3070", facts: { "Graphics card": { "VBIOS version": "94.04.3A.40.6A" }, "Resizable BAR": { "Resizable BAR": "Off", "Resizable BAR on in BIOS": "No (likely)" }, Clocks: { Boost: "1,725 MHz" } } });
+    expect(card).toMatchObject({ part: "gpu", name: "NVIDIA GeForce RTX 3070", facts: { "Graphics card": { "VBIOS version": "94.04.3A.40.6A" }, "Resizable BAR": { "Resizable BAR": "Off", "Resizable BAR on in BIOS": "No (likely)" }, Clocks: { Boost: "1725 MHz" } } });
     expect(card.resizableBar).toContain("BIOS setup");
     expect(describePC(ctx)).not.toContain("0000000000000");
   });

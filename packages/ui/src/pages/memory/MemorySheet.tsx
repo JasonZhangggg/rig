@@ -5,7 +5,7 @@ import { bandwidthAt, freeSlots, memoryReads, memorySlots, memorySpeed, memoryTi
 import { ReadFailed } from "../../reads";
 import { useApp } from "../../state";
 import { lastOnly } from "../../heatWords";
-import { Cols, Doors, FactRows, Figures, LiveRows, MiniTable, PartSheet, Places, SheetCard, UnitScope, useFact, useFigure, usePlace, useRowsOf, type Place, type SheetProps } from "../../components/sheet";
+import { Cols, DataTable, Doors, FactRows, Figures, LiveRows, PartSheet, Places, SheetCard, UnitScope, useFact, useFigure, usePlace, useRowsOf, type Place, type SheetProps } from "../../components/sheet";
 import { LookMark } from "../../components/sheet/parts";
 import { useBoardChecks } from "../board/BoardView";
 import { useBoardShape } from "../board/boardStage";
@@ -128,6 +128,9 @@ function Worth() {
   );
 }
 
+/** The one word that says where all these values came from ("by its part number"), when it's the same for each. */
+const sameSource = (cells: { said?: string }[]) => (cells.every((c) => c.said === cells[0].said) ? cells[0].said : undefined);
+
 /** Matching sticks share one list; unlike ones get a column each, with what differs first. */
 function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
   const front = table.groups.filter((g) => !g.deep).flatMap((g) => g.rows);
@@ -147,15 +150,20 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
       </UnitScope>
     );
   }
-  const rows = [...front].filter((r) => !r.row.serial && r.row.id !== "ram.slot").sort((a, b) => Number(b.differs) - Number(a.differs)).filter((r) => r.cells.some((c) => c.value !== undefined));
+  const shared = front.filter((r) => !r.differs && !r.row.serial && r.row.id !== "ram.slot" && r.row.value !== undefined).map((r) => r.row), third = Math.ceil(shared.length / 3);
+  const unlike = front.filter((r) => r.differs && !r.row.serial && r.row.id !== "ram.slot");
   return (
     <div className="ps-stack">
       <UnitScope unit={units[0]}>
         <SheetCard title="Sticks" note={<span data-fact="ram.alike">{table.says}</span>} of={ids} drawn={ids}>
-          <div className="stick-table">
-            <MiniTable label="Sticks" cols={[{ name: "", width: "28%" }, ...table.slots.map((s) => ({ name: s }))]}
-              rows={rows.map((r) => { const by = r.cells.find((c) => c.said)?.said, all = !!by && r.cells.every((c) => c.said === by); return { key: r.row.id, cells: [{ text: all ? `${r.row.label}, ${by}` : r.row.label, fact: r.row.id }, ...r.cells.map((c) => (c.text === undefined ? null : !all && c.said ? `${c.text}, ${c.said}` : c.text))] }; })} />
+          <div className="stick-table" data-fact={unlike.map((r) => r.row.id).join(" ")}>
+            <DataTable label="Sticks" table={{
+              cols: ["Slot", ...unlike.map((r) => { const by = sameSource(r.cells); return by ? `${r.row.label}, ${by}` : r.row.label; })],
+              rows: table.slots.map((s, i) => [s, ...unlike.map((r) => { const c = r.cells[i]; return c.text === undefined ? null : c.said && !sameSource(r.cells) ? `${c.text}, ${c.said}` : c.text; })]),
+            }} />
           </div>
+          <p className="ps-note">The same on every stick</p>
+          <Cols>{[0, 1, 2].map((i) => <FactRows key={i} rows={shared.slice(i * third, (i + 1) * third)} label={["The same on every stick", "More that's the same", "The rest that's the same"][i]} />)}</Cols>
           <FactRows rows={front.filter((r) => r.row.serial || r.row.id === "ram.slot").flatMap(own)} label="Slots and serial numbers" words={words} />
         </SheetCard>
       </UnitScope>

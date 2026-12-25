@@ -2,6 +2,7 @@
 // app keeps this on the PC and finds the person's place again after it. What was typed is kept with it: once a setting
 // took, Rig's advice about it is gone, and the way back must not go with it.
 import { near } from "./tries";
+import { mhzDigits } from "../units";
 import { lastMemoryTest } from "../memoryTest";
 import { rebarAdvice } from "../sheet/rebar";
 import { factOf, limitOf, unitsOf } from "../sheet/sheet";
@@ -84,14 +85,14 @@ export function runWords(r: TuneRun): string {
 export interface ReadBack { took?: boolean; say: string }
 export function readBack(r: TuneRun, pc: Pick<PC, "units">, bootedAt?: number | null): ReadBack | null {
   if (r.kept || r.failed || r.step === "back") return null;
-  const restarted = bootedAt != null && bootedAt > r.began, line = (what: string) => r.typed.find((t) => t.what === what && t.on), num = (n: number) => n.toLocaleString("en-US");
+  const restarted = bootedAt != null && bootedAt > r.began, line = (what: string) => r.typed.find((t) => t.what === what && t.on);
   // Looked at even when only the timings changed: a board that didn't like them starts at its plain speed.
   const speed = r.typed.find((t) => t.what === "Memory speed"), watts = line("In watts");
   if (speed) {
     const want = Number(/(\d{4,5})(?: MT\/s)?$/.exec(speed.to)?.[1]), now = factOf(unitsOf(pc.units, "ram").find((u) => u.kind !== "stick"), "ram.speed");
     if (want && typeof now === "number") {
-      if (near(now, want)) { if (speed.on) return { took: true, say: `Memory runs at ${num(now)}. It took.` }; }
-      else if (restarted) return { took: false, say: speed.on ? `Memory still runs at ${num(now)}.` : `Memory fell back to ${num(now)}. It didn't take.` };
+      if (near(now, want)) { if (speed.on) return { took: true, say: `Memory runs at ${mhzDigits(now)}. It took.` }; }
+      else if (restarted) return { took: false, say: speed.on ? `Memory still runs at ${mhzDigits(now)}.` : `Memory fell back to ${mhzDigits(now)}. It didn't take.` };
     }
   } else if (watts) {
     const want = parseInt(watts.to, 10), now = limitOf(unitsOf(pc.units, "gpu").find((u) => u.id === r.advice.unit), "gpu.limit.power");

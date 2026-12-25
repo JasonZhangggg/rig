@@ -5,11 +5,14 @@ import { isTable, type SheetRow } from "@rig/core";
 import { useTip, type TipContent } from "../Tip";
 import { useTempText } from "../../state";
 import { ShimmerLine } from "./parts";
+import { Words } from "./Words";
 import { useSheet } from "./context";
 import { valuesIn } from "./facts";
 
 /** Past this many letters a value takes a line of its own, from the left, so it breaks in fewer places. */
 const LONG = 44;
+/** Up to this many a value fits a line of any panel, so it's kept on one. */
+const SHORT = 24;
 /** A list longer than this opens in the side sheet. */
 const MANY = 8;
 const SAID_MS = 1400;
@@ -41,6 +44,7 @@ export function FactRow({ row: r, name = r.label, note, noteId, look, children }
   // A fact of the design (its code name, its die) can't pass for a reading, so its hover card says it's looked up. Any other says so beside its value.
   const source = r.said && r.is !== "model" ? r.said : undefined, what = r.said && r.is === "model" ? [r.what, "Looked up for this model."].filter(Boolean).join(" ") : r.what;
   const whole = source ? `${text}, ${source}` : text;
+  const short = whole.length <= SHORT && note == null && !children;
   const copy = async () => {
     let ok = false;
     try { await navigator.clipboard.writeText(`${r.label}: ${whole}`); ok = true; } catch { /* no clipboard here */ }
@@ -54,8 +58,8 @@ export function FactRow({ row: r, name = r.label, note, noteId, look, children }
     <div className={`ps-row${text.length > LONG && !inSheet && !hidden ? " is-long" : ""}${look ? " is-look" : ""}`} data-fact={noteId ? `${r.id} ${noteId}` : r.id} data-said={said ? "" : undefined}
       data-tip-title={what ? name : undefined} data-tip={what}>
       <dt>{name}</dt>
-      <dd>
-        {hidden ? <span className="ps-show">Show</span> : inSheet ? <span className="ps-open">{Array.isArray(r.value) ? `${r.value.length} of them` : text}<Chevron /></span> : children ?? text}
+      <dd className={short ? "nb" : undefined}>
+        {hidden ? <span className="ps-show">Show</span> : inSheet ? <span className="ps-open">{Array.isArray(r.value) ? `${r.value.length} of them` : text}<Chevron /></span> : children ?? (short ? text : <Words text={text} />)}
         {note != null && !hidden && <> <small>{typeof note === "string" ? inUnit(note) : note}</small></>}
         {source && !hidden && !inSheet && <> <small>{source}</small></>}
         {said && <span className="ps-said" role="status">{said}</span>}

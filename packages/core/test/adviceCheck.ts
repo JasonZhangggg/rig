@@ -1,5 +1,6 @@
 // What every piece of advice must hold, whichever rule wrote it. Used by each rule book's tests.
 import { WORDS, isChange, type Advice } from "../src";
+import { COMMA_CLOCK } from "./commaClock";
 
 /** Signs such as -> and > aren't words. */
 const count = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
@@ -10,6 +11,7 @@ export function adviceProblems(a: Advice): string[] {
     if (!s.trim()) out.push(`${a.id}: empty ${what}`);
     if (count(s) > most) out.push(`${a.id}: ${what} has ${count(s)} words, at most ${most}: ${s}`);
     if (/undefined|NaN|\bnull\b|—|–|\{|\}/.test(s)) out.push(`${a.id}: ${what} reads "${s}"`);
+    if (COMMA_CLOCK.test(s)) out.push(`${a.id}: ${what} has a comma in a clock: ${s}`);
   };
   line("title", a.title, WORDS.title);
   line("why", a.why, WORDS.why);

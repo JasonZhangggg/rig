@@ -1,6 +1,6 @@
 // The deep groups: one line each on the page, and all of their values in the side sheet, tables included.
 import { useMemo, useState, type ReactNode } from "react";
-import { isTable, type FactTable, type SheetGroup, type SheetRow } from "@rig/core";
+import { isTable, tidyTable, type FactTable, type NamedValue, type SheetGroup, type SheetRow } from "@rig/core";
 import { CopyButton } from "../Copy";
 import { DetailSheet } from "../DetailSheet";
 import { useTempText } from "../../state";
@@ -10,6 +10,7 @@ import { useSheet } from "./context";
 import { found, entriesOf, rowsText, valuesIn, valueWords } from "./facts";
 import { EntryRows } from "./Find";
 import { Glass, ShimmerLine } from "./parts";
+import { Words } from "./Words";
 
 const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>;
 
@@ -36,26 +37,41 @@ export function Doors({ title, groups, says = {} }: { title?: string; /** Every 
   return title ? <SheetCard title={title} of={[]} always>{list}</SheetCard> : list;
 }
 
-const cell = (c: string | number | null) => (c === null ? "" : typeof c === "number" ? c.toLocaleString("en-US") : c);
-/** A fact's own table, every row of it. */
+/** Values with their names on as few lines as they take. Each stays whole, and one too long for a line has its own. */
+const Pairs = ({ of, first }: { of: readonly NamedValue[]; first?: string }) => (
+  <div className="ps-pairs">
+    {first && <i>{first}</i>}
+    {of.map((v) => <span key={v.name || v.value} className={v.value.length > 28 ? "is-long" : undefined}>{v.name && `${v.name} `}<b><Words text={v.value} /></b></span>)}
+  </div>
+);
+
+/**
+ * A fact's own table, every value of it in the fewest lines (tidyTable). Five columns or more don't fit the side sheet, so
+ * there each row is its name with its values under it, by their columns' names; fewer do that only on a small phone.
+ */
 export function DataTable({ table, label }: { table: FactTable; label: string }) {
+  const t = useMemo(() => tidyTable(table), [table]);
   return (
-    <div className="ps-data">
-      <table aria-label={label}>
-        <thead><tr>{table.cols.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>
-        <tbody>{table.rows.map((r, i) => <tr key={i}>{r.map((c, k) => <td key={k}>{cell(c)}</td>)}</tr>)}</tbody>
-      </table>
+    <div className={`ps-data${t.cols.length > 4 ? " is-many" : ""}`} data-table={label}>
+      {t.same.length > 0 && !t.line.length && <Pairs first="The same for all:" of={t.same} />}
+      {t.line.length > 0 ? <Pairs of={[...t.line, ...t.same]} /> : (
+        <table role="table" aria-label={label}>
+          <thead role="rowgroup"><tr role="row">{t.cols.map((c) => <th key={c} role="columnheader" scope="col">{c}</th>)}</tr></thead>
+          <tbody role="rowgroup">{t.rows.map((r, i) => <tr key={i} role="row">{r.map((c, k) => <td key={k} role="cell" data-col={t.cols[k]} className={c.length > 28 ? "is-long" : undefined}><Words text={c} /></td>)}</tr>)}</tbody>
+        </table>
+      )}
+      {t.none.length > 0 && <p className="ps-note">Not reported: {t.none.join(", ")}</p>}
     </div>
   );
 }
 
 const isBig = (r: SheetRow) => isTable(r.value) || (Array.isArray(r.value) && r.value.length > 8);
-/** Long lists and tables, each under its own name. */
-const Big = ({ row: r }: { row: SheetRow }) => (
+/** Long lists and tables, each under its own name, unless the panel has it already. */
+const Big = ({ row: r, under }: { row: SheetRow; under: string }) => (
   <section className="ps-big" data-fact={r.id}>
-    <h3>{r.label}<span>{isTable(r.value) ? r.text : `${(r.value as string[]).length} of them`}</span></h3>
+    {r.label !== under && <h3>{r.label}{!isTable(r.value) && <span>{(r.value as string[]).length} of them</span>}</h3>}
     {r.what && <p className="ps-note">{r.what}</p>}
-    {isTable(r.value) ? <DataTable table={r.value} label={r.label} /> : <ul className="ps-list">{(r.value as string[]).map((v) => <li key={v}>{v}</li>)}</ul>}
+    {isTable(r.value) ? <DataTable table={r.value} label={r.label} /> : <ul className="ps-list">{(r.value as string[]).map((v) => <li key={v}><Words text={v} /></li>)}</ul>}
   </section>
 );
 
@@ -81,7 +97,7 @@ export function GroupSheet({ group, onClose }: { group: SheetGroup; onClose: () 
       {hits ? (hits.length ? <EntryRows entries={hits} q={q} /> : <p className="ps-sub">Nothing here called that.</p>) : (
         <>
           <FactRows rows={has.filter((r) => !isBig(r))} label={group.title} />
-          {has.filter(isBig).map((r) => <Big key={r.id} row={r} />)}
+          {has.filter(isBig).map((r) => <Big key={r.id} row={r} under={group.title} />)}
           {/* Opened by its name from elsewhere, a fact with no value says why. */}
           {!has.length && <dl className="ps-rows">{group.rows.map((r) => <div key={r.id} className="ps-row is-none" data-fact={r.id}><dt>{r.label}</dt><dd>{r.say}</dd></div>)}</dl>}
         </>

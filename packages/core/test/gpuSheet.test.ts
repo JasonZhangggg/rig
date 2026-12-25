@@ -19,7 +19,7 @@ describe("an RTX 3070's page", () => {
       bios: "94.04.3A.40.6A", uefi: "Yes", maker: "NVIDIA", ids: "10DE 2484 - 10DE 146B", rops: "96", tmus: "184", "bus.interface": "PCIe 4.0 x16 at 3.0 x16",
       shaders: "5,888", pixelRate: "165.6 GPixel/s", texelRate: "317.4 GTexel/s", "memory.type": "GDDR6", "memory.maker": "Samsung", "memory.bus": "256 bit", "memory.size": "8 GB", "memory.bandwidth": "448 GB/s",
       "driver.version": "621.47", "driver.windows": "32.0.16.2147", "driver.kind": "DCH", "driver.date": "Nov 28, 2026", "driver.signature": "WHQL",
-      "clock.base": "1,500 MHz", "clock.memory": "1,750 MHz", "clock.boost": "1,725 MHz", "clock.defaultBase": "1,500 MHz", "clock.defaultMemory": "1,750 MHz", "clock.defaultBoost": "1,725 MHz",
+      "clock.base": "1500 MHz", "clock.memory": "1750 MHz", "clock.boost": "1725 MHz", "clock.defaultBase": "1500 MHz", "clock.defaultMemory": "1750 MHz", "clock.defaultBoost": "1725 MHz",
       sli: "Off: it's the only NVIDIA card", "rebar.on": "Off",
     });
   });
@@ -32,12 +32,12 @@ describe("an RTX 3070's page", () => {
   it("adds what GPU-Z leaves out", () => {
     expect(seen).toMatchObject({
       model: "NVIDIA RTX 3070 Founders Edition (likely)", arch: "Ampere", fab: "Samsung 8N", computeUnits: "46", rtCores: "46", aiCores: "184", l2: "4 MB", flops: "20.31 TFLOPS",
-      "clock.overclock": "None: it runs at the clocks it came with", "clock.rated": "1,500 MHz base, 1,725 MHz boost", "limit.powerRange": "-55% to +9%",
+      "clock.overclock": "None: it runs at the clocks it came with", "clock.rated": "1500 MHz base, 1725 MHz boost", "limit.powerRange": "-55% to +9%",
     });
   });
   it("shows an overclock", () => {
     const faster = change(rtx3070, { "gpu.clock.boost": 1845, "gpu.clock.base": 1620, "gpu.memory.rate": "16 Gbps" });
-    expect(page(faster)).toMatchObject({ "clock.overclock": "GPU +120 MHz, memory +250 MHz", "clock.memory": "2,000 MHz", "clock.defaultMemory": "1,750 MHz", pixelRate: "177.1 GPixel/s" });
+    expect(page(faster)).toMatchObject({ "clock.overclock": "GPU +120 MHz, memory +250 MHz", "clock.memory": "2000 MHz", "clock.defaultMemory": "1750 MHz", pixelRate: "177.1 GPixel/s" });
   });
 });
 
@@ -45,7 +45,7 @@ describe("other makers' chips", () => {
   it("fills an AMD card's page from its driver and the published figures", () => {
     expect(page(rx6700xt)).toMatchObject({
       code: "Navi 22", maker: "Sapphire", model: "Sapphire Pulse RX 6700 XT", arch: "RDNA 2", shaders: "2,560", rops: "64", rtCores: "40", l2: "3 MB", l3: "96 MB",
-      "memory.rate": "16 Gbps", "memory.bandwidth": "384 GB/s", "bus.interface": "PCIe 4.0 x16", "clock.boost": "2,581 MHz", "clock.overclock": "Memory +100 MHz", "rebar.on": "On", "rebar.bios": "Yes", "rebar.driver": "Yes",
+      "memory.rate": "16 Gbps", "memory.bandwidth": "384 GB/s", "bus.interface": "PCIe 4.0 x16", "clock.boost": "2581 MHz", "clock.overclock": "Memory +100 MHz", "rebar.on": "On", "rebar.bios": "Yes", "rebar.driver": "Yes",
     });
   });
   it("says why the graphics inside a processor have no slot or memory of their own", () => {

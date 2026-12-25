@@ -4,6 +4,8 @@
 
 import { fieldsOf } from "./fields";
 import { isNoValue, isTable, type FactFormat, type FactFrom, type FactKind, type FactValue, type FieldDef, type NoValue, type Sheet, type SheetRow, type UnitFacts, type Why } from "./model";
+import { mhzDigits } from "../units";
+import { sizesIn } from "./table";
 import { derived } from "./derive";
 import type { FigureId, ReadingId } from "./factIds";
 
@@ -26,7 +28,7 @@ const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
 const units: Record<Exclude<FactFormat, "text" | "yesno" | "onoff" | "date" | "list" | "table">, (n: number) => string> = {
   count: (n) => grouped(n),
   hz: (n) => `${trim(n, 2)} Hz`,
-  mhz: (n) => `${grouped(n, 1)} MHz`,
+  mhz: (n) => `${mhzDigits(n, 1)} MHz`,
   mts: (n) => `${Math.round(n)} MT/s`,
   // As drives are sold: a TB is 10^12 bytes.
   bytes: (n) => (n >= 1e12 ? `${grouped(n / 1e12, 1)} TB` : n >= 1e9 ? `${grouped(n / 1e9, 1)} GB` : `${grouped(n / 1e6, 1)} MB`),
@@ -60,9 +62,9 @@ export function factDate(s: string): string {
 /** A value in words, as its field writes it. */
 export function factWords(v: FactValue, as: FactFormat = "text"): string {
   if (isTable(v)) return v.rows.length === 1 ? "1 row" : `${grouped(v.rows.length)} rows`;
-  if (Array.isArray(v)) return v.join(", ");
+  if (Array.isArray(v)) return sizesIn(v.join(", "));
   if (typeof v === "boolean") return as === "onoff" ? (v ? "On" : "Off") : v ? "Yes" : "No";
-  if (typeof v === "string") return as === "date" ? factDate(v) : v;
+  if (typeof v === "string") return as === "date" ? factDate(v) : sizesIn(v);
   return as in units ? units[as as keyof typeof units](v) : String(v);
 }
 
