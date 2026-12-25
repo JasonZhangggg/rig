@@ -1,4 +1,4 @@
-// The Storage page: each drive under its short name, with its temperature, and where it sits and its link in its sheet.
+// The Storage page: each drive on a line under its short name, with its figures, and where it sits in its sheet.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -11,7 +11,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { closeSheet, linesOf, openSheet } = await import("./storage-sheet");
+const { cellsOf, closeSheet, linesOf, openSheet, saidOf } = await import("./storage-sheet");
 type Link = { lanes: number; maxLanes: number; gen?: number; maxGen?: number };
 type DemoPCs = { pcs: Record<string, { inv: { disks: Disk[] } }> };
 
@@ -27,7 +27,7 @@ async function openStorage(o: { link?: Link; pc?: string; disks?: Disk[] } = {})
   if (o.link) inv.disks[0].link = o.link;
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Storage/ }, { timeout: 10000 }));
-  return screen.findByRole("list", { name: "Drives" }, { timeout: 10000 });
+  return screen.findByRole("table", { name: "Drives" }, { timeout: 10000 });
 }
 describe("The Storage page's drives", { timeout: 15000 }, () => {
   it("names each drive by its product, its maker on the picked one, never by its model code, and says where it sits in its sheet", async () => {
@@ -37,8 +37,8 @@ describe("The Storage page's drives", { timeout: 15000 }, () => {
       { model: "CT500MX500SSD1", sizeGb: 500, media: "ssd", number: 1, status: "healthy" },
     ] });
     const [nvme, sata] = await linesOf("Drives");
-    expect(nvme.textContent).toContain("C: 960 GB NVMe SSD");
-    expect(sata.textContent).toContain("D: MX500");
+    expect(nvme.textContent).toBe("C: 960 GB NVMe SSD");
+    expect(sata.textContent).toBe("D: MX500");
     expect(screen.getByRole("heading", { level: 2, name: "Seagate NVMe SSD 960 GB" })).toBeTruthy();
     expect(document.body.textContent).not.toContain("CT500MX500SSD1");
     expect((await openSheet("Seagate")).getByText(/M\.2 NVMe SSD, slot M2_1/)).toBeTruthy();
@@ -48,8 +48,12 @@ describe("The Storage page's drives", { timeout: 15000 }, () => {
 
   it("says a drive's life and temperature, and nothing more when all is well", async () => {
     await openStorage({ link: { lanes: 4, maxLanes: 4, gen: 4, maxGen: 4 } });
-    expect((await linesOf("Drives"))[0].textContent).toMatch(/990 PRO98% life, \d+°C$/);
-    expect((await linesOf("Drives"))[0].querySelector(".is-look, .is-bad")).toBeNull();
+    const [ssd] = await linesOf("Drives"), at = cellsOf(ssd);
+    expect(at.Health.textContent).toBe("98%");
+    expect(at.Temp.textContent).toMatch(/^\d+°C$/);
+    expect(at.Written.textContent).toBe("14.2 TB of 1,200 TB");
+    expect(saidOf(ssd)).toBeNull();
+    expect(ssd.closest("tr")!.querySelector(".look, .is-look, .is-bad")).toBeNull();
     await openSheet("990 PRO");
     expect(screen.getByRole("dialog").querySelector(".bu-checks")).toBeNull();
   });
@@ -57,8 +61,10 @@ describe("The Storage page's drives", { timeout: 15000 }, () => {
   it("marks a drive on a slower link than it can use, and says how fast it runs", async () => {
     await openStorage({ link: { lanes: 4, maxLanes: 4, gen: 3, maxGen: 4 } });
     const [ssd, hdd] = await linesOf("Drives");
-    expect(ssd.querySelector(".rack-said.is-look")!.textContent).toMatch(/^Slower than it could be/);
-    expect(hdd.querySelector(".is-look")).toBeNull();
+    expect(saidOf(ssd)).toBe("Slower than it could be");
+    expect(cellsOf(ssd).Link.className).toContain("look");
+    expect(cellsOf(ssd).Link.textContent).toBe("x2 4.0 of x4 4.0");
+    expect(hdd.closest("tr")!.querySelector(".look, .is-look")).toBeNull();
     expect(screen.getByRole("list", { name: "Worth a look" }).textContent).toBe("Runs at x2 4.0 of x4 4.0");
     expect((await openSheet("990 PRO")).getByText(/^990 PRO 2 TB runs at PCIe 3\.0, though it and its slot can run at PCIe 4\.0/)).toBeTruthy();
   });

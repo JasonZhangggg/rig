@@ -12,7 +12,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { driveNames, factsOf, linesOf, openSheet } = await import("./storage-sheet");
+const { driveNames, factsOf, linesOf, saidOf, openSheet } = await import("./storage-sheet");
 
 type DemoPCs = { pcs: Record<string, { inv: Inventory }> };
 
@@ -22,7 +22,7 @@ async function openStorage(client: DemoClient, pc = "demo-forge") {
   render(<RigApp client={client} />);
   await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
   fireEvent.click(await screen.findByRole("button", { name: /Storage/ }));
-  return within(await screen.findByRole("list", { name: "Drives" }));
+  return within(await screen.findByRole("table", { name: "Drives" }));
 }
 
 const needs = (c: ReturnType<typeof within>) => factsOf(c, "What speeding a drive up needs");
@@ -37,9 +37,9 @@ describe("Optane on Storage", () => {
     await openStorage(new DemoClient({ optane: true }));
     expect(await driveNames()).toEqual(["C: Seagate FireCuda 520 1 TB", "D: Crucial MX500 500 GB", "Intel Optane Memory M10 16 GB"]);
     const line = (await linesOf("Drives"))[2];
-    expect(line.textContent).toMatch(/^13 GBOptane Memory M10Not in use/);
+    expect(line.closest("tr")!.textContent).toMatch(/^Optane Memory M10Not in use13 GB/);
     // Leaving it is fine, so nothing about it asks for a look.
-    expect(line.querySelector(".is-look, .is-bad")).toBeNull();
+    expect(line.closest("tr")!.querySelector(".look, .is-look, .is-bad")).toBeNull();
     const c = await openSheet("Optane");
     expect(c.getByText("Not in use · 13 GB · Disk 1")).toBeTruthy();
     expect(c.getByText(/^A small, very fast cache that speeds up a slower drive\. Little to gain here\. It can't speed up Seagate FireCuda 520 1 TB, your Windows drive, since it's an NVMe SSD\. Crucial MX500 500 GB is an SSD already/)).toBeTruthy();
@@ -86,7 +86,7 @@ describe("Optane on Storage", () => {
     inv.storage = { mode: "raid", controller: "Intel(R) Chipset SATA/PCIe RST Premium Controller", driver: "iaStorAC", driverVersion: "17.11.3.1010", apps: ["oms"] };
     await openStorage(client);
     expect(await driveNames()).toEqual(["C: Seagate FireCuda 520 1 TB", "D: 465 GB SSD with Intel Optane", "Intel Optane Memory"]);
-    expect((await linesOf("Drives"))[2].textContent).toContain("Speeding up D:");
+    expect(saidOf((await linesOf("Drives"))[2])).toBe("Speeding up D:");
     const c = await openSheet(/^Intel Optane Memory$/);
     expect(needs(c)).toEqual(["SATA mode: RAID", "Driver: Intel RST 17.11.3", "Intel's app: Installed"]);
     expect(options(c)).toEqual(["Turn acceleration offStops the cache. Back up first."]);

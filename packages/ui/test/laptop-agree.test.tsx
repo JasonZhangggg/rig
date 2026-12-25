@@ -49,7 +49,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       const home = degrees((await homeRow(/^Main drive$/)).querySelector(".pbp-now b")!.textContent);
       await openPart(/^Storage/);
       // With a map of the drives, Windows' drive is first and its temperature is on its line; without one, it's a figure.
-      const drives = screen.queryByRole("list", { name: "Drives" });
+      const drives = screen.queryByRole("table", { name: "Drives" });
       let now: string | null | undefined;
       if (drives) {
         now = drives.textContent!.match(/\d+°/)![0];

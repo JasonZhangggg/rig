@@ -47,6 +47,8 @@
 .lv-figs dd small { margin-left: 3px; color: var(--text-3); font: 500 13px/1 var(--font); letter-spacing: 0; }
 .lv-figs dd span { color: var(--text-3); font-size: 12px; line-height: 16px; }
 .lv-figs dd.is-look b { color: var(--look-text); }
+/* Beside a table that leads the page, figures are all of one size. */
+.drv-part .lv-figs dl > div:first-child b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
 
 /* ---------- Places: a row of words, and the picked one's facts under it ---------- */
 .lv-places { display: flex; gap: 2px; margin: 0 -10px; overflow: auto hidden; scrollbar-width: none; }

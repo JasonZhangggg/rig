@@ -1,14 +1,18 @@
 // Opening Storage's lines in tests: a drive's, or one of the ways to make room, as a person presses it.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
-/** The lines of a list on Storage: "Drives", or "Ways to make room". */
+/** The buttons of the drives' table on Storage, or of "Ways to make room". */
 export const linesOf = async (list: "Drives" | "Ways to make room") =>
-  within(await screen.findByRole("list", { name: list }, { timeout: 10_000 })).queryAllByRole("button");
+  within(await screen.findByRole(list === "Drives" ? "table" : "list", { name: list }, { timeout: 10_000 })).queryAllByRole("button");
+/** A drive's whole line: its button, and each figure by its column's name. */
+export const cellsOf = (line: HTMLElement) => Object.fromEntries([...line.closest("tr")!.querySelectorAll<HTMLElement>("td")].map((td) => [td.dataset.col!, td]));
+/** What's said under its name. */
+export const saidOf = (line: HTMLElement) => line.closest("th")!.querySelector(".st-state")?.textContent ?? null;
 
 /** The name a line leads with: a drive's, or a way to make room. */
 export const nameOf = (line: HTMLElement) => (line.getAttribute("aria-label") ?? line.querySelector("b")!.textContent!).trim();
 
-/** Presses the line that has this name: a drive's shows all of it under the rack, a way to make room opens its sheet. */
+/** Presses the line that has this name: a drive's shows all of it under the table, a way to make room opens its sheet. */
 export async function press(name: string | RegExp, list: "Drives" | "Ways to make room" = "Drives") {
   let line: HTMLElement | undefined;
   await waitFor(async () => { line = (await linesOf(list)).find((b) => (typeof name === "string" ? nameOf(b).includes(name) : name.test(nameOf(b)))); if (!line) throw new Error(`no line for ${name}`); }, { timeout: 10_000 });

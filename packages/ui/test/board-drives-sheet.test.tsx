@@ -75,7 +75,7 @@ describe("the motherboard's page", { timeout: 30000 }, () => {
 /** The demo's own units, for what a page is held against. */
 class DemoClientUnits { async of(part: string) { const v = (new DemoClient() as unknown as DemoPCs).view("demo-atlas"); return (v.units as UnitFacts[]).filter((u) => u.part === part); } }
 
-const drives = async () => within(await screen.findByRole("list", { name: "Drives" })).getAllByRole("button");
+const drives = async () => within(await screen.findByRole("table", { name: "Drives" })).getAllByRole("button");
 
 describe("Storage", { timeout: 30000 }, () => {
   it("shows all of the drive Windows starts from, and all of another once it's picked", async () => {
@@ -135,7 +135,7 @@ describe("Storage", { timeout: 30000 }, () => {
   it("still shows what an older helper gives: the drive's space, wear and figures", async () => {
     open("pc/ssd", clientWith(() => undefined));
     await drives();
-    expect(text(screen.getByRole("list", { name: "Drives" }))).toContain("726 GB free");
+    expect(text(screen.getByRole("table", { name: "Drives" }))).toContain("726 GB of");
     expect(document.querySelector(".drv")!.textContent).toMatch(/Written so far14\.2 TB/);
     expect(screen.queryByRole("searchbox", { name: /^Find any/ })).toBeNull();
   });

@@ -17,7 +17,7 @@ export * from "./optane";
 export * from "./smart";
 export * from "./driveLife";
 export * from "./driveStory";
-export * from "./driveRack";
+export * from "./driveOrder";
 export * from "./screenColor";
 export * from "./screenLink";
 export * from "./memoryMaker";

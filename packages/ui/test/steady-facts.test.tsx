@@ -30,11 +30,12 @@ describe("on a PC with an idle Optane module", () => {
     const row = await waitFor(() => { const r = document.querySelector<HTMLElement>('.part-list [data-part="ssd"]'); if (!r) throw new Error("no row"); return r; });
     expect(row.textContent).toMatch(/Seagate FireCuda 520 1 TB and 2 more/);
     await go("pc/ssd");
-    const [first] = within(await screen.findByRole("list", { name: "Drives" })).getAllByRole("button");
-    expect(first.textContent).toMatch(/^512 GB freeC: FireCuda 520/);
+    const [first] = within(await screen.findByRole("table", { name: "Drives" })).getAllByRole("button");
+    expect(first.textContent).toBe("C: FireCuda 520");
     expect(document.body.textContent).not.toMatch(/MEMPEK/);
     // Its board has no slot faster than PCIe 3.0, so the drive isn't called slow in one.
-    expect(first.textContent).not.toMatch(/slower than it could/i);
+    expect(first.closest("tr")!.textContent).toContain("512 GB of");
+    expect(first.closest("tr")!.textContent).not.toMatch(/slower than it could/i);
     expect(screen.getByRole("heading", { level: 2, name: "Seagate FireCuda 520 1 TB" })).toBeTruthy();
     const link = screen.getByRole("heading", { name: "Interface" }).closest("section")!;
     expect(link.textContent).toMatch(/Link nowPCIe 3\.0 x4.*Slot at mostx4 3\.0/);

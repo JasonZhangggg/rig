@@ -1,8 +1,8 @@
-// The picked drive under the rack, in the order people ask: what's on it, how long it'll last, what has happened to it, then
+// The picked drive under the table, in the order people ask: what's on it, how long it'll last, what has happened to it, then
 // every other fact in short rows.
 import { useMemo, type ReactNode } from "react";
-import { driveLife, driveStory, factOf, factWords, hoursADay, isTight, laneOf, linkRate, linkText, optimizedChip, parseLink, driveLetters, spaceText, type DriveMap, type DriveNow, type HistoryPoint, type LaneGroup, type NoDriveLife, type OptaneView, type UnitFacts } from "@rig/core";
-import { Doors, SheetCard, Stack, rowsOf, useSheet } from "../../components/sheet";
+import { driveLife, driveStory, factOf, factWords, hoursADay, isTight, laneOf, linkRate, linkText, optimizedChip, parseLink, driveLetters, spaceText, yearsLeft, yearsWords, type DriveMap, type DriveNow, type HistoryPoint, type LaneGroup, type NoDriveLife, type OptaneView, type UnitFacts } from "@rig/core";
+import { Doors, Figures, SheetCard, Stack, rowsOf, useSheet } from "../../components/sheet";
 import { useTip } from "../../components/Tip";
 import { readValue, useRead } from "../../reads";
 import { useActions, useAppSelector, useTemp } from "../../state";
@@ -11,23 +11,22 @@ import { ago } from "../games/words";
 import { careTrouble, type DriveCareState } from "./DriveCare";
 import { Trouble } from "./DriveDetail";
 import { DriveStory } from "./DriveStory";
-import { LifeLine, type LifeOf } from "./LifeLine";
 import { useHealthRecord } from "./HealthRecord";
 import { optaneState } from "./Optane";
 import { SpaceBar } from "./SpaceBar";
 import { StateWord, type State } from "./lines";
 import { stateOf } from "./driveState";
-import { briefName, lettersOf, totalOf, usedOf } from "./StorageMap";
+import { totalOf, usedOf } from "./StorageMap";
 import type { SheetWork } from "./StaySheet";
 
 const Part = ({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) => (
   <section className="drv-part" aria-label={title}><div className="drv-h"><h3>{title}</h3>{right}</div>{children}</section>
 );
 
-/** Its name, how fast it runs and how it's doing, then anything wrong with it. */
+/** Its name and how it's doing, then anything wrong with it. */
 export function DriveHead({ d, now, warm, care, unit, lanes }: { d: DriveMap; now?: DriveNow; warm: boolean; care: string | null; unit?: UnitFacts; lanes: LaneGroup[] | null }) {
   const temp = useTemp(), tip = useTip(), state = stateOf(d, now, warm, care), tight = isTight(d), because = unit && factOf(unit, "ssd.because");
-  const lane = unit && laneOf(lanes, unit.id)?.lane, link = parseLink(unit?.facts["ssd.linkNow"]);
+  const lane = unit && laneOf(lanes, unit.id)?.lane;
   const wrong = [
     ...(warm && now?.temp != null ? [`${temp(now.temp)}, ${d.media === "hdd" ? "wears faster" : "slows down"} past ${temp(now.limit)}`] : []),
     ...(lane?.slow ? [`Runs at ${lane.slow.replace(/, though it and its slot can do /, " of ")}`] : now?.link?.slow ? [`Runs at ${now.link.slow.now} of ${now.link.slow.best}`] : []),
@@ -36,7 +35,7 @@ export function DriveHead({ d, now, warm, care, unit, lanes }: { d: DriveMap; no
   return (
     <header className="drv-head">
       <h2>{d.model}</h2>
-      <p>{link && <span className="num">{linkText(link)}</span>}{!wrong.length && d.optane !== "module" && <span {...(typeof because === "string" ? tip.on({ title: state.text, note: `${because}.` }) : {})}><StateWord s={state} /></span>}
+      <p>{!wrong.length && d.optane !== "module" && <span {...(typeof because === "string" ? tip.on({ title: state.text, note: `${because}.` }) : {})}><StateWord s={state} /></span>}
         {d.optane === "module" && <span data-fact="ssd.health ssd.life"><StateWord s={d.lifeLeft != null ? { ...state, text: `${state.text}, ${d.lifeLeft}% life` } : state} /></span>}</p>
       {typeof because === "string" && <span className="sr-only" data-fact="ssd.because">{because}</span>}
       {tip.node}
@@ -92,16 +91,20 @@ function useOnADay(need: boolean): number | undefined {
   return useMemo(() => (points ? hoursADay(points, Date.now()) : undefined), [points]);
 }
 
-/** Every drive's life, worked out once, and the picked one's. */
-export function HowLong({ drives, picked, onPick }: { drives: readonly { id: string; name: string; unit: UnitFacts }[]; picked: string; onPick: (id: string) => void }) {
-  const pace = useAppSelector((c) => c.pc.drivePace, Object.is), on = useOnADay(drives.some((d) => !pace?.[d.unit.id]));
-  const lives = useMemo(() => drives.map((d) => ({ ...d, life: driveLife(d.unit, pace?.[d.unit.id], on) })), [drives, pace, on]);
-  const lines = useMemo(() => lives.filter((d): d is typeof d & LifeOf => d.life.kind === "line"), [lives]);
-  const life = lives.find((d) => d.id === picked)?.life;
-  if (!life || life.kind === "none") return null;
+const gbWords = (gb: number) => (gb < 1 ? "Under 1 GB" : factWords(gb >= 10 ? Math.round(gb) * 1e9 : gb * 1e9, "bytes"));
+
+/** The years left at its pace, with the pace and the count that runs out first beside it. */
+export function HowLong({ unit }: { unit: UnitFacts }) {
+  const pace = useAppSelector((c) => c.pc.drivePace?.[unit.id], Object.is), on = useOnADay(!pace);
+  const l = useMemo(() => driveLife(unit, pace, on), [unit, pace, on]);
+  if (l.kind === "none") return null;
   return (
     <Part title="How long it'll last">
-      {life.kind === "line" ? <LifeLine drives={lines} picked={picked} onPick={onPick} /> : life.kind === "disk" ? <p className="drv-line">Writing doesn't wear a hard disk</p> : <p className="drv-short"><b>{NO_LINE[life.kind](life)}</b>{UNDER[life.kind](life) && <span>{UNDER[life.kind](life)}</span>}</p>}
+      {l.kind === "line" ? <Figures label="Its life" figures={[
+        { name: "Life left", value: yearsWords(yearsLeft(l, l.gbADay)), of: `${Math.round(l.used)}% used` },
+        { name: "Written a day", value: gbWords(l.gbADay), of: "days" in l.from ? `over the last ${l.from.days} days` : `its whole life, at ${Math.round(l.from.hoursADay)} h a day` },
+        l.first === "own" ? { name: "Runs out first", value: "Its own wear count", of: l.ratedTb && `rated for ${factWords(l.ratedTb * 1e12, "bytes")}` } : { name: "Runs out first", value: `${factWords(l.ratedTb! * 1e12, "bytes")} rating`, of: `${factWords(l.wroteTb * 1e12, "bytes")} written` },
+      ]} /> : l.kind === "disk" ? <p className="drv-line">Writing doesn't wear a hard disk</p> : <p className="drv-short"><b>{NO_LINE[l.kind](l)}</b>{UNDER[l.kind](l) && <span>{UNDER[l.kind](l)}</span>}</p>}
     </Part>
   );
 }
@@ -151,5 +154,3 @@ function SlotRow({ unit, lanes }: { unit: UnitFacts; lanes: LaneGroup[] | null }
   const rows = [["Slot", `${lane.slot}${lane.guessed ? ", Rig's guess" : ""}`], ...(can ? [["Slot at most", `${linkText(can)}${rate ? `, ${rate.toFixed(1)} GB/s` : ""}`]] : []), ...(side === "unknown" ? [] : [["Lanes from", side === "cpu" ? "Processor" : "Chipset"]])];
   return <dl className="ps-rows drv-slot">{rows.map(([k, v]) => <div key={k} className="ps-row"><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
-
-export const nameOfDrive = (d: DriveMap, now?: DriveNow) => `${lettersOf(d) ? `${lettersOf(d)} ` : ""}${briefName(d, now)}`;

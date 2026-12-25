@@ -99,12 +99,9 @@ export function driveLife(u: UnitFacts, pace?: DrivePace, onADay?: number): Driv
 }
 
 /** Percent of its life a year takes at a pace. */
-export const lifeAYear = (l: Pick<DriveLife, "perTb">, gbADay: number) => ((gbADay * 365) / 1000) * l.perTb;
+const lifeAYear = (l: Pick<DriveLife, "perTb">, gbADay: number) => ((gbADay * 365) / 1000) * l.perTb;
 /** Years until it's used up at a pace, and until `at` percent of it is. */
 export const yearsLeft = (l: Pick<DriveLife, "perTb" | "used">, gbADay: number, at = 100) => (gbADay > 0 ? Math.max(0, at - l.used) / lifeAYear(l, gbADay) : Infinity);
-/** The pace that uses a drive up along a line through `used` percent in `years`: what dragging its end asks for. */
-export const paceThrough = (l: Pick<DriveLife, "perTb" | "used">, years: number, used: number) => ((Math.max(0.02, used - l.used) / Math.max(0.01, years)) * 1000) / 365 / l.perTb;
-
 export function yearsWords(y: number): string {
   if (y > 100) return "Over 100 years";
   if (y >= 10) return `About ${Math.round(y)} years`;
