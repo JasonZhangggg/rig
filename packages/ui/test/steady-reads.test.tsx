@@ -177,7 +177,6 @@ describe("while a page reads, and after a read failed", () => {
 
   it("doesn't say there's nothing worth adding before it has looked, or when it couldn't", async () => {
     const client = await open("pc/ram", (c) => c.held.add("upgrades"));
-    fireEvent.click(await screen.findByRole("tab", { name: "Room for more" }));
     await screen.findByText("Looking for an upgrade…");
     expect(main()).not.toContain("Nothing worth adding");
     client.failing.add("upgrades");

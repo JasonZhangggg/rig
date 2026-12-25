@@ -124,16 +124,13 @@ describe("Jason's RTX 3070", { timeout: 30_000 }, () => {
     "GDDR6", "Samsung", "256 bit", "8,192 MB", "448 GB/s", "621.47", "32.0.16.2147", "DCH", "Nov 28, 2026", "WHQL", "1500", "1725", "1750", "64-bit", "OpenCL", "CUDA", "DirectCompute", "DirectML", "Vulkan", "Ray tracing", "PhysX", "OpenGL", "4.6", "12_2", "Off"];
   const open = () => openPart("atlas", "gpu", withUnits((units) => [rtx3070, ...units.filter((u) => u.part !== "gpu")]));
 
-  it("has every value of GPU-Z's first tab under All, one press from the page", async () => {
+  it("has every value of GPU-Z's first tab in view, with nothing to press", async () => {
     await open();
-    fireEvent.click(screen.getByRole("tab", { name: "All" }));
-    expect(document.querySelectorAll(".lv-placed > [inert]")).toHaveLength(0);
     const text = document.querySelector(".part-page")!.textContent!;
     expect(FIRST_TAB.filter((v) => !text.includes(v))).toEqual([]);
   });
   it("says Resizable BAR is off, what's left to do, and what the card opens now", async () => {
     await open();
-    fireEvent.click(screen.getByRole("tab", { name: /^Slot/ }));
     const card = screen.getByRole("heading", { name: "Resizable BAR" }).closest("section")!;
     expect(card.textContent).toMatch(/Off.*256 MB at a time.*8 GB.*Turn on Re-Size BAR Support/s);
     fireEvent.click(screen.getByRole("button", { name: "See the steps" }));
@@ -149,16 +146,15 @@ describe("Jason's RTX 3070", { timeout: 30_000 }, () => {
     expect(document.querySelector(".ps-hits")!.textContent).toMatch(/Nothing called "zzzz"/);
     fireEvent.keyDown(box, { key: "Escape" });
     expect(document.querySelector(".ps-hits")).toBeNull();
-    // Picking one opens the place it's in.
+    // Picking one goes to its row and marks it.
     fireEvent.change(box, { target: { value: "vbios version" } });
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(screen.getByRole("tab", { name: "Driver and IDs" }).getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(document.querySelector('[data-fact="gpu.bios"]')!.classList.contains("is-found")).toBe(true));
   });
   it("copies a row as its name and value, and everything but the serial number", async () => {
     const wrote: string[] = [];
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: async (t: string) => { wrote.push(t); } } }));
     await open();
-    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy VBIOS version: 94.04.3A.40.6A" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy all" }));
     await waitFor(() => expect(wrote).toHaveLength(2));
