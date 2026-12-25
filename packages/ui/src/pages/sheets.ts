@@ -26,6 +26,10 @@ import { PsuSheet } from "./psu/PsuSheet";
 import { usePsuLine } from "./psu/useSupply";
 import { ScreenSheet } from "./screen/ScreenSheet";
 import { SoundSheet } from "./sound/SoundSheet";
+import { picked } from "./options/pick";
+import { cpuOptions } from "./options/cpu";
+import { gpuOptions } from "./options/gpu";
+import { memoryOptions } from "./options/memory";
 
 export interface SheetPageDef {
   /** Its table in packages/core/src/sheet/fields. */
@@ -44,11 +48,11 @@ export interface SheetPageDef {
 }
 
 export const sheetPages: Record<string, SheetPageDef> = {
-  gpu: { sheet: "gpu", Page: GpuSheet, turns: true, live: true, useHeadLine: useGpuLine, recording: gpuRecording },
+  gpu: { sheet: "gpu", Page: picked(GpuSheet, gpuOptions), turns: true, live: true, useHeadLine: useGpuLine, recording: gpuRecording },
 
-  cpu: { sheet: "cpu", Page: CpuSheet, live: true, useHeadLine: useCpuLine, recording: cpuRecording },
+  cpu: { sheet: "cpu", Page: picked(CpuSheet, cpuOptions), live: true, useHeadLine: useCpuLine, recording: cpuRecording },
 
-  ram: { sheet: "ram", Page: MemorySheet, live: true },
+  ram: { sheet: "ram", Page: picked(MemorySheet, memoryOptions), live: true },
 
   motherboard: { sheet: "motherboard", Page: BoardSheet, live: true, useHeadLine: useBoardLine, recording: boardRecording },
 

@@ -52,3 +52,7 @@
 @import "./pages/apps.css";
 @import "./pages/ai.css";
 @import "./label-icons.css";
+@import "./pages/option-cpu.css";
+@import "./pages/option-gpu.css";
+@import "./pages/option-memory.css";
+@import "./pages/option-storage.css";

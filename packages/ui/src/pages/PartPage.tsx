@@ -38,6 +38,8 @@ import { Loading } from "../components/Loading";
 import { Figures, SensorTable, ToolRow, UnitSwitch, Recorder } from "../components/sheet";
 import { useSensorRows } from "./sensorRows";
 import { useHere } from "./logs/Recorder";
+import { picked } from "./options/pick";
+import { storageOptions } from "./options/storage";
 import { morePages, sheetPages, useUnits } from "./sheets";
 import { useRuns, type Runs } from "./tuning/runs";
 import { tunedParts, useToTry } from "./tuning/useTuning";
@@ -292,6 +294,7 @@ function statusLine(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"],
   return part.sub ?? null;
 }
 
+const StorageNow = picked(Storage, storageOptions);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 type Sheets = ReturnType<typeof useUnits>;
@@ -355,7 +358,7 @@ function TabBody({ id, part, sheet, main, tab, ideas, ups, onTab }: { id: string
     case "tuning": return <Suspense fallback={null}><TuningTab part={sheet.def!.sheet} unit={sheet.unit} /></Suspense>;
     case "test": return <MemoryTest />;
     case "manual": return <>{id === "ram" && !part.soldered && <ManualFacts part="memory" />}<PartManual id={id} about={part.name} /></>;
-    case "drives": return <Storage part={part} facts={<ManualFacts part="storage" />} />;
+    case "drives": return <StorageNow part={part} facts={<ManualFacts part="storage" />} />;
     case "bios": case "drivers": {
       if (id === "gpu") return <DriverTab id={id} part={part} sheet={sheet} main={main} />;
       const under = tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>;
