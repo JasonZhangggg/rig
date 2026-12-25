@@ -162,7 +162,7 @@ describe("The processor", () => {
     await openPart(/^Processor and cooler/);
     expect(document.querySelector(".part-status > p")!.textContent).toMatch(/^(Resting|Light work, \d+% load|Working, \d+% load|One core does most of it)$/);
     // Atlas's board numbers its fans ("Fan #1"), and a number doesn't say which is the processor's, so it's given none.
-    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Clock now[\d.]+GHzof [\d.]+ GHz at mostTemperature\d+°CLoad\d+%Power[\d.]+W120 W base$/);
+    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Clock now[\d.]+GHz[\d.]+ GHz rated boostTemperature\d+°CLoad\d+%Power[\d.]+W120 W base$/);
     expect(screen.queryAllByText(/ rpm$/)).toHaveLength(0);
     expect(within(screen.getByRole("tablist", { name: /details$/ })).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Tuning", "Manual"]);
     // It opens on its figures and tables, with no 3D view to look past.

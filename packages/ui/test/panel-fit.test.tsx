@@ -91,8 +91,8 @@ describe("a part's panel", () => {
     const by = main.querySelector('[aria-label="Memory slots"]')!;
     expect(by.textContent).toContain("CMK16GX4M2B3000C15"); expect(by.textContent).toContain("CMK16GX4M2B3000C16-LONGER");
     for (const width of [900, 640, 340]) expect(cuts(by, width)).toEqual([]);
-    // With no room for its columns it scrolls in itself.
-    expect(computed(by.parentElement!, "overflow-x", { width: 640, page: 640 })).toBe("auto");
+    // With no room for its columns each stick is its name with its values under it.
+    expect(computed(by.querySelector("tbody tr")!, "display", { width: 640, page: 640 })).toBe("flex");
   });
 });
 
