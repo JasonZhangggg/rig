@@ -89,6 +89,24 @@ describe("what it's doing", { timeout: 20_000 }, () => {
     pc.send(GAME);
     expect(lines()).toEqual(was);
   });
+  it("keeps every power mark on its wire: placed in pixels from the first stop to the last, and there before it moves", async () => {
+    const ways: Keyframe[][] = [];
+    const was = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, frames: Keyframe[]) {
+      if (this.closest(".gc-marks")) ways.push(frames);
+      return { play() {}, pause() {}, cancel() {}, updatePlaybackRate() {} } as unknown as Animation;
+    } as typeof Element.prototype.animate;
+    try {
+      await open(rtx3070, [...GAME, r("power", "8-Pin #1 Power", 174), r("power", "PCIe Slot Power", 41)]);
+      await waitFor(() => expect(ways.length).toBeGreaterThan(0));
+      for (const way of ways) {
+        expect([way[0].offset, way.at(-1)!.offset]).toEqual([0, 1]);
+        for (const f of way) expect(f.transform).toMatch(/^translate\([\d.]+px, [\d.]+px\)$/);
+      }
+      for (const mark of document.querySelectorAll<HTMLElement>(".gc-marks i")) expect(mark.style.transform).toMatch(/^translate\([\d.]+px, [\d.]+px\)$/);
+    } finally { Element.prototype.animate = was; }
+  });
+
   it("draws nothing moving, and no reading as live, once readings stop", async () => {
     await open(rtx3070, GAME, () => ({ online: false }));
     expect(document.querySelector(".gc.is-still")).toBeTruthy();

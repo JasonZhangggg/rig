@@ -3,6 +3,7 @@
 // their real speed, a mark goes by for every 25 W, and the chip lights with its work.
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { formatTemp, type GpuNow } from "@rig/core";
+import { useWidth } from "../../chart";
 import type { PlaceState } from "../../components/sheet";
 import { LookMark } from "../../components/sheet/parts";
 import { useTip } from "../../components/Tip";
@@ -168,21 +169,22 @@ function Flow({ shape, loops, plug, slot }: { shape: CardShape; loops: Loops; pl
   return <>{way.plug && plug !== undefined && <Marks shape={shape} loops={loops} way={way.plug} watts={plug} />}{way.slot && slot !== undefined && <Marks shape={shape} loops={loops} way={way.slot} watts={slot} />}</>;
 }
 const Marks = memo(function Marks({ shape, loops, way, watts }: { shape: CardShape; loops: Loops; way: Pt[]; watts: number }) {
-  const ref = useRef<HTMLDivElement>(null), run = useRef<ReturnType<Loops["add"]>[]>([]);
+  // Its way in pixels: in cqw, the browser draws a frame now and then with a mark in the drawing's corner.
+  const [ref, wide] = useWidth<HTMLDivElement>(W), run = useRef<ReturnType<Loops["add"]>[]>([]);
   const { frames, n } = useMemo(() => {
     const pts = way.map((p) => shape.iso.at(...p)), far = pts.map((p, i) => (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0));
     const all = far.reduce((a, b) => a + b, 0);
     // The last stop has to be exactly 1. Short of it by a rounding error, the browser adds an end of its own and a mark flies to the corner.
     let gone = 0;
-    return { n: Math.max(2, Math.round(all / APART)), frames: pts.map((p, i) => ({ transform: `translate(${cq(p[0])}, ${cq(p[1])})`, offset: ((gone += far[i]), i === pts.length - 1 ? 1 : Math.min(1, gone / all)) })) };
-  }, [shape, way]);
+    return { n: Math.max(2, Math.round(all / APART)), frames: pts.map((p, i) => ({ transform: `translate(${((p[0] / W) * wide).toFixed(1)}px, ${((p[1] / W) * wide).toFixed(1)}px)`, offset: ((gone += far[i]), i === pts.length - 1 ? 1 : Math.min(1, gone / all)) })) };
+  }, [shape, way, wide]);
   useEffect(() => {
     run.current = [...ref.current!.children].map((el, i) => loops.add(el, frames, n * 1000, { delay: -i * 1000 }));
     return () => { run.current.forEach((l) => l.stop()); run.current = []; };
   }, [loops, frames, n]);
   // Never quite still while the card is on: some power always comes in.
   useEffect(() => { run.current.forEach((l) => l.pace(Math.max(0.05, watts / WATTS))); }, [watts, frames, n]);
-  return <div ref={ref} className="gc-marks">{Array.from({ length: n }, (_, i) => <i key={i} />)}</div>;
+  return <div ref={ref} className="gc-marks">{Array.from({ length: n }, (_, i) => <i key={i} style={{ transform: frames[0].transform }} />)}</div>;
 });
 
 /** A thin line from each part to its words. */
