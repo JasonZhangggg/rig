@@ -142,6 +142,7 @@ export * from "./cpuCores";
 export * from "./cpuNow";
 export * from "./memoryTable";
 export * from "./memorySpeed";
+export * from "./overclock";
 export * from "./drivesNow";
 export * from "./fansNow";
 export * from "./fanHeat";

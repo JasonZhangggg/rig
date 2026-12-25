@@ -38,6 +38,9 @@ import { Loading } from "../components/Loading";
 import { Figures, SensorTable, ToolRow, UnitSwitch, Recorder } from "../components/sheet";
 import { useSensorRows } from "./sensorRows";
 import { useHere } from "./logs/Recorder";
+import { useAsked } from "../components/DetailSheet";
+import { SimplePage } from "./simple/SimplePage";
+import { HAS_VIEWS, setView, useView, ViewSwitch, type View } from "./simple/view";
 import { morePages, sheetPages, useUnits } from "./sheets";
 import { useRuns, type Runs } from "./tuning/runs";
 import { tunedParts, useToTry } from "./tuning/useTuning";
@@ -171,16 +174,22 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
       {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} onClick={() => pickTabBy(t)}>{l}</button>)}
     </div>
   );
+  // Simple and Full, where a part has both and Rig knows enough of it. A fact that was searched for is on Full alone, so
+  // finding one shows Full here without changing what the person picked.
+  const [fullFor, setFullFor] = useState<string | null>(null), view = useView();
+  const both = HAS_VIEWS.has(id) && tab === tabs[0][0] && (id === "ssd" ? !!pc.drives?.length : !!sheet.unit), simple = both && view === "simple" && fullFor !== id;
+  useAsked(simple ? [`fact-${id}`, `sheet-${id}`] : [], () => setFullFor(id));
+  const pickView = (v: View) => { setFullFor(null); setView(v); };
   const body = useTabFade(tab);
   const big = (id === "gpu" && tab === "ports") || (id === "motherboard" && (tab === "slots" || tab === "cables")) || SOLO[id] === tab;
   return (
     <div className={`page pc-page is-part part-page${big ? " has-stage" : ""}`} data-part={id}>
-      <PartHead part={part} id={id} sheet={sheet} main={main} tuning={tab === "tuning"} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
+      <PartHead part={part} id={id} sheet={sheet} main={main} tuning={tab === "tuning"} views={both && <ViewSwitch at={simple ? "simple" : "full"} onPick={pickView} />} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
       <ToolRow tabs={tabList}>
         <div ref={body} className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
           {/* A tab whose body has no heading of its own gets one for moving by headings, named as its tab is. */}
           {UNTITLED.has(tab) && <h2 className="sr-only">{tabs.find(([t]) => t === tab)?.[1]}</h2>}
-          <TabBody id={id} part={part} sheet={sheet} main={main} tab={tab} ideas={ideas} ups={ups} onTab={pickTabBy} />
+          <TabBody id={id} simple={simple} part={part} sheet={sheet} main={main} tab={tab} ideas={ideas} ups={ups} onTab={pickTabBy} />
         </div>
       </ToolRow>
     </div>
@@ -208,7 +217,7 @@ function useTabFade(tab: string) {
 }
 
 /** The head: back to every part, what it is, its name, and how it is in one line. */
-function PartHead({ part, id, sheet, main, tuning, saysHere }: { part: Part; id: string; sheet: Sheets; main: boolean; /** Its Tuning tab is open. */ tuning: boolean; saysHere: (i: Issue) => boolean }) {
+function PartHead({ part, id, sheet, main, tuning, saysHere, views }: { /** Its switch between Simple and Full, where it has both. */ views: ReactNode; part: Part; id: string; sheet: Sheets; main: boolean; /** Its Tuning tab is open. */ tuning: boolean; saysHere: (i: Issue) => boolean }) {
   // Picking a part moves the keyboard to its name, so what comes next is the part's own page.
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (document.activeElement === document.body || document.activeElement?.closest(".pc-side, .stage-card, .part-list")) h.current?.focus({ preventScroll: true }); }, [part.name]);
@@ -230,6 +239,7 @@ function PartHead({ part, id, sheet, main, tuning, saysHere }: { part: Part; id:
         {tuning && sheet.def ? <TuningStatus key={`${id} tuning`} id={id} part={part} sheet={sheet} main={main} saysHere={saysHere} of={sheet.def.sheet} />
           : <PartStatus key={`${id} ${sheet.unit?.id}`} id={id} part={part} sheet={sheet} main={main} saysHere={saysHere} />}
       </div>
+      {views}
     </div>
   );
 }
@@ -345,7 +355,7 @@ function DriverTab({ id, part, sheet, main }: { id: string; part: Part; sheet: S
 }
 
 /** What the picked tab holds. */
-function TabBody({ id, part, sheet, main, tab, ideas, ups, onTab }: { id: string; part: Part; sheet: Sheets; main: boolean; tab: string; ideas: NonNullable<PCUpgrades["list"]>; ups: PCUpgrades; onTab: (t: string) => void }) {
+function TabBody({ id, simple, part, sheet, main, tab, ideas, ups, onTab }: { id: string; simple: boolean; part: Part; sheet: Sheets; main: boolean; tab: string; ideas: NonNullable<PCUpgrades["list"]>; ups: PCUpgrades; onTab: (t: string) => void }) {
   const { set } = useApp();
   switch (tab) {
     case "ports": return <Split stage="gpu" label="Outputs and power"><GpuPorts /></Split>;
@@ -355,7 +365,7 @@ function TabBody({ id, part, sheet, main, tab, ideas, ups, onTab }: { id: string
     case "tuning": return <Suspense fallback={null}><TuningTab part={sheet.def!.sheet} unit={sheet.unit} /></Suspense>;
     case "test": return <MemoryTest />;
     case "manual": return <>{id === "ram" && !part.soldered && <ManualFacts part="memory" />}<PartManual id={id} about={part.name} /></>;
-    case "drives": return <Storage part={part} facts={<ManualFacts part="storage" />} />;
+    case "drives": return <Storage part={part} simple={simple} facts={<ManualFacts part="storage" />} />;
     case "bios": case "drivers": {
       if (id === "gpu") return <DriverTab id={id} part={part} sheet={sheet} main={main} />;
       const under = tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>;
@@ -366,7 +376,7 @@ function TabBody({ id, part, sheet, main, tab, ideas, ups, onTab }: { id: string
     case "view": return <Split stage="part" label={null} />;
     // Until the model is known the card opens on "Rig can't see your case": a label over it would say it twice.
     case "overview": return <><PartFigures id={id} part={part} /><Split stage="part" label={modelUnset(part) ? null : "Case"}><CaseModel part={part} onTab={onTab} /></Split></>;
-    default: return <SheetTab id={id} part={part} sheet={sheet} main={main} />;
+    default: return simple ? <SimplePage id={id} part={part} sheet={sheet.def!.sheet} unit={sheet.unit!} units={sheet.def!.turns ? [sheet.unit!] : sheet.units} main={main} /> : <SheetTab id={id} part={part} sheet={sheet} main={main} />;
   }
 }
 

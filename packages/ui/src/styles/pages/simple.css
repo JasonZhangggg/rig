@@ -1,0 +1,83 @@
+/* The Simple pages of the processor, the graphics card, the memory and storage (pages/simple, drives/SimpleDrives): one large
+   chart straight on the page, the figures over it and a few facts under it. Size, weight and hairlines do the work. The
+   prefix is sp-. Nothing here moves by itself. */
+.part-head:has(> .sp-switch) { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; } .part-head:has(> .sp-switch) > .part-head-text { flex: 1 1 260px; min-width: 0; }
+.sp-switch { flex: none; display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r); background: var(--well); }
+.sp-switch button { min-width: 68px; height: 30px; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 14px/20px var(--font); cursor: pointer; }
+.sp-switch button[aria-checked="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 14%, transparent); }
+[data-theme="dark"] .sp-switch button[aria-checked="true"] { background: color-mix(in srgb, var(--text) 24%, var(--ground)); }
+@media (max-width: 760px) { .sp-switch button { height: 38px; } }
+
+.sp { --sp-h: 330px; --sp-wash: color-mix(in srgb, var(--hi) 11%, var(--ground)); --sp-axis: color-mix(in srgb, var(--text) 42%, var(--ground)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 4px; font-variant-numeric: tabular-nums; }
+.sp s { color: var(--text-3); font-weight: 400; text-decoration-thickness: 1px; }
+.sp-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .sp-h h2 { margin: 0; font: 600 15px/20px var(--font); } .sp-h > span { color: var(--text-3); font-size: 13px; line-height: 20px; }
+.sp-h output { margin-left: auto; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; } .sp-h output small { margin-left: 4px; color: var(--text-3); font-size: 13px; font-weight: 400; }
+
+/* ---------- The figures ---------- */
+.sp-figs dl, .sp-strip dl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 12px; margin: 0; }
+.sp-figs dl > div { display: grid; grid-template-rows: 16px 36px minmax(16px, auto); min-width: 0; }
+.sp-strip dd { margin: 2px 0 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.sp-figs dt, .sp-strip dt { color: var(--text-3); font: var(--t-label); }
+.sp-figs dd { margin: 0; white-space: nowrap; }
+.sp-figs dd > b { font: 600 semi-condensed 30px/36px var(--font); letter-spacing: -.01em; } .sp-figs dd > small { margin-left: 3px; color: var(--text-2); font-size: 14px; font-weight: 500; }
+.sp-figs dd > s { font: 500 semi-condensed 20px/36px var(--font); }
+.sp-figs dd.is-look > b { color: var(--look-text); }
+.sp-figs dd.sp-under { color: var(--text-3); font-size: 12px; line-height: 16px; white-space: normal; } .sp-figs dd.sp-under > s { font: inherit; }
+
+/* ---------- The chart ---------- */
+.sp-chart, .sp-table, .sp-drives { display: grid; gap: 12px; min-width: 0; }
+.sp-in { display: grid; grid-template-columns: 44px minmax(0, 1fr) 158px; grid-template-rows: var(--sp-h) 26px auto; margin-top: 6px; }
+.sp-y, .sp-plot, .sp-ends, .sp-x, .sp-held { position: relative; }
+.sp-y span { position: absolute; left: 0; transform: translateY(-50%); color: var(--text-3); font-size: 12px; line-height: 16px; }
+.sp-plot { cursor: crosshair; touch-action: pan-y; user-select: none; border-radius: 2px; }
+.sp-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sp-plot path { fill: none; vector-effect: non-scaling-stroke; }
+.sp-plot .grid { stroke: color-mix(in srgb, var(--text) 7%, var(--ground)); } .sp-plot .axis { stroke: var(--sp-axis); }
+.sp-plot .level { stroke: var(--text-2); stroke-dasharray: 5 4; }
+.sp-plot .wash { fill: var(--sp-wash); }
+.sp-plot .line { stroke: var(--hi); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.sp-dot { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: var(--hi); box-shadow: 0 0 0 2px var(--ground); pointer-events: none; }
+.sp-cross { position: absolute; top: 0; bottom: 0; margin-left: -.5px; border-left: 1px solid var(--sp-axis); pointer-events: none; }
+.sp-ends p { margin: 0; }
+.sp-end { position: absolute; left: 14px; right: 0; transform: translateY(-50%); color: var(--text-3); font-size: 12px; line-height: 18px; white-space: nowrap; } .sp-end b { margin-right: 2px; color: var(--text-2); font-weight: 600; }
+.sp-end.is-now, .sp-end.is-now b { color: var(--hi-wash-ink); font-size: 13px; }
+.sp-gap { position: absolute; left: 14px; right: 0; min-height: 0; } .sp-gap::before { content: ""; position: absolute; left: 3px; top: 13px; bottom: 13px; border-left: 1px solid var(--sp-axis); }
+.sp-gap > span { position: absolute; left: 14px; right: 0; top: 50%; transform: translateY(-50%); display: grid; color: var(--text-2); font-size: 13px; line-height: 18px; } .sp-gap b { color: var(--text); font-size: 14px; font-weight: 600; }
+.sp-x { grid-column: 2; } .sp-x span { position: absolute; top: 8px; transform: translateX(-50%); color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; } .sp-x span:first-child { transform: none; } .sp-x i { font-style: normal; }
+.sp-x span::before { content: ""; position: absolute; left: 50%; top: -8px; height: 5px; border-left: 1px solid var(--sp-axis); } .sp-x span:first-child::before { left: 0; }
+.sp-held { grid-column: 2; height: 30px; } .sp-held > span { position: absolute; top: 6px; height: 2px; background: var(--text); }
+.sp-held em { position: absolute; top: 7px; left: 0; font-size: 12px; line-height: 16px; font-style: normal; font-weight: 500; white-space: nowrap; } .sp-held em.is-right { left: auto; right: 0; }
+
+/* ---------- Under it ---------- */
+.sp-table .ps-table { --hair: var(--line); } .sp-table .cpu-boost .ps-table { font-size: 14px; }
+.sp-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; align-items: start; }
+.sp-lists dl { margin: 0; border-top: 1px solid var(--line); }
+.sp-lists dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; }
+.sp-lists dt { flex: none; color: var(--text-2); } .sp-lists dd { min-width: 0; margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; } .sp-lists dd.is-look { color: var(--look-text); }
+
+/* ---------- Every drive to one scale ---------- */
+.sp-drive { margin-bottom: 26px; }
+.sp-drive p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0 0 8px; font-size: 14px; line-height: 28px; } .sp-drive p > b { font-weight: 600; } .sp-drive p span { color: var(--text-3); }
+.sp-drive p em { margin-left: auto; color: var(--text-2); font-style: normal; } .sp-drive p em b { color: var(--text); font: 600 semi-condensed 26px/28px var(--font); letter-spacing: -.01em; } .sp-drive p em.is-look b { color: var(--look-text); }
+.sp-bar { display: flex; min-width: 6px; height: 52px; background: color-mix(in srgb, var(--text) 9%, var(--ground)); }
+.sp-bar i { box-shadow: inset -2px 0 0 var(--ground); } .sp-bar i, .sp-key span::before { background: color-mix(in srgb, var(--data) calc(100% - var(--i) * 15%), var(--ground)); }
+.sp-bar i:first-child:not(:last-child), .sp-key li:first-child:not(:last-child) span::before { background: var(--hi); }
+.sp-key { position: relative; min-height: 44px; } .sp-key ul { margin: 0; padding: 0; list-style: none; } .sp-key li { position: absolute; top: 8px; display: grid; white-space: nowrap; } .sp-key b { font-size: 14px; line-height: 18px; font-weight: 600; }
+.sp-key span { display: flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 12px; line-height: 16px; } .sp-key span::before { content: ""; width: 8px; height: 8px; }
+.sp-key .f-link { position: absolute; right: 0; top: 6px; font-size: 13px; } .sp-key.is-under { padding-top: 44px; } .sp-key.is-under .f-link { position: static; }
+.sp-gb { position: relative; height: 24px; border-top: 1px solid var(--sp-axis); overflow-x: clip; } .sp-gb span { position: absolute; top: 8px; transform: translateX(-50%); color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; } .sp-gb span:first-child { transform: none; }
+.sp-gb span::before { content: ""; position: absolute; left: 50%; top: -8px; height: 5px; border-left: 1px solid var(--sp-axis); } .sp-gb span:first-child::before { left: 0; }
+
+@container page (max-width: 820px) { :is(.sp-figs, .sp-strip) dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* With no room beside the plot, what the lines are stands under it. */
+@container page (max-width: 640px) {
+  .sp { --sp-h: 240px; gap: 26px; }
+  .sp-in { grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: var(--sp-h) 26px auto auto; margin-right: 6px; }
+  .sp-ends { grid-column: 1 / -1; grid-row: 4; display: flex; flex-wrap: wrap; gap: 2px 16px; padding-top: 8px; }
+  .sp-ends .sp-end, .sp-ends .sp-gap { position: static; height: auto !important; transform: none; white-space: normal; } .sp-gap::before { display: none; } .sp-ends .sp-gap > span { position: static; display: inline; transform: none; } .sp-gap b { margin-right: 4px; font-size: 13px; }
+  .sp-lists { grid-template-columns: minmax(0, 1fr); } .sp-lists dl + dl { border-top: 0; }
+  .sp-x i { display: none; }
+  .sp-key { min-height: 0; } .sp-key.is-under { padding-top: 0; } .sp-key ul { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 8px; } .sp-key li { position: static; } .sp-drives .sp-key .f-link { position: static; margin-top: 8px; }
+}
+@container page (max-width: 420px) { :is(.sp-figs, .sp-strip) dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (hover: hover) and (pointer: fine) { .sp-switch button:not([aria-checked="true"]):hover { color: var(--text); } }

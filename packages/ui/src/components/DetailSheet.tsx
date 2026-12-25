@@ -30,6 +30,17 @@ export function useDetail(page: string): [string | null, (id: string | null) => 
   return [open, useCallback((id) => setOpen(id), [setOpen])];
 }
 
+/** Tells a page that one of these details was asked for and nothing on it takes it: it has to show more of itself first. */
+export function useAsked(pages: readonly string[], onAsk: () => void) {
+  const key = pages.join();
+  useEffect(() => {
+    const look = () => { if (asked && key.split(",").includes(asked.page)) onAsk(); };
+    look();
+    wants.add(look);
+    return () => { wants.delete(look); };
+  });
+}
+
 /** The sheets' places for a question Rig can't go on without, the front one last: what's behind a sheet takes no press. */
 let places: HTMLElement[] = [];
 const moved = new Set<() => void>();

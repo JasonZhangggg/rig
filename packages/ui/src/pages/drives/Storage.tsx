@@ -20,6 +20,7 @@ import { firstDrive } from "./driveState";
 import { FreeSpace, useClearLine } from "./FreeSpace";
 import { HealthSheet, useHealthRecord } from "./HealthRecord";
 import { StateWord } from "./lines";
+import { SimpleDrives } from "./SimpleDrives";
 import { MakeRoom, useMoveLine } from "./MakeRoom";
 import { OptaneDetail, optaneLine } from "./Optane";
 import { StaySheet, type SheetWork } from "./StaySheet";
@@ -28,7 +29,7 @@ import { driveDetail, kindOf, useDrivesNow, useWarm } from "./StorageMap";
 /** The page's name for its details: "clear", "move", "big" ("big:D" opens on D:), "optane", "health" ("health:05" on a counter), and "drive:1" for one drive. */
 export const STORAGE = "storage";
 
-export function Storage({ part, facts }: { part: Part; /** What the board's manual says about drives, under the page. */ facts?: ReactNode }) {
+export function Storage({ part, facts, simple }: { part: Part; /** Every drive to one scale and how it's doing, in place of the picked drive's page. */ simple?: boolean; /** What the board's manual says about drives, under the page. */ facts?: ReactNode }) {
   const drives = useAppSelector((c) => c.pc.drives, Object.is) ?? [];
   const optane = useAppSelector((c) => c.pc.optane, Object.is);
   const [open, setOpen] = useDetail(STORAGE);
@@ -66,6 +67,7 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
 
   return (
     <>
+      {simple ? <SimpleDrives onClear={() => setOpen("clear")}><DriveTable brief care={care} work={work} picked={null} units={units} onPick={setPicked} onOptane={() => setOpen("optane")} /></SimpleDrives> : <>
       <DriveTable care={care} work={work} picked={id} units={units} onPick={setPicked} onOptane={() => setOpen("optane")} />
       {d && id && !d.blank && unit && def ? (
         <PartSheet id="ssd" part={part} sheet="ssd" unit={unit} units={units} onUnit={toUnit}>
@@ -87,6 +89,7 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
       )}
       {care && <ReadFailed read={care} what="how Windows looks after the drives" />}
       {facts}
+      </>}
 
       {drives.map((x, i) => {
         const key = driveDetail(x, i);
