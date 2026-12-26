@@ -18,7 +18,9 @@ cd apps/desktop/src-tauri; cargo test   # Rust store and helper protocol
 dotnet build helper/RigHelper           # the helper
 ```
 
-Before saying a change works, run the tests for the packages it touches and `pnpm typecheck`. For anything the person sees on Windows, run `pnpm desktop` and check the real window, and read the log.
+Before saying a change works, run `pnpm typecheck` and the tests for the packages it touches. The screens (`packages/ui`) are the exception: run the test files for what you changed, like `pnpm --filter @rig/ui exec vitest run test/logs.test.tsx test/chat.test.tsx`, and leave the whole suite to CI, which runs it on every pull request. It keeps four cores busy for six to eight minutes, and several at once on one machine make each other's tests time out. The change works once the pull request's `check` is green, so read that before saying so.
+
+For anything the person sees on Windows, run `pnpm desktop` and check the real window, and read the log.
 
 ## Debugging the app
 
