@@ -28,36 +28,47 @@
 .pf-title h2 { margin: 0; font: 600 20px/28px var(--font); letter-spacing: -.01em; } .pf-title .f-link { font-size: 13px; }
 .pf-stopped { flex-basis: 100%; margin: 0; color: var(--text-3); font-size: 13px; }
 .pf-none { margin: 0; }
-.pf-main .sp { padding-top: 0; } .pf-main .sp-in { grid-template-columns: 38px minmax(0, 1fr) 138px; }
+.pf-main .sp { padding-top: 0; }
+@container page (min-width: 821px) { .pf-main > :not([data-view="now"]) > .sp-figs dl { grid-template-columns: 1.4fr .75fr .95fr .85fr 1.2fr; } }
+.pf-main .sp-figs dd > b { font-size: 28px; } .pf-main .sp-in { grid-template-columns: 38px minmax(0, 1fr) 138px; }
 .pf-main .sp-table { --hair: var(--line); gap: 10px; } .pf-main .ps-table { font-size: 14px; } .pf-main .ps-table :is(th, td) { padding-block: 6px; }
 .pf-cores + .pf-cores { margin-top: 10px; } .pf-cores .ps-table col:first-child { width: 116px; } .pf-cores .ps-table :is(th, td) { padding-left: 6px; } .pf-cores .ps-table :is(th, td):first-child { padding-left: 0; }
 .pf-every { min-width: 0; overflow-x: auto; } .pf-every .ps-table { font-size: 13px; } .pf-every thead tr:first-child th { padding-bottom: 0; color: var(--text); font-weight: 600; } .pf-every .ps-table th[scope="row"] { width: 17%; }
 .pf-every td button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .pf-since .ps-table col:first-child { width: 40%; }
-.pf-days .ps-table col:first-child { width: 28%; } .pf-days .ps-table col:last-child:nth-child(5) { width: 34%; } .pf-days .ps-table .left { overflow: hidden; padding-left: 28px; text-overflow: ellipsis; }
+.pf-days .ps-table col:first-child { width: 28%; } .pf-days .ps-table col:last-child:nth-child(5) { width: 34%; } .pf-days .ps-table .left { padding-left: 28px; white-space: normal; }
 .pf-days th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pf-range { display: grid; gap: 12px; }
 .pf-more { justify-self: start; font-size: 13px; }
 @media (hover: hover) and (pointer: fine) { :is(.pf-every td, .pf-days th) button:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
 /* ---------- Over the past ---------- */
-.pf .rd-readings { gap: 18px; }
-.pf-all { justify-self: start; }
+.pf .rd-readings { gap: 18px; } .pf-title .rd-head { min-height: 36px; margin-left: auto; } .pf-title .rd-name { font: 600 15px/20px var(--font); letter-spacing: 0; }
+.switch.pf-all { align-self: flex-end; gap: 10px; margin-bottom: -6px; padding: 0; background: transparent; } .pf-all b { font-size: 13px; }
+.pf .ln-band.game { fill: color-mix(in srgb, var(--text) 9%, transparent); } .ln-key-game { width: 12px !important; height: 12px !important; border-radius: 0 !important; background: color-mix(in srgb, var(--text) 12%, transparent); }
 .pf .sp-figs { margin-bottom: 6px; }
+/* The charts and the lists stand on the page itself, as the figures do. */
+.pf .pf-main :is(.ln-card, .ps-sensors, .trange) { --bg: var(--ground); --surface: var(--ground); padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.pf .ln-card.switched .ln-bar { justify-content: flex-start; }
+.pf .ps-st :is(th, td):first-child { padding-left: 0; } .pf .ps-st :is(th, td):last-child { padding-right: 0; }
+.pf .ps-bar { margin-bottom: -14px; } .pf .ps-bar h2 { margin: 0 4px 0 0; font: 600 15px/20px var(--font); } .pf .ps-find { margin: 0 0 0 auto; }
 
-/* With no room for the list beside the page, it's one line over it that opens. */
-@container page (max-width: 780px) {
+/* Narrower, the list keeps its names and figures and lets its small lines go. */
+@container page (max-width: 820px) {
+  .pf-two { grid-template-columns: 138px minmax(0, 1fr); gap: 22px; }
+  .pf-rail a { grid-template-columns: minmax(0, 1fr); min-height: 0; } .pf-rail :is(.pf-thumb, .pf-icon) { display: none; }
+  .pf-every .av { display: none; }
+}
+/* With no room for it beside the page, it's one line over it that opens. */
+@container page (max-width: 640px) {
   .pf-two { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .pf-rail { position: relative; top: auto; z-index: 5; margin: 0; }
   .pf-where { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text-2); font: 400 13px/42px var(--font); text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
   .pf-where svg { width: 18px; height: 18px; margin-left: auto; align-self: center; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .pf-rail nav { display: none; }
   .pf-rail nav[data-open] { display: grid; position: absolute; left: 0; right: 0; top: calc(100% + 6px); max-height: 60vh; margin: 0; padding: 6px; border-radius: var(--r-menu); background: var(--surface); box-shadow: var(--shadow-menu, var(--shadow-card)); }
-  .pf-rail nav[data-open] .pf-thumb { background: var(--ground); }
-}
-@container page (max-width: 640px) {
   .pf-main .sp-in { grid-template-columns: 36px minmax(0, 1fr); }
-  .pf-every .av { display: none; }
+  .pf-every .ps-table th[scope="row"] { width: 48px; white-space: nowrap; } .pf-every .ps-table :is(th, td) + :is(th, td) { padding-left: 4px; } .pf-every thead .now::before { display: none; } .pf-every thead th { font-size: 12px; }
   .pf-days .ps-table { font-size: 13px; } .pf-days .ps-table .left { padding-left: 12px; } .pf-days .ps-table col:first-child { width: 32%; }
 }
 @media (max-width: 760px) {

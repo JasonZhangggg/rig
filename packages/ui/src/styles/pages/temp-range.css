@@ -1,10 +1,6 @@
 /* A part's temperature on one ribbon from cool to its limit (pages/TempRange.tsx): a plain line, then the ribbon with
    where it usually sits, the zones in words, and a short key. The reading and the room left are the page's figures. */
 .trange { --bg: var(--surface); --surface-2: var(--card-well); grid-column: 1 / -1; display: flex; flex-direction: column; gap: 18px; padding: 14px 18px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-/* The way to its readings on Logs: a quiet link, with a 44 px target on a phone. */
-.trange-history { align-self: flex-start; margin-top: -10px; }
-.trange-history svg { width: 14px; height: 14px; }
-@media (max-width: 760px) { .trange-history { min-height: 44px; } }
 .trange-sub { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
 
 /* The ribbon: the pin's label above, the track, degrees under it, then the zone words on thin span lines. */

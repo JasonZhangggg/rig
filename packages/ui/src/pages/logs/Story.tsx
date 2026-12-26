@@ -125,7 +125,7 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
   const flags = placeFlags(story.marks, x, valueAt, temp, pad.l, w - pad.r, 3);
   // Only as many rows of labels as the flags need.
   const rows = Math.max(1, ...flags.map((f) => f.row + 1));
-  const top = rows * rowH + 10, ph = narrow ? 150 : 190, h = top + ph + 26;
+  const top = rows * rowH + 10, ph = narrow ? 170 : 260, h = top + ph + 26;
 
   const vals = [...story.points.map((p) => p.v), ...story.resting].filter((v): v is number => v != null);
   const lo = Math.max(0, Math.floor((Math.min(...vals) - 4) / 10) * 10);

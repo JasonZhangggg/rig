@@ -48,6 +48,8 @@ const heat = (unit: TempUnit): Drawn => ({ unit: unit === "f" ? "°F" : "°C", a
 export function metricOf(row: SensorRow | undefined, traces: SensorTraces | null, degrees: TempUnit, title?: string, more: Partial<BigChartProps> = {}): Metric | null {
   const r = row?.reading, trace = r?.value == null || r.text !== undefined ? undefined : traces?.get(r.id), kind = r && (r.type === "temperature" ? heat(degrees) : KINDS[r.type]);
   if (!trace || !kind || r?.value == null) return null;
-  const { as = (v: number) => v, ...drawn } = kind;
-  return { id: row!.id, title: title ?? row!.label, ...drawn, points: trace.points.map((p) => ({ t: p.t, v: p.v === null ? null : as(p.v) })), now: as(r.value), ...more };
+  const { as = (v: number) => v, ...drawn } = kind, points = trace.points.map((p) => ({ t: p.t, v: p.v === null ? null : as(p.v) })), now = as(r.value), all = [now, ...points.flatMap((p) => p.v ?? [])];
+  // With no limit to hold a temperature against, it stands in what's usual of any part: a room's to 60°C, or as far as it goes.
+  const usual = r.type === "temperature" && !more.levels?.length ? { from: Math.min(as(20), Math.floor(Math.min(...all) / 10) * 10), to: Math.max(as(60), Math.ceil(Math.max(...all) / 10) * 10), ticks: 4 } : {};
+  return { id: row!.id, title: title ?? row!.label, ...drawn, ...usual, points, now, ...more };
 }

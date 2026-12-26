@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from "react";
 import { formatTemp, headroom, runsHot, standing, tempZones, usualRange, type Part, type RangePart, type Standing, type TempUnit, type UsualRange, type ZoneId } from "@rig/core";
-import { useActions, useAppSelector, useTempUnit } from "../state";
+import { useAppSelector, useTempUnit } from "../state";
 import { ReadFailed, useHistory, useHistoryRead } from "../reads";
 import { dateText } from "../dateText";
 import { lastOnly } from "../heatWords";
@@ -75,7 +75,6 @@ export const whenText = (at: number, game?: string | null) => `${cap(dayWord(at)
 export function TempRange({ part, id }: { part: Part & { temp: number; limit: number }; id: RangePart }) {
   const unit = useTempUnit();
   const tip = useTip();
-  const { set, go } = useActions();
   const { temp, limit } = part;
   const { range, standing: s, room } = useTempRange(id, temp, limit, part.limitGuess)!;
   const week = useHistoryRead("7d").read;
@@ -159,8 +158,6 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
         </dl>
       )}
       <ReadFailed read={week} what="this week's history" />
-      {/* The way to the part's readings over the day, on Logs. */}
-      <button type="button" className="f-link trange-history" onClick={() => { set({ logsAt: { part: id, span: "day" } }); go("logs"); }}>See history<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
     </section>
   );
 }

@@ -7,7 +7,6 @@ import { Detail } from "./games/Detail";
 import { Library, type GameSort } from "./games/Library";
 import { RecentSessions } from "./games/Summary";
 import { partName } from "./games/words";
-import { CAN_RUN_ASK } from "../components/CanItRun";
 import { Loading, useArrive } from "../components/Loading";
 import { GameReady } from "./games/GameReady";
 
@@ -40,7 +39,7 @@ function useTuning() {
 
 /** The games list, and the game that's open in its place. `frame`: the page around the list, for an address that names a game, which has the page to itself once it's found. */
 export function Games({ range: [range, setRange], frame = (list) => list }: { range: [GameRange, (r: GameRange) => void]; frame?: (list: JSX.Element) => ReactNode }) {
-  const { ask, set } = useActions();
+  const { ask } = useActions();
   const pc = useStillPC();
   const ui = useUI();
   // The open game is in the address ("#games/cyberpunk-2077"), so Back goes to the list where it was.
@@ -86,11 +85,8 @@ export function Games({ range: [range, setRange], frame = (list) => list }: { ra
   const week = showing === "7d";
   return frame(
     <div className="pf-part">
-      <div className="gm-tools">
-        <button type="button" className="btn ghost sm" onClick={() => set({ canRun: "" })}>{CAN_RUN_ASK}</button>
-        {/* With games listed, the range sits in the list's own head, beside what it changes. */}
-        {library != null && !library.games.length && seg}
-      </div>
+      {/* With games listed, the range sits in the list's own head, beside what it changes. */}
+      {library != null && !library.games.length && <div className="gm-tools">{seg}</div>}
       {unseen && <p className="callout" role="status">{range === "30d" ? "Rig hasn't seen that game in the last 30 days." : "Rig didn't see that game this week. Month shows the last 30 days."}</p>}
       {!failed && <ReadFailed read={read.read} what="your games" />}
       {failed ? <ReadFailed read={read.read} what="your games" chart /> : library == null ? <Loading rows={4} shape="game">Loading your games…</Loading> : library.games.length ? (

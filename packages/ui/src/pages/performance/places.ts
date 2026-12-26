@@ -12,8 +12,9 @@ export interface Place {
   /** The part it is on My PC, a key of PC.parts, and as readings over time are filed. */
   part: string;
   filed: string;
-  /** The one drive it's about. */
+  /** The one drive it's about, and its full name. */
   drive?: UnitFacts;
+  model?: string;
   /** The sensor behind its small line, and where that line's scale ends. */
   lead?: Reading;
   top?: number;
@@ -71,18 +72,20 @@ export function placesOf(pc: Pick<PC, "kind" | "parts" | "units" | "readings" | 
 }
 
 function drivePlaces(pc: Parameters<typeof placesOf>[0], heat: (c: number | null | undefined) => string): Place[] {
-  const one = (id: string, name: string, rs: Reading[], drive?: UnitFacts): Place[] => {
+  const one = (id: string, name: string, rs: Reading[], drive?: UnitFacts, model?: string): Place[] => {
     const live = rs.filter((r) => r.value != null), lead = live.find((r) => /^(.* )?Total Activity$/i.test(r.name));
-    return live.length && pc.parts?.ssd ? [{ id, part: "ssd", filed: "ssd", name, line: both(pct(lead?.value), heat(live.find((r) => r.type === "temperature")?.value)), lead, top: 100, ...(drive ? { drive } : {}) }] : [];
+    return live.length && pc.parts?.ssd ? [{ id, part: "ssd", filed: "ssd", name, line: both(pct(lead?.value), heat(live.find((r) => r.type === "temperature")?.value)), lead, top: 100, ...(drive ? { drive, model } : {}) }] : [];
   };
   const units = unitsOf(pc.units, "ssd");
   // Before the helper names the drives, or without one that does, they're one place.
   if (!units.length) return one("ssd", "Storage", (pc.readings ?? []).filter((r) => r.part === "ssd"));
   const named = units.map((u) => {
     const at = pc.drives?.find((d) => String(d.disk) === u.id), letters = factOf(u, "ssd.letters");
-    return { u, letters: typeof letters === "string" ? letters : "", brief: at ? briefName(at) : shortDriveName({ model: u.name, media: "unknown" }) };
-  }).sort((a, b) => (a.letters || "~").localeCompare(b.letters || "~"));
-  return named.flatMap(({ u, letters, brief }) => one(`drive-${u.id}`, letters ? `Drive ${letters}` : named.some((x) => x.u !== u && !x.letters && x.brief === brief) ? `${brief}, disk ${u.id}` : brief, unitReadings(pc, u), u));
+    // Only a drive with no letter goes by its name, as short as it goes.
+    const model = at?.model ?? u.name, brief = /\boptane\b/i.test(model) ? "Optane" : at ? briefName({ ...at, model: shortDriveName(at) }) : shortDriveName({ model, media: "unknown" });
+    return { u, model, letters: typeof letters === "string" ? letters : "", brief };
+  }).sort((a, b) => Number(!a.letters) - Number(!b.letters) || a.letters.localeCompare(b.letters));
+  return named.flatMap(({ u, model, letters, brief }) => one(`drive-${u.id}`, letters ? `Drive ${letters}` : named.some((x) => x.u !== u && !x.letters && x.brief === brief) ? `${brief}, disk ${u.id}` : brief, unitReadings(pc, u), u, model));
 }
 
 /** Whether a recorded sensor is this drive's. The history keeps one drive's temperature, the one Windows starts from. */

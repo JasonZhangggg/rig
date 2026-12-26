@@ -3,6 +3,7 @@
 // Back works: #running, #logs, #performance/<part>, #performance/drive-<disk>, #games and #recorded.
 import { useLayoutEffect, useMemo, type ReactNode } from "react";
 import type { Route } from "@rig/core";
+import { CAN_RUN_ASK } from "../../components/CanItRun";
 import { replaceHash, useCarried } from "../../nav";
 import { useApp, useTempUnit } from "../../state";
 import { Games, type GameRange } from "../Games";
@@ -50,6 +51,7 @@ export function Performance() {
         <h1>Performance</h1>
         <div className="pf-acts">
           {when && <TimeSwitch at={time.span} nowOnly={at === "apps"} onPick={(span) => setTime({ span, sensors: time.sensors })} />}
+          {at === "games" && <button type="button" className="btn ghost sm" onClick={() => set({ canRun: "" })}>{CAN_RUN_ASK}</button>}
           <RecordMenu reason={REASON} />
         </div>
       </div>

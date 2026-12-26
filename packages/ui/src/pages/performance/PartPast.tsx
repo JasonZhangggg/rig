@@ -31,17 +31,24 @@ export function PartPast({ place, time, onTime }: { place: Place; time: Time; on
   const line = has ? partLines(whole ?? r!, s.from, s.to, s.week, s.limits, s.device.cpu).find((l) => l.id === place.filed) : undefined;
   return (
     <>
-      <PartHead place={place} now={false} />
+      <PartHead place={place} now={false} right={<StretchHead of={s} />} />
       <section className="rd-readings" aria-label="Readings">
-        <StretchHead of={s} />
         <StretchBody of={s} empty={has ? undefined : KEPT[place.filed] || place.filed === "battery" ? `Nothing logged of ${name} in this stretch.${place.drive ? " Rig's background log keeps every drive; without it only the one Windows starts from." : ""}` : `Rig doesn't keep ${name} over time. Pick Now to see what it reads.`}>
           {line && <Past line={line} points={s.points} kept={kept} span={s.to - s.from} />}
           {r && <AllSensors only={place.filed} tall onAskFans={ask} r={r} whole={whole} from={s.from} to={s.to} limits={s.limits} bands={s.bands} marks={s.marks} compact={isPhone()} live={s.live} liveSpan={s.liveSpan} week={s.week} stretch={s.key} device={s.device} />}
         </StretchBody>
       </section>
-      {kept && (time.span === "week" || time.span === "month") && !s.failed && <Days kept={kept} of={s} />}
+      {kept && (time.span === "week" || time.span === "month") && !s.failed && <Days kept={kept} of={s} high={(from, to) => highest(whole, place.filed, from, to)} />}
     </>
   );
+}
+
+/** A part's highest between two times in the log the chart draws: its lead sensor's, or the fastest of all the fans. */
+function highest(r: Recorded | null | undefined, part: string, from: number, to: number): number {
+  const lead = r?.parts.find((p) => p.id === part)?.lead, of = !r ? [] : part === "fans" ? r.sensors.flatMap((s, i) => (s.type === "fan" ? [i] : [])) : lead === undefined ? [] : [lead];
+  let top = -Infinity;
+  for (const p of r?.points ?? []) if (p.t >= from && p.t < to) for (const i of of) top = Math.max(top, p.v[i] ?? -Infinity);
+  return top;
 }
 
 /** A recording with Storage's sensors down to this drive's, by their own names. */
@@ -83,7 +90,7 @@ const FEW = 10;
 const hours = (n: number) => `${Math.round(((n * HISTORY_WINDOW_MS) / 36e5) * 10) / 10} h`;
 
 /** Each day of the week or month: how high it got, how it sat at rest, and what was played. */
-function Days({ kept, of: s }: { kept: (typeof KEPT)[string]; of: Stretch }) {
+function Days({ kept, of: s, high }: { kept: (typeof KEPT)[string]; of: Stretch; /** The most the chart shows between two times, so the table never says less. */ high: (from: number, to: number) => number }) {
   const temp = useTemp(), split = useParts(), [all, setAll] = useState(false);
   const days = useMemo(() => {
     const by = new Map<number, HistoryPoint[]>();
@@ -99,7 +106,7 @@ function Days({ kept, of: s }: { kept: (typeof KEPT)[string]; of: Stretch }) {
         <MiniTable label="Day by day" cols={[{ name: "" }, { name: `Highest, ${unit}` }, { name: `At rest, ${unit}` }, ...(played ? [{ name: "Played" }, { name: "Games", left: true }] : [])]}
           rows={(all ? days : days.slice(0, FEW)).map(([d, ps]) => {
             const rest = values(ps.filter((p) => !p.busy), kept.main), games = [...new Set(ps.flatMap((p) => p.game ?? []))], open = s.openDay(d), name = dateText(new Date(d), { weekday: "long", month: "short", day: "numeric" });
-            return { key: String(d), cells: [open ? { text: <button type="button" onClick={open}>{name}</button> } : name, bare(Math.max(...values(ps, kept.main))), rest.length ? bare(mean(rest)) : null, ...(played ? [games.length ? hours(ps.filter((p) => p.game).length) : null, games.join(", ")] : [])] };
+            return { key: String(d), cells: [open ? { text: <button type="button" onClick={open}>{name}</button> } : name, bare(Math.max(high(d, new Date(d).setHours(24, 0, 0, 0)), ...values(ps, kept.main))), rest.length ? bare(mean(rest)) : null, ...(played ? [games.length ? hours(ps.filter((p) => p.game).length) : null, games.join(", ")] : [])] };
           })} />
       </div>
       {days.length > FEW && <button type="button" className="f-link pf-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${days.length} days`}</button>}

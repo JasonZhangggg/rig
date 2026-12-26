@@ -64,7 +64,7 @@ export function EveryCore({ rows, sensors }: { rows: Row[]; /** The part's senso
       <div className="pf-every">
         <table className="ps-table" aria-label="Every core">
           <thead>
-            <tr><td />{cols.map((i) => <th key={i} scope="colgroup" colSpan={traces ? 3 : 2}>{names[i]}</th>)}</tr>
+            <tr><td />{cols.map((i) => [traces && <td key={`a${i}`} className="av" />, <th key={i} scope="colgroup" colSpan={2}>{names[i]}</th>])}</tr>
             <tr><td />{cols.map((i) => [<th key={`n${i}`} scope="col" className="now">{last ? "Last" : "Now"}</th>, traces && <th key={`a${i}`} scope="col" className="av">Average</th>, <th key={`h${i}`} scope="col">Highest</th>])}</tr>
           </thead>
           <tbody>{rows.map((r) => (

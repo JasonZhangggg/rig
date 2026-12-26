@@ -9,8 +9,8 @@ export function PartHead({ place, name, right, now = true, children }: { place: 
   return (
     <div className="pf-title">
       <div>
-        <h2>{name ?? place.drive?.name ?? (place.id === "ssd" ? place.name : part.name)}</h2>
-        <a className="f-link" href={`#pc/${place.part}`}>See its specs</a>
+        <h2>{name ?? place.model ?? (place.id === "ssd" ? place.name : part.name)}</h2>
+        <a className="f-link" href={`#pc/${place.part}`}>See {place.part === "fans" ? "their" : "its"} specs</a>
         {children}
         {stopped && <p className="pf-stopped">{stopped}</p>}
       </div>
