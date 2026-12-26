@@ -348,7 +348,7 @@
 /* The day's head: its weekday small and quiet over its date, today's date white in a blue disc. */
 .ev-name { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; overflow: hidden; padding-top: 1px; white-space: nowrap; }
 .ev-wd { max-width: 100%; overflow: hidden; color: var(--text-3); font: var(--t-label); }
-.ev-date { min-width: 28px; height: 28px; display: grid; place-items: center; padding: 0 4px; border-radius: 14px; color: var(--text); font: 600 var(--fs-mid)/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.ev-date { min-width: 28px; height: 28px; display: grid; place-items: center; padding: 0 4px; border-radius: 14px; color: var(--text); font: 600 var(--fs-lead)/1.2 var(--font); font-variant-numeric: tabular-nums; }
 .ev-day.today .ev-wd { color: var(--text); font-weight: 600; }
 .ev-day.today .ev-date { background: var(--game-a); color: var(--game-a-ink); }
 .ev-col { position: relative; min-height: 0; }
