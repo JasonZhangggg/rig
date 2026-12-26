@@ -76,12 +76,17 @@ export interface LiveSample { t: number; vals: Record<string, number> }
 
 const liveHw: Record<string, HardwareKind> = { cpu: "cpu", gpu: "gpu", ram: "memory", ssd: "storage", motherboard: "board", board: "board", fans: "board", battery: "battery" };
 
+/** The kinds of sensor the charts draw. Sizes hardly move, words are no line, and the rest are counts and figures for a part's own Sensors tab. */
+const charted = new Set<SensorType>(["temperature", "load", "fan", "clock", "power", "voltage", "level", "control", "throughput", "current"]);
+/** A sensor the app's helper adds to what LibreHardwareMonitor reads (Extra.cs). The background recorder doesn't have them, so the live charts and a day of the log show the same lines. */
+export const isExtra = (r: Pick<Reading, "id">) => r.id.includes("/rig/");
+
 /**
  * The PC's live readings in the shape of a recording, so the live charts draw every sensor the way a day of the log
- * does. Sizes (data) are left out, as they don't move. Sensors come from the latest readings, in the order the PC lists them.
+ * does. Sensors come from the latest readings, in the order the PC lists them.
  */
 export function liveRecorded(readings: readonly Reading[], samples: readonly LiveSample[], kind?: PC["kind"]): Recorded {
-  const keep = readings.filter((r) => r.type !== "data" && liveHw[r.part]);
+  const keep = readings.filter((r) => charted.has(r.type) && liveHw[r.part] && !isExtra(r));
   const sensors: RecordedSensor[] = keep.map((r) => ({ id: r.id, hw: liveHw[r.part], hwName: "", type: r.type, name: r.name, part: r.part === "board" ? "motherboard" : r.part }));
   const order = sensorOrder(keep);
   const points = samples.map((s) => {

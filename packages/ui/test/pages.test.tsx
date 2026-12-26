@@ -503,8 +503,8 @@ describe("My PC", () => {
     expect(within(list).getAllByRole("button")).toHaveLength(8);
     fireEvent.click(within(list).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ }));
     expect(await screen.findByRole("heading", { name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
-    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now/);
-    expect(screen.getByRole("tab", { name: "Ports" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Chip/ }).textContent).toMatch(/^Chip\d+°C\d+% busy/);
+    expect(screen.getByRole("tab", { name: "Specs" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("region", { name: "Upgrades" })).toBeNull();
     // Going back to every part leaves the keyboard on the part just closed, not lost at the top of the page.
     fireEvent.click(screen.getByRole("button", { name: "All parts" }));

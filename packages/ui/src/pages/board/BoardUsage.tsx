@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { manualPageFor, planKinds, planUpgrade, rearPanel, specLine, sharesOf, type BoardCheck, type BoardItem, type BoardShape, type DriveRow, type HeatSpot, type PlanKind, type RearPortUse, type SlotUse, type UsageGroup } from "@rig/core";
+import { laneSpeed, manualPageFor, planKinds, planUpgrade, rearPanel, specLine, sharesOf, type BoardCheck, type BoardItem, type BoardShape, type DriveRow, type HeatSpot, type PlanKind, type RearPortUse, type SlotUse, type UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { Close } from "../../components/common";
 import { useManuals } from "../../manuals/useManuals";
 import { openManual } from "../../manuals/viewerState";
 import { useActions, useApp, useData, useStillPC, useTemp, useAppSelector } from "../../state";
 import { askAboutSlot, boardStage, useBoardFocused, useBoardPointed, useBoardShape } from "./boardStage";
-import { describe, useBoardChecks, useBoardHeat, useUsage } from "./BoardView";
+import { describe, useBoardChecks, useBoardHeat, useLanes, useUsage } from "./BoardView";
 import { heatWords, lastOnly } from "../../heatWords";
 import { useTip, type TipContent } from "../../components/Tip";
 import { useKept } from "../../nav";
@@ -52,9 +52,9 @@ function headerText(s: SlotUse) {
 /** How near the drawing's positions are, in a person's words, from where Rig got them. */
 function whereFrom(from: string) {
   const page = /page (\d+) of the manual/.exec(from)?.[1];
-  if (page) return `Positions are read from page ${page} of the manual.`;
-  if (/typical/i.test(from)) return "Positions are a typical board's, so yours may differ.";
-  return "Positions on the drawing are close, not exact.";
+  if (page) return `Positions from page ${page} of the manual.`;
+  if (/typical/i.test(from)) return "A typical board's positions. Yours may differ.";
+  return "Positions are close, not exact.";
 }
 
 /**
@@ -145,9 +145,15 @@ export function BoardUsage() {
       </ul>
       <UpgradePlan board={board} groups={groups} />
       <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see{checks.some((c) => c.items.length) && <><i className="is-slow" />Below full speed</>}</p>
-      <p className="faint bu-from">Windows doesn't always say which slot a part is in. {whereFrom(board.layoutFrom)}</p>
+      <p className="faint bu-from">{whereFrom(board.layoutFrom)}</p>
     </div>
   );
+}
+
+/** How fast each slot runs, by the name printed beside it: "x16 4.0 of 5.0", or what a free one can do. */
+function useSpeeds() {
+  const lanes = useLanes();
+  return (name: string) => laneSpeed(lanes?.flatMap((l) => l.lanes).find((l) => l.slot === name));
 }
 
 /** Memory, and the drives there are. */
@@ -157,10 +163,12 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
   const ids = g.slots.map((s) => s.id);
   const t = useTip();
   const focused = useBoardFocused();
+  const speedOf = useSpeeds();
   const picked = g.slots.find((s) => s.id === focused);
   const pickedItem = picked && board.items.find((i) => i.id === picked.id);
   const lit = pointed != null && ids.includes(pointed);
-  const items = g.bySlot ? g.slots.filter((s) => s.state === "used" && s.what && g.key !== "power") : [];
+  // Expansion slots list the free ones too: how fast each is, is what someone adding a card looks for.
+  const items = g.bySlot ? g.slots.filter((s) => (s.state === "used" && s.what && g.key !== "power") || (g.key === "pcie" && speedOf(s.name))) : [];
   const count = g.used !== undefined && g.total !== undefined
     ? <span className="num bu-count">{g.used} of {g.total}{g.key === "fan" ? " spinning" : " in use"}</span>
     : g.used !== undefined ? <span className="num bu-count">{g.used} in use</span>
@@ -206,8 +214,8 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
           ))}
         </ul>
       )}>
-      {items.length > 0 && <ul className="bu-items">{items.map((s) => <li key={s.id}><b>{s.name}</b><span>{s.what}</span></li>)}</ul>}
-      <p className="bu-note">{g.note}</p>
+      {items.length > 0 && <ul className="bu-items">{items.map((s) => <li key={s.id}><b>{s.name}</b><span>{s.what ?? "Free"}</span>{g.key === "pcie" && <span className="num bu-speed">{speedOf(s.name)}</span>}</li>)}</ul>}
+      {g.note && <p className="bu-note">{g.note}</p>}
     </Fold>
   );
 }
@@ -219,6 +227,7 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
  */
 function DriveRows({ g, board, pointed, focused }: { g: UsageGroup; board: BoardShape; pointed: string | null; focused: string | null }) {
   const t = useTip();
+  const speedOf = useSpeeds();
   const ids = g.slots.map((s) => s.id);
   const rows = g.drives ?? [];
   const free = g.bySlot ? g.slots.filter((s) => s.state === "free") : [];
@@ -230,7 +239,7 @@ function DriveRows({ g, board, pointed, focused }: { g: UsageGroup; board: Board
     const tip = d.id ? driveTip(d.id, board) : null;
     const on = tip ? t.on(tip) : null;
     const isPicked = !!d.id && d.id === focused;
-    const words = <><span className="bu-drive-name">{d.name}</span><span className="bu-drive-size num">{d.size}</span>{d.slot && <span className="bu-drive-slot">{d.slot}</span>}</>;
+    const words = <><span className="bu-drive-name">{d.name}</span><span className="bu-drive-size num">{d.size}</span>{d.slot && speedOf(d.slot) && <span className="bu-speed num">{speedOf(d.slot)}</span>}{d.slot && <span className="bu-drive-slot">{d.slot}</span>}</>;
     // With no slot or port on record to light, the row only reads. So does a drive past the board's slots, which isn't on it.
     if (!lights.length || (g.bySlot && !d.id)) return <li key={`drive-${i}`}><div className="bu-drive is-static">{words}</div></li>;
     return (
@@ -385,7 +394,7 @@ function UpgradePlan({ board, groups }: { board: BoardShape; groups: UsageGroup[
         </div>
       </div>
       <p className="bu-plan-says" aria-live="polite">
-        {on ? <><b>{on.title}.</b> {on.says}{on.check && <span className="bu-plan-check"> {on.check}</span>}</> : <span className="faint">Pick a part to see its slot on the board.</span>}
+        {on ? <><b>{on.title}.</b> {on.says}{on.check && <span className="bu-plan-check"> {on.check}</span>}</> : <span className="faint">Pick a part to see its slot.</span>}
       </p>
     </section>
   );

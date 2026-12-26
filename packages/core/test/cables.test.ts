@@ -21,14 +21,14 @@ describe("the cable guide", () => {
   it("knows where a known board's plugs are, but never the card's", () => {
     const g = cableGuide(tomahawk, "NVIDIA GeForce RTX 4090");
     expect(g.cables.filter((c) => c.known).map((c) => c.id)).toEqual(["eps", "eps2", "atx24"]);
-    expect(g.from).toMatch(/where your board has them/);
+    expect(g.from).toMatch(/your board's/);
   });
 
   it("says every plug is where most boards have it on a board Rig doesn't know", () => {
     const g = cableGuide(typical, "NVIDIA GeForce RTX 4090");
     expect(g.cables.every((c) => !c.known)).toBe(true);
     expect(g.cables.map((c) => c.id)).toEqual(["eps", "atx24", "gpu"]);
-    expect(g.from).toMatch(/where most boards and cards have it/);
+    expect(g.from).toMatch(/where most boards have them/);
   });
 
   it("has no card cable with only the processor's own graphics", () => {

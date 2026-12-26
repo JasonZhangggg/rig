@@ -1,12 +1,11 @@
-// One drive's sheet on Storage: what to do first when it's in trouble, what fills it, how Windows looks after it, and the
-// figures the drive keeps about itself.
+// One drive's sheet on Storage: what to do first when it's in trouble, what fills it, how Windows looks after it, and
+// the figures an older helper gives of it, for the page.
 
 import { type ReactNode } from "react";
 import { newSpots, spaceText, spotLines, wearWords, type DriveMap, type DriveNow } from "@rig/core";
 import { Facts, type Fact } from "../../components/Lede";
 import { useMarks } from "../../components/Tip";
-import { useActions, useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
-import { useHere } from "../logs/Recorder";
+import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { ago } from "../games/words";
 import { DriveCare, type DriveCareState } from "./DriveCare";
 import { freeOf, isFull, totalOf, usedOf } from "./StorageMap";
@@ -15,36 +14,36 @@ import { freeOf, isFull, totalOf, usedOf } from "./StorageMap";
 const STEP = ["s0", "s1", "s2", "s3", "s4"];
 const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
 
-export function DriveDetail({ d, now, warm, care }: { d: DriveMap; now?: DriveNow; warm: boolean; care: DriveCareState | null }) {
+/** What needs a look about how a drive runs, each in a sentence: its heat, and a link slower than it could be. */
+export function useChecks(d: DriveMap, now: DriveNow | undefined, warm: boolean): string[] {
   const temp = useTemp();
-  const { client } = useActions();
-  // The speed test is on My PC's Test tab, for a drive with a letter on the PC the Rig app runs on.
-  const testable = useHere() && !!client.startTest && d.volumes.some((v) => /^[A-Z]:/i.test(v));
-  const checks = [
+  return [
     ...(warm ? [`It's at ${temp(now!.temp)}. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(now!.limit)}` : `It slows itself down at ${temp(now!.limit)}`}, so more air over it helps.`] : []),
     ...(now?.link?.slow ? [now.link.slow.why] : []),
   ];
+}
+
+export function DriveDetail({ d, now, warm, care }: { d: DriveMap; now?: DriveNow; warm: boolean; care: DriveCareState | null }) {
+  const checks = useChecks(d, now, warm);
   return (
     <div className="st-body">
       <Trouble d={d} />
       {checks.length > 0 && <ul className="bu-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
       <Space d={d} />
       {care && <DriveCare d={d} care={care} />}
-      <Figures d={d} now={now} temp={temp} />
-      {testable && <p className="st-end"><a className="btn sm" href="#test" aria-label={`Test the speed of ${d.model}`}>Test its speed</a></p>}
     </div>
   );
 }
 
 /** What to do about a drive that may be failing or is wearing out, first things first. */
-function Trouble({ d }: { d: DriveMap }) {
+export function Trouble({ d, brief = false }: { d: DriveMap; /** The steps alone, where the counts are said beside them. */ brief?: boolean }) {
   const { set } = useApp();
   if (d.health.sev !== "bad" && d.health.sev !== "warn") return null;
   const now = d.health.sev === "bad" || !!d.badSpots || !!d.errors;
   return (
     <section className="st-trouble" aria-label="What to do">
-      {d.badSpots && <p>{sentence(spotLines(d.badSpots))}</p>}
-      {!!d.errors && <p>{`${plural(d.errors, "error")} it couldn't fix.`}</p>}
+      {!brief && d.badSpots && <p>{sentence(spotLines(d.badSpots))}</p>}
+      {!brief && !!d.errors && <p>{`${plural(d.errors, "error")} it couldn't fix.`}</p>}
       <ol className="fs-steps" aria-label="What to do">
         <li>{now ? "Copy anything you need off it now." : "Keep a backup of what's on it."} <a className="f-link" href="#safety">See your backups</a></li>
         {now && <li>Don't save anything new to it.</li>}
@@ -110,7 +109,8 @@ function Measured({ used, unscanned }: { used: number; unscanned: boolean }) {
 }
 
 /** What the drive counts about itself, and what Windows doesn't say. */
-function Figures({ d, now, temp }: { d: DriveMap; now?: DriveNow; temp: (c: number | null | undefined) => string }) {
+export function Figures({ d, now }: { d: DriveMap; now?: DriveNow }) {
+  const temp = useTemp();
   const noAdmin = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "needs-admin"));
   const wear = wearWords(d.lifeLeft), slow = now?.link?.slow, at = now?.temp ?? d.temp;
   const tb = (n: number) => `${n.toFixed(1)} TB`;

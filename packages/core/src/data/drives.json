@@ -1,0 +1,38 @@
+{
+  "about": "What makers publish for their drives: endurance (TBW, in TB of 10^12 bytes), the most a big file reads and writes at (MB/s) and the flash type, each from the maker's own data sheet. A figure the sheet doesn't give is left out. `name` is the maker and product as driveName.ts reads them from the model string, `gb` the size it's sold as.",
+  "source": [
+    { "name": "Crucial MX500 product flyer", "url": "https://content.crucial.com/content/dam/crucial/ssd-products/mx500/flyer/crucial-mx500-ssd-productflyer-en.pdf", "fetched": "2026-12-24" },
+    { "name": "Seagate FireCuda 520 product manual, 100857985 C", "url": "https://www.seagate.com/www-content/support-content/internal-products/ssd/firecuda-520-ssd/_shared/files/100857985-C-FireCuda-520-product-manual.pdf", "fetched": "2026-12-24" },
+    { "name": "Intel Optane Memory M10 16GB specifications", "url": "https://www.intel.com/content/www/us/en/products/sku/135581/intel-optane-memory-m10-series-64gb-m-2-80mm-pcie-3-0/specifications.html", "fetched": "2026-12-24" },
+    { "name": "Samsung 990 PRO data sheet, revision 1.0", "url": "https://download.semiconductor.samsung.com/resources/data-sheet/Samsung_NVMe_SSD_990_PRO_Datasheet_Rev.1.0_10129514072296.pdf", "fetched": "2026-12-24" },
+    { "name": "Samsung 980 PRO data sheet, revision 2.1", "url": "https://download.semiconductor.samsung.com/resources/data-sheet/Samsung-NVMe-SSD-980-PRO-Data-Sheet_Rev.2.1_10129504060695.pdf", "fetched": "2026-12-24" },
+    { "name": "Samsung 870 EVO data sheet, revision 1.1", "url": "https://download.semiconductor.samsung.com/resources/data-sheet/Samsung_SSD_870_EVO_Data_Sheet_Rev1.1_230509_10129500053000.pdf", "fetched": "2026-12-24" },
+    { "name": "WD_BLACK SN770 product brief", "url": "https://www.farnell.com/datasheets/4500897.pdf", "fetched": "2026-12-24" }
+  ],
+  "drives": [
+    { "name": "Crucial MX500", "gb": 250, "tbw": 100, "read": 560, "write": 510 },
+    { "name": "Crucial MX500", "gb": 500, "tbw": 180, "read": 560, "write": 510 },
+    { "name": "Crucial MX500", "gb": 1000, "tbw": 360, "read": 560, "write": 510 },
+    { "name": "Crucial MX500", "gb": 2000, "tbw": 700, "read": 560, "write": 510 },
+    { "name": "Crucial MX500", "gb": 4000, "tbw": 1000, "read": 560, "write": 510 },
+    { "name": "Seagate FireCuda 520", "gb": 500, "tbw": 850, "read": 5000, "write": 2500, "flash": "TLC", "form": "M.2" },
+    { "name": "Seagate FireCuda 520", "gb": 1000, "tbw": 1800, "read": 5000, "write": 4400, "flash": "TLC", "form": "M.2" },
+    { "name": "Seagate FireCuda 520", "gb": 2000, "tbw": 3600, "read": 5000, "write": 4400, "flash": "TLC", "form": "M.2" },
+    { "name": "Intel Optane M10", "gb": 16, "tbw": 365, "read": 900, "write": 150, "flash": "3D XPoint, not flash", "form": "M.2" },
+    { "name": "Samsung 990 PRO", "gb": 1000, "tbw": 600, "read": 7450, "write": 6900, "flash": "TLC", "form": "M.2" },
+    { "name": "Samsung 990 PRO", "gb": 2000, "tbw": 1200, "read": 7450, "write": 6900, "flash": "TLC", "form": "M.2" },
+    { "name": "Samsung 980 PRO", "gb": 250, "tbw": 150, "read": 6400, "write": 2700, "flash": "TLC", "form": "M.2" },
+    { "name": "Samsung 980 PRO", "gb": 500, "tbw": 300, "read": 6900, "write": 5000, "flash": "TLC", "form": "M.2" },
+    { "name": "Samsung 980 PRO", "gb": 1000, "tbw": 600, "read": 7000, "write": 5000, "flash": "TLC", "form": "M.2" },
+    { "name": "Samsung 980 PRO", "gb": 2000, "tbw": 1200, "read": 7000, "write": 5100, "flash": "TLC", "form": "M.2" },
+    { "name": "Samsung 870 EVO", "gb": 250, "tbw": 150, "read": 560, "write": 530, "flash": "TLC" },
+    { "name": "Samsung 870 EVO", "gb": 500, "tbw": 300, "read": 560, "write": 530, "flash": "TLC" },
+    { "name": "Samsung 870 EVO", "gb": 1000, "tbw": 600, "read": 560, "write": 530, "flash": "TLC" },
+    { "name": "Samsung 870 EVO", "gb": 2000, "tbw": 1200, "read": 560, "write": 530, "flash": "TLC" },
+    { "name": "Samsung 870 EVO", "gb": 4000, "tbw": 2400, "read": 560, "write": 530, "flash": "TLC" },
+    { "name": "WD Black SN770", "gb": 250, "tbw": 200, "read": 4000, "write": 2000, "form": "M.2" },
+    { "name": "WD Black SN770", "gb": 500, "tbw": 300, "read": 5000, "write": 4000, "form": "M.2" },
+    { "name": "WD Black SN770", "gb": 1000, "tbw": 600, "read": 5150, "write": 4900, "form": "M.2" },
+    { "name": "WD Black SN770", "gb": 2000, "tbw": 1200, "read": 5150, "write": 4850, "form": "M.2" }
+  ]
+}

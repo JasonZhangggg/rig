@@ -6,7 +6,7 @@ import { dateText } from "./dateText";
 import { useScrub, type TipContent } from "./components/Tip";
 
 /** The element's width in CSS pixels, so a chart draws at its real size and its text isn't stretched. */
-function useWidth<T extends HTMLElement>(fallback: number) {
+export function useWidth<T extends HTMLElement>(fallback: number) {
   const ref = useRef<T>(null);
   const [w, setW] = useState(fallback);
   useLayoutEffect(() => {

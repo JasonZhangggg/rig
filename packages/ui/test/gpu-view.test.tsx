@@ -65,12 +65,14 @@ async function openCard(how: "picked" | "detected" | "unknown" | "xfx" | "fe" = 
   render(<RigApp client={client} />);
   if (how === "unknown" || how === "xfx") return { rename };
   fireEvent.click(await screen.findByRole("button", { name: /^Graphics card/ }, { timeout: 5000 }));
-  await screen.findByRole("tab", { name: "Ports" }, { timeout: 10000 });
+  fireEvent.click(await screen.findByRole("tab", { name: "Ports" }, { timeout: 10000 }));
+  await waitFor(() => expect(card.calls.length).toBeGreaterThan(0), { timeout: 5000 });
   return { rename };
 }
 const openPorts = async () => {
   fireEvent.click(await screen.findByRole("button", { name: /^Graphics card/ }, { timeout: 5000 }));
-  await screen.findByRole("tab", { name: "Ports" }, { timeout: 10000 });
+  fireEvent.click(await screen.findByRole("tab", { name: "Ports" }, { timeout: 10000 }));
+  await waitFor(() => expect(card.calls.length).toBeGreaterThan(0), { timeout: 5000 });
 };
 const group = (title: string) => screen.getByRole("heading", { name: title }).closest("li")!;
 /** The line under a screen's name in a list of screens: its plug, size and refresh rate. */
@@ -79,9 +81,8 @@ const screenLine = (within_: HTMLElement, name: string) => within(within_).getBy
 // The first test pays for the app's cold start, which takes several seconds on a busy CI runner, so each test
 // gets as long as the waits above allow.
 describe("The graphics card on My PC", { timeout: 15000 }, () => {
-  it("opens on the Ports tab with the screen on its one HDMI output named", async () => {
+  it("has a Ports tab with the screen on its one HDMI output named", async () => {
     await openCard();
-    expect(screen.getByRole("tab", { name: "Ports" }).getAttribute("aria-selected")).toBe("true");
     const hdmi = group("HDMI");
     expect(within(hdmi).getByText("1 of 1 in use")).toBeTruthy();
     expect(within(hdmi).getByRole("button", { name: "HDMI: in use, Dell P2422H. Show on the card" })).toBeTruthy();
@@ -101,6 +102,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(screen.getByText("Outputs and plugs: From MSI's spec page")).toBeTruthy();
     // Once the card is named, its model and Change sit on the Specs tab.
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     const model = document.querySelector(".gp-model")!;
     expect(within(model as HTMLElement).getByText("MSI RTX 4070 SUPER Ventus 2X OC")).toBeTruthy();
     expect(within(model as HTMLElement).getByText("You picked it")).toBeTruthy();
@@ -115,7 +117,10 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(within(group("HDMI")).getByText("1 of 1 in use")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-    expect(screen.getByText("Windows names it")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
+    // The driver names the card, so there's nothing to pick under it.
+    expect(await screen.findByRole("heading", { name: "BIOS and IDs" })).toBeTruthy();
+    expect(document.querySelector(".gp-model")).toBeNull();
     expect(screen.queryByRole("button", { name: "Change…" })).toBeNull();
   });
 
@@ -165,7 +170,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     const power = group("Power");
     expect(within(power).getByText("2 plugs")).toBeTruthy();
     expect(within(power).getAllByRole("button", { name: /^8-pin power \d\. Show on the card$/ })).toHaveLength(2);
-    expect(screen.getByText("Power plugs: From XFX's spec page. Rig doesn't have this card's outputs yet.")).toBeTruthy();
+    expect(screen.getByText("Power plugs from XFX's spec page. Outputs not known yet.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "HDMI" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     expect(screen.getByText("XFX Speedster QICK 319 RX 6700 XT")).toBeTruthy();
@@ -248,23 +253,23 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(within(power).getByText("12-pin")).toBeTruthy();
     expect(within(power).getByText("From the power supply. The card won't start without it. Use the adapter that came with the card, or a 12-pin cable made for it.")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     const model = document.querySelector(".gp-model") as HTMLElement;
     expect(within(model).getByText("NVIDIA RTX 3070 Founders Edition")).toBeTruthy();
     // Windows gives only the maker's number, so the model is said as the guess it is.
     expect(within(model).getByText("Likely model")).toBeTruthy();
-    expect(within(model).getByText("Rig's guess. Windows says NVIDIA made it, but not which model.")).toBeTruthy();
+    expect(within(model).getByText("Rig's guess")).toBeTruthy();
     expect(within(model).queryByText("Windows names it")).toBeNull();
   });
 
-  it("speaks of the card's fans, since its driver gives one speed for all of them", async () => {
+  it("says how fast the card's fans turn, and how hard they're driven", async () => {
     // Wednesday evening, in the demo's Cyberpunk session, so the card's fans are spinning.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 25, 20, 0));
     try {
       await openCard();
-      const lede = document.querySelector(".part-lede .lede")!.textContent!;
-      expect(lede).toMatch(/its fans at [\d,]+ rpm/);
-      expect(lede).not.toMatch(/its fan at/);
+      fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+      expect(screen.getByRole("button", { name: /^Fans/ }).textContent).toMatch(/^Fans[\d,]+rpm\d+% of full speed$/);
     } finally { vi.useRealTimers(); }
   });
 

@@ -6,7 +6,7 @@
 import type { Change } from "../client";
 import type { SleepWakeRaw, WakeEventRaw } from "../sleepWake";
 
-export const DEMO_ETHERNET = "Intel(R) Ethernet Controller I225-V";
+export const DEMO_ETHERNET = "Realtek Gaming 2.5GbE Family Controller";
 export const DEMO_WIFI = "Intel(R) Wi-Fi 6E AX211 160MHz";
 export const DEMO_LAUNCHER = "PlayHubLauncher.exe";
 export const DEMO_LAUNCHER_TASK = "PlayHub Nightly Update";

@@ -128,7 +128,8 @@ describe("navigation", () => {
     act(() => getStage().scene.select("gpu"));
     expect(await screen.findByRole("heading", { level: 1, name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
     expect(location.hash).toBe("#pc/gpu");
-    // The part is shown alone, so there's nothing to pull apart.
+    // The card in 3D is on Ports. The part is shown alone, so there's nothing to pull apart.
+    fireEvent.click(screen.getByRole("tab", { name: "Ports" }));
     const tools = within(screen.getByRole("toolbar", { name: "View" }));
     expect(tools.queryByRole("button", { name: "Exploded view" })).toBeNull();
     expect(tools.getByRole("button", { name: "Reset view" })).toBeTruthy();

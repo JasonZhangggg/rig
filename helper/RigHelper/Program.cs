@@ -43,7 +43,7 @@ public static class Program
             // CI's runner may have User Account Control off. The self-test stands in Windows' usual values, and checks that
             // approval refuses the turned-down ones (CommandSelfTest).
             Commands.TestOnlyUac = n => n switch { "EnableLUA" => 1, "ConsentPromptBehaviorAdmin" => 5, "PromptOnSecureDesktop" => 1, _ => null };
-            using var hw0 = new Sensors();
+            using var hw0 = new Sensors(extra: true);
             var h = new Handler(hw0);
             var all = new JsonObject();
             long weekAgo = DateTimeOffset.UtcNow.AddDays(-7).ToUnixTimeMilliseconds();
@@ -68,7 +68,21 @@ public static class Program
             problems.AddRange(DiskList.SelfChecks());
             problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
+            problems.AddRange(SmBios.SelfChecks());
+            foreach (var check in new[] { CpuId.SelfChecks(), CpuTopology.SelfChecks(), CpuMitigations.SelfChecks(), CpuPower.SelfChecks(), CpuFacts.SelfChecks(), PciTree.SelfChecks(), UsbTree.SelfChecks(), BoardFacts.SelfChecks(), WindowsFacts.SelfChecks(), ScreenFacts.SelfChecks(), BatteryFacts.SelfChecks(), NetFacts.SelfChecks(), SoundFacts.SelfChecks(), PsuFacts.SelfChecks(), FanFacts.SelfChecks() }) problems.AddRange(check);
+            problems.AddRange(Spd.SelfChecks());
+            problems.AddRange(SpdRead.SelfChecks());
+            problems.AddRange(RamFacts.SelfChecks());
+            problems.AddRange(AmdMemory.SelfChecks());
+            problems.AddRange(DriveData.SelfChecks());
+            problems.AddRange(DriveFacts.SelfChecks());
+            // Every fact the parts' sheets list, read on this PC: each one has a value or says why not.
+            try { all["partFacts"] = PartFacts.Now(hw0, null, problems); } catch (Exception e) { all["partFacts"] = new JsonObject { ["error"] = e.ToString() }; }
+            var (apiChecks, apiProblems) = GpuApis.SelfTest();
+            all["gpuApis"] = apiChecks;
+            problems.AddRange(apiProblems);
             problems.AddRange(GpuScheduling.SelfChecks());
+            problems.AddRange(GpuFacts.SelfChecks());
             problems.AddRange(Nvml.SelfChecks());
             problems.AddRange(Smart.SelfChecks());
             problems.AddRange(Boots.SelfChecks());
@@ -106,6 +120,7 @@ public static class Program
             catch (Exception e) { all["checkup"] = new JsonObject { ["error"] = e.ToString() }; }
             try { all["minidumps"] = Minidump.OnThisPc(problems); } catch (Exception e) { all["minidumps"] = new JsonObject { ["error"] = e.ToString() }; }
             problems.AddRange(DisplayStep.SelfChecks());
+            problems.AddRange(ExtraSensors.SelfChecks());
             problems.AddRange(InputStep.SelfChecks());
             problems.AddRange(DirectxStep.SelfChecks());
             problems.AddRange(Audio.SelfChecks());
@@ -159,6 +174,8 @@ public static class Program
             var (revertChecks, revertProblems) = RevertSelfTest.Run();
             all["reverts"] = revertChecks;
             problems.AddRange(revertProblems);
+            // How long the readings LibreHardwareMonitor doesn't have take, for the record: they come with every reading, two seconds apart.
+            all["extraSensors"] = new JsonObject { ["ms"] = Math.Round(hw0.ExtraMs, 2) };
             // Each sensor's id is worked out once, not with every reading.
             var (r1, r2) = (hw0.Readings(), hw0.Readings());
             if (r1.Count == r2.Count && r1.Zip(r2).Any(x => !ReferenceEquals(x.First.Id, x.Second.Id))) problems.Add("sensor ids are built again with every reading");
@@ -198,6 +215,8 @@ public static class Program
         if ((Arg(args, "--approve-step") ?? Arg(args, "--approve-command")) is string stepFile) return Commands.ApproveFromFile(stepFile, Arg(args, "--hash"));
         // RigHelper.exe --native-worker <file>: started by the helper with the person's own sign-in to make a native op (NativeSteps.cs).
         if (Arg(args, NativeWorker.Flag) is string workFile) return NativeWorker.Run(workFile, args.Contains(NativeWorker.SelfTestFlag));
+        // RigHelper.exe --gpu-api <name>: started by the helper with the person's own sign-in to ask one graphics API (GpuApis.cs).
+        if (Arg(args, GpuApis.Flag) is string gpuApi) return GpuApis.Work(gpuApi, args.Contains(GpuApis.WarpFlag));
         // RigHelper.exe --record-for 60 --data-dir <folder>: records in this process for a while, for the CI smoke test.
         if (Arg(args, "--record-for") is string secs && int.TryParse(secs, out int recordSecs) && Arg(args, "--data-dir") is string recordDir)
             return RecorderCore.RunFor(recordDir, Math.Clamp(recordSecs, 1, 3600));
@@ -232,8 +251,9 @@ public static class Program
         app.EnableRaisingEvents = true;
         app.Exited += (_, _) => cts.Cancel();
 
-        using var hw = new Sensors();
+        using var hw = new Sensors(extra: true);
         var rig = new Handler(hw, parent);
+        GpuApis.AppPid = parent;
         long worked = Environment.TickCount64;
         var reader = new StreamReader(client, new UTF8Encoding(false));
         var writer = new StreamWriter(client, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
@@ -623,6 +643,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "test.state" => PcTest.State(),
         "test.stop" => PcTest.Stop(),
         "drivers" => Json.From(Drivers.Read()),
+        "partFacts" => PartFacts.Read(hw, owner, p?["again"] is JsonValue again && again.TryGetValue(out bool a) && a),
         "fix.read" => Steps.Read(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "apply" => Steps.Apply(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "recorder.probes" => ProbeStore.Edit(p, hw),

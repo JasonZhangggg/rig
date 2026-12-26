@@ -1,5 +1,5 @@
 // The same fact reads the same on every page: the PC's drive, how many fans turn, hours played, a laptop's charge.
-import { act, cleanup, render, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { DriveMap, PC } from "@rig/core";
@@ -31,13 +31,14 @@ describe("on a PC with an idle Optane module", () => {
     expect(row.textContent).toMatch(/Seagate FireCuda 520 1 TB and 2 more/);
     await go("pc/ssd");
     const [first] = within(await screen.findByRole("list", { name: "Drives" })).getAllByRole("button");
-    expect(first.textContent).toMatch(/^C: Seagate FireCuda 520 1 TB/);
+    expect(first.textContent).toMatch(/^512 GB freeC: FireCuda 520/);
     expect(document.body.textContent).not.toMatch(/MEMPEK/);
     // Its board has no slot faster than PCIe 3.0, so the drive isn't called slow in one.
     expect(first.textContent).not.toMatch(/slower than it could/i);
-    fireEvent.click(first);
-    const link = (await screen.findByText("Connection")).nextElementSibling!;
-    expect(link.textContent).toBe("PCIe 3.0 x4This board's fastest");
+    expect(screen.getByRole("heading", { level: 2, name: "Seagate FireCuda 520 1 TB" })).toBeTruthy();
+    const link = screen.getByRole("heading", { name: "Interface" }).closest("section")!;
+    expect(link.textContent).toMatch(/Link nowPCIe 3\.0 x4.*Slot at mostx4 3\.0/);
+    expect(screen.queryByRole("list", { name: "Worth a look" })).toBeNull();
   });
 });
 
@@ -56,7 +57,7 @@ describe("a part said to run warm", () => {
 });
 
 describe("Fans", () => {
-  it("counts every fan the list under it shows", async () => {
+  it("counts every fan drawn under it", async () => {
     // The card's fans turn, whatever time of day the demo runs at.
     class Spinning extends DemoClient {
       override watch(id: string, cb: (pc: PC) => void) {
@@ -68,10 +69,10 @@ describe("Fans", () => {
       }
     }
     await open("demo-atlas", "pc/fans", new Spinning());
-    const line = await screen.findByText(/fans spinning/);
-    const listed = within(await screen.findByRole("list", { name: "Fans" })).getAllByRole("listitem").length;
-    expect(document.querySelector(".fan-list")!.textContent).toMatch(/Graphics 1.*Graphics 2/);
-    expect(/(\d+) fans spinning/.exec(line.textContent!)![1]).toBe(String(listed));
+    const line = await screen.findByText(/^All \d+ turning$/);
+    // The card's two turn on one cooler, each drawn.
+    const drawn = (await screen.findByRole("group", { name: "Fans" })).querySelectorAll(".fan-blades").length;
+    expect(line.textContent).toBe(`All ${drawn} turning`);
   });
 });
 

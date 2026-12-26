@@ -1,0 +1,101 @@
+{
+  "part": "cpu",
+  "groups": [
+    { "id": "chip", "title": "Processor", "fields": [
+      { "id": "cpu.codeName", "label": "Code name", "from": ["list"], "what": "The maker's own name for the design, which guides and BIOS notes use." },
+      { "id": "cpu.socket", "label": "Socket", "from": ["list", "pc"], "what": "Where it plugs in. A new processor has to fit the same socket, and the board's BIOS has to know it." },
+      { "id": "cpu.process", "label": "Technology", "from": ["list"], "what": "How finely the chip is made. A smaller number usually means less heat for the same work." },
+      { "id": "cpu.cores", "label": "Cores", "as": "count", "from": ["pc"], "what": "How many things it can really work on at once." },
+      { "id": "cpu.threads", "label": "Threads", "as": "count", "from": ["pc"], "what": "How many tasks Windows can hand it at once." },
+      { "id": "cpu.coreKinds", "label": "Kinds of core", "from": ["pc"], "what": "Some processors mix fast cores (P) with small ones that save power (E and LP E)." },
+      { "id": "cpu.smt", "label": "Hyper-Threading (SMT)", "from": ["pc"], "what": "Lets one core work on two threads. It can be turned off in the BIOS." },
+      { "id": "cpu.tdp", "label": "Max TDP", "as": "watts", "from": ["list", "pc"], "what": "The power it's made to use at its base speed under a long full load." },
+      { "id": "cpu.maxTurboPower", "label": "Maximum turbo power", "as": "watts", "from": ["list"], "what": "The most Intel rates it to use while it boosts. AMD gives none." },
+      { "id": "cpu.released", "label": "Released", "as": "date", "from": ["list"] },
+      { "id": "cpu.memory", "label": "Memory it's made for", "from": ["list"], "what": "The fastest memory the maker promises. Faster kits with XMP or EXPO often work too." },
+      { "id": "cpu.pcie", "label": "PCI Express", "from": ["list"], "what": "The lanes the processor itself has, for the graphics card and the fastest drives." }
+    ] },
+    { "id": "clocks", "title": "Clocks", "fields": [
+      { "id": "cpu.baseMhz", "label": "Base clock", "as": "mhz", "from": ["list", "pc"], "what": "The speed it keeps under a long full load at its base power. On a mixed processor, the fast cores' one." },
+      { "id": "cpu.boostMhz", "label": "Max boost clock", "as": "mhz", "from": ["list", "pc"], "what": "The most one or two cores reach for a while when there's room in heat and power." },
+      { "id": "cpu.busMhz", "label": "Bus speed (BCLK)", "as": "mhz", "from": ["pc"], "what": "The clock every core's speed is a multiple of. 100 MHz on nearly every PC since 2011." },
+      { "id": "cpu.multiplier", "label": "Multiplier range", "from": ["pc"], "what": "The lowest and highest multiple of the bus speed its cores can run at." },
+      { "id": "cpu.unlocked", "label": "Overclocking", "from": ["pc"], "what": "Whether the processor lets its multiplier be raised. The board has to allow it too." },
+      { "id": "cpu.boostState", "label": "Boost", "from": ["pc"], "what": "Turbo Boost on Intel, Core Performance Boost on AMD. Off in the BIOS, it never passes its base clock." },
+      { "id": "cpu.speedShift", "label": "Picks its own clocks", "from": ["pc"], "what": "Intel's Speed Shift and AMD's CPPC let the chip change speed itself, faster than Windows can." },
+      { "id": "cpu.turboRatios", "label": "Boost by cores in use", "from": ["pc"], "what": "The highest speed it allows with that many cores busy." },
+      { "id": "cpu.bestCores", "label": "Best cores", "from": ["pc"], "what": "Cores the maker found reach the highest clocks. Windows gives them light work first." }
+    ] },
+    { "id": "limits", "title": "Power and heat limits", "fields": [
+      { "id": "cpu.pl1", "label": "Long power limit (PL1)", "as": "watts", "from": ["pc"], "what": "What it may use for as long as it likes, as set now. Many boards set it well above Intel's figure." },
+      { "id": "cpu.pl2", "label": "Short power limit (PL2)", "as": "watts", "from": ["pc"], "what": "What it may use for a short burst, as set now." },
+      { "id": "cpu.tau", "label": "Burst time (Tau)", "from": ["pc"], "what": "About how long a burst lasts before the long limit counts." },
+      { "id": "cpu.powerLock", "label": "Limits locked", "as": "yesno", "from": ["pc"], "what": "Locked by the BIOS, nothing in Windows can change the power limits until a restart." },
+      { "id": "cpu.pl4", "label": "Peak limit (PL4)", "as": "watts", "from": ["pc"], "what": "The most it may draw even for an instant." },
+      { "id": "cpu.ppt", "label": "Socket power limit (PPT)", "as": "watts", "from": ["pc"], "what": "The most an AMD processor may draw through its socket." },
+      { "id": "cpu.tdc", "label": "Long current limit (TDC)", "from": ["pc"], "what": "The current an AMD processor may draw when it's hot." },
+      { "id": "cpu.edc", "label": "Peak current limit (EDC)", "from": ["pc"], "what": "The current an AMD processor may draw for an instant." },
+      { "id": "cpu.tjmax", "label": "Heat limit (TjMax)", "as": "celsius", "from": ["pc"], "what": "At this temperature it slows itself down so it doesn't get damaged." },
+      { "id": "cpu.tjOffset", "label": "Heat limit offset", "from": ["pc"], "what": "How far below its limit this PC is set to slow the processor down. Laptops often use it." }
+    ] },
+    { "id": "cache", "title": "Caches", "fields": [
+      { "id": "cpu.caches", "label": "Every cache", "as": "table", "from": ["pc"], "what": "L1 is the smallest and fastest, right in each core. L3 is the big one that cores share: games gain a lot from more of it, as on AMD's X3D processors." }
+    ] },
+    { "id": "features", "title": "What it can do", "fields": [
+      { "id": "cpu.instructions", "label": "Instructions", "as": "list", "from": ["pc"], "what": "Extra kinds of work it knows. A few new games won't start without AVX2." },
+      { "id": "cpu.level", "label": "x86-64 level", "from": ["pc"], "what": "The step new programs are built for. v3 covers most processors since 2015, v4 has AVX-512." },
+      { "id": "cpu.avx512", "label": "AVX-512 and AVX10", "from": ["pc"], "what": "Very wide maths, used by some emulators and video tools." },
+      { "id": "cpu.apx", "label": "APX", "as": "yesno", "from": ["pc"], "what": "Intel's newest addition: twice as many registers." },
+      { "id": "cpu.virtualization", "label": "Virtualization", "from": ["pc"], "what": "Needed for virtual machines, WSL, some emulators and Windows' memory integrity. It's a BIOS setting." },
+      { "id": "cpu.npu", "label": "NPU", "from": ["pc"], "what": "A separate part for AI work, which Windows' Copilot+ features use." }
+    ] },
+    { "id": "kinds", "title": "Each kind of core", "deep": true, "fields": [
+      { "id": "cpu.kinds", "label": "Kinds", "as": "table", "from": ["pc"], "what": "Every kind of core it has, with its count, threads, clocks and caches." },
+      { "id": "cpu.layout", "label": "Layout", "as": "table", "from": ["pc"], "what": "Which threads belong to which core, and which cores share a cache or memory." },
+      { "id": "cpu.ccds", "label": "Core groups", "from": ["pc"], "what": "Cores that share one L3 cache: a core complex on AMD, usually one whole chiplet (CCD). Games run best inside one." },
+      { "id": "cpu.numa", "label": "NUMA nodes", "as": "count", "from": ["pc"], "what": "Groups of cores with memory of their own. A desktop has one." },
+      { "id": "cpu.packages", "label": "Processors in this PC", "as": "count", "from": ["pc"] },
+      { "id": "cpu.pstates", "label": "P-states", "as": "table", "from": ["pc"], "what": "The fixed speeds AMD's processors step between below their boost, with the voltage each asks for." },
+      { "id": "cpu.eTurbo", "label": "E-core boost by cores in use", "from": ["pc"] },
+      { "id": "cpu.ringRatio", "label": "Ring range", "from": ["pc"], "what": "The multiples the part between the cores and their shared cache may run at." }
+    ] },
+    { "id": "die", "title": "The chip itself", "deep": true, "fields": [
+      { "id": "cpu.dieSize", "label": "Die size", "from": ["list"], "what": "The area of the silicon. One made of several dies has each one's." },
+      { "id": "cpu.transistors", "label": "Transistors", "from": ["list"] },
+      { "id": "cpu.bus", "label": "Link to the board", "from": ["sum"], "what": "How the processor talks to the chipset." }
+    ] },
+    { "id": "id", "title": "Exact identity", "deep": true, "fields": [
+      { "id": "cpu.brand", "label": "Specification", "from": ["pc"], "what": "The name exactly as the processor gives it." },
+      { "id": "cpu.vendor", "label": "Vendor", "from": ["pc"] },
+      { "id": "cpu.family", "label": "Family", "from": ["pc"], "what": "Family, model and stepping are how programs tell one design from another. Written in hex, as CPU-Z does." },
+      { "id": "cpu.extFamily", "label": "Extended family", "from": ["pc"] },
+      { "id": "cpu.model", "label": "Model", "from": ["pc"] },
+      { "id": "cpu.extModel", "label": "Extended model", "from": ["pc"] },
+      { "id": "cpu.stepping", "label": "Stepping", "from": ["pc"], "what": "Goes up when the maker fixes something in the silicon." },
+      { "id": "cpu.revision", "label": "Revision", "from": ["list"], "what": "The stepping by the maker's own name." },
+      { "id": "cpu.signature", "label": "CPUID", "from": ["pc"], "what": "All of the numbers above in one." },
+      { "id": "cpu.microcode", "label": "Microcode", "from": ["pc"], "what": "The processor's own firmware. The BIOS brings it, and Windows can load a newer one at start." },
+      { "id": "cpu.microcodeBios", "label": "Microcode from the BIOS", "from": ["pc"], "what": "What the BIOS loaded, before Windows put in a newer one." },
+      { "id": "cpu.microcodeNewest", "label": "Newest microcode published", "from": ["list"], "what": "The newest Intel has published for this exact processor, as of November 2026." },
+      { "id": "cpu.vminFix", "label": "Vmin fix (13th and 14th Gen)", "from": ["sum"], "what": "Intel's desktop 13th and 14th Gen Core processors can slowly wear out from too much voltage. Intel says to run microcode 0x12F or later, which comes with a BIOS update." },
+      { "id": "cpu.partNumber", "label": "Part number", "from": ["pc"], "what": "The order code printed on the processor, when the board passes it on." },
+      { "id": "cpu.sample", "label": "Production or sample", "from": ["pc"], "what": "Engineering samples get sold second hand. They aren't meant for sale and can lack features." },
+      { "id": "cpu.serial", "label": "Serial number", "from": ["pc"], "here": "serial" },
+      { "id": "cpu.maxLeaf", "label": "Max CPUID level", "from": ["pc"], "what": "How much the processor can say about itself: the last basic and extended page." },
+      { "id": "cpu.address", "label": "Memory addresses", "from": ["pc"], "what": "How far it can count in memory: real memory, and what one program can see." }
+    ] },
+    { "id": "flags", "title": "Every feature", "deep": true, "fields": [
+      { "id": "cpu.features", "label": "Features", "as": "table", "from": ["pc"], "what": "Each feature, and whether programs on this PC can use it. The BIOS or Windows can hide one the silicon has." },
+      { "id": "cpu.tlb", "label": "TLBs", "as": "table", "from": ["pc"], "what": "Small caches that remember where memory is." }
+    ] },
+    { "id": "security", "title": "Security", "deep": true, "fields": [
+      { "id": "cpu.mitigations", "label": "Windows' protections", "as": "table", "from": ["pc"], "what": "Known flaws in processors that let one program read another's memory, and what Windows does about each here." },
+      { "id": "cpu.sgx", "label": "Encrypted memory (SGX, SEV)", "from": ["pc"], "what": "Ways to keep memory sealed from the rest of the PC. 4K Blu-ray discs needed SGX." },
+      { "id": "cpu.shadowStack", "label": "Shadow stack", "as": "yesno", "from": ["pc"], "what": "Hardware help against programs being hijacked. Windows' stack protection needs it." }
+    ] },
+    { "id": "firmware", "title": "AMD's own controller", "deep": true, "fields": [
+      { "id": "cpu.smu", "label": "SMU version", "from": ["pc"], "what": "The firmware of the small controller in AMD's processors that runs clocks and power." },
+      { "id": "cpu.pbo", "label": "PBO settings", "from": ["pc"], "what": "Precision Boost Overdrive's scalar and extra clock, set in the BIOS or Ryzen Master." }
+    ] }
+  ]
+}

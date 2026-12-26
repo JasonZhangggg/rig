@@ -1,0 +1,14 @@
+[
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Battery name and maker", "facts": ["battery.name", "battery.maker"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Battery chemistry", "facts": ["battery.chemistry"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Designed capacity", "facts": ["battery.design"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Full charged capacity", "facts": ["battery.full"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Wear level", "facts": ["battery.wear", "battery.holds"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Cycle count", "facts": ["battery.cycles"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Battery serial number and manufacture date", "facts": ["battery.serial", "battery.made"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Current capacity", "readings": ["battery.remaining"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Current voltage", "readings": ["battery.voltage"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Charge rate", "readings": ["battery.rate"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Charge level", "readings": ["battery.level"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Remaining battery time", "readings": ["battery.time"]}
+]
