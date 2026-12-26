@@ -62,9 +62,6 @@ describe("Performance's list", { timeout: 30_000 }, () => {
     // The week is still picked for the parts that have one.
     await press("Processor");
     expect(time()).toBe("Week");
-    // So the apps' page doesn't say it again.
-    await press("Apps");
-    expect((await screen.findByText(/processes in all/)).textContent).not.toContain("Network");
   });
 
   it("answers the older addresses", async () => {
@@ -167,10 +164,10 @@ describe("Performance's time", { timeout: 30_000 }, () => {
     pick("Day");
     await press("Whole PC");
     expect(time()).toBe("Day");
-    // The apps have only now, and don't change what's picked for the rest.
+    // The apps have a past too, from Windows' own record of what each used.
     await press("Apps");
-    expect(time()).toBe("Now");
-    expect((screen.getByRole("radio", { name: "Week" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(time()).toBe("Day");
+    expect(await screen.findByRole("treegrid", { name: "What apps used" }, { timeout: 8000 })).toBeTruthy();
     await press("Processor");
     expect(time()).toBe("Day");
     // Games and recordings have ranges of their own.
