@@ -1,6 +1,6 @@
 // One part now: its figures and one large chart, then its cores or its main sensors. Full goes on with every sensor it has.
 import { useEffect, useMemo, useState } from "react";
-import { unitSensorRows, type UnitFacts } from "@rig/core";
+import { slowsAt, unitSensorRows, type UnitFacts } from "@rig/core";
 import { useAsked } from "../../components/DetailSheet";
 import { SensorTable, UnitSwitch, type TableRow } from "../../components/sheet";
 import { useApp } from "../../state";
@@ -42,7 +42,7 @@ export function PartNow({ place }: { place: Place }) {
         <>
           {OWN.has(place.part) ? <SimplePage id={place.part} part={part} sheet={def!.sheet} unit={unit} units={def!.turns || !sheet.units.length ? [unit] : sheet.units} main={main} /> : <OtherNow place={place} part={part} rows={rows} simple={simple} />}
           {place.id === "cpu" && (simple ? <Cores unit={unit} /> : <EveryCore rows={cores.rows} sensors={rows} />)}
-          {!simple && range && <section className="pf-range"><div className="sp-h"><h2>Where it usually sits</h2><span>This week</span></div><TempRange part={{ ...part, temp: part.temp!, limit: part.limit! }} id={range} /></section>}
+          {!simple && range && <section className="pf-range"><div className="sp-h"><h2>Where it usually sits</h2><span>This week</span></div><TempRange part={{ ...part, temp: part.temp!, limit: (place.id === "cpu" && slowsAt(unit)) || part.limit! }} id={range} /></section>}
           {!simple && <SensorTable id={place.part} place={place.id} title={place.id === "cpu" && cores.rows.length ? "Other sensors" : "Every sensor"} rows={rows} apart={place.id === "cpu" ? cores.drawn : undefined} hot={hot} />}
         </>
       )}

@@ -146,7 +146,7 @@ describe("The other simple pages", { timeout: 20_000 }, () => {
   const card = [r("temperature", "GPU Core", 70, "gpu"), r("temperature", "GPU Hot Spot", 82, "gpu"), r("load", "GPU Core", 97, "gpu"), r("clock", "GPU Core", 1890, "gpu"), r("power", "GPU Package", 217, "gpu"), r("fan", "GPU Fan", 1851, "gpu")];
   it("says how warm the card runs and what's to spare", async () => {
     await open("gpu", new Kept([rtx3070], card));
-    expect(figures()).toMatchObject({ Temperature: "70°C | limit 83°C", Clock: "1890MHz | rated 1725 MHz" });
+    expect(figures()).toMatchObject({ Temperature: "70°C | target 83°C", Clock: "1890MHz | rated 1725 MHz" });
     expect(words(document.querySelector(".sp-gap")!)).toBe("13°Cto spare");
     // Simple's rows under the chart hold the rest it reads.
     expect(rows()).toMatchObject({ "Hot spot": "82°C", Fan: "1,851 rpm" });

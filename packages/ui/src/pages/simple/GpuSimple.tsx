@@ -31,11 +31,13 @@ export function GpuSimple({ part, unit, main = true }: SheetProps) {
   // AMD's limit is its hot spot's, so the cooler reading beside it isn't held against that.
   const limit = spot !== undefined && !now.spot && /\b(AMD|Radeon)\b/i.test(unit.name) ? undefined : target;
   const fast = Math.max(0, ...now.fans), title = now.spot ? "Hot spot" : "Temperature", last = lastOnly(pc), by = heldBy(now, rows);
+  // NVIDIA's cards hold themselves to a target under the most they're made for, which is what Rig calls their limit elsewhere.
+  const line = most !== undefined && limit !== undefined && most !== limit ? "target" : "limit";
   const spare = limit !== undefined && now.temp !== undefined ? Math.round(warm(limit)) - Math.round(warm(now.temp)) : 0;
   return (
     <>
       <Figs label={last ? "At the last reading" : "Now"} of={[
-        now.temp !== undefined && { name: title, value: temp(now.temp), unit: mark, look: now.hold?.place === "cooling", under: limit !== undefined ? `limit ${temp(limit)}${mark}` : !now.spot && spot !== undefined && `${temp(spot)}${mark} hot spot` },
+        now.temp !== undefined && { name: title, value: temp(now.temp), unit: mark, look: now.hold?.place === "cooling", under: limit !== undefined ? `${line} ${temp(limit)}${mark}` : !now.spot && spot !== undefined && `${temp(spot)}${mark} hot spot` },
         now.load !== undefined && { name: "Usage", value: Math.round(now.load), unit: "%" },
         now.mhz !== undefined && { name: "Clock", value: mhzDigits(now.mhz), unit: "MHz", under: over ? <>boost <Stock was={mhzDigits(over.stock)} />{mhzDigits(over.set)} MHz</> : boost ? `rated ${mhzDigits(boost)} MHz` : undefined },
         now.watts !== undefined && { name: "Power", value: Math.round(now.watts), unit: "W", under: now.limit !== undefined ? `limit ${Math.round(now.limit)} W` : now.rated !== undefined && `${Math.round(now.rated)} W rated` },
@@ -43,7 +45,7 @@ export function GpuSimple({ part, unit, main = true }: SheetProps) {
       ]} />
       <Charts part="gpu" of={[
         metricOf(heat, kept, degrees, title, {
-          levels: [...(most !== undefined && most !== limit ? [{ at: warm(most), words: "most it's made for" }] : []), ...(limit !== undefined ? [{ at: warm(limit), words: "limit" }] : [])],
+          levels: [...(most !== undefined && most !== limit ? [{ at: warm(most), words: "limit" }] : []), ...(limit !== undefined ? [{ at: warm(limit), words: line }] : [])],
           gap: spare > 0 ? { to: warm(limit!), fig: `${spare}${mark}`, words: "to spare" } : undefined, held }),
         metricOf(load, kept, degrees, "Usage", { held }),
         metricOf(at("gpu.clock.core"), kept, degrees, "Clock", { levels: boost ? [{ at: over?.set ?? boost, words: over ? "boost, as set" : "rated boost" }] : [], held }),

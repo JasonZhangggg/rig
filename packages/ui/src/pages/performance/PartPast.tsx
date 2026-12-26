@@ -1,13 +1,14 @@
 // One part over a stretch of the past: how hot or busy it got and when, in games and at rest, then its charts with the games
 // shaded, and over a week or a month each day in a table.
 import { useMemo, useState } from "react";
-import { driveName, HISTORY_WINDOW_MS, type HistoryKey, type HistoryPoint, type Recorded, type SensorType } from "@rig/core";
-import { MiniTable } from "../../components/sheet";
+import { driveName, HISTORY_WINDOW_MS, historyRecorded, slowsAt, type HistoryKey, type HistoryPoint, type Recorded, type SensorType } from "@rig/core";
+import { MiniTable, UnitSwitch } from "../../components/sheet";
 import { useApp, useTemp } from "../../state";
 import { AllSensors, value } from "../logs/Lanes";
 import { partLines, type PartLine } from "../logs/PartSummary";
 import { isPhone, momentText } from "../logs/words";
 import { dateText } from "../../dateText";
+import { useUnits } from "../sheets";
 import { Figs } from "../simple/pieces";
 import { PartHead } from "./PartHead";
 import { onDrive, type Place } from "./places";
@@ -25,17 +26,25 @@ const KEPT: Record<string, { main: HistoryKey; type: SensorType; load?: HistoryK
 export function PartPast({ place, time, onTime }: { place: Place; time: Time; onTime: (t: Partial<Time>) => void }) {
   const s = useStretch(time, onTime), { pc } = useApp(), ask = useAskFans(s, place.filed);
   const mine = useMemo(() => (r: Recorded | null | undefined) => r && ofDrive(r, place, pc), [place.drive?.id, pc.units, pc.readings]); // eslint-disable-line react-hooks/exhaustive-deps
-  const r = useMemo(() => mine(s.r), [mine, s.r]), whole = useMemo(() => mine(s.whole), [mine, s.whole]);
+  const sheet = useUnits(place.part), other = !!sheet.def?.turns && !!sheet.unit && sheet.unit !== sheet.units[0];
+  const logged = useMemo(() => mine(s.r), [mine, s.r]), inLog = !!logged?.parts.some((p) => p.id === place.filed);
+  // Where the log kept none of its sensors, the ten-minute history still has its main one.
+  const old = useMemo(() => (inLog || !s.r || s.live ? null : mine(historyRecorded(s.points, pc.kind))), [inLog, s.r, s.live, s.points, mine, pc.kind]);
+  const r = old ?? logged, whole = useMemo(() => old ?? mine(s.whole), [old, mine, s.whole]);
+  // The processor slows down where it's set to, which can be under what it's made for.
+  const slows = place.filed === "cpu" && sheet.unit ? slowsAt(sheet.unit) : undefined, limits = slows === undefined ? s.limits : { ...s.limits, cpu: slows, cpuGuess: undefined };
   const has = !!r?.parts.some((p) => p.id === place.filed), name = place.drive ? place.name : `the ${place.name.toLowerCase()}`;
   const kept = place.drive && !onDrive(pc, place.drive, "drive") ? undefined : KEPT[place.filed];
-  const line = has ? partLines(whole ?? r!, s.from, s.to, s.week, s.limits, s.device.cpu).find((l) => l.id === place.filed) : undefined;
+  const line = has ? partLines(whole ?? r!, s.from, s.to, s.week, limits, s.device.cpu).find((l) => l.id === place.filed) : undefined;
+  const turn = sheet.def?.turns && sheet.unit && <UnitSwitch units={sheet.units} at={sheet.unit.id} onPick={sheet.pick} label={`Which ${place.name.toLowerCase()}`} />;
+  if (other) return <><PartHead place={place} name={sheet.unit!.name} now={false}>{turn}</PartHead><p className="muted pf-none">Rig keeps the past of the {sheet.units[0].name} only.</p></>;
   return (
     <>
-      <PartHead place={place} now={false} right={<StretchHead of={s} />} />
+      <PartHead place={place} now={false} right={<StretchHead of={s} />}>{turn}</PartHead>
       <section className="rd-readings" aria-label="Readings">
         <StretchBody of={s} empty={has ? undefined : KEPT[place.filed] || place.filed === "battery" ? `Nothing logged of ${name} in this stretch.${place.drive && !place.drive.main ? " Rig's background log keeps every drive; without it only the one Windows starts from." : ""}` : `Rig doesn't keep ${name} over time. Pick Now to see what it reads.`}>
           {line && <Past line={line} points={s.points} kept={kept} span={s.to - s.from} />}
-          {r && <AllSensors only={place.filed} tall onAskFans={ask} r={r} whole={whole} from={s.from} to={s.to} limits={s.limits} bands={s.bands} marks={s.marks} compact={isPhone()} live={s.live} liveSpan={s.liveSpan} week={s.week} stretch={s.key} device={s.device} />}
+          {r && <AllSensors only={place.filed} tall onAskFans={ask} r={r} whole={whole} from={s.from} to={s.to} limits={limits} bands={s.bands} marks={s.marks} compact={isPhone()} live={s.live} liveSpan={s.liveSpan} week={s.week} stretch={s.key} device={s.device} />}
         </StretchBody>
       </section>
       {kept && (time.span === "week" || time.span === "month") && !s.failed && <Days kept={kept} of={s} high={(from, to) => highest(whole, place.filed, from, to)} />}

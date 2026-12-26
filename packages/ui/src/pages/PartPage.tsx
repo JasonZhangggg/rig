@@ -33,13 +33,14 @@ import { drivesLine } from "./drives/StorageMap";
 import { Storage } from "./drives/Storage";
 import { askAbout } from "../askAbout";
 import { GpuDriver } from "./devices/Drivers";
-import { keepTab, keptTab } from "../nav";
+import { handOn, keepTab, keptTab } from "../nav";
 import { Loading } from "../components/Loading";
 import { ToolRow, UnitSwitch } from "../components/sheet";
 import { openDetail } from "../components/DetailSheet";
 import { useHere } from "./logs/Recorder";
 import { morePages, sheetPages, useUnits } from "./sheets";
 import { inOrder, performanceOf, shortType } from "./partNames";
+import { placeFor, placesOf } from "./performance/places";
 import { TUNE_PART } from "./Tune";
 
 /** What a part's page says of it in its one line: 2 to 5 words, and what needs doing with its button. */
@@ -69,13 +70,16 @@ function tabsFor(id: string, part: Part, pc: PC, ideas: number, main: boolean): 
   return [specs, ...drivers, manual, ...up];
 }
 
-/** Whether Performance has anything to show of it. */
-const reads = (id: string, part: Part, pc: PC, main: boolean) => (pc.parts?.[id] && main ? !!pc.readings?.some((r) => r.part === id) || part.temp !== undefined || part.load !== undefined || part.fan !== undefined : !!pc.otherReadings?.length);
+/** Where Performance has its readings, as an address, or null where none come. A graphics chip beside the main one goes by its own sensors. */
+function readsAt(id: string, pc: PC, disk?: number | string, main = true): string | null {
+  const place = placeFor(placesOf(pc, "c"), performanceOf(id, disk).replace("performance/", ""));
+  return place && (main || pc.otherReadings?.length) ? `performance/${place.id}` : null;
+}
 
 /** Where a tab that isn't here any more went, as an address: a part's readings on Performance, its settings on Tune. */
 function movedTo(tab: string, id: string, pc: PC): string | null {
   if (tab === "tuning") return sheetPages[id] ? "tune" : null;
-  return tab === "sensors" || tab === "heat" ? performanceOf(id, (pc.drives?.find((d) => d.system) ?? pc.drives?.[0])?.disk) : null;
+  return tab === "sensors" || tab === "heat" ? readsAt(id, pc) : null;
 }
 
 /** A tab a link asked for by an older name: Overview and Battery life are Specs, and the board's driver is its BIOS. */
@@ -138,7 +142,7 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   return (
     <div className={`page pc-page is-part part-page${big ? " has-stage" : ""}`} data-part={id}>
       <PartsRow at={id} />
-      <PartHead part={part} id={id} sheet={sheet} main={main} more={reads(id, part, pc, main) ? performanceOf(id, disk) : null} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
+      <PartHead part={part} id={id} sheet={sheet} main={main} more={readsAt(id, pc, disk, main)} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
       <ToolRow tabs={tabList}>
         <div ref={body} className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
           {/* A tab whose body has no heading of its own gets one for moving by headings, named as its tab is. */}
@@ -204,7 +208,7 @@ function PartHead({ part, id, sheet, main, saysHere, more }: { part: Part; id: s
         )}
         <div className="part-name">
           <h1 ref={h} tabIndex={-1}>{id === "ssd" ? "Storage" : main ? part.name : sheet.unit!.name}</h1>
-          {more && <a className="f-link part-more" href={`#${more}`}>See its performance</a>}
+          {more && <a className="f-link part-more" href={`#${more}`} onClick={() => { if (!main) handOn(`unit:${id}`, sheet.unit!.id); }}>See its performance</a>}
         </div>
         <PartStatus key={`${id} ${sheet.unit?.id}`} id={id} part={part} sheet={sheet} main={main} saysHere={saysHere} />
       </div>

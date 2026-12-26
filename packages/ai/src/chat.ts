@@ -1755,7 +1755,7 @@ async function readTuning(input: Record<string, unknown>, ctx: ChatContext): Pro
   const days = ctx.readRecording ? await Promise.all(weekLogs(ctx.recordings ?? [], now).map((r) => ctx.readRecording!(r.id).catch(() => null))) : [];
   const history = await ctx.history?.().catch(() => undefined);
   const { advice, shut } = tuningOf({ pc: ctx.view, now, events: ctx.events, volts: ctx.volts, history, ...(days.length ? logOf(days) : {}) });
-  return { content: `Rig's advice for this PC. Give these values, not others, with the risk, the test and the way back. Rig sets none of it itself; the part's Tuning tab has the steps.\n${unfence(adviceForAsk(advice, shut, part))}` };
+  return { content: `Rig's advice for this PC. Give these values, not others, with the risk, the test and the way back. Rig sets none of it itself; Tune has the steps.\n${unfence(adviceForAsk(advice, shut, part))}` };
 }
 
 /** Whether a tool call's result is free text someone else wrote. Reading one taints the chat. */

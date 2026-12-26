@@ -19,7 +19,7 @@ const watts = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigit
 export function GpuSheet(props: SheetProps) {
   const { pc } = useApp();
   const { unit, part, main = true } = props;
-  const { rows } = useGpuNow(part, unit, main), { level, link } = useMarks(props);
+  const { rows } = useGpuNow(part, unit, main), { level, link, hold } = useMarks(props);
   const readings = useMemo(() => rows.flatMap((r) => (r.reading && !r.under ? [r.reading] : [])), [rows]);
   const board = pc.parts?.motherboard?.name, processor = pc.parts?.cpu?.name;
   const advice = useMemo(() => rebarAdvice(unit, board, processor), [unit, board, processor]);
@@ -29,7 +29,7 @@ export function GpuSheet(props: SheetProps) {
   return (
     <PartSheet {...props} readings={readings} picture={["driver"]} said={said}>
       <div className="lv-flat">
-        <Figs />
+        <Figs held={hold === "power"} />
         <Stacks>
           <Stack><Chip /></Stack>
           <Stack><Memory /><Clocks /><Levels at={level} /></Stack>
@@ -37,7 +37,7 @@ export function GpuSheet(props: SheetProps) {
         </Stacks>
         <Stacks>
           <Stack><More /><Ids main={main} /></Stack>
-          <Stack><Limits /><Heat /></Stack>
+          <Stack><Limits /><Heat held={hold === "cooling"} /></Stack>
           <Stack>{!inside && <Rebar advice={advice} />}{!inside && <SheetCard title={slotted ? "Card and slot" : "Its link"} of={["gpu.bus.card", "gpu.bus.slot", "gpu.bus.interface", "gpu.bus.location"]} words={{ "gpu.bus.location": { name: "Location" } }} />}<Driver /><Can /></Stack>
         </Stacks>
       </div>
@@ -54,16 +54,17 @@ function useSlowLink(main: boolean): string | undefined {
 }
 
 /** The level and the PCIe version it runs at right now, held steady. Undefined once readings stop, and while nothing says. */
-function useMarks({ part, unit, main = true }: SheetProps): { level?: string; link?: number } {
+function useMarks({ part, unit, main = true }: SheetProps): { level?: string; link?: number; hold?: string } {
   const { pc } = useApp(), { now, rows } = useGpuNow(part, unit, main), state = rows.find((r) => r.id === "gpu.pstate")?.reading?.text;
   const level = useSteady(state && /^P\d+/.exec(state)?.[0], pc.readings), link = useSteady(/(\d)\.\d$/.exec(now.link ?? "")?.[1], pc.readings);
-  return lastOnly(pc) ? {} : { level, ...(link ? { link: Number(link) } : {}) };
+  const hold = useSteady(now.hold?.place, pc.readings);
+  return lastOnly(pc) ? {} : { level, hold, ...(link ? { link: Number(link) } : {}) };
 }
 
 /** Its own memory in whole gigabytes. Graphics built into the processor has a little set aside, which isn't that. */
 const hasOwn = (mb: number | undefined): mb is number => mb !== undefined && mb >= 1000;
 /** What people look for first. */
-function Figs() {
+function Figs({ held }: { /** Its power limit holds it back now. */ held: boolean }) {
   const { unit } = useSheet(), over = useMemo(() => gpuOverclock(unit), [unit]);
   const size = useFact("gpu.memory.size").num, shaders = useFigure("gpu.shaders"), boost = useFigure("gpu.clock.boost").num, limit = useFigure("gpu.limit.power").text, usual = useFigure("gpu.limit.powerDefault").text, bus = useFigure("gpu.memory.bus");
   return (
@@ -71,7 +72,7 @@ function Figs() {
       hasOwn(size) && { name: "Memory", value: <Amount text={`${Math.round(size / 1024)} GB`} />, of: `${count(size)} MB`, fact: "gpu.memory.size" },
       !!shaders.text && { name: "Shaders", value: shaders.text, of: shaders.said, fact: "gpu.shaders" },
       !!boost && { name: "Boost clock", value: <>{over && <Stock was={mhzDigits(over.stock)} />}<Amount text={`${mhzDigits(boost)} MHz`} /></>, of: over && "overclocked" },
-      !!limit && { name: "Power limit", value: <Amount text={limit} />, of: usual && usual !== limit ? `comes with ${usual}` : undefined, fact: "gpu.limit.power" },
+      !!limit && { name: "Power limit", value: <Amount text={limit} />, of: held ? "holds it back now" : usual && usual !== limit ? `comes with ${usual}` : undefined, fact: "gpu.limit.power" },
       !!bus.text && { name: "Memory bus", value: <Amount text={bus.text} />, of: bus.said, fact: "gpu.memory.bus" },
     ]} />
   );
@@ -168,9 +169,9 @@ function Limits() {
 }
 
 const HEAT = ["gpu.limit.temp", "gpu.limit.tempRange", "gpu.limit.tempMax", "gpu.limit.tempSlowdown", "gpu.limit.tempShutdown", "gpu.limit.tempMemory", "gpu.limit.fan"];
-function Heat() {
+function Heat({ held }: { held: boolean }) {
   const target = useFigure("gpu.limit.temp").num, range = useFigure("gpu.limit.tempRange").text, noted = target !== undefined && range !== undefined;
-  return <SheetCard title="Heat limits" of={HEAT} drawn={noted ? ["gpu.limit.tempRange"] : []} words={noted ? { "gpu.limit.temp": { note: range, noteId: "gpu.limit.tempRange" } } : {}} />;
+  return <SheetCard title="Heat limits" of={HEAT} drawn={noted && !held ? ["gpu.limit.tempRange"] : []} words={{ "gpu.limit.temp": { ...(noted ? { note: range, noteId: "gpu.limit.tempRange" } : {}), ...(held ? { note: "holds it back now" } : {}) } }} />;
 }
 
 /** Whether the processor reaches all of the card's memory at once, and what's left to do when it doesn't. */

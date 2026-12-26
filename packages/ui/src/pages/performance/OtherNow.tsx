@@ -4,6 +4,7 @@ import { batteryWord, formatTemp, sensorWords, type Part, type SensorRow } from 
 import { MiniTable, useSensorWords, useTraces, type TableRow } from "../../components/sheet";
 import { useApp, useTempUnit } from "../../state";
 import { lastOnly } from "../../heatWords";
+import { RAILS, railWords } from "../board/rails";
 import { useFans } from "../fans/useFans";
 import { Charts, metricOf } from "../simple/Charts";
 import { Figs, type Fig } from "../simple/pieces";
@@ -71,12 +72,15 @@ function FansNow({ simple, place }: Props) {
 }
 
 const HEAT = ["motherboard.temp.vrm", "motherboard.temp.board", "motherboard.temp.chipset", "motherboard.temp.cpu", "motherboard.temp.slots", "motherboard.temp.others"];
-const VOLTS: [string, string][] = [["motherboard.volt.12", "+12 V"], ["motherboard.volt.5", "+5 V"], ["motherboard.volt.33", "+3.3 V"], ["motherboard.volt.vcore", "Vcore"], ["motherboard.volt.dram", "Memory voltage"]];
+const VOLTS: [string, string][] = [["motherboard.volt.12", "+12 V"], ["motherboard.volt.5", "+5 V"], ["motherboard.volt.33", "+3.3 V"], ["motherboard.volt.vcore", "Vcore"], ["motherboard.volt.dram", "Memory voltage"], ["motherboard.volt.battery", "CMOS battery"]];
 function BoardNow({ rows, simple, place }: Props) {
   const heat = useHeat(), temps = HEAT.flatMap((id) => under(rows, id)), volts = VOLTS.flatMap(([id, name]) => under(rows, id).slice(0, 1).map((row) => ({ row, name })));
   const digits = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const says = volts.map(({ row, name }): Fig => { const v = row.reading!.value!, id = row.id.split(":")[0], words = railWords(id, v), r = RAILS[id]; return { name, value: digits(v), unit: "V", look: !!words, under: words ?? (r && `${r[0]} to ${r[1]} allowed`) }; });
+  const off = says.filter((f) => f.look), fine = says.filter((f) => !f.look);
   return <Page place={place} simple={simple} shown={{
-    figs: [...temps.map((r): Fig => ({ name: r.label, ...heat(r.reading!.value!) })), ...volts.map(({ row, name }): Fig => ({ name, value: digits(row.reading!.value!), unit: "V" }))].slice(0, MOST),
+    // Volts that are off come first, so the line of figures never leaves them out.
+    figs: [...off, ...temps.map((r): Fig => ({ name: r.label, ...heat(r.reading!.value!) })), ...fine].slice(0, MOST),
     charts: [...temps.map((row) => ({ row })), ...volts],
   }} />;
 }

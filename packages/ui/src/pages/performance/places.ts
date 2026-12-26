@@ -31,12 +31,19 @@ export function placeFor(places: readonly Place[], id: string | null | undefined
   if (!id) return undefined;
   const want = ALIAS[id] ?? id;
   // A drive's own address before the helper has named the drives is Storage's.
-  return places.find((p) => p.id === want) ?? (want === "ssd" || want.startsWith("drive-") ? places.find((p) => p.drive?.main) ?? places.find((p) => p.part === "ssd") : undefined);
+  return places.find((p) => p.id === want) ?? (want === "ssd" ? places.find((p) => p.drive?.main) ?? places.find((p) => p.part === "ssd") : want.startsWith("drive-") ? places.find((p) => p.id === "ssd") : undefined);
 }
 
 /** Graphics built into the processor, with no card, aren't one of the PC's parts, so they get one here. */
 export const partOfPlace = (pc: Pick<PC, "parts" | "units">, p: Place): Part =>
   pc.parts?.[p.part] ?? { name: unitsOf(pc.units, "gpu")[0]?.name || p.name, type: p.name, modelSource: "generic", specs: [], manual: [] };
+
+/** The part or drive an address names when Rig gets no readings from it, by its own name. */
+export function silentName(pc: Pick<PC, "parts" | "units" | "drives">, id: string): string | undefined {
+  const want = ALIAS[id] ?? id, disk = /^drive-(.+)$/.exec(want)?.[1];
+  if (disk) return pc.drives?.find((d) => String(d.disk) === disk)?.model ?? unitsOf(pc.units, "ssd").find((u) => u.id === disk)?.name;
+  return want === "ssd" ? pc.parts?.ssd?.name : (pc.parts?.[want] ?? (want === "motherboard" ? pc.parts?.board : undefined))?.name;
+}
 
 export function placesOf(pc: Pick<PC, "kind" | "parts" | "units" | "readings" | "otherReadings" | "drives" | "battery">, degrees: TempUnit): Place[] {
   const rs = (pc.readings ?? []).filter((r) => r.value != null), of = (part: string) => rs.filter((r) => r.part === part), parts = pc.parts ?? {};

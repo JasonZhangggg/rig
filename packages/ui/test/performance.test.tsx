@@ -9,7 +9,8 @@ vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
-afterEach(() => cleanup());
+// A link pressed at the end of a test still moves the address a moment later.
+afterEach(async () => { cleanup(); await new Promise((r) => setTimeout(r, 30)); });
 
 const heard = () => act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
 async function open(hash: string, client: DemoClient = new DemoClient()) { location.hash = hash; render(<RigApp client={client} />); await heard(); await screen.findByRole("navigation", { name: "Performance" }, { timeout: 8000 }); }
@@ -93,6 +94,48 @@ describe("Performance's list", { timeout: 30_000 }, () => {
   });
 });
 
+describe("Performance of a part it can't read", { timeout: 30_000 }, () => {
+  const unread = (part: string, id?: RegExp) => demoWith((pc) => ({ ...pc, readings: pc.readings?.filter((r) => r.part !== part || (id && !id.test(r.id))) }));
+  it("says so under the part's own name, never with another's readings", async () => {
+    await open("performance/psu", unread("psu"));
+    await screen.findByRole("heading", { level: 2, name: "Power supply" });
+    screen.getByText("No readings come from it.");
+    expect(here()).toEqual([]);
+    expect(screen.queryByRole("radiogroup", { name: "When" })).toBeNull();
+  });
+  it("names the drive that gives none, not Windows' own", async () => {
+    await open("performance/drive-1", demoWith((pc) => ({ ...pc, readings: pc.readings?.filter((r) => r.part !== "ssd" || !/\/1\//.test(r.id)) })));
+    await screen.findByText("No readings come from it.");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).not.toMatch(/990 PRO/);
+  });
+  it("says volts that are off, and how far they may go", async () => {
+    await open("performance/motherboard", demoWith((pc) => ({ ...pc, readings: [...(pc.readings ?? []).filter((r) => r.part !== "motherboard"), { id: "v12", part: "motherboard", name: "+12V", type: "voltage", value: 11.2 }, { id: "v5", part: "motherboard", name: "+5V", type: "voltage", value: 5.02 }] })));
+    const now = (await screen.findByRole("region", { name: "Now" })).textContent;
+    expect(now).toMatch(/\+12 V11\.20VUnder 11\.4 V/);
+    expect(now).toMatch(/\+5 V5\.02V4\.75 to 5\.25 allowed/);
+  });
+  it("has no link to it on the part's own page", async () => {
+    location.hash = "pc/psu";
+    render(<RigApp client={unread("psu")} />); await heard();
+    await screen.findByRole("heading", { level: 1, name: "Power supply" }, { timeout: 10_000 });
+    expect(screen.queryByRole("link", { name: "See its performance" })).toBeNull();
+  });
+});
+
+describe("Performance of a second graphics chip", { timeout: 30_000 }, () => {
+  it("stays on the chip picked on My PC, and says whose past Rig keeps", async () => {
+    const uhd = { part: "gpu" as const, id: "igpu", name: "Intel UHD Graphics 770", main: false, facts: { "gpu.name": "Intel UHD Graphics 770" } };
+    location.hash = "pc/gpu";
+    render(<RigApp client={demoWith((pc) => ({ ...pc, units: [...(pc.units ?? []), uhd], otherReadings: [{ id: "o1", part: "gpu", name: "GPU Core", type: "load", value: 7 }] }))} />); await heard();
+    fireEvent.click(await screen.findByRole("button", { name: /UHD/ }, { timeout: 10_000 }).catch(() => screen.getByRole("radio", { name: /UHD/ })));
+    const link = await screen.findByRole("link", { name: "See its performance" });
+    fireEvent.click(link); await go(link.getAttribute("href")!);
+    await screen.findByRole("heading", { level: 2, name: "Intel UHD Graphics 770" });
+    pick("Week");
+    await screen.findByText(/^Rig keeps the past of the .*RTX 4070 SUPER only\.$/);
+  });
+});
+
 describe("Performance's time", { timeout: 30_000 }, () => {
   it("stays as picked from one part to the next, and is what it was on Back", async () => {
     await open("performance/cpu");
@@ -135,8 +178,8 @@ describe("Performance's time", { timeout: 30_000 }, () => {
     await heard();
     expect([location.hash, here(), time()]).toEqual([drive, ["Drive C:"], "Day"]);
     expect(screen.queryByRole("dialog")).toBeNull();
-    // The demo's log has no drive in it, and says so rather than showing another part's.
-    expect(await screen.findByText("Nothing logged of Drive C: in this stretch.", {}, { timeout: 8000 })).toBeTruthy();
+    // The demo's log has no drive in it, so its day comes from the history.
+    expect((await screen.findByRole("region", { name: "Over this time" }, { timeout: 8000 })).textContent).toMatch(/Highest\d+/);
     await back();
     expect([location.hash, time()]).toEqual([drive, "Now"]);
   });
@@ -154,6 +197,14 @@ describe("Performance's time", { timeout: 30_000 }, () => {
     expect(await screen.findByRole("heading", { name: "Yesterday" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Day after" }));
     expect(await screen.findByRole("heading", { name: "Today" })).toBeTruthy();
+  });
+
+  it("draws a drive's week from the history where the background log has none of its sensors", async () => {
+    await open("performance/drive-0");
+    pick("Week");
+    await screen.findByRole("table", { name: "Day by day" }, { timeout: 10_000 });
+    expect(screen.queryByText(/^Nothing logged of/)).toBeNull();
+    expect(screen.getByRole("region", { name: "Over this time" }).textContent).toMatch(/Highest\d+/);
   });
 
   it("says a part's past couldn't be read, and tries again", async () => {

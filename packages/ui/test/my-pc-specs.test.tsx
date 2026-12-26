@@ -129,6 +129,15 @@ describe("the mark for what applies right now", { timeout: 30_000 }, () => {
     expect(marked(/^Performance levels/)).toEqual(["P8, now"]);
     expect(marked(/^What PCIe moves/)).toEqual(["1.1, now"]);
   });
+  it("says which of the card's limits holds it back, and nothing while none does", async () => {
+    const at = (why: string) => [r("temperature", "GPU Core", 61 + (tick++ % 7), "gpu"), r("load", "GPU Core", 99, "gpu"), r("state", "PerfCap Reason", 1, "gpu", why)];
+    const client = new Told([rtx3070], at("Power limit"));
+    await open("pc/gpu", client);
+    const limit = () => [...document.querySelectorAll<HTMLElement>(".lv-figs dl > div, .lv-figs > *")].find((x) => /^Power limit/.test(x.textContent!))!.textContent;
+    await waitFor(() => expect(limit()).toMatch(/holds it back now$/));
+    client.say(at("None")); client.say(at("None"));
+    await waitFor(() => expect(limit()).not.toMatch(/holds it back/));
+  });
   it("marks the memory's profile in use, and none for a speed the sticks don't list", async () => {
     await open("pc/ram", new DemoClient(), "demo-atlas");
     await waitFor(() => expect(table("Timings")).toBeTruthy());
@@ -156,6 +165,11 @@ describe("the tabs that left", { timeout: 30_000 }, () => {
     await waitFor(() => (typeof to === "string" ? expect(location.hash).toBe(to) : expect(location.hash).toMatch(to)));
     expect(document.querySelector(".part-page")).toBeNull();
   });
+  it("a power supply's sensors stay a link to its own page while it gives none", async () => {
+    await follow("psu", "sensors");
+    await screen.findByRole("heading", { level: 1, name: "Power supply" });
+    expect(location.hash).toBe("#pc/psu");
+  });
   it("a laptop's board, by the name it has on a desktop", async () => {
     await follow("board", "sensors", "demo-pebble");
     await waitFor(() => expect(location.hash).toBe("#performance/motherboard"));
@@ -174,14 +188,15 @@ describe("the tabs that left", { timeout: 30_000 }, () => {
     await screen.findByRole("tab", { name: "Test", selected: true });
     expect(location.hash).toBe("#pc/ram");
   });
-  it("links to the part's readings, and to the picked drive's on Storage", async () => {
+  it("links to the part's readings, and on Storage to the picked drive's where it gives any", async () => {
     await open("pc/gpu");
     expect((await screen.findByRole("link", { name: "See its performance" })).getAttribute("href")).toBe("#performance/gpu");
     fireEvent.click(within(screen.getByRole("navigation", { name: "Parts" })).getByRole("link", { name: "Storage" }));
-    const drives = await screen.findByRole("table", { name: "Drives" }), link = () => screen.getByRole("link", { name: "See its performance" }).getAttribute("href");
+    const drives = await screen.findByRole("table", { name: "Drives" }), link = () => screen.queryByRole("link", { name: "See its performance" })?.getAttribute("href");
+    expect(link()).toBe("#performance/drive-0");
     const picks = within(drives).getAllByRole("button").filter((b) => b.dataset.unit);
     fireEvent.click(picks.at(-1)!);
-    await waitFor(() => expect(link()).toBe(`#performance/drive-${picks.at(-1)!.dataset.unit}`));
+    await waitFor(() => expect(link()).toBeUndefined());
   });
 });
 

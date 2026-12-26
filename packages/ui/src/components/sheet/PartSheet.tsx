@@ -9,6 +9,7 @@ import { reducedMotion } from "../../appearance";
 import { openDetail, useDetail } from "../DetailSheet";
 import { dateText } from "../../dateText";
 import { rigVersion } from "../../version";
+import { handOn } from "../../nav";
 import { performanceOf } from "../../pages/partNames";
 import { useHere } from "../../pages/logs/Recorder";
 import { useOpenIssue } from "../../pages/overview/widgets";
@@ -71,7 +72,7 @@ export function PartSheet({ id, part, unit, units, children, readings, picture =
   /** Where a found value lives: its row on the page, its deep group's sheet, Performance, or the list of what's missing. */
   const goTo = useCallback((e: Pick<Entry, "id" | "unit" | "none">) => {
     const of = all.find((s) => s.unit.id === e.unit && s.rows.has(e.id)) ?? all.find((s) => s.rows.has(e.id));
-    if (!of) { openDetail(`sensor-${id}`, e.id); location.hash = performanceOf(id, e.unit || unit.id); return; }
+    if (!of) { openDetail(`sensor-${id}`, e.id); if (unit.part !== "ssd" && unit !== units[0]) handOn(`unit:${id}`, unit.id); location.hash = performanceOf(id, e.unit || unit.id); return; }
     if (of.unit !== unit && onUnit?.(of.unit.id)) { next.current = e; return; }
     if (e.none) { setMissing("all"); return; }
     const mine = of.unit === unit || unit.part !== "ssd";

@@ -57,6 +57,8 @@ const sata = (t: string, r: SheetRow) => t.includes(r.text!.replace(/^SATA /, ""
 const ghz = (t: string, r: SheetRow) => t.includes(((r.value as number) / 1000).toFixed(2));
 /** The card's link rests and wakes all day: the graphics card's page marks it, and the board's has what its slot can do. */
 const READINGS = new Set(["motherboard.gpuLink"]);
+/** NVMe's and SATA's counters of heat. */
+const HEAT = /^(02|C2|BE)$/i;
 /** A few facts read better in a picture, a table or a sentence of the page's own. What that has to say, by fact. */
 const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
   // My PC's figures are in GHz, as a processor is sold.
@@ -74,6 +76,8 @@ const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
   "windows.uptime": (t, r) => { const [, day, , ran] = /-0?(\d+) (\S+) \((\d+ \w+ \d+)/.exec(r.text!)!; return t.includes(ran) && t.includes(` ${day}, `); },
   // "No, as most don't": the page says the first word.
   "psu.link": (t, r) => /^No,/.test(r.text!) && t.includes("No"),
+  // A drive's own counters less its heat, which is on Performance.
+  "ssd.table": (t, r) => isTable(r.value) && r.value.rows.every((row) => HEAT.test(String(row[0])) || t.includes(String(row[0]))),
   "ssd.health": (t, r) => t.includes(/\d+%/.exec(r.text!)?.[0] ?? r.text!),
   "ssd.linkNow": sata, "ssd.linkMax": sata, "ssd.hours": counter, "ssd.busy": minutes, "ssd.warning": counter, "ssd.hot": counter, "ssd.crit": counter,
 };

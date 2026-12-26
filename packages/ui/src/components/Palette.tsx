@@ -385,7 +385,7 @@ function OpenPalette() {
       const what = r.custom ? "custom log" : r.background ? "background log" : "recording";
       items.push({
         id: `r-${r.id}`, kind: "logs", title: label, keys: r.headline,
-        sub: r.custom ? `Custom log, ${customWord(r.custom.state).toLowerCase()}` : r.background ? `Background log, in Readings and Events. ${whenRan(r)}` : `Recording for ${minutes(r.minutes)}. ${whenRan(r)}`,
+        sub: r.custom ? `Custom log, ${customWord(r.custom.state).toLowerCase()}` : r.background ? `Background log. ${whenRan(r)}` : `Recording for ${minutes(r.minutes)}. ${whenRan(r)}`,
         badge: r.custom || r.background ? undefined : { text: stateWord[r.state], tone: recTone[r.state] },
         ask: { q: `Look at the ${what} "${label}". What did it find?`, about: askAbout.recording(r.id, label) }, run: () => { openRecording(r.id); close(); },
       });

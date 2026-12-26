@@ -77,9 +77,9 @@ export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void)
               action={<>
                 {m.changeId && <button type="button" className="btn sm" onClick={() => go("changes")}>See the change</button>}
                 {/* Each link names what it opens, and says which moment it's for to a screen reader. A moment with a
-                    closer look links to that, which already holds its events; otherwise Events has it. */}
+                    closer look links to that, which already holds its events; otherwise Problems has it. */}
                 {m.recordingId && <button type="button" className="btn sm" aria-label={`${lookWord(m.recordingId)}: ${text(m.title)}`} onClick={() => openRecording(m.recordingId!)}>{lookWord(m.recordingId)}</button>}
-                {m.logged && !m.recordingId && <button type="button" className="btn sm" aria-label={`In Events: ${text(m.title)}`} onClick={() => { set({ eventAt: m.event ?? null }); go("events"); }}>In Events</button>}
+                {m.logged && !m.recordingId && <button type="button" className="btn sm" aria-label={`In Problems: ${text(m.title)}`} onClick={() => { set({ eventAt: m.event ?? null }); go("events"); }}>In Problems</button>}
                 {m.kind === "hot" && !m.logged && <button type="button" className="btn sm" aria-label={`In Games: ${text(m.title)}`} onClick={() => go("games")}>In Games</button>}
               </>}
             />

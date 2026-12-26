@@ -58,12 +58,6 @@ export function useTempRange(id: RangePart | null, temp: number | undefined, lim
   return { range, standing: standing(temp, limit, range, guess), room: headroom(temp, limit, range)! };
 }
 
-/** "22° to spare at its hottest", "2° over its limit now": the part's room before it slows itself down, in a few words. */
-export function roomText(room: { degrees: number; from: string }, unit: TempUnit, guess?: boolean) {
-  const deg = formatTemp(Math.abs(room.degrees), unit, { delta: true, mark: "degree" });
-  return `${deg} ${room.degrees < 0 ? (guess ? "over the usual limit" : "over its limit") : "to spare"}${room.from === "week" ? " at its hottest" : " now"}`;
-}
-
 /** When this week's hottest moment was, as "Wednesday in Cyberpunk 2077". */
 export const whenText = (at: number, game?: string | null) => `${cap(dayWord(at))}${game ? ` in ${game}` : ""}`;
 

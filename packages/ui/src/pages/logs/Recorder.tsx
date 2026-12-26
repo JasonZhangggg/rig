@@ -191,7 +191,7 @@ export function RecorderLine() {
   const title = kind === "rec" ? `Recording, ${text}` : text;
   return (
     <>
-      <a href="#logs" className="fp-rec-mini" title={title} onClick={open ? (e) => { e.preventDefault(); open!(); } : undefined}><Mark kind={kind} />{mini && <span>{mini}</span>}</a>
+      <a href="#recorded" className="fp-rec-mini" title={title} onClick={open ? (e) => { e.preventDefault(); open!(); } : undefined}><Mark kind={kind} />{mini && <span>{mini}</span>}</a>
       <div className="fp-rec" role="group" aria-label="Recorder">
         <Mark kind={kind} />
         {open ? <button type="button" className="fp-rec-txt" onClick={open}>{text}</button> : <span className="fp-rec-txt">{text}</span>}
@@ -206,5 +206,5 @@ export function RecordingChip() {
   const { active } = useMyRecording();
   const now = useNow(active?.state === "recording");
   if (active?.state !== "recording") return null;
-  return <a href="#logs" className="fp-rec-chip" aria-label={`Recording, ${leftOf(active, now)} minutes left`}><Mark kind="rec" />{leftOf(active, now)} min</a>;
+  return <a href="#recorded" className="fp-rec-chip" aria-label={`Recording, ${leftOf(active, now)} minutes left`}><Mark kind="rec" />{leftOf(active, now)} min</a>;
 }

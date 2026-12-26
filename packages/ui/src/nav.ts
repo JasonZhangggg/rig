@@ -195,6 +195,7 @@ export function restore(y: number, from?: Mark, fallback?: () => void) {
 export function useKept<T>(name: string, initial: T | (() => T)): [T, (v: T | ((was: T) => T)) => void] {
   const [v, setV] = useState<T>(() => {
     const { kept } = stepOf(key);
+    if (handed.has(name)) { kept[name] = handed.get(name); handed.delete(name); }
     return name in kept ? kept[name] as T : initial instanceof Function ? initial() : initial;
   });
   const put = useCallback((next: T | ((was: T) => T)) => {
@@ -203,6 +204,10 @@ export function useKept<T>(name: string, initial: T | (() => T)): [T, (v: T | ((
   }, [name]);
   return [v, put];
 }
+
+/** What a link hands to the page it opens, in place of that page's own start: which of two graphics chips it's about. */
+const handed = new Map<string, unknown>();
+export const handOn = (name: string, value: unknown) => { handed.set(name, value); };
 
 /**
  * What stays picked while a page's parts change under it (the time on Performance): carried from one step to the next, and
