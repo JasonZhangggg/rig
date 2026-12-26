@@ -167,8 +167,22 @@
 .dash:not(.editing) .dw-rh { display: none; }
 .dash.dragging .dg:not(.resizing) > .dw-rh { opacity: 0; }
 
-/* Customizing: tiles wear a dashed edge, wobble gently like a phone's home screen, and move as a whole. */
-.dash.editing .dw { cursor: grab; animation: dw-jiggle var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite; }
+/* Customizing: tiles wear a dashed edge, wiggle gently like a phone's home screen, and move as a whole. The tile's way in
+   to Home (f-enter, home.css) stays in the list, already over, so neither starting to customize nor a tile coming to rest
+   plays it again. */
+.dash.editing .dw { cursor: grab; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .dash.editing .dg > .dw {
+    animation: f-enter 260ms var(--ease-out) calc(var(--n, 0) * 40ms + 40ms) both, var(--jig-on, dw-jiggle) var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite, var(--fresh, none) 1.5s var(--ease-out) backwards;
+  }
+  /* The 3D view stays still, so its scene isn't redrawn at every angle: its dashed edge wiggles for it. */
+  :root:not([data-motion="reduce"]) .dash.editing .dg[data-heavy]:not(.react-draggable-dragging, .resizing, [data-lift]) > .dw:not(:focus-visible)::after { animation: dw-jiggle var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite; }
+  /* It holds still while the pointer is on its handles or its buttons. */
+  :root:not([data-motion="reduce"]) .dash.editing .dg:has(> :is(.dw-rh, .dw-ctl):hover) > .dw { animation-play-state: running, paused, running; }
+  :root:not([data-motion="reduce"]) .dash.editing .dg[data-heavy]:has(> :is(.dw-rh, .dw-ctl):hover) > .dw:not(:focus-visible)::after { animation-play-state: paused; }
+}
+.dash.editing .dg:is([data-heavy], [data-lift], [data-leaving], [data-incoming], .react-draggable-dragging, .resizing), .dash.editing .dw:focus-visible { --jig-on: none; }
+.dash.editing .dg[data-fresh] { --fresh: dw-fresh; }
 .dash.editing .dw::after { content: ""; position: absolute; inset: -7px; z-index: 3; border: 1.5px dashed var(--edit-line); border-radius: calc(var(--dr) + 7px); pointer-events: none; }
 .dash.editing .dw:focus-visible { outline: none; }
 .dash.editing .dw:focus-visible::after { border: 2px solid var(--focus); }

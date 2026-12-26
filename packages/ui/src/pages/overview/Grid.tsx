@@ -97,7 +97,7 @@ interface TileProps {
 
 /**
  * One widget: its content, and in customizing its handle, hide and options buttons. The buttons sit beside the tile
- * rather than in it, so they hold still while it wobbles and stay easy to hit.
+ * rather than in it, so they hold still while it wiggles and stay easy to hit.
  */
 const Tile = memo(function Tile({ w, box, title, label, editing, phone, first, last, motion, render, api }: TileProps) {
   const body = useRef<HTMLDivElement>(null);
@@ -150,10 +150,12 @@ const Tile = memo(function Tile({ w, box, title, label, editing, phone, first, l
   );
 });
 
-/** Each tile wobbles a little out of step with the others, and the bigger it is the less it turns. */
-function wobble(index: number, w: number, h: number): CSSProperties {
-  const deg = Math.max(0.15, Math.min(0.5, 3 / (w + h)));
-  return { "--jig": `${deg.toFixed(2)}deg`, "--jig-d": `${-((index * 113) % 520)}ms`, "--jig-t": `${480 + ((index * 41) % 90)}ms` } as CSSProperties;
+/** How far a corner of a wiggling tile moves from its place, in pixels, whatever the tile's size. */
+const WIGGLE = 1.4;
+/** Each tile wiggles a little out of step with the others, and the bigger it is the less it turns. */
+export function wiggle(index: number, width: number, height: number): CSSProperties {
+  const deg = Math.min(0.6, (WIGGLE / (Math.hypot(width, height) / 2 || 1)) * (180 / Math.PI));
+  return { "--jig": `${deg.toFixed(3)}deg`, "--jig-d": `${-((index * 113) % 520)}ms`, "--jig-t": `${480 + ((index * 41) % 90)}ms` } as CSSProperties;
 }
 
 /**
@@ -285,10 +287,10 @@ export function Grid(p: GridProps) {
     pending?: Cell;
     /** The grid column under the pointer during a drag. */
     pointer?: number;
-    /** Set by Escape: everything goes back to where it was when the drag began. */
-    cancelled: boolean;
     /** Resized from the left or the top: which, where the pointer began on the grid, and the size the pointer asks for now. */
     pull: (Pull & { x: number; y: number; w: number; h: number }) | null;
+    /** Set by Escape: everything goes back to where it was when the drag began. */
+    cancelled: boolean;
     /** The layout last worked out, with the sizes each tile was chosen at, which the drop saves. */
     last: Cell[] | null;
   } | null>(null);
@@ -390,9 +392,9 @@ export function Grid(p: GridProps) {
     const a = {
       type, id, base, cache: new Map<string, Cell[]>(), slot: `${c.x},${c.y},${c.w},${c.h}`, cell: { x: c.x, y: c.y }, size: c,
       dropped: false, cancelled: false, last: null as Cell[] | null,
+      pull: type === "resize" && pull ? { ...pull, ...(over(e) ?? { x: 0, y: 0 }), w: c.w, h: c.h } : null,
       stop: () => {
         scroll();
-      pull: type === "resize" && pull ? { ...pull, ...(over(e) ?? { x: 0, y: 0 }), w: c.w, h: c.h } : null,
         watch.disconnect();
         for (const t of ["mouseup", "touchend", "touchcancel"]) window.removeEventListener(t, drop, true);
       },
@@ -496,8 +498,6 @@ export function Grid(p: GridProps) {
     const { cells: now, cols: n, bp: at, p: props } = latest.current;
     const title = props.titleOf(w);
     const me = now.find((c) => c.i === w.id)!;
-    const word = { right: "wider", left: "narrower", down: "taller", up: "shorter" }[dir];
-    const want = clampCell({ ...me, w: me.w + (dir === "right" ? 1 : dir === "left" ? -1 : 0), h: me.h + (dir === "down" ? 1 : dir === "up" ? -1 : 0) }, n);
     if (far) {
       const side = dir === "left" || dir === "right", grow = dir === "left" || dir === "up" ? 1 : -1;
       // Past a size nothing fits around, to the next that something does.
@@ -511,6 +511,8 @@ export function Grid(p: GridProps) {
       said(`${title} can't get any ${side ? (grow > 0 ? "wider" : "narrower") : grow > 0 ? "taller" : "shorter"} from the ${side ? "left" : "top"}.`);
       return;
     }
+    const word = { right: "wider", left: "narrower", down: "taller", up: "shorter" }[dir];
+    const want = clampCell({ ...me, w: me.w + (dir === "right" ? 1 : dir === "left" ? -1 : 0), h: me.h + (dir === "down" ? 1 : dir === "up" ? -1 : 0) }, n);
     const next = want.w === me.w && want.h === me.h ? null : resizeFlow(now, w.id, want.w, want.h, n);
     if (!next || same(next, now)) { said(`${title} can't get any ${word}.`); return; }
     const got = next.find((c) => c.i === w.id)!;
@@ -740,8 +742,6 @@ export function Grid(p: GridProps) {
   // ----- The tiles -----
   const order = useMemo(() => (mode === "phone" ? p.phone : orderOf(cells)), [mode, p.phone, cells]);
   const lg = p.cells.lg;
-  const children = useMemo(() => widgets.map((w) => {
-    const c = (live?.i === w.id ? live : null) ?? cells.find((x) => x.i === w.id) ?? { i: w.id, x: 0, y: 0, w: 4, h: 3 };
   // The tiles at the grid's own left edge or top that can't be pulled in from there, as nothing could take the room.
   const fixed = useMemo(() => {
     const out = new Map<string, string>();
@@ -751,6 +751,8 @@ export function Grid(p: GridProps) {
     }
     return out;
   }, [editing, mode, cells, cols]);
+  const children = useMemo(() => widgets.map((w) => {
+    const c = (live?.i === w.id ? live : null) ?? cells.find((x) => x.i === w.id) ?? { i: w.id, x: 0, y: 0, w: 4, h: 3 };
     const n = mode === "phone" ? 12 : cols;
     const src = mode === "phone" ? lg.find((x) => x.i === w.id) ?? c : c;
     const index = order.indexOf(w.id);
@@ -763,11 +765,11 @@ export function Grid(p: GridProps) {
         <Tile
           w={w} box={box} title={title} editing={editing} phone={mode === "phone"} render={render} api={api}
           label={`${title}, ${sizeLabel(w.kind, src.w, src.h, n)}, place ${index + 1} of ${order.length}`}
-          first={index === 0} last={index === order.length - 1} motion={wobble(Math.max(0, index), c.w, c.h)}
+          first={index === 0} last={index === order.length - 1} motion={wiggle(Math.max(0, index), px, c.h * (row + gap) - gap)}
         />
       </div>
     );
-  }), [widgets, cells, lg, live, mode, cols, gridWidth, gap, order, editing, render, titleOf, p.incoming]);
+  }), [widgets, cells, lg, live, mode, cols, gridWidth, gap, row, order, editing, render, titleOf, p.incoming, fixed]);
 
   const gridConfig = useMemo(() => ({ cols, rowHeight: row, margin: [gap, gap] as [number, number], containerPadding: [0, 0] as [number, number] }), [cols, row, gap]);
   const dragConfig = useMemo(() => ({ enabled: true, handle: editing && !touch ? undefined : ".dw-grip", cancel: ".dw-ctl", threshold: 4 }), [editing, touch]);

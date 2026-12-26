@@ -4,6 +4,7 @@ import { seedClassicHome } from "./classic-home";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import { computed } from "./cascade";
 import { LAYOUT_VERSION, type Cell } from "../src/pages/overview/layout";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -160,7 +161,6 @@ describe("customizing Home", () => {
     expect(apart()).toBe(true);
   });
 
-  it("undoes the last change from the note, and with Ctrl Z", async () => {
   // There was no bar on a card's left or top, only on its right and bottom.
   it("resizes a card from its left and its top, the edge across from it staying put, and undoes it", async () => {
     await customize();
@@ -201,6 +201,35 @@ describe("customizing Home", () => {
     expect(said()).toBe("Health can't get any taller from the top.");
   });
 
+  // The way in to Home held each card's animation, so the wiggle was in the stylesheet and never ran.
+  it("wiggles every card while customizing, a pixel or so whatever its size and out of step, and holds it still while it's worked on", async () => {
+    await customize();
+    const cards = [...document.querySelectorAll<HTMLElement>(".dash-grid > .dg")];
+    const wiggles = (el: Element, w = { width: 1440 } as Parameters<typeof computed>[2]) => /dw-jiggle/.test(computed(el, "animation", w) ?? "");
+    for (const dg of cards) {
+      const card = dg.querySelector<HTMLElement>(".dw")!;
+      expect(wiggles(card)).toBe(true);
+      expect(wiggles(card, { width: 1440, reduce: true })).toBe(false);
+      const px = (Math.hypot(parseFloat(dg.style.width), parseFloat(dg.style.height)) / 2) * parseFloat(card.style.getPropertyValue("--jig")) * (Math.PI / 180);
+      expect(px).toBeGreaterThan(0.8);
+      expect(px).toBeLessThan(1.5);
+      // The 3D view stands still and only its edge moves; every other card moves whole.
+      expect(computed(dg, "--jig-on")).toBe("heavy" in dg.dataset ? "none" : undefined);
+    }
+    expect(new Set(cards.map((dg) => dg.querySelector<HTMLElement>(".dw")!.style.getPropertyValue("--jig-d"))).size).toBe(cards.length);
+    const fans = document.querySelector<HTMLElement>('.dg[data-id="fans"]')!;
+    fireEvent.mouseDown(fans.querySelector(".dw-rh-w")!, { button: 0, clientX: 600, clientY: 400 });
+    fireEvent.mouseMove(document, { clientX: 500, clientY: 400 });
+    expect(computed(fans, "--jig-on")).toBe("none");
+    fireEvent.mouseUp(document, { clientX: 500, clientY: 400 });
+    expect(computed(fans, "--jig-on")).toBeUndefined();
+    document.documentElement.dataset.motion = "reduce";
+    try { expect(wiggles(fans.querySelector(".dw")!)).toBe(false); } finally { delete document.documentElement.dataset.motion; }
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(wiggles(fans.querySelector(".dw")!)).toBe(false);
+  });
+
+  it("undoes the last change from the note, and with Ctrl Z", async () => {
     await customize();
     fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft" });
     fireEvent.click(screen.getByRole("button", { name: "Hide Storage" }));
