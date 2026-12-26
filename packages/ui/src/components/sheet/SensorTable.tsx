@@ -13,7 +13,7 @@ import { figure, unitOf } from "./facts";
 import { FilterBox } from "./Find";
 
 export interface TableRow extends SensorRow {
-  /** A heading of its own, over the kind of sensor's: "Rest of the PC". */
+  /** A heading of its own, over the kind of sensor's: a drive's name. */
   under?: string;
 }
 
