@@ -177,7 +177,9 @@
   }
   /* The 3D view stays still, so its scene isn't redrawn at every angle: its dashed edge wiggles for it. */
   :root:not([data-motion="reduce"]) .dash.editing .dg[data-heavy]:not(.react-draggable-dragging, .resizing, [data-lift]) > .dw:not(:focus-visible)::after { animation: dw-jiggle var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite; }
-  /* It holds still while the pointer is on its handles or its buttons. */
+}
+/* It holds still while the pointer is on its handles or its buttons. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   :root:not([data-motion="reduce"]) .dash.editing .dg:has(> :is(.dw-rh, .dw-ctl):hover) > .dw { animation-play-state: running, paused, running; }
   :root:not([data-motion="reduce"]) .dash.editing .dg[data-heavy]:has(> :is(.dw-rh, .dw-ctl):hover) > .dw:not(:focus-visible)::after { animation-play-state: paused; }
 }

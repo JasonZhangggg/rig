@@ -21,7 +21,8 @@ const LEAVE = 140;
  * The resize handles: one on each edge, and one on the bottom right corner. The other corners have none, as the round
  * buttons are there: a tile's own at its top left, and those of the tiles beside and below it at the other two.
  */
-const HANDLES: ResizeHandleAxis[] = ["w", "n", "e", "s", "se"];
+const HANDLE: Partial<Record<ResizeHandleAxis, string>> = { w: "dw-rh-w", n: "dw-rh-n", e: "dw-rh-e", s: "dw-rh-s", se: "dw-rh-se" };
+const HANDLES = Object.keys(HANDLE) as ResizeHandleAxis[];
 /** The edges a handle pulls that sit across from an edge that stays put; none for the right and bottom ones. */
 const pullOf = (node?: HTMLElement | null): Pull | null => (node?.classList.contains("dw-rh-w") ? { left: true } : node?.classList.contains("dw-rh-n") ? { top: true } : null);
 // The grid library sets cssTransforms, react-draggable-dragging and resizing on tiles itself; dash.css styles them.
@@ -776,7 +777,7 @@ export function Grid(p: GridProps) {
   const resizeConfig = useMemo(() => ({
     enabled: true,
     handles: HANDLES,
-    handleComponent: (axis: ResizeHandleAxis, ref: Ref<HTMLElement>) => <span ref={ref as Ref<HTMLSpanElement>} className={`react-resizable-handle dw-rh dw-rh-${axis}`} aria-hidden="true" />,
+    handleComponent: (axis: ResizeHandleAxis, ref: Ref<HTMLElement>) => <span ref={ref as Ref<HTMLSpanElement>} className={`react-resizable-handle dw-rh ${HANDLE[axis]}`} aria-hidden="true" />,
   }), []);
   const layout = useMemo(() => withLimits(cells, cols), [cells, cols]);
   const position = useMemo(() => (zoom === 1 ? transformStrategy : { ...transformStrategy, scale: zoom }), [zoom]);
