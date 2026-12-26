@@ -53,6 +53,8 @@ const APPLY_TIMEOUT: Duration = Duration::from_secs(COMMAND_PARSE_SECS + 2 * LON
 fn limit(method: &str) -> Duration {
     match method {
         "step.apply" | "command.apply" | "step.undo" | "command.undo" => APPLY_TIMEOUT,
+        // Windows' record of what apps used comes from a snapshot of the drive.
+        "apps.used" => COMMAND_TIMEOUT,
         m if m.starts_with("command.") || m.starts_with("step.") || m.starts_with("screen.") => COMMAND_TIMEOUT,
         _ => CALL_TIMEOUT,
     }
@@ -617,6 +619,8 @@ mod tests {
         assert_eq!(limit("step.preview"), COMMAND_TIMEOUT);
         assert_eq!(limit("command.read"), COMMAND_TIMEOUT);
         assert_eq!(limit("screen.look"), COMMAND_TIMEOUT);
+        assert_eq!(limit("apps.used"), COMMAND_TIMEOUT);
+        assert_eq!(limit("apps.look"), CALL_TIMEOUT);
         assert!(limit("step.apply") > Duration::from_secs(2 * 30 * 60));
         assert_eq!(limit("step.undo"), limit("command.apply"));
     }

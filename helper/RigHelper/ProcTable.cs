@@ -37,9 +37,12 @@ static unsafe class ProcTable
     const int Full = 148, Plain = 5;
     const uint TooSmall = 0xC0000004;
     /// Of SYSTEM_PROCESS_INFORMATION, its threads, and what follows them in the full table.
-    const int Header = 0x100, Thread = 0x50, FullThread = 0x88, SidOffset = 0x34, DiskCounters = 40;
+    const int Header = 0x100, Thread = 0x50, LongThread = 0x88, SidOffset = 0x34, DiskCounters = 40;
     const int StateWaiting = 5, WaitSuspended = 5;
     static int size = 1 << 20;
+    /// How long each thread is in the full table: the short form or the long one. Nothing Microsoft writes says which, so the
+    /// first read finds out: only with the right one does each process's account come after its threads. 0 until then.
+    static int fullThread;
 
     /// Which of Windows' answers the last read came from, for the self-test: 148, 5 or 0 for Toolhelp.
     public static int From { get; private set; }
@@ -73,12 +76,13 @@ static unsafe class ProcTable
     {
         var list = new List<Proc>(300);
         byte* end = at + length;
+        if (full && fullThread == 0) fullThread = Accounts(at, end, LongThread) > Accounts(at, end, Thread) ? LongThread : Thread;
         while (at + Header <= end)
         {
             uint next = *(uint*)at;
             byte* stop = next == 0 ? end : at + next;
             if (stop > end || next != 0 && next < Header) break;
-            int pid = (int)*(long*)(at + 0x50), threads = *(int*)(at + 4), thread = full ? FullThread : Thread;
+            int pid = (int)*(long*)(at + 0x50), threads = *(int*)(at + 4), thread = full ? fullThread : Thread;
             if (pid != 0)
             {
                 byte* t = at + Header, after = t + (long)threads * thread;
@@ -102,6 +106,22 @@ static unsafe class ProcTable
             at = stop;
         }
         return list;
+    }
+
+    /// How many processes have an account where it would be with threads this long.
+    static int Accounts(byte* at, byte* end, int thread)
+    {
+        int n = 0;
+        while (at + Header <= end)
+        {
+            uint next = *(uint*)at;
+            byte* stop = next == 0 ? end : at + next;
+            if (stop > end || next != 0 && next < Header) break;
+            if (SidAt(at, at + Header + (long)*(uint*)(at + 4) * thread, stop) != null) n++;
+            if (next == 0) break;
+            at = stop;
+        }
+        return n;
     }
 
     /// The account in the full table: an offset from the process's own entry. Taken only when what's there is a whole SID.
@@ -314,7 +334,7 @@ static unsafe class ProcTable
         using var me = Process.GetCurrentProcess();
         var mine = list.FirstOrDefault(p => p.Pid == me.Id);
         if (before == null || mine == null) { yield return "Windows' process table doesn't hold this helper"; yield break; }
-        Running.Note["table"] = From;
+        Running.Note["table"] = $"{From}, threads of {fullThread} bytes";
         if (Native.IsAdmin() && From != Full) yield return $"Windows' full process table couldn't be read with admin rights (it came from {From})";
         if (!mine.Exe.Equals(Path.GetFileName(Environment.ProcessPath), StringComparison.OrdinalIgnoreCase)) yield return $"the process table calls this helper {mine.Exe}";
         if (Math.Abs(mine.Created - me.StartTime.ToFileTimeUtc()) > 10_000) yield return "the process table has this helper starting at another time";

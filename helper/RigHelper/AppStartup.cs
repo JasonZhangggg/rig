@@ -169,6 +169,17 @@ public static class AppStartup
         return list;
     }
 
+    /// A Store app's own name, by its package or its family. Null when it isn't here any more.
+    public static string? StoreName(string package)
+    {
+        using var packages = Open(Registry.CurrentUser, Model + @"\Repository\Packages");
+        var parts = package.Split('_');
+        string? full = packages?.GetSubKeyNames().FirstOrDefault(n => n.StartsWith(parts[0] + "_", StringComparison.OrdinalIgnoreCase) && n.EndsWith("_" + parts[^1], StringComparison.OrdinalIgnoreCase));
+        if (full == null) return null;
+        using var k = Open(packages!, full);
+        return Said(k?.GetValue("DisplayName") as string, full);
+    }
+
     /// The program a package's startup task starts, and the names it gives itself. Null when it has no such task.
     static (string? File, string? Title, string? Publisher)? Manifest(string root, string task)
     {
