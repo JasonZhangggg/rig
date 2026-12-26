@@ -3,8 +3,8 @@
 .sw { gap: 20px; }
 .sw-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-height: 24px; margin-bottom: 4px; }
 .sw-top .mt-h { margin: 0; }
-.sw-age { display: inline-flex; align-items: baseline; gap: 10px; font-size: 13px; }
-.sw-line { margin: 0; max-width: 100ch; color: var(--text-2); font-size: 14px; text-wrap: pretty; }
+.sw-age { display: inline-flex; align-items: baseline; gap: 10px; font-size: var(--fs); }
+.sw-line { margin: 0; max-width: 100ch; color: var(--text-2); font-size: var(--fs); text-wrap: pretty; }
 .sw-line + .dv-card { margin-top: 14px; }
 .sw-grid > .rows-card { padding-block: 14px 6px; }
 .sw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 12px; }
@@ -12,15 +12,15 @@
 .sw-wait { min-height: 260px; }
 .sw-timers { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
 .sw-timers li { display: grid; gap: 2px; }
-.sw-timers span { color: var(--text-2); font-size: 13px; }
+.sw-timers span { color: var(--text-2); font-size: var(--fs); }
 
 /* The last seven nights, 8 PM to 8 AM, a dot at each wake. */
 .sw-nights { display: grid; gap: 6px; padding: 2px 10px 8px; }
 .sw-axis, .sw-night { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 3.5em; align-items: center; gap: 12px; }
-.sw-ticks { display: flex; justify-content: space-between; color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.sw-ticks { display: flex; justify-content: space-between; color: var(--text-3); font-size: var(--fs); font-variant-numeric: tabular-nums; }
 .sw-ticks i { font-style: normal; }
 .sw-night-list { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
-.sw-day { font-size: 13px; font-weight: 500; white-space: nowrap; }
+.sw-day { font-size: var(--fs); font-weight: 500; white-space: nowrap; }
 .sw-track { position: relative; height: 18px; border-radius: var(--r-pill); background: linear-gradient(90deg, transparent calc(25% - .5px), var(--hair) calc(25% - .5px), var(--hair) calc(25% + .5px), transparent calc(25% + .5px), transparent calc(50% - .5px), var(--hair) calc(50% - .5px), var(--hair) calc(50% + .5px), transparent calc(50% + .5px), transparent calc(75% - .5px), var(--hair) calc(75% - .5px), var(--hair) calc(75% + .5px), transparent calc(75% + .5px)), var(--data-soft); }
 .sw-slept { display: inline-block; width: 18px; height: 6px; border-radius: 3px; background: var(--data-faint); }
 .sw-track .sw-slept { position: absolute; top: 6px; width: auto; }
@@ -32,9 +32,9 @@
 .sw-dot[data-kind="device"] { background: var(--data-quiet); }
 .sw-dot[data-kind="unknown"] { background: var(--surface); box-shadow: inset 0 0 0 2px var(--text-3), 0 0 0 2px var(--surface); }
 .sw-dot[data-kind="you"] { background: var(--good-mark); }
-.sw-count { justify-self: end; color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sw-count { justify-self: end; color: var(--text-3); font-size: var(--fs); font-variant-numeric: tabular-nums; }
 .sw-count.is-look { color: var(--text); font-weight: 600; }
-.sw-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 4px 0 0; padding: 0; color: var(--text-2); font-size: 12px; }
+.sw-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 4px 0 0; padding: 0; color: var(--text-2); font-size: var(--fs); }
 .sw-legend li { display: inline-flex; align-items: center; gap: 6px; }
 
 .inline-own { display: grid; gap: 6px; }

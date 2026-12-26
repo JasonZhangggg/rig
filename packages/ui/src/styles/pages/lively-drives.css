@@ -8,49 +8,49 @@
 .drv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-content: start; padding-top: 10px; animation: drv-in 180ms var(--ease-out); }
 @keyframes drv-in { from { opacity: 0; } }
 .drv-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; }
-.drv-head h2 { margin: 0; font: 600 semi-condensed 26px/32px var(--font); letter-spacing: -.02em; }
+.drv-head h2 { margin: 0; font: 600 var(--fs-mid)/24px var(--font); letter-spacing: -.02em; }
 .drv-part > .lv-figs { padding: 0; }
-.drv-head > p { display: flex; gap: 14px; margin: 0; color: var(--text-3); font-size: 13px; line-height: 20px; }
+.drv-head > p { display: flex; gap: 14px; margin: 0; color: var(--text-3); font-size: var(--fs); line-height: 20px; }
 .drv-head .st-state { color: var(--text); font-weight: 500; } .drv-head .st-state.is-look { color: var(--look-text); } .drv-head .st-state.is-bad { color: var(--red-text); }
 .drv-head .st-trouble { flex: 1 0 100%; margin-top: 10px; }
-.drv-look { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0; padding: 0; color: var(--look-text); font-size: 14px; font-weight: 500; line-height: 20px; list-style: none; }
+.drv-look { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0; padding: 0; color: var(--look-text); font-size: var(--fs); font-weight: 500; line-height: 20px; list-style: none; }
 .drv-part { display: block; }
-.drv-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; color: var(--text-3); font-size: 13px; line-height: 20px; }
-.drv-h h3 { margin: 0; color: var(--text); font: 600 14px/20px var(--font); }
-.drv-line { margin: 0; color: var(--text-2); font-size: 13px; line-height: 20px; }
-.drv-short { display: grid; gap: 4px; margin: 0; color: var(--text-3); font-size: 13px; line-height: 20px; } .drv-short b { color: var(--text); font: 600 semi-condensed 26px/31px var(--font); letter-spacing: -.02em; }
+.drv-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; color: var(--text-3); font-size: var(--fs); line-height: 20px; }
+.drv-h h3 { margin: 0; color: var(--text); font: 600 var(--fs)/20px var(--font); }
+.drv-line { margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 20px; }
+.drv-short { display: grid; gap: 4px; margin: 0; color: var(--text-3); font-size: var(--fs); line-height: 20px; } .drv-short b { color: var(--text); font: 600 var(--fs-mid)/24px var(--font); letter-spacing: -.02em; }
 .drv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; margin: 0; padding: 0; list-style: none; }
 .drv-part > .drv-acts { margin-top: 6px; }
 .drv-ways { display: contents; list-style: none; }
-.drv-act { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text); font: 13px/20px var(--font); text-decoration: none; }
+.drv-act { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text); font: var(--fs)/20px var(--font); text-decoration: none; }
 :is(button, a).drv-act { cursor: pointer; }
 .drv-act b { font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
-.drv-act .st-state { color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; } .drv-act .st-state.is-look { color: var(--look-text); }
-.drv-all { padding: 0; border: 0; background: none; color: var(--text); font: 500 13px/20px var(--font); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+.drv-act .st-state { color: var(--text-3); font-size: var(--fs); font-variant-numeric: tabular-nums; } .drv-act .st-state.is-look { color: var(--look-text); }
+.drv-all { padding: 0; border: 0; background: none; color: var(--text); font: 500 var(--fs)/20px var(--font); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { :is(button, a).drv-act:hover b, .drv-all:hover { text-decoration-color: currentColor; } }
 
 /* ---------- What's on it, to scale ---------- */
 .smap-row { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px 32px; align-items: start; }
 .smap { position: relative; border-radius: var(--r); overflow: hidden; font-variant-numeric: tabular-nums; }
-.smap > * { position: absolute; display: flex; flex-direction: column; padding: 8px 11px; border: 0; background: var(--obj-4); color: var(--obj-ink); font: 13px/18px var(--font); text-align: left; overflow: hidden; }
+.smap > * { position: absolute; display: flex; flex-direction: column; align-items: flex-start; padding: 8px 11px; border: 0; background: var(--obj-4); color: var(--obj-ink); font: var(--fs)/18px var(--font); text-align: left; overflow: hidden; }
 .smap > :empty { padding: 0; }
 .smap > :nth-child(1) { background: var(--obj-2); } .smap > :nth-child(2) { background: var(--obj-3); }
-.smap b { font-size: 14px; font-weight: 600; white-space: nowrap; } .smap .is-big { font-size: 20px; line-height: 26px; letter-spacing: -.01em; }
-.smap small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; line-height: 16px; opacity: .9; }
+.smap b { font-size: var(--fs); font-weight: 600; white-space: nowrap; } .smap .is-big { font-size: var(--fs-mid); line-height: 24px; letter-spacing: -.01em; }
+.smap small { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs); line-height: 16px; opacity: .9; }
 .smap > button { cursor: pointer; } .smap > button[aria-disabled] { cursor: default; }
 .smap > button:focus-visible { outline-offset: -3px; border-radius: var(--r-sm); }
 .smap > button[aria-pressed="true"] { background: var(--accent-on-paper); color: var(--on-fill); } .smap > button[aria-pressed="true"] small { opacity: 1; }
 .smap > .smap-free { top: 0; right: 0; bottom: 0; background: var(--well); color: var(--text); } .smap-free small { color: var(--text-3); opacity: 1; } .smap > .smap-free.is-look { color: var(--look-text); }
 .smap.is-scanning > button { animation: sm-scan 1.4s ease-in-out infinite alternate; }
-.smap-in h4 { margin: 0 0 4px; color: var(--text-3); font: 500 12px/18px var(--font); }
-.smap-in ul { margin: 0; padding: 0; list-style: none; } .smap-in li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px; }
+.smap-in h4 { margin: 0 0 4px; color: var(--text-3); font: 500 var(--fs)/18px var(--font); }
+.smap-in ul { margin: 0; padding: 0; list-style: none; } .smap-in li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--fs); line-height: 20px; }
 .smap-in span { min-width: 0; overflow-wrap: break-word; } .smap-in b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---------- Its life so far ---------- */
 .tale { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 36px; margin: 0; }
-.tale dt { color: var(--text-3); font: 500 12px/18px var(--font); }
-.tale dd { margin: 0; color: var(--text-2); font-size: 14px; line-height: 22px; text-wrap: pretty; } .tale dd > span { white-space: nowrap; }
-.tale b, .tale-n { color: var(--text); font: 600 14px/22px var(--font); }
+.tale dt { color: var(--text-3); font: 500 var(--fs)/18px var(--font); }
+.tale dd { margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 22px; text-wrap: pretty; } .tale dd > span { white-space: nowrap; }
+.tale b, .tale-n { color: var(--text); font: 600 var(--fs)/22px var(--font); }
 .tale-n { padding: 0; border: 0; background: none; text-decoration: underline; text-decoration-color: var(--line-strong); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
 .tale .is-look, .tale .is-look .tale-n { color: var(--look-text); } .tale .is-bad, .tale .is-bad .tale-n { color: var(--red-text); }
 @media (hover: hover) and (pointer: fine) { .tale-n:hover { text-decoration-color: currentColor; } }

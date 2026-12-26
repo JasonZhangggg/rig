@@ -21,22 +21,22 @@
 .recent-chats { display: grid; gap: 6px; }
 .recent-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 14px; }
 .recent-head h2 { font: var(--t-label); color: var(--text-2); }
-.recent-head .f-link { font-size: 13px; }
+.recent-head .f-link { font-size: var(--fs); }
 .past-rows { margin: 0; padding: 0; list-style: none; }
 .recent-chats .past-rows { border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); overflow: hidden; }
 .past-rows li { position: relative; display: flex; align-items: center; min-height: 44px; }
 .past-rows li + li::before { content: ""; position: absolute; z-index: 1; top: 0; left: 14px; right: 14px; height: 1px; background: var(--line); }
 .past-open { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; min-height: 44px; padding: 12px 14px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
-.past-open b { overflow: hidden; font-size: 14px; font-weight: 400; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.past-open b { overflow: hidden; font-size: var(--fs); font-weight: 400; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .past-open[aria-current="true"] b { font-weight: 500; }
-.past-when { grid-row: 1; grid-column: 2; color: var(--text-3); font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.past-found { grid-column: 1 / -1; overflow: hidden; color: var(--text-3); font-size: 13px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.past-when { grid-row: 1; grid-column: 2; color: var(--text-3); font-size: var(--fs); line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.past-found { grid-column: 1 / -1; overflow: hidden; color: var(--text-3); font-size: var(--fs); line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .past-open:focus-visible { outline-offset: -2px; border-radius: var(--r-sm); }
 .past-acts { position: absolute; right: 8px; top: 50%; display: flex; transform: translateY(-50%); }
 .past-acts button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
 .past-acts svg { width: 16px; height: 16px; }
 .past-acts button:disabled { opacity: .4; cursor: default; }
-.past-ask, .past-rename { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; font-size: 14px; }
+.past-ask, .past-rename { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; font-size: var(--fs); }
 .past-ask span { margin-right: auto; }
 .past-ask .f-link { padding: 0 6px; }
 .past-rename { padding-left: 6px; }
@@ -66,7 +66,7 @@
 @media (max-height: 720px) { .chat-page.is-empty .chat-main { padding-block: 18px 24px; } .chat-start { gap: 14px; } }
 .chat-hello { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin-bottom: 14px; }
 .chat-hello h1, .chat-hello h2 { font: var(--t-page-sm); letter-spacing: -.02em; text-wrap: balance; }
-.chat-hello p { color: var(--text-2); font-size: 14px; line-height: 1.5; text-wrap: balance; }
+.chat-hello p { color: var(--text-2); font-size: var(--fs); line-height: 1.5; text-wrap: balance; }
 .chat-start { display: grid; gap: 22px; }
 
 /* Starter questions: a quiet list under the box, not a wall of cards. */
@@ -75,7 +75,7 @@
 .starters:not(.brief) li + li { border-top: 1px solid var(--line); }
 /* With past chats below, only what Rig found here, as links in one line. */
 .starters.brief { flex-flow: row wrap; gap: 2px 20px; padding: 0 14px; margin-bottom: -8px; }
-.starters.brief .starter { display: inline; width: auto; padding: 4px 0; border-radius: 4px; color: var(--link); font-size: 13px; line-height: 20px; }
+.starters.brief .starter { display: inline; width: auto; padding: 4px 0; border-radius: 4px; color: var(--link); font-size: var(--fs); line-height: 20px; }
 .starters.brief .starter::after { content: none; }
 .starter {
   display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 10px; border: 0; border-radius: var(--r-sm);
@@ -89,9 +89,9 @@
 .starter-ico { flex: none; width: 20px; height: 20px; display: grid; place-items: center; color: var(--text-3); }
 .starter-ico svg { width: 18px; height: 18px; }
 .starter-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.starter-txt b { font-size: 14px; font-weight: 500; line-height: 1.35; }
-.starter-txt span { color: var(--text-3); font-size: 13px; line-height: 1.4; }
-.starter::after { content: "›"; margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: 18px; line-height: 1; }
+.starter-txt b { font-size: var(--fs); font-weight: 500; line-height: 1.35; }
+.starter-txt span { color: var(--text-3); font-size: var(--fs); line-height: 1.4; }
+.starter::after { content: "›"; margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: var(--fs-mid); line-height: 1.2; }
 
 /* ---------- Thread ---------- */
 .thread { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 28px 0 24px; }
@@ -105,20 +105,20 @@
 /* What the person was looking at when they asked, as small tags over the question. */
 .msg.you:has(.msg-about) { flex-direction: column; align-items: flex-end; gap: 6px; }
 .msg-about { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.about-chip { max-width: 100%; padding: 2px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); font-size: 12px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.about-chip { max-width: 100%; padding: 2px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); font-size: var(--fs); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg.claude { width: 100%; }
 .msg.claude .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--fs); line-height: 1.6; }
 /* Why an answer failed, under what Rig had written: a small mark and Rig's words in ink. */
 .msg-failed { display: flex; gap: 8px; }
 .msg-failed svg { flex: none; margin-top: 3px; color: var(--look-text); }
-.msg.claude .body > .msg-stopped { color: var(--text-3); font-size: 13px; }
+.msg.claude .body > .msg-stopped { color: var(--text-3); font-size: var(--fs); }
 /* Under a message: Copy, Try again and when it was, quiet until it's pointed at, except under the newest answer. */
 .msg-acts { display: flex; align-items: center; gap: 2px; min-height: 28px; margin: -6px 0 -10px; }
 .msg-acts > .msg-act:first-child { margin-left: -7px; }
 .btn.msg-act { width: 28px; min-width: 28px; height: 28px; padding: 0; justify-content: center; color: var(--text-3); }
 .btn.msg-act svg { width: 14px; height: 14px; }
 .btn.msg-act[data-said="failed"] { width: auto; padding: 0 8px; }
-.msg-time { margin-left: 6px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.msg-time { margin-left: 6px; color: var(--text-3); font-size: var(--fs); font-variant-numeric: tabular-nums; }
 /* Its words line up with the answer's: the button has no box of its own to line up. */
 .msg-acts > .btn.sm:not(.msg-act) { gap: 6px; margin: 4px 6px 4px -11px; }
 .msg.you { position: relative; flex-direction: column; align-items: flex-end; gap: 6px; }
@@ -133,13 +133,13 @@
 @media not all and (hover: hover) and (pointer: fine) { .you-acts { position: static; margin: -6px 0 -14px; } }
 /* A long question folds after about 12 lines. */
 .bubble.is-folded { max-height: 270px; overflow: hidden; mask-image: linear-gradient(to bottom, black calc(100% - 48px), transparent); }
-.you-more { font-size: 13px; }
+.you-more { font-size: var(--fs); }
 .msg.you.is-editing { width: min(560px, 100%); max-width: 100%; }
 .you-edit { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .you-edit textarea { width: 100%; height: auto; padding: 10px 14px; resize: none; font: inherit; font-size: var(--fs); line-height: 1.55; }
-.you-edit p { flex: 1 1 200px; font-size: 13px; }
+.you-edit p { flex: 1 1 200px; font-size: var(--fs); }
 /* A line across the chat: the day it's on, or where Rig stops reading back. */
-.chat-line { display: flex; align-items: center; gap: 14px; color: var(--text-3); font-size: 12px; }
+.chat-line { display: flex; align-items: center; gap: 14px; color: var(--text-3); font-size: var(--fs); }
 .chat-line::before, .chat-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
 /* A link in an answer: blue and underlined, whatever it opens. */
@@ -148,17 +148,17 @@
 @media (hover: hover) and (pointer: fine) { .web-link:not(:disabled):hover { text-decoration-color: currentColor; } }
 .link-ask { width: min(460px, calc(100vw / var(--z) - 32px)); }
 .link-ask-url { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 0 24px 8px; }
-.link-ask-url code { flex: 1; min-width: 0; max-height: 160px; overflow: auto; padding: 10px 12px; border-radius: var(--r-sm); background: var(--card-well); font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
+.link-ask-url code { flex: 1; min-width: 0; max-height: 160px; overflow: auto; padding: 10px 12px; border-radius: var(--r-sm); background: var(--card-well); font: var(--fs)/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
 
 /* Before Rig has a step or a word: one quiet line, the same size and grey as its steps. */
-.thinking { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 5px 0; font-size: 13px; line-height: 1.45; animation: card-swap 200ms var(--ease-out); }
+.thinking { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 5px 0; font-size: var(--fs); line-height: 1.45; animation: card-swap 200ms var(--ease-out); }
 /* How long Rig has been at it, once that's long enough to wonder about: figures that don't jostle as they count. */
 .activity-time { flex: none; margin-left: 2px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 /* The step going on stays a shade darker than the ones done, as it was in ink before it shimmered. */
 .activity-list li.now .shimmer, .activity.record summary .shimmer { --sh-base: var(--text-2); }
 
 /* Sources are one line of small print under the answer: each manual named once, its pages plain links. */
-.sources { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.55; }
+.sources { margin: 0; color: var(--text-3); font-size: var(--fs); line-height: 1.55; }
 .sources-head { margin-right: 8px; font-weight: 500; }
 .source { color: var(--text-2); }
 .sources-dot { color: var(--text-3); }
@@ -171,7 +171,7 @@
 .step-links { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .step-links li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .step-links .opens-out { width: 13px; height: 13px; margin-left: 4px; vertical-align: -1px; }
-.step-links .faint { font-size: 13px; }
+.step-links .faint { font-size: var(--fs); }
 /* Steps and lists share one edge: the words start 24px in, whoever wrote the list. */
 .answer-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 0 0 24px; }
 .answer-list.inner { gap: 4px; margin-top: 4px; padding-left: 20px; }
@@ -187,10 +187,10 @@
 /* A command or a file's lines, with Copy at its corner. */
 .answer-code { position: relative; max-width: 68ch; border-radius: var(--r); background: var(--well); }
 .answer-code pre { margin: 0; max-height: 320px; padding: 12px 44px 12px 14px; overflow: auto; }
-.msg.claude .body .answer-code code { padding: 0; background: none; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; }
+.msg.claude .body .answer-code code { padding: 0; background: none; font-size: var(--fs); line-height: 1.55; white-space: pre-wrap; }
 .answer-code .msg-act { position: absolute; top: 7px; right: 7px; }
 .msg.claude .body strong { font-weight: 500; color: var(--text); }
-.msg.claude .body code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.88em; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); overflow-wrap: anywhere; }
+.msg.claude .body code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--fs); padding: 1px 5px; border-radius: 5px; background: var(--surface-2); overflow-wrap: anywhere; }
 .answer-head { font-weight: 500; }
 /* What Rig offers to do, or a recording it runs: one hairline card, its title, what it does, then a foot with what it
    touches on the left and its buttons on the right. */
@@ -202,7 +202,7 @@
 .proposal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 0 0 6px; }
 .proposal-head h3 { font: var(--t-title); }
 .proposal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 4px; padding: 10px 0 0; border-top: 1px solid var(--line); }
-.proposal-foot .faint { margin-right: auto; font-size: 12px; }
+.proposal-foot .faint { margin-right: auto; font-size: var(--fs); }
 /* A quiet button at a card's end has no box, so its words end where the card's own do. */
 @media (min-width: 761px) {
   :is(.proposal-foot, .cc-undo, .check-back) > .btn:not(.primary, .danger):last-child { margin-right: -11px; }
@@ -220,7 +220,7 @@
 .step-card .cc-first { margin-bottom: 10px; }
 .cc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cc-chips:empty { display: none; }
-.cc-place { font-size: 12px; }
+.cc-place { font-size: var(--fs); }
 /* A card in the chat: what it does, the values now and after, then how careful to be, in one line. */
 .cc-does { margin: 0; }
 .cc-brief { display: grid; gap: 4px; margin: 10px 0 0; }
@@ -229,7 +229,7 @@
 .cc-brief dd { margin: 0; font-variant-numeric: tabular-nums; }
 .cc-brief dd b { font-weight: 500; }
 .cc-brief .cc-before { color: var(--text-3); text-decoration: none; }
-.cc-tags { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; color: var(--text-2); font-size: 13px; }
+.cc-tags { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; color: var(--text-2); font-size: var(--fs); }
 .cc-tags:empty { display: none; }
 .cc-undo-note { margin-top: 6px; }
 .cc-does + .callout, .cc-brief + .callout { margin-top: 10px; }
@@ -330,7 +330,7 @@
 /* Two hidden things don't take a cell. */
 .chat-composer.slim input[hidden] { display: none; }
 /* The question that goes out next, and the chat Rig is busy in: one line each over the box. */
-.next-up, .other-chat { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 4px 6px 4px 14px; border-radius: var(--r); background: var(--well); font-size: 13px; }
+.next-up, .other-chat { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 4px 6px 4px 14px; border-radius: var(--r); background: var(--well); font-size: var(--fs); }
 .next-up p { flex: 1; min-width: 0; display: flex; gap: 10px; white-space: nowrap; }
 .next-up .next-q, .other-chat span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .other-chat span { flex: 1; white-space: nowrap; }
@@ -338,7 +338,7 @@
 .about-page { justify-self: start; display: flex; align-items: center; max-width: 100%; margin: 0; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .about-page .about-chip { border: 0; background: none; padding-right: 0; }
 .about-page .attach-x { margin: 0; }
-.attach-crash { margin: 0; color: var(--text-2); font-size: 13px; }
+.attach-crash { margin: 0; color: var(--text-2); font-size: var(--fs); }
 /* A file held over Ask can be dropped anywhere on it. */
 .chat-page.is-over::after { content: "Drop to attach"; position: absolute; z-index: 20; inset: 8px; display: grid; place-items: center; border-radius: var(--r-card); background: color-mix(in srgb, var(--ground) 82%, transparent); box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); font: var(--t-title); pointer-events: none; }
 .chat-send { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; border: 0; border-radius: var(--r-btn); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: opacity 120ms ease, background-color 120ms ease, transform 120ms var(--ease-out); }
@@ -347,7 +347,7 @@
 
 .chat-send:focus-visible { outline-offset: 2px; }
 @keyframes rig-spin { to { transform: rotate(360deg); } }
-.chat-rules { color: var(--text-3); font-size: 12px; line-height: 1.45; text-align: center; text-wrap: balance; }
+.chat-rules { color: var(--text-3); font-size: var(--fs); line-height: 1.45; text-align: center; text-wrap: balance; }
 .chat-start > .chat-rules { order: 3; }
 
 @media (hover: hover) and (pointer: fine) {
@@ -359,7 +359,6 @@
 
 @media (min-width: 2000px) {
   .page.chat-page { --chat-col: 840px; }
-  .msg.claude .body { font-size: 14px; }
 }
 @media (max-width: 760px) {
   /* Under the phone bar (53px) the page is exactly the screen tall, so an empty chat never scrolls. */
@@ -383,16 +382,16 @@
 }
 
 .script-body { display: grid; gap: 10px; padding: 14px 16px; }
-.script-body .faint { margin: 0; font-size: 13px; }
-.script-text { margin: 0; max-height: 260px; overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.script-body .faint { margin: 0; font-size: var(--fs); }
+.script-text { margin: 0; max-height: 260px; overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); font: var(--fs)/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
 .probe-note.warn { color: var(--warn); }
-.probe-note { margin: 0; font-size: 13px; color: var(--text-2); }
+.probe-note { margin: 0; font-size: var(--fs); color: var(--text-2); }
 
 /* Answers read best at about 65 characters a line. */
 .msg.claude .body > :is(p, ul, ol) { max-width: 68ch; }
 
 /* What Rig is doing while it answers, and afterwards the record of it, folded at the top of the answer. */
-.activity { color: var(--text-3); font-size: 13px; line-height: 1.45; }
+.activity { color: var(--text-3); font-size: var(--fs); line-height: 1.45; }
 .activity-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .activity-list li { position: relative; display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
 /* A hairline joins each step's mark to the next, like a timeline: from under this mark to over the next one, across
@@ -424,7 +423,7 @@
 @media (hover: hover) and (pointer: fine) { .activity.record summary:hover { background: var(--surface-2); color: var(--text); } }
 /* When the answer starts, the steps Rig showed fold up under "What Rig did" (Activity.tsx), taking the body's gap with
    them, so the answer slides up into their place rather than jumping. */
-.activity-fold { display: grid; grid-template-rows: 0fr; margin-bottom: -12px; opacity: 0; color: var(--text-3); font-size: 13px; line-height: 1.45; animation: activity-fold 200ms var(--ease-out); }
+.activity-fold { display: grid; grid-template-rows: 0fr; margin-bottom: -12px; opacity: 0; color: var(--text-3); font-size: var(--fs); line-height: 1.45; animation: activity-fold 200ms var(--ease-out); }
 .activity-fold > div { min-height: 0; overflow: hidden; }
 @keyframes activity-fold { from { grid-template-rows: 1fr; margin-bottom: 0; opacity: 1; } }
 /* The record opens and closes to its height where the browser can, and at once where it can't. */
@@ -468,9 +467,9 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .plan-meter i.m-bad { background: var(--red); }
 .plan-meter i.m-next { background: var(--line); }
 .plan-mode { display: inline-flex; justify-self: start; gap: 2px; padding: 2px; border-radius: var(--r-btn); background: var(--well); }
-.plan-mode button { padding: 4px 10px; border: 0; border-radius: calc(var(--r-btn) - 2px); background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.plan-mode button { padding: 4px 10px; border: 0; border-radius: calc(var(--r-btn) - 2px); background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs); cursor: pointer; }
 .plan-mode button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
-.plan-note { position: relative; margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.plan-note { position: relative; margin: 0; padding-left: 16px; font-size: var(--fs); line-height: 1.45; color: var(--text-2); }
 .plan-note::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
 .plan-note.is-ok::before { background: var(--good-mark); }
 .plan-note.is-warn::before { background: var(--look); }
@@ -481,7 +480,7 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .plan-step::before { content: ""; position: absolute; left: 10px; top: 24px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--line); }
 .plan-step:last-child::before { display: none; }
 .plan-step.is-done::before { background: var(--good-mark); }
-.plan-node { position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 600; background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 2px var(--line-strong); }
+.plan-node { position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: var(--fs); font-weight: 600; background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 2px var(--line-strong); }
 .plan-step.tone-ok .plan-node { box-shadow: inset 0 0 0 2px var(--good-mark); }
 .plan-step.tone-warn .plan-node { box-shadow: inset 0 0 0 2px var(--look); }
 .plan-step.tone-bad .plan-node { box-shadow: inset 0 0 0 2px var(--red); }
@@ -489,32 +488,32 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .plan-step.is-now .plan-node { box-shadow: inset 0 0 0 2px var(--text), 0 0 0 3px var(--hover); color: var(--text); }
 .plan-step.is-done .plan-node { background: var(--good-mark); color: var(--on-good); box-shadow: none; }
 .plan-step.is-bad .plan-node { background: var(--red); color: var(--on-red); box-shadow: none; }
-.plan-step.is-restart .plan-node { font-size: 13px; }
+.plan-step.is-restart .plan-node { font-size: var(--fs); }
 .plan-step.is-undone .plan-node { color: var(--text-3); box-shadow: inset 0 0 0 2px var(--line); }
 .plan-body { display: grid; gap: 6px; min-width: 0; padding-top: 1px; }
 .plan-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .plan-line b { font-weight: 500; }
 .plan-step.is-next .plan-line b, .plan-step.is-undone .plan-line b { color: var(--text-2); font-weight: 400; }
 .plan-step.is-undone .plan-line b { text-decoration: line-through; }
-.plan-line .chip { font-size: 12px; }
+.plan-line .chip { font-size: var(--fs); }
 .plan-state { margin-left: auto; font: var(--t-label); color: var(--text-3); }
 .plan-state.is-next { color: var(--text); }
 .plan-step.is-done .plan-state { color: var(--ok); }
 .plan-step.is-bad .plan-state { color: var(--red-text); }
-.plan-rows { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--text-2); }
+.plan-rows { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: var(--fs); color: var(--text-2); }
 .plan-rows li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .plan-rows li > span:first-child { color: var(--text-3); }
 .plan-rows s { color: var(--text-3); }
 .plan-rows b { font-weight: 500; color: var(--text); }
 .plan-check { display: grid; gap: 6px; padding: 8px 10px; border-radius: var(--r); background: var(--card-well); }
-.plan-check table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.plan-check table { width: 100%; border-collapse: collapse; font-size: var(--fs); }
 .plan-check :is(th, td) { padding: 3px 8px 3px 0; text-align: left; vertical-align: baseline; }
 .plan-check thead th { font: var(--t-label); color: var(--text-3); }
 .plan-check tbody th { font-weight: 500; }
 .plan-check td:nth-child(2) { color: var(--text-2); }
 .plan-check td:nth-child(3) { font-weight: 500; }
 .plan-check td:last-child { text-align: right; white-space: nowrap; }
-.plan-check .faint { margin: 0; font-size: 12px; }
+.plan-check .faint { margin: 0; font-size: var(--fs); }
 /* The next step's own card sits flat inside the plan's, under a hairline. */
 .plan-body .step-card { padding: 10px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
 .plan-act { margin-top: 0; }
@@ -528,14 +527,14 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 }
 /* ---------- Computer use: the mode beside Send, the cards in the answer, and Stop while Rig drives an app ---------- */
 .mode-pick { position: relative; grid-column: 3; }
-.mode-pick-btn { display: inline-flex; align-items: center; gap: 2px; height: var(--ctl); padding: 0 6px 0 9px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.mode-pick-btn { display: inline-flex; align-items: center; gap: 2px; height: var(--ctl); padding: 0 6px 0 9px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); font-size: var(--fs); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
 .mode-pick-btn svg { width: 14px; height: 14px; }
 .mode-pick-btn[aria-expanded="true"] { background: var(--hover); color: var(--text); }
 .mode-menu { right: 0; left: auto; transform-origin: bottom right; min-width: 260px; }
 .mode-menu > button { position: relative; white-space: normal; }
 .mode-menu .sh-text { display: grid; gap: 1px; }
 .mode-menu .sh-text b { font-weight: 500; }
-.mode-menu .sh-text .muted { color: var(--text-3); font-size: 12px; }
+.mode-menu .sh-text .muted { color: var(--text-3); font-size: var(--fs); }
 .mode-menu > button { padding-right: 36px; }
 .mode-tick { position: absolute; right: 12px; top: 10px; color: var(--link); }
 @media (hover: hover) and (pointer: fine) {
@@ -549,27 +548,27 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .perm-facts > div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .perm-facts dt { min-width: 110px; color: var(--text-3); font: var(--t-label); line-height: 1.5; }
 /* The app's or the AI's own words, set apart from Rig's. */
-.perm-theirs { padding: 0 6px; border-radius: 4px; background: var(--hover); font-family: var(--mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
+.perm-theirs { padding: 0 6px; border-radius: 4px; background: var(--hover); font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs); overflow-wrap: anywhere; }
 .perm-crop { position: relative; max-width: 100%; margin: 4px 0 8px; border-radius: var(--r); background-color: var(--hover); background-repeat: no-repeat; box-shadow: 0 0 0 1px var(--line); }
 .perm-spot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--primary); border-radius: 50%; }
-.perm-why { margin-bottom: 2px; font-size: 13px; }
+.perm-why { margin-bottom: 2px; font-size: var(--fs); }
 .perm-who { margin: 0 0 2px; color: var(--text-3); font: var(--t-label); }
-.perm-maker { margin: 0 0 6px; font-size: 13px; }
+.perm-maker { margin: 0 0 6px; font-size: var(--fs); }
 
 /* An app the person said no to, with the way to change their mind. */
-.perm-no { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--text-2); font-size: 13px; }
+.perm-no { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--text-2); font-size: var(--fs); }
 .perm-no li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 
 .drive-keys { color: var(--text-3); white-space: nowrap; }
 
-.drive-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 12px; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 13px; }
+.drive-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 12px; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: var(--fs); }
 
 .perm-grants { margin: 0; padding: 0; list-style: none; }
 .perm-never { display: grid; margin: 0; }
 .perm-never > div { padding: 12px 0; }
 .perm-never > div + div { border-top: 1px solid var(--hair); }
-.perm-never dt { font-size: 14px; font-weight: 600; }
-.perm-never dd { margin: 2px 0 0; color: var(--text-2); font-size: 13px; overflow-wrap: break-word; }
+.perm-never dt { font-size: var(--fs); font-weight: 600; }
+.perm-never dd { margin: 2px 0 0; color: var(--text-2); font-size: var(--fs); overflow-wrap: break-word; }
 .perm-grants > li + li { border-top: 1px solid var(--hair); }
 .perm-mode { cursor: pointer; }
 .perm-mode input { width: 16px; height: 16px; accent-color: var(--accent); }
@@ -578,7 +577,7 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
    they sit on their own row over the words, each with a Remove; over a sent question they line up on the right. */
 .composer-files { grid-column: 1 / -1; display: grid; gap: 6px; padding: 4px calc(var(--box-x) - 8px); }
 .attach-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.attach-chip { display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 280px); padding: 4px 6px 4px 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size: 12px; line-height: 1.35; }
+.attach-chip { display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 280px); padding: 4px 6px 4px 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size: var(--fs); line-height: 1.35; }
 .attach-thumb { flex: none; width: 36px; height: 36px; border-radius: calc(var(--r-sm) - 2px); object-fit: cover; background: var(--well); }
 .attach-thumb.is-file { display: grid; place-items: center; color: var(--text-2); }
 .attach-open { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: zoom-in; }
@@ -588,8 +587,8 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .attach-text b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attach-text span { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attach-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-left: 2px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
-.attach-problem { margin: 0; color: var(--warn); font-size: 12px; }
-.attach-reading { margin: 0; font-size: 12px; }
+.attach-problem { margin: 0; color: var(--warn); font-size: var(--fs); }
+.attach-reading { margin: 0; font-size: var(--fs); }
 /* Its drawing starts where the words do: the button's own padding hangs over the edge. */
 .chat-attach { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; justify-self: start; margin-left: calc(var(--box-x) - 8px - (var(--ctl) - 18px) / 2 - 3.5px); border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
 .chat-attach svg { width: 18px; height: 18px; }
@@ -606,7 +605,7 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .admin-read .ar-line svg { flex: none; margin-top: 2px; color: var(--ok); }
 .admin-read .cc-tech { margin-top: 2px; }
 .admin-read .cc-tech + .proposal-foot { border-top: 0; }
-.admin-read .ar-note { margin: 0; font-size: 12px; }
+.admin-read .ar-note { margin: 0; font-size: var(--fs); }
 
 /* Watch for it and check back: a bar that runs to its day, when it happened, and a check's before → after. */
 .watch-card .watch-body { display: grid; gap: 10px; padding: 2px 0 8px; }
@@ -614,11 +613,11 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .watch-run { display: grid; gap: 4px; }
 .watch-bar { height: 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
 .watch-bar span { display: block; min-width: 6px; height: 100%; border-radius: inherit; background: var(--good); }
-.watch-ends { display: flex; justify-content: space-between; font-size: 12px; }
-.watch-hits { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); }
+.watch-ends { display: flex; justify-content: space-between; font-size: var(--fs); }
+.watch-hits { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs); color: var(--text-2); }
 .watch-hits li { display: flex; align-items: center; gap: 8px; }
 .watch-hits .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
-.watch-none { margin: 0; font-size: 12px; }
+.watch-none { margin: 0; font-size: var(--fs); }
 .watch-compare { display: flex; align-items: flex-end; gap: 18px; }
 .watch-compare > div { display: grid; gap: 2px; }
 .watch-compare .label { font: var(--t-label); color: var(--text-3); }
@@ -626,4 +625,4 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .watch-n.ok, .watch-verdict.ok { color: var(--ok); }
 .watch-n.warn, .watch-verdict.warn { color: var(--warn); }
 .watch-arrow { padding-bottom: 6px; color: var(--text-3); }
-.check-back { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--text-2); }
+.check-back { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--fs); color: var(--text-2); }

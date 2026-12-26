@@ -1,7 +1,7 @@
 /* A part's temperature on one ribbon from cool to its limit (pages/TempRange.tsx): a plain line, then the ribbon with
    where it usually sits, the zones in words, and a short key. The reading and the room left are the page's figures. */
 .trange { --bg: var(--surface); --surface-2: var(--card-well); grid-column: 1 / -1; display: flex; flex-direction: column; gap: 18px; padding: 14px 18px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.trange-sub { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
+.trange-sub { margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 1.45; }
 
 /* The ribbon: the pin's label above, the track, degrees under it, then the zone words on thin span lines. */
 .trange-ribbon { position: relative; display: grid; gap: 6px; padding-top: 22px; }
@@ -24,7 +24,7 @@
 .trange-mark { width: 2px; margin-left: -1px; background: var(--now); }
 .trange.is-hot .trange-mark { background: var(--hot-text); }
 .trange-ticks, .trange-zones { position: relative; height: 16px; }
-.trange-ticks span { position: absolute; top: 0; transform: translateX(-50%); color: var(--text-3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trange-ticks span { position: absolute; top: 0; transform: translateX(-50%); color: var(--text-3); font-size: var(--fs); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .trange-ticks .is-limit { color: var(--look-text); font-weight: 500; }
 /* The scale's two ends sit inside it, not centered on its edges. */
 .trange-ticks .is-lo { left: 0; transform: none; }
@@ -32,7 +32,7 @@
 .trange-zones { height: 32px; }
 /* On a phone the last ones would run into each other: the limit and its zone stay, the rest is in their cards. */
 @media (max-width: 760px) { .trange-ticks .is-hi { visibility: hidden; } .trange-zone.warm { color: transparent; } }
-.trange-zone { position: absolute; top: 0; box-sizing: border-box; padding: 7px 0 0; color: var(--text-2); font-size: 12px; font-weight: 500; line-height: 1.2; text-align: center; white-space: nowrap; }
+.trange-zone { position: absolute; top: 0; box-sizing: border-box; padding: 7px 0 0; color: var(--text-2); font-size: var(--fs); font-weight: 500; line-height: 1.2; text-align: center; white-space: nowrap; }
 /* Each zone's span line stops short of the next, so the words read as stretches rather than one rule. */
 .trange-zone::before { content: ""; position: absolute; top: 0; left: 3px; right: 3px; border-top: 1px solid var(--line-strong); }
 .trange-zone:first-child::before { left: 0; }
@@ -46,8 +46,8 @@
 .trange-key { display: grid; margin: 0; }
 .trange-key > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .trange-key > div + div { border-top: 1px solid var(--line); }
-.trange-key dt { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 14px; font-weight: 500; }
-.trange-key dd { margin: 0; color: var(--text); font-size: 14px; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.trange-key dt { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--fs); font-weight: 500; }
+.trange-key dd { margin: 0; color: var(--text); font-size: var(--fs); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 .trange-key i { flex: none; width: 14px; height: 8px; border-radius: var(--r-pill); }
 .trange-key i.busy { background: var(--data); }
 .trange-key i.rest { background: color-mix(in srgb, var(--data) 55%, var(--surface)); box-shadow: inset 0 0 0 1px var(--line); }

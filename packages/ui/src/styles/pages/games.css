@@ -11,12 +11,12 @@
   :is(.gm-row, .gm-recent-row, .gm-heat-row) { transition: background-color 120ms ease; }
   .gm-row:hover { background: var(--hover); }
 }
-.gm-badge { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
-.gm-name { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
-.gm-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; }
+.gm-badge { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font-size: var(--fs); font-weight: 600; letter-spacing: .02em; }
+.gm-name { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: var(--fs); }
+.gm-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs); }
 .gm-title b { font-weight: 500; }
 .gm-tuned { color: var(--text-2); font-weight: 500; }
-.gm-hours { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 13px; }
+.gm-hours { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: var(--fs); }
 .gm-hours .bar { height: 6px; }
 /* A game's hours grow in from nothing when the list first shows, and to their new length for the other range. */
 .gm-hours .bar i { width: var(--w); background: var(--data-quiet); transition: width 320ms var(--ease-out); }
@@ -27,8 +27,8 @@
   .gm-hours:hover .bar { background: var(--line); }
   .game .bars-pair:hover .bar { background: var(--line); }
 }
-.gm-temp { display: flex; flex-direction: column; gap: 1px; font-size: 13px; color: var(--text-2); }
-.gm-temp .faint { font-size: 12px; }
+.gm-temp { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs); color: var(--text-2); }
+.gm-temp .faint { font-size: var(--fs); }
 .gm-temp b { color: var(--text); font-weight: 500; }
 .gm-go { color: var(--text-3); }
 .gm-go svg { width: 16px; height: 16px; display: block; }
@@ -36,12 +36,12 @@
 .gm-recent { list-style: none; margin: 4px 0 0; padding: 0; }
 .gm-recent-row {
   width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 64px 150px; align-items: center; gap: 4px 16px;
-  padding: 9px 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+  padding: 9px 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; font-size: var(--fs); text-align: left; cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) { .gm-recent-row:hover { background: var(--hover); } }
 .gm-recent-row > :last-child { justify-self: end; }
 .gm-recent-what { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.gm-recent-name { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.gm-recent-name { overflow: hidden; font-size: var(--fs); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .gm-hot { color: var(--hot-text); font-weight: 500; white-space: nowrap; }
 
 .gm-empty { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; }
@@ -74,9 +74,9 @@
 @media (hover: hover) and (pointer: fine) { .gm-note-btn:hover { color: var(--text); text-decoration-color: currentColor; } }
 
 .gm-sessions { display: flex; flex-direction: column; gap: 20px; }
-.gm-status { margin: 6px 0 0; font-size: 15px; color: var(--text-2); text-wrap: pretty; }
+.gm-status { margin: 6px 0 0; font-size: var(--fs); color: var(--text-2); text-wrap: pretty; }
 .gm-status.hot { color: var(--hot-text); }
-.gm-played { margin: 0; font-size: 13px; }
+.gm-played { margin: 0; font-size: var(--fs); }
 .gm-chart { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
 .gm-sess-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .gm-sessions .chart { height: 240px; }
@@ -100,7 +100,7 @@
 }
 .gm-heat-main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .gm-heat-head h2 { font: var(--t-title); margin: 0; }
-.gm-heat-head p { margin: 4px 0 0; font-size: 13px; }
+.gm-heat-head p { margin: 4px 0 0; font-size: var(--fs); }
 
 .gm-heat-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .gm-heat-row {
@@ -110,8 +110,8 @@
 @media (hover: hover) and (pointer: fine) { .gm-heat-row:hover { background: var(--surface-2); } }
 .gm-heat-row[aria-pressed="true"] { background: var(--sel); }
 .gm-heat-when { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.gm-heat-when b { font-size: 14px; font-weight: 500; white-space: nowrap; }
-.gm-heat-when span { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.gm-heat-when b { font-size: var(--fs); font-weight: 500; white-space: nowrap; }
+.gm-heat-when span { color: var(--text-3); font-size: var(--fs); white-space: nowrap; }
 .gm-heat-sq, .gm-heat-ticks { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 26px)); gap: 3px; min-width: 0; }
 .hq { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--hq-cool); }
 .hq-normal { background: var(--hq-normal); }
@@ -121,10 +121,10 @@
 .hq-none { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
 /* The square the pointer or the arrow keys are on is outlined, as well as its row stepping back around it. */
 .gm-heat-sq .hq[data-on] { outline: 1.5px solid var(--text); outline-offset: 1px; }
-.gm-heat-peak { justify-self: end; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.gm-heat-peak { justify-self: end; font-size: var(--fs); font-weight: 500; color: var(--text-2); }
 .gm-heat-peak.hot { color: var(--hot-text); }
 
-.gm-heat-axis { display: grid; grid-template-columns: 112px minmax(0, 1fr) 52px; gap: 16px; color: var(--text-3); font-size: 12px; }
+.gm-heat-axis { display: grid; grid-template-columns: 112px minmax(0, 1fr) 52px; gap: 16px; color: var(--text-3); font-size: var(--fs); }
 .gm-heat-ticks span { white-space: nowrap; border-left: 1px solid var(--line-strong); padding-left: 5px; }
 .gm-heat-legend { margin-top: 6px; gap: 8px 18px; }
 .gm-heat-legend .hq { width: 11px; height: 11px; border-radius: 3px; }
@@ -158,6 +158,6 @@
 
 /* Ready for games (games/GameReady.tsx): the value now → what Rig suggests, at the end of its row. */
 .rows-card .dv-state b { color: var(--text); font-weight: 500; }
-.gr-when { margin: 0 0 6px; color: var(--text-2); font-size: 13px; }
+.gr-when { margin: 0 0 6px; color: var(--text-2); font-size: var(--fs); }
 /* In the sheet the rows start at its own margin. */
 .gr-rest { margin-inline: -10px; }

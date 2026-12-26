@@ -19,10 +19,10 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
 
 .facts { display: grid; margin: 0; padding: 0; border-top: 1px solid var(--line-strong); }
 .fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding: 9px 0 10px; border-bottom: 1px solid var(--line); }
-.fact dt { color: var(--text-2); font-size: 13px; }
+.fact dt { color: var(--text-2); font-size: var(--fs); }
 .fact dd { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin: 0; text-align: right; }
-.fact .n { font-size: 15px; }
-.fact-note { color: var(--text-3); font-size: 12px; text-wrap: pretty; }
+.fact .n { font-size: var(--fs); }
+.fact-note { color: var(--text-3); font-size: var(--fs); text-wrap: pretty; }
 
 /* The entrance: once, when the page opens. The sentence rises a few pixels; the facts follow it in. */
 @media (prefers-reduced-motion: reduce) { :is(.lede, .facts) .live-tick { animation: none; } }
@@ -38,7 +38,7 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
 @keyframes lede-in { from { opacity: 0; transform: translateY(6px); } }
 
 @media (max-width: 760px) {
-  .lede-section { font-size: 18px; }
+  .lede-section { font-size: var(--fs-mid); }
 }
 
 /* ---------- The heat line (components/HeatLine.tsx) ----------

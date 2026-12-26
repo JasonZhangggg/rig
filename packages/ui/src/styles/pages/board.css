@@ -6,13 +6,13 @@
 .board-stage > canvas { display: block; }
 .board-top { position: absolute; z-index: 1; top: 14px; left: 16px; right: 16px; display: grid; gap: 8px; justify-items: start; pointer-events: none; }
 /* The hint and the key sit over the board in frosted panels, so they read on the dark board too. */
-.board-hint { margin: 0; padding: 5px 11px; border-radius: var(--r-glass); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: 12px;
+.board-hint { margin: 0; padding: 5px 11px; border-radius: var(--r-glass); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: var(--fs);
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .board-hint, .board-key { background: var(--glass-solid); } }
 /* The board's own marks, drawn small: a filled frame for in use, an outline for free. */
 .board-key {
   display: flex; align-items: center; gap: 6px 12px; margin: 0; padding: 5px 11px; border-radius: var(--r-glass);
-  background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: 12px;
+  background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: var(--fs);
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
 /* Each swatch keeps its words beside it when the key wraps. */
@@ -26,12 +26,12 @@
 .board-tip {
   position: absolute; z-index: 4; top: 0; left: 0; display: grid; gap: 2px; max-width: 260px; padding: 9px 12px;
   border-radius: var(--r); background: var(--glass-solid); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge);
-  color: var(--text-2); font-size: 13px; line-height: 1.35; pointer-events: none; will-change: transform;
+  color: var(--text-2); font-size: var(--fs); line-height: 1.35; pointer-events: none; will-change: transform;
 }
 .board-tip b { color: var(--text); font-weight: 500; }
-.board-tip b small { margin-left: 6px; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
+.board-tip b small { margin-left: 6px; color: var(--text-3); font-size: var(--fs); font-weight: 500; letter-spacing: .04em; }
 .board-tip.is-used span:first-of-type { color: var(--text); }
-.board-tip-spec { color: var(--text-3); font-size: 12px; }
+.board-tip-spec { color: var(--text-3); font-size: var(--fs); }
 .board-tip-pin { color: var(--text); font-weight: 550; font-variant-numeric: tabular-nums; }
 
 /* Slots: one block per kind, a row of slot names that read as filled, empty or unseen, then one line on what's in them. */
@@ -56,11 +56,11 @@
 .bu-more { display: grid; gap: 8px; }
 .bu-more[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .bu-chev { transition: none; } }
-.bu-count { color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.bu-count { color: var(--text-2); font-size: var(--fs); font-weight: 500; white-space: nowrap; }
 .bu-cells { display: flex; flex-wrap: wrap; gap: 6px; }
 .bu-cell {
   min-width: 44px; padding: 5px 9px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2);
-  font: 500 12px/1.2 var(--font); letter-spacing: .02em; font-variant-numeric: tabular-nums; cursor: pointer;
+  font: 500 var(--fs)/1.2 var(--font); letter-spacing: .02em; font-variant-numeric: tabular-nums; cursor: pointer;
   box-shadow: inset 0 0 0 1.5px var(--line-strong);
 }
 /* A port or slot in use: solid green under white words, AA in both themes. Free is the plain outline above. */
@@ -80,34 +80,34 @@
 .bu-legend i.is-slow { width: 8px; height: 8px; margin-right: -10px; border-radius: 50%; background: var(--hot); box-shadow: none; }
 .board-tip.is-slow span:nth-of-type(2) { color: var(--hot-text); }
 /* What's worth knowing about a group: one plain sentence each, its few words first. */
-.bu-checks { display: grid; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; color: var(--text-2); }
+.bu-checks { display: grid; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; font-size: var(--fs); line-height: 1.4; color: var(--text-2); }
 .bu-checks li { position: relative; padding-left: 14px; }
 .bu-checks li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 6px; height: 6px; border-radius: 50%; background: var(--hot); }
 .bu-checks b { color: var(--text); font-weight: 500; }
-.bu-items { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.bu-items { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: var(--fs); }
 .bu-items li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; }
-.bu-speed { flex: none; color: var(--text-3) !important; font-size: 12px; white-space: nowrap; }
+.bu-speed { flex: none; color: var(--text-3) !important; font-size: var(--fs); white-space: nowrap; }
 .bu-items b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .bu-items span { color: var(--text-2); }
-.bu-note { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; }
+.bu-note { margin: 0; color: var(--text-3); font-size: var(--fs); line-height: 1.4; }
 /* Drives: one row each, its name, its size, and the slot quietly at the end. The swatch is the legend's In use. */
 .bu-drives { display: grid; gap: 6px; }
 .bu-drive-list { display: grid; margin: 0 -8px; padding: 0; list-style: none; }
 .bu-drive {
   display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 36px; padding: 8px; border: 0; border-radius: var(--r-sm);
-  background: transparent; color: var(--text); font: inherit; font-size: 14px; line-height: 1.3; text-align: left; cursor: pointer;
+  background: transparent; color: var(--text); font: inherit; font-size: var(--fs); line-height: 1.3; text-align: left; cursor: pointer;
   transition: background-color 120ms var(--ease-out);
 }
 .bu-drive::before { content: ""; flex: none; align-self: center; width: 10px; height: 8px; border-radius: 2px; background: var(--in-use); }
 .bu-drive-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.bu-drive-size { flex: none; color: var(--text-2); font-size: 13px; }
-.bu-drive-slot { flex: none; margin-left: auto; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
+.bu-drive-size { flex: none; color: var(--text-2); font-size: var(--fs); }
+.bu-drive-slot { flex: none; margin-left: auto; color: var(--text-3); font-size: var(--fs); font-weight: 500; letter-spacing: .04em; }
 .bu-drive.is-lit, .bu-drive.is-picked, .bu-drive:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .bu-drive.is-static { cursor: default; }
 @media (hover: hover) and (pointer: fine) { button.bu-drive:hover { background-color: var(--sel); } }
 .bu-drive-list .bu-slot { margin: 4px 8px 6px; }
 /* Free M.2 slots after the drives, on one quiet line. */
-.bu-free { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--text-3); font-size: 13px; }
+.bu-free { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--text-3); font-size: var(--fs); }
 .bu-free > span { margin-right: 2px; }
 .bu-slot.is-brief { padding: 10px 12px; }
 .bu-slot.is-brief .bu-slot-close { align-self: center; margin: 0 -6px 0 0; }
@@ -115,14 +115,14 @@
 .bu-plan { position: relative; display: grid; gap: 6px; margin: 0 -12px; padding: 14px 12px; }
 .bu-plan::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1px solid var(--line); }
 .bu-plan .bu-head { margin-bottom: -8px; }
-.bu-plan-says { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
+.bu-plan-says { margin: 0; font-size: var(--fs); line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
 .bu-plan-says b { color: var(--text); font-weight: 500; }
 .bu-plan-check { color: var(--text-3); }
-.bu-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0; font-size: 12px; }
+.bu-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0; font-size: var(--fs); }
 .bu-legend i { display: inline-block; width: 14px; height: 10px; margin-right: -8px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 .bu-legend i.is-used { background: var(--in-use); box-shadow: none; }
 .bu-legend i.is-unknown { box-shadow: none; outline: 1.5px dashed var(--line-strong); outline-offset: -1.5px; }
-.bu-from { margin: 4px 0 0; font-size: 12px; }
+.bu-from { margin: 4px 0 0; font-size: var(--fs); }
 
 .board-stage:has(.pinout:not([hidden])) .board-hint { display: none; }
 @media (max-width: 639px) {
@@ -136,15 +136,15 @@
 .board-key i.is-some::after { box-shadow: inset 0 0 0 1.5px var(--pin-used); background: none; }
 .bu-cell.is-some { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--in-use); background: transparent; }
 .bu-legend i.is-some { box-shadow: inset 0 0 0 1.5px var(--in-use); background: transparent; }
-.gp-elsewhere { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; }
+.gp-elsewhere { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; font-size: var(--fs); line-height: 1.4; }
 .gp-elsewhere li { display: grid; gap: 2px; }
 .gp-elsewhere b { font-weight: 500; }
 .gp-elsewhere span { color: var(--text-2); }
 /* The card's model above its Ports list, with a way to pick or change it. */
 /* The model as a card's head: a quiet label, the name, and Change as a plain text button. */
 .gp-model { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 6px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
-.gp-model-text { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.4; }
-.gp-model-text b { font-size: 14px; font-weight: 500; }
+.gp-model-text { display: grid; gap: 2px; min-width: 0; font-size: var(--fs); line-height: 1.4; }
+.gp-model-text b { font-size: var(--fs); font-weight: 500; }
 .ps-card .gp-model { margin: 0; padding: 8px 0 0; border: 0; box-shadow: 0 -1px 0 var(--hair); }
 .gp-model .f-link { flex: none; min-height: 32px; }
 /* "Which card is it?": one row per model with its power plugs. The list scrolls between a fixed title and buttons. */
@@ -153,10 +153,10 @@
 .gp-pick-list li + li { border-top: 1px solid var(--line); }
 .gp-pick-row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; width: 100%; min-height: 44px; padding: 11px 8px;
-  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; font-size: var(--fs); line-height: 1.4; text-align: left; cursor: pointer;
   transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
 }
-.gp-pick-row b { font-size: 14px; font-weight: 500; }
+.gp-pick-row b { font-size: var(--fs); font-weight: 500; }
 .gp-pick-row span { color: var(--text-2); white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .gp-pick-row:hover { background: var(--sel); } }
 /* The picked one: its name in full weight and a check, no box. */
@@ -169,7 +169,7 @@
 
 /* Cables: one row per power cable, numbered in the order to plug them in, its number in the cable's own color on the board. */
 .bc { display: flex; flex-direction: column; gap: 10px; }
-.bc-lead { margin: 0; font-size: 14px; }
+.bc-lead { margin: 0; font-size: var(--fs); }
 .bc-list { display: flex; flex-direction: column; margin: 0 -12px; padding: 0; list-style: none; }
 .bc-list li { position: relative; }
 .bc-list li + li::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1px solid var(--line); pointer-events: none; }
@@ -183,26 +183,26 @@
 }
 .bc-step {
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c);
-  color: var(--ink-fixed); font-size: 13px; font-weight: 650;
+  color: var(--ink-fixed); font-size: var(--fs); font-weight: 650;
 }
 .bc-txt { display: grid; gap: 3px; min-width: 0; }
 .bc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-.bc-head b { font-size: 15px; font-weight: 500; }
-.bc-head small { color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
+.bc-head b { font-size: var(--fs); font-weight: 500; }
+.bc-head small { color: var(--text-3); font-size: var(--fs); font-weight: 500; letter-spacing: .04em; }
 /* Optional, or the usual spot: a quiet word beside the name, not a badge. */
-.bc-tag { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.bc-plug { color: var(--text-2); font-size: 13px; }
-.bc-how { color: var(--text-3); font-size: 13px; line-height: 1.4; }
+.bc-tag { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
+.bc-plug { color: var(--text-2); font-size: var(--fs); }
+.bc-how { color: var(--text-3); font-size: var(--fs); line-height: 1.4; }
 .bc-before { display: grid; gap: 6px; }
 .bc-before-btn { justify-self: start; min-height: 36px; }
 .bc-notes[hidden] { display: none; }
-.bc-notes { display: grid; gap: 6px; margin: 0; padding: 0 0 0 18px; color: var(--text-2); font-size: 13px; line-height: 1.4; }
-.bc-from { margin: 0; font-size: 12px; line-height: 1.4; }
+.bc-notes { display: grid; gap: 6px; margin: 0; padding: 0 0 0 18px; color: var(--text-2); font-size: var(--fs); line-height: 1.4; }
+.bc-from { margin: 0; font-size: var(--fs); line-height: 1.4; }
 /* The cable guide's numbers on the board, each just above its cable's plug. */
 .cable-tags { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 .cable-tag {
   position: absolute; top: -32px; left: -12px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0;
-  border-radius: 50%; background: var(--c); color: var(--ink-fixed); font: 650 12px/1 var(--font); font-variant-numeric: tabular-nums;
+  border-radius: 50%; background: var(--c); color: var(--ink-fixed); font: 650 var(--fs)/1 var(--font); font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--shade) 55%, transparent), var(--shadow-float); pointer-events: auto; cursor: pointer; will-change: transform;
   transition: opacity .15s;
 }
@@ -230,15 +230,15 @@
 /* The slot or header picked on the board: a card under its group's cells, with its manual page and a box to ask about it. */
 .bu-slot { flex-basis: 100%; display: grid; gap: 8px; margin-top: 6px; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); }
 .bu-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.bu-slot-head b { font-size: 14px; font-weight: 500; }
-.bu-slot-head small { margin-left: 8px; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
+.bu-slot-head b { font-size: var(--fs); font-weight: 500; }
+.bu-slot-head small { margin-left: 8px; color: var(--text-3); font-size: var(--fs); font-weight: 500; letter-spacing: .04em; }
 .bu-slot-close { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
 .bu-slot-page { justify-self: start; min-height: 32px; }
 .bu-ask { display: flex; gap: 8px; }
 .bu-ask-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: var(--r-sm); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .bu-ask-box:focus-within { box-shadow: inset 0 0 0 2px var(--focus); }
-.bu-chip { flex: none; padding: 2px 7px; border-radius: 999px; background: var(--sel); color: var(--text); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
-.bu-ask-box input { flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+.bu-chip { flex: none; padding: 2px 7px; border-radius: 999px; background: var(--sel); color: var(--text); font-size: var(--fs); font-weight: 500; letter-spacing: .04em; }
+.bu-ask-box input { flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: var(--fs); }
 @media (hover: hover) and (pointer: fine) { .bu-slot-close:hover { background: var(--surface); color: var(--text); } }
 
 /* The card's live row: a cell that only reads (no click), and the power bar under it. */

@@ -27,7 +27,7 @@ export function Tuning({ game }: { game: Game }) {
               <div className="bar-row"><span className="muted">Now</span><Bar v={game.now.avg} /><span className="num">{game.now.avg} fps</span></div>
               {gainTip && <div className="bar-row"><span>Tuned</span><Bar v={game.tuned!.avg} tuned /><span className="num"><b>{game.tuned!.avg}</b> fps</span></div>}
             </div>
-            {game.tuned && <div className="bar-row"><span className="faint">Worst moments</span><span className="faint" style={{ fontSize: 12.5 }}>{game.now.low} → {game.tuned.low} fps, fewer stutters</span><span /></div>}
+            {game.tuned && <div className="bar-row"><span className="faint">Worst moments</span><span className="faint">{game.now.low} → {game.tuned.low} fps, fewer stutters</span><span /></div>}
             {t.node}
           </div>
         ) : <span />}

@@ -5,7 +5,7 @@
 .ws-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); align-items: start; gap: 16px 56px; }
 .ws-say { min-width: 0; }
 .ws-facts { margin-top: 4px; }
-.ws-headline { margin: 0; max-width: 30ch; font: 600 clamp(1.6rem, 2.3vw, 2.1rem)/1.18 var(--font); letter-spacing: -0.02em; text-wrap: balance; }
+.ws-headline { margin: 0; max-width: 30ch; font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -0.02em; text-wrap: balance; }
 .ws-rest { display: block; color: var(--text); }
 /* When the week has an exception, the routine half goes quiet and the exception carries the weight. */
 .ws-headline:has(.ws-rest) { color: var(--text-3); }
@@ -33,14 +33,14 @@
 @media (prefers-reduced-motion: reduce) { .ws-reveal { animation: none; } }
 .ws-hottick { fill: var(--look-text); font-weight: 500; }
 .ws-rest-line { fill: none; stroke: var(--text-2); stroke-width: 1.25; stroke-linejoin: round; }
-.ws-rest-label { fill: var(--text); font: 500 12px var(--font); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.ws-rest-label { fill: var(--text); font: 500 var(--fs) var(--font); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .ws-dayname.today { fill: var(--text); font-weight: 500; }
 /* The day a hover, a tap or the arrow keys picked: a faint column, and its name in full ink. */
 .ws-day-on { fill: var(--text); opacity: .05; }
 .ws-dayname.on { fill: var(--text); }
 .ws-flag line { stroke: var(--text); stroke-width: 1; }
 .ws-flag circle { fill: var(--text); }
-.ws-flag text { fill: var(--text); font: 500 12px var(--font); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.ws-flag text { fill: var(--text); font: 500 var(--fs) var(--font); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .ws-flag.look line { stroke: var(--look); }
 .ws-flag.look circle { fill: var(--look); }
 .ws-flag.look text { fill: var(--look-text); }

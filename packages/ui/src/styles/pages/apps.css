@@ -1,8 +1,8 @@
 /* My PC, Apps and setup (pages/apps/AppsTab.tsx): the app updates as one white card of ticked rows with now → newest,
    then a tile each for WSL, Windows features, your PATH and the folder check, which open their sheets. */
 .apps { gap: 28px; }
-.ap-line { margin: 0; font-size: 13px; }
-.ap-note { margin: 10px 0 0; font-size: 12px; }
+.ap-line { margin: 0; font-size: var(--fs); }
+.ap-note { margin: 10px 0 0; font-size: var(--fs); }
 .ap-list { padding: 4px 20px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 /* The list's room while winget answers, and kept after, so the tiles under it stay where they are. */
 .ap-updates[data-waited] { min-height: 415px; }
@@ -23,19 +23,19 @@
 .ap-tick { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .ap-app-main { display: grid; min-width: 0; }
 .ap-app-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ap-app-id { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ap-app-no { font-size: 12px; color: var(--text-3); text-align: right; }
-.ap-ver { display: inline-flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; font-size: 13px; }
+.ap-app-id { font-size: var(--fs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-app-no { font-size: var(--fs); color: var(--text-3); text-align: right; }
+.ap-ver { display: inline-flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; font-size: var(--fs); }
 .ap-ver-now { color: var(--text-3); }
 .ap-ver-arrow { color: var(--text-3); }
 .ap-ver-new { font-weight: 600; }
-.ap-jump { padding: 1px 6px; border-radius: var(--r-pill); background: var(--look-bg); color: var(--look-text); font-size: 11px; font-weight: 500; }
+.ap-jump { padding: 1px 6px; border-radius: var(--r-pill); background: var(--look-bg); color: var(--look-text); font-size: var(--fs); font-weight: 500; }
 
 /* While the apps update: a bar, then each app's line with a dot that fills as it's done. */
 .ap-working { display: grid; gap: 10px; margin-top: 10px; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); }
 .ap-working-bar { height: 6px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
 .ap-working-bar i { display: block; height: 100%; border-radius: inherit; background: var(--hi); transition: width 400ms ease; }
-.ap-going { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.ap-going { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs); }
 .ap-going li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .ap-going-dot { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 .ap-going li[data-state="done"] .ap-going-dot { background: var(--good-mark); box-shadow: none; }
@@ -46,7 +46,7 @@
 
 /* The result's list on the card: a green dot for each app that updated, amber for one that didn't. */
 .ap-done { display: grid; gap: 6px; }
-.ap-done-list li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.ap-done-list li { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs); }
 .ap-done-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
 .ap-done-list li[data-ok] .ap-done-dot { background: var(--good-mark); }
 
@@ -63,39 +63,39 @@
 :is(.ap-feat, .ap-distro) > .ap-card { flex-basis: 100%; }
 .ap-feat[data-state="absent"] { color: var(--text-3); }
 .lr-what > .ap-feat-note { color: var(--look-text); }
-.ap-feat-state { font-size: 13px; }
+.ap-feat-state { font-size: var(--fs); }
 .ap-feat-state.is-quiet { color: var(--text-3); }
 .ap-sheet .btn:not(.primary), .ap-restart .btn:not(.primary) { border-color: transparent; background: transparent; box-shadow: none; }
 :is(.ap-feat, .ap-restart-row) > .btn:not(.primary), .ap-distro-acts > .btn:last-child { margin-right: -11px; }
 @media (hover: hover) and (pointer: fine) { :is(.ap-sheet, .ap-restart) .btn:not(.primary, :disabled):hover { background: var(--hover); } }
 .ap-distro-acts { display: flex; gap: 6px; }
 .ap-add { flex-basis: 100%; display: inline-flex; align-items: center; gap: 8px; }
-.ap-add select { height: var(--ctl); padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.ap-add select { height: var(--ctl); padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs); }
 .ap-wsl-acts > .btn { margin-left: -11px; }
 .ap-wsl-acts > .btn:last-child:not(:first-child) { margin-left: 0; }
 .ap-plan { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: plan; }
-.ap-plan-step { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 10px; font-size: 13px; }
-.ap-plan-dot { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 11px; font-style: normal; color: var(--accent-text); }
+.ap-plan-step { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 10px; font-size: var(--fs); }
+.ap-plan-dot { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: var(--fs); font-style: normal; color: var(--accent-text); }
 .ap-plan-step[data-state="done"] .ap-plan-dot { background: var(--good-mark); box-shadow: none; }
 .ap-plan-step[data-state="now"] .ap-plan-dot { box-shadow: inset 0 0 0 2px var(--look); }
 
 /* Your PATH: each folder with its place in the search, the missing ones marked. */
 .ap-path-list { display: grid; margin: 0; padding: 0; list-style: none; }
-.ap-path-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 0; font-size: 13px; }
+.ap-path-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 0; font-size: var(--fs); }
 .ap-path-list li + li { border-top: 1px solid var(--hair); }
-.ap-path-no { color: var(--text-3); font-size: 12px; }
+.ap-path-no { color: var(--text-3); font-size: var(--fs); }
 .ap-path-list.is-pc li { color: var(--text-2); }
 .ap-path-list li[data-missing] .ap-path-folder { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--line-strong); }
-.ap-path-n { color: var(--text-3); font-variant-numeric: tabular-nums; font-size: 12px; text-align: right; }
-.ap-path-folder { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.ap-path-n { color: var(--text-3); font-variant-numeric: tabular-nums; font-size: var(--fs); text-align: right; }
+.ap-path-folder { font-family: var(--mono); font-size: var(--fs); overflow-wrap: anywhere; }
 .ap-pc-path { justify-self: start; }
 .ap-path-add { display: grid; grid-template-columns: auto minmax(0, 360px) auto; justify-content: start; align-items: center; gap: 6px 10px; }
 .ap-path-label { font: var(--t-label); color: var(--text-2); }
-.ap-path-add .input { width: 100%; font-family: var(--mono); font-size: 12px; }
-.ap-why { grid-column: 2 / -1; font-size: 12px; }
+.ap-path-add .input { width: 100%; font-family: var(--mono); font-size: var(--fs); }
+.ap-why { grid-column: 2 / -1; font-size: var(--fs); }
 .ap-why.is-look { color: var(--look-text); }
 @container page (max-width: 600px) { .ap-path-add { grid-template-columns: minmax(0, 1fr) auto; } .ap-path-label, .ap-why { grid-column: 1 / -1; } }
 
 /* The PATH a card shows: every folder now, and the new one at the end. */
-.ap-path { margin: 0; padding-left: 20px; list-style: decimal; font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+.ap-path { margin: 0; padding-left: 20px; list-style: decimal; font-family: var(--mono); font-size: var(--fs); color: var(--text-2); }
 .ap-path-new { color: var(--good-text); }

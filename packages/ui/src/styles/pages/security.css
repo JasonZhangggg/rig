@@ -2,7 +2,7 @@
    What to do as one white card of rows, problems first, each with its button at the end; then everything Rig checks as
    one more card of tiles. A dot only on what needs a look. */
 .safety-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
-.safety-age { font-size: 13px; }
+.safety-age { font-size: var(--fs); }
 /* Sleep and wake's rows: what was found, then what it means under it. */
 .safety { gap: 28px; }
 .safety .mt-h { margin-bottom: 12px; }
@@ -10,25 +10,25 @@
 .safety-do > li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 60px; box-sizing: border-box; padding: 10px 16px 10px 20px; }
 .safety-do > li + li { border-top: 1px solid var(--hair); }
 .safety-do-what { display: grid; gap: 1px; min-width: 0; }
-.safety-do-what b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.safety-do-what span { max-width: 80ch; color: var(--text-2); font-size: 13px; }
+.safety-do-what b { font-size: var(--fs); font-weight: 600; overflow-wrap: anywhere; }
+.safety-do-what span { max-width: 80ch; color: var(--text-2); font-size: var(--fs); }
 [data-bad] > .safety-do-what b { color: var(--red-text); }
 /* The whole row is its button's: the words can be pressed as well. */
 .safety-do .btn { flex: none; }
 /* A plain button's words end where the filled one's edge does. */
 .safety-do .btn:not(.primary), .safety-running .btn { margin-right: -11px; }
 .safety-do .btn::after { content: ""; position: absolute; inset: 0; }
-.safety-checking { margin: 0; color: var(--text-3); font-size: 14px; }
+.safety-checking { margin: 0; color: var(--text-3); font-size: var(--fs); }
 .safety-running { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 12px 16px 12px 20px; }
-.safety-running > span { display: grid; gap: 2px; font-size: 14px; }
+.safety-running > span { display: grid; gap: 2px; font-size: var(--fs); }
 .safety > section > .restart-card { margin-bottom: 12px; }
 .safety-all[data-wait] { min-height: 280px; }
 /* Hairlines drawn by each tile on its right and foot, cut off at the card's edge, so any number of columns works. */
 .safety-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .safety-tiles > li { box-shadow: 1px 0 0 var(--hair), 0 1px 0 var(--hair); }
 .safety-tiles button { display: grid; align-content: center; gap: 2px; width: 100%; height: 100%; min-height: 68px; padding: 10px 12px 10px 20px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.safety-tiles b { font-size: 14px; font-weight: 600; }
-.safety-tiles span { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+.safety-tiles b { font-size: var(--fs); font-weight: 600; }
+.safety-tiles span { color: var(--text-2); font-size: var(--fs); overflow-wrap: anywhere; }
 .safety-tiles button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 12px; }
 .safety-tiles button:active { background: var(--sel); }
 @media (hover: hover) and (pointer: fine) {
@@ -36,7 +36,7 @@
   .safety-do .btn:not(.primary):hover { background: none; }
 }
 .safety-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
-.safety-foot p { margin: 0; font-size: 13px; }
+.safety-foot p { margin: 0; font-size: var(--fs); }
 .safety-ask { margin-left: calc(-1 * var(--hang)); }
 .safety-ask svg { width: 16px; height: 16px; }
 .detail-foot .safety-ask { margin: 0 auto 0 -11px; }
@@ -48,20 +48,20 @@
 }
 
 /* What the sheets share: a sentence, a list of rows with hairlines between, pairs of a name and its value. */
-.safety-sub { margin: 24px 0 4px; color: var(--text); font-size: 14px; font-weight: 600; }
+.safety-sub { margin: 24px 0 4px; color: var(--text); font-size: var(--fs); font-weight: 600; }
 .sf-dot { display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--look); }
 .sf-dot.is-bad { background: var(--red); }
-.sf-say { margin: 0 0 12px; max-width: 64ch; font-size: 14px; }
-.sf-note { margin: 10px 0 0; font-size: 13px; }
+.sf-say { margin: 0 0 12px; max-width: 64ch; font-size: var(--fs); }
+.sf-note { margin: 10px 0 0; font-size: var(--fs); }
 .sf-list { display: grid; list-style: none; margin: 0; padding: 0; }
 .sf-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 0; }
 .sf-row + .sf-row, .bk-list > li + li, .sf-pairs > li + li, .sf-facts > div + div { border-top: 1px solid var(--hair); }
 .sf-row > .sf-what { flex: 1; }
 .sf-row.is-tall > .sf-what { flex-basis: 100%; }
-.sf-what { display: grid; gap: 2px; min-width: 0; font-size: 14px; }
-.sf-what > :not(b) { font-size: 13px; }
+.sf-what { display: grid; gap: 2px; min-width: 0; font-size: var(--fs); }
+.sf-what > :not(b) { font-size: var(--fs); }
 .sf-what b { font-weight: 600; overflow-wrap: anywhere; }
-.sf-path { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.sf-path { font-family: var(--mono); font-size: var(--fs); overflow-wrap: anywhere; }
 .sf-card, .bk-card { flex: 1 1 100%; min-width: 0; }
 .sf-acts + .sf-card { margin-top: 8px; }
 .safety-do .read-failed { margin: 0; }
@@ -69,9 +69,9 @@
 .sf-row > .sf-acts { margin-left: -11px; }
 /* A row's plain button ends where its hairline does. */
 :is(.sf-row > .btn, .wu-item > .btn, .wu-past > .btn, .rp-item > .btn):not(.primary) { margin-right: -11px; }
-.sf-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 13px; }
+.sf-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: var(--fs); }
 .sf-facts { margin: 0 0 16px; }
-.sf-facts > div, .sf-pairs > li, .bk-list > li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; font-size: 14px; }
+.sf-facts > div, .sf-pairs > li, .bk-list > li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; font-size: var(--fs); }
 .sf-facts dd { margin: 0; color: var(--text-2); text-align: right; }
 .sf-pairs { list-style: none; margin: 0; padding: 0; }
 .sf-pairs b { font-weight: 500; overflow-wrap: anywhere; }
@@ -82,28 +82,28 @@
 .bk-list > li > span:first-child { flex: 1 1 50%; }
 .bk-by { flex: 1 1 50%; color: var(--text-2); text-align: right; }
 .bk-list > li[data-state="yes"] > .bk-by { color: var(--good-text); }
-.bk-offer { display: grid; justify-items: start; gap: 2px; padding: 10px 0; font-size: 13px; }
+.bk-offer { display: grid; justify-items: start; gap: 2px; padding: 10px 0; font-size: var(--fs); }
 .bk-offer + .bk-offer, .bk-card + .bk-offer { border-top: 1px solid var(--hair); }
-.bk-offer > b { font-size: 14px; font-weight: 600; }
+.bk-offer > b { font-size: var(--fs); font-weight: 600; }
 .bk-offer > .btn { margin: 4px 0 0 -11px; }
 .bk-drives { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.bk-drive { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-height: 34px; padding: 7px 14px; border: 0; border-radius: var(--r-btn); background: var(--sel); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.bk-drive { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-height: 34px; padding: 7px 14px; border: 0; border-radius: var(--r-btn); background: var(--sel); color: var(--text); font: inherit; font-size: var(--fs); cursor: pointer; }
 .bk-drive b { font-weight: 600; }
 .bk-drive.is-on { background: var(--foam); }
 @media (hover: hover) and (pointer: fine) { .bk-drive:not(.is-on):hover { background: color-mix(in srgb, var(--text) 11%, transparent); } }
 .detail-body .restart-offer { justify-content: flex-start; margin: 0; padding: 0; border: 0; }
-.detail-body .restart-offer .faint { flex: 1 0 100%; font-size: 13px; }
+.detail-body .restart-offer .faint { flex: 1 0 100%; font-size: var(--fs); }
 .detail-body .restart-offer .btn { flex: none; margin-left: -11px; }
-.bk-note { margin: 8px 0 0; font-size: 13px; }
+.bk-note { margin: 8px 0 0; font-size: var(--fs); }
 
 /* Windows updates: when they were checked, a restart or a pause as a line with its drawing, then Waiting, Skipped and
    Recent updates. Recent leads with a strip of the last 30 days, a tick for each update and a red dot for each crash,
    with an amber band over the week after an update that came right before trouble; that update's row says so too. */
-.wu-checked { margin: 2px 0 10px; font-size: 13px; }
-.wu-say { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; }
+.wu-checked { margin: 2px 0 10px; font-size: var(--fs); }
+.wu-say { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: var(--fs); }
 .wu-say > span { flex: 1; min-width: 0; }
 .wu-say svg { width: 18px; height: 18px; flex: none; color: var(--look-text); }
-.wu-line { margin: 0; font-size: 13px; }
+.wu-line { margin: 0; font-size: var(--fs); }
 .wu-error { color: var(--look-text); }
 .wu-list, .wu-recent { display: grid; list-style: none; margin: 0; padding: 0; }
 .wu-item, .wu-past { position: relative; display: grid; align-items: start; gap: 2px 12px; padding-block: 8px; min-width: 0; }
@@ -114,22 +114,22 @@
 .wu-tick { accent-color: var(--accent); cursor: pointer; }
 .wu-main { display: grid; justify-items: start; gap: 3px; min-width: 0; }
 .wu-title { font-weight: 500; overflow-wrap: anywhere; }
-.wu-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.wu-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: var(--text-3); font-size: var(--fs); font-variant-numeric: tabular-nums; }
 .wu-hide { align-self: start; }
 .wu-hide[aria-expanded="true"] { background: var(--sel); }
-.wu-more { margin-top: 4px; font-size: 13px; }
+.wu-more { margin-top: 4px; font-size: var(--fs); }
 .wu-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 10px 0 4px; }
-.wu-pause { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; }
+.wu-pause { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--fs); }
 .wu-pause .seg { margin-inline: 0; }
 .wu-card, .wu-why { grid-column: 1 / -1; }
 .wu-card { margin: 8px 0 4px; }
-.wu-hidden { margin-top: 8px; font-size: 13px; }
+.wu-hidden { margin-top: 8px; font-size: var(--fs); }
 .wu-hidden .wu-list { margin-top: 4px; }
 .wu-when { color: var(--text-2); }
 .wu-past[data-ok="false"] .wu-title { color: var(--text-3); }
-.wu-trouble { display: grid; gap: 2px; list-style: none; margin: 2px 0 0; padding: 0; color: var(--look-text); font-size: 13px; }
+.wu-trouble { display: grid; gap: 2px; list-style: none; margin: 2px 0 0; padding: 0; color: var(--look-text); font-size: var(--fs); }
 .wu-why { margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
-.wu-facts { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.wu-facts { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: var(--fs); }
 .wu-fact { position: relative; padding-left: 16px; }
 .wu-fact::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--h-gray); }
 .wu-fact.is-warn::before { background: var(--look); }
@@ -144,7 +144,7 @@
 .wu-tickmark[data-ok="false"] { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--data-quiet); }
 .wu-tickmark[data-trouble] { top: 2px; width: 6px; height: 24px; margin-left: -3px; background: var(--look); box-shadow: 0 0 0 2px var(--surface); }
 .wu-crash { position: absolute; z-index: 1; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--surface); }
-.wu-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 12px; }
+.wu-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: var(--fs); }
 .wu-key { display: inline-flex; align-items: center; gap: 4px 6px; }
 .wu-key-update, .wu-key-crash { display: inline-block; flex: none; }
 .wu-key-update { width: 3px; height: 11px; border-radius: 2px; background: var(--text); }
@@ -155,15 +155,15 @@
 @keyframes wu-move { to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .wu-working-bar i { left: 0; width: 100%; opacity: .5; animation: none; } }
 :root[data-motion="reduce"] .wu-working-bar i { left: 0; width: 100%; opacity: .5; animation: none; }
-.wu-going { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
-.wu-note { margin: 12px 0 0; font-size: 13px; }
+.wu-going { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: var(--fs); }
+.wu-note { margin: 12px 0 0; font-size: var(--fs); }
 .wu-done { display: grid; gap: 6px; margin: 0 0 14px; }
-.wu-done-ok, .wu-done-no { position: relative; padding-left: 14px; font-size: 13px; }
+.wu-done-ok, .wu-done-no { position: relative; padding-left: 14px; font-size: var(--fs); }
 .wu-done-ok::before, .wu-done-no::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--good-mark); }
 .wu-done-no::before { background: var(--red); }
 
 /* Restore points: the space they use against their limit, then each one, newest first. Roll back opens its steps under it. */
-.rp-line { margin: 0; font-size: 13px; }
+.rp-line { margin: 0; font-size: var(--fs); }
 .rp-space { display: grid; gap: 6px; max-width: 420px; margin-bottom: 8px; }
 .rp-bar { height: 10px; overflow: hidden; border-radius: var(--r-pill); background: var(--data-soft); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .rp-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--data); }
@@ -173,31 +173,31 @@
 .rp-list { display: grid; list-style: none; margin: 0; padding: 0; }
 .rp-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 2px 14px; padding-block: 10px; min-width: 0; }
 .rp-item + .rp-item { border-top: 1px solid var(--hair); }
-.rp-when { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-when { font-size: var(--fs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rp-main { display: grid; justify-items: start; gap: 2px; min-width: 0; }
-.rp-src { font-size: 13px; }
+.rp-src { font-size: var(--fs); }
 .rp-back { align-self: start; }
 .rp-back[aria-expanded="true"] { background: var(--sel); }
-.rp-name { color: var(--text-3); font-size: 13px; overflow-wrap: anywhere; }
-.rp-links { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
+.rp-name { color: var(--text-3); font-size: var(--fs); overflow-wrap: anywhere; }
+.rp-links { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: var(--fs); }
 .rp-panel-in { grid-column: 1 / -1; min-width: 0; }
 .rp-panel { display: grid; gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
 .rp-panel:focus { outline: none; }
-.rp-facts { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.rp-facts { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: var(--fs); }
 .rp-fact { position: relative; padding-left: 16px; }
 .rp-fact::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--h-gray); }
 .rp-fact.is-warn::before { background: var(--look); }
 .rp-fact.is-ok::before { background: var(--good-mark); }
 .rp-fact.is-info::before { background: var(--accent); }
 .rp-panel .btn { justify-self: start; }
-.rp-more { margin-top: 4px; font-size: 13px; }
-.rp-note { margin: 8px 0 0; font-size: 13px; }
+.rp-more { margin-top: 4px; font-size: var(--fs); }
+.rp-note { margin: 8px 0 0; font-size: var(--fs); }
 
 /* ---------- Likely cause of a blue screen (Logs) ---------- */
-.cz { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: 13px; }
+.cz { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: var(--fs); }
 .cz > p { color: var(--text-2); }
 .cz > p:first-child { display: grid; gap: 2px; }
-.cz b { color: var(--text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.cz b { color: var(--text); font-size: var(--fs); font-weight: 600; overflow-wrap: anywhere; }
 .cz .f-link { justify-self: start; margin-top: 4px; }
 /* The driver a dump points at, on the Drivers tab. */
-.drv-dumps { margin: 0 0 6px; font-size: 13px; color: var(--text); }
+.drv-dumps { margin: 0 0 6px; font-size: var(--fs); color: var(--text); }

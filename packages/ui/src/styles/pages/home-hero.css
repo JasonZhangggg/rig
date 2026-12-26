@@ -48,12 +48,12 @@
 
 /* The views: one small group of icon and word buttons, no outline. What's on is in blue. */
 .f-pc-tools { flex-wrap: wrap; gap: 0; margin: -4px 0 0 -8px; padding: 0; box-shadow: none; }
-.f-pc-tools > :is(button, a) { height: 28px; gap: 5px; padding: 0 8px; border-radius: 7px; color: var(--text-3); font: 500 12.5px/1 var(--font); }
+.f-pc-tools > :is(button, a) { height: 28px; gap: 5px; padding: 0 8px; border-radius: 7px; color: var(--text-3); font: 500 var(--fs)/1 var(--font); }
 .f-pc-tools svg { width: 14px; height: 14px; }
 .f-pc-tools button[aria-pressed="true"] { background: transparent; }
 .f-pc-tools > button + .f-open { margin-left: 0; box-shadow: none; }
 /* Heat view's key: each part's color runs from settled green to red as it nears where it slows itself down. */
-.f-heat-key { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin: 2px 0 0 8px; color: var(--text-2); font: 500 12px/1.3 var(--font); transition: opacity 150ms var(--ease-out); }
+.f-heat-key { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin: 2px 0 0 8px; color: var(--text-2); font: 500 var(--fs)/1.3 var(--font); transition: opacity 150ms var(--ease-out); }
 @starting-style { .f-heat-key { opacity: 0; } }
 .f-heat-key i { flex: none; width: 36px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--good), var(--hot)); }
 @media (hover: hover) and (pointer: fine) {
@@ -110,9 +110,9 @@
 
 /* The bar: the greeting in the narrow title voice, a step under other pages' titles, and the verdict under it in ink at
    the size of every page's sub line, so the answer reads before the words round it. One small ink button among quiet words. */
-.f-head h1 { font: var(--t-page-sm); letter-spacing: -.03em; }
+.f-head h1 { font: var(--t-page-sm); letter-spacing: -.015em; }
 .f-head .f-verdict { color: var(--text); font: var(--t-sub); }
-.f-act { height: 32px; gap: 6px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 13px/1 var(--font); }
+.f-act { height: 32px; gap: 6px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 var(--fs)/1 var(--font); }
 .f-act svg { width: 16px; height: 16px; color: var(--text-3); }
 .f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--accent); color: var(--accent-text); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) {
@@ -122,15 +122,15 @@
 @media (pointer: coarse) { .f-act { height: 40px; } }
 
 /* The PC's views in grey words; what's on is ink. */
-.f-pc-tools > :is(button, a) { font-size: 12px; }
+.f-pc-tools > :is(button, a) { font-size: var(--fs); }
 .f-pc-tools button[aria-pressed="true"] { color: var(--text); }
 @media (hover: hover) and (pointer: fine) { .f-pc-tools button[aria-pressed="true"]:hover { color: var(--text); } }
 
 /* The parts as task rows: its kind in grey over the model, the reading small at the right, hairlines between. */
 .f-block { padding: 9px 0; }
-.f-block-type { color: var(--text-3); font: 400 12px/1.35 var(--font); }
-.f-block-name { color: var(--text); font: 500 13px/1.35 var(--font); }
-.f-block-temp { color: var(--text-2); font: 500 13px/1 var(--font); font-variant-numeric: tabular-nums; }
+.f-block-type { color: var(--text-3); font: 400 var(--fs)/1.35 var(--font); }
+.f-block-name { color: var(--text); font: 500 var(--fs)/1.35 var(--font); }
+.f-block-temp { color: var(--text-2); font: 500 var(--fs)/1 var(--font); font-variant-numeric: tabular-nums; }
 /* The live dot says how the part is doing: settled green, or red when it needs a look. */
 .f-block-temp .f-blip { width: 5px; height: 5px; background: var(--good); }
 .f-block-temp .f-blip.hot { background: var(--hot); }
@@ -149,23 +149,22 @@
 @container (min-width: 780px) {
   .dw[data-frame="tile"]:not(.tone-dark) { padding: 22px 24px 20px; }
 }
-.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-2); font: 500 12px/16px var(--font); letter-spacing: 0; }
+.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-2); font: 500 var(--fs)/16px var(--font); letter-spacing: 0; }
 .dw .pl-figure { gap: 6px; }
-.dw .pl-figure b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
-.dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 12px/1 var(--font); }
+.dw .pl-figure b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
+.dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 var(--fs)/1 var(--font); }
 /* A card's head: its label and its note share one line, and the figure sits under them. The chart starts 20px lower. */
 .dw .pl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0 8px; }
-.dw .pl-head .f-faint, .dw .pl-head:has(.pl-figure) .f-faint { order: 1; margin: 0; color: var(--text-3); font: 400 12px/16px var(--font); }
+.dw .pl-head .f-faint, .dw .pl-head:has(.pl-figure) .f-faint { order: 1; margin: 0; color: var(--text-3); font: 400 var(--fs)/16px var(--font); }
 .dw .pl-figure { order: 2; flex: 1 0 100%; margin-top: 12px; }
 .dw .f-pane > .pl-head + * { margin-top: 4px; }
 /* A figure under the head starts where the other cards' figures do. */
 .dw .f-pane > .pl-head + .pl-stat { margin-top: -4px; }
-@container wbox (max-height: 260px) { .dw .pl-figure b { font-size: 24px; } }
 @container wbox (min-height: 261px) {
-  .f-list .pl-figure b { font-size: clamp(24px, min(6cqi, 8cqh), 28px); }
-  .f-list .pl-figure span { font-size: 13px; }
+  .f-list .pl-figure b { font-size: var(--fs-mid); }
+  .f-list .pl-figure span { font-size: var(--fs); }
 }
-.pl-stat b, .f-live-list > li > b { font: 600 semi-condensed 24px/1.1 var(--font); letter-spacing: -.02em; }
+.pl-stat b, .f-live-list > li > b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
 
 /* Health: a thin blue ring and the score in medium. Amber only when the score is poor. */
 
@@ -173,8 +172,8 @@
 .f-todo-row { padding: 12px 8px; border-radius: 8px; }
 .f-todo-list > li + li { position: relative; }
 .f-todo-list > li + li::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--hair); }
-.f-todo-row b { font-size: 14px; }
-.f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 13px; line-height: 18px; }
+.f-todo-row b { font-size: var(--fs); }
+.f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: var(--fs); line-height: 18px; }
 /* The next step under each item is a step, in ink, not one more grey line of detail. */
 .f-todo-row small.f-todo-act { color: var(--text); font-weight: 500; }
 .f-todo-ico::before { background: var(--text-3); }
@@ -183,7 +182,7 @@
 .f-todo-row.bad .f-todo-ico::before { background: var(--red); }
 .f-todo-asks { margin-top: 8px; padding-top: 10px; border-top-color: var(--hair); }
 .f-todo-asks > div { gap: 0; }
-.f-todo-asks h3 { color: var(--text-3); font: 500 12px/16px var(--font); }
+.f-todo-asks h3 { color: var(--text-3); font: 500 var(--fs)/16px var(--font); }
 /* The questions carry the quiet underline Ask's follow-ups have: words you can press look pressable. */
 .f-todo-asks button { color: var(--text-2); font-weight: 400; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); text-decoration-color: currentColor; } }
@@ -192,7 +191,7 @@
    chart's blue, named in bold. A day that came near the limit ends in the needs-a-look color, its figure in the
    needs-a-look ink with the warm mark. */
 .pl-fc-row { border-top: 0; }
-.pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: 13px; }
+.pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: var(--fs); }
 .pl-fc-track { height: 6px; background: var(--s-dim); }
 .pl-fc-range { background: var(--data); }
 .pl-fc-row.today .pl-fc-range { background: var(--hi); }
@@ -203,11 +202,11 @@
 /* The part's limit: a short tick across each row's track, so down the rows they read as one dashed line, named once
    over the first row with its right edge on the tick. */
 .pl-fc-limit { position: absolute; top: -5px; bottom: -5px; width: 1px; margin-left: -.5px; background: var(--look); }
-.pl-fc-limit > span { position: absolute; right: -2px; bottom: calc(100% + 4px); color: var(--look-text); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-fc-limit > span { position: absolute; right: -2px; bottom: calc(100% + 4px); color: var(--look-text); font: 400 var(--fs)/16px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Pills: at most 24px wide, the day's lead figure written once over them. */
 .pl-cap { width: clamp(12px, 78%, 24px); }
 .pl-cap.hot { box-shadow: inset 0 4px 0 var(--hot); }
-.pl-cap-fig { flex: none; height: 18px; margin-bottom: 6px; color: var(--text); font: 500 13px/18px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-cap-fig { flex: none; height: 18px; margin-bottom: 6px; color: var(--text); font: 500 var(--fs)/18px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pl-cap-col.hot .pl-cap-fig, .pl-big-day.hot b { color: var(--hot-text); }
 .pl-cap-col::before { top: 24px; }
 .dash:not([data-cols="1"]) .dw .pl-caps :is(.pl-cap, .pl-cap-name) { --cap-h: clamp(26px, calc((100cqh - 54px - var(--lift-max) * var(--most, 1) - (var(--rows) - 1) * 22px) / var(--rows)), 84px); }
@@ -226,16 +225,16 @@
 /* Home's charts set text in three steps. The label is 12px medium in the second ink (the head, a key). What the data
    says is 13px medium in ink: an evening's day, a row's day, a row's figures. An axis or a note is 12px regular in the
    third ink, with figures that line up. Nothing is smaller. */
-.ev-name, .evd-day, .pl-fc-day { color: var(--text); font: 500 13px/1.2 var(--font); }
+.ev-name, .evd-day, .pl-fc-day { color: var(--text); font: 500 var(--fs)/1.2 var(--font); }
 .pl-axis, .pl-axis .now, .pl-cap-col small, .pl-big-day small, .pl-strip small, .ev-hours span, .ev-none, .evd-note {
-  color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums;
+  color: var(--text-3); font: 400 var(--fs)/16px var(--font); font-variant-numeric: tabular-nums;
 }
 .pl-axis { height: 16px; }
 .pl-cap-col.today small, .pl-big-day.today small { color: var(--text); font-weight: 600; }
-.pl-strip > span > b { font: 500 12px/1 var(--font); }
-.pl-stat > span, .bl-fans .pl-stat > span, .pl-stat b small, .bl-fans .pl-stat b small:last-child { color: var(--text-3); font: 400 12px/1.3 var(--font); letter-spacing: 0; }
-.f-ring span { font-size: 12px; }
-.pl-games i { font-size: 12px; }
+.pl-strip > span > b { font: 500 var(--fs)/1 var(--font); }
+.pl-stat > span, .bl-fans .pl-stat > span, .pl-stat b small, .bl-fans .pl-stat b small:last-child { color: var(--text-3); font: 400 var(--fs)/1.3 var(--font); letter-spacing: 0; }
+.f-ring span { font-size: var(--fs); }
+.pl-games i { font-size: var(--fs); }
 
 /* Fans: slow slices on the light track, busier ones quiet grey, near the top speed and the fastest column in the data
    ink, and now, the last column, in the chart's blue. */
@@ -258,13 +257,13 @@
 }
 .f-hcard > .pl-head { grid-area: head; }
 /* The link keeps its 24px target but takes only the name's 16px line, so the ring sits as close under both. */
-.f-hcard > .f-link { grid-area: link; align-self: center; margin-block: -4px; font-size: 13px; }
+.f-hcard > .f-link { grid-area: link; align-self: center; margin-block: -4px; font-size: var(--fs); }
 .f-hcard-why { grid-area: why; display: none; }
 .f-hcard .f-hparts { grid-area: parts; display: grid; gap: 0; margin: 0; padding: 0; border-top: 0; }
 .f-hcard .f-hparts[data-auto] { display: none; }
-.f-hcard .f-hparts > li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; }
-.f-hcard .f-hparts > li > span { color: var(--text-2); font-size: 13px; }
-.f-hcard .f-hparts > li > b { color: var(--text); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.f-hcard .f-hparts > li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: var(--fs); font-weight: 500; }
+.f-hcard .f-hparts > li > span { color: var(--text-2); font-size: var(--fs); }
+.f-hcard .f-hparts > li > b { color: var(--text); font-size: var(--fs); font-weight: 500; font-variant-numeric: tabular-nums; }
 .f-hcard .f-hparts > li:is(.warn, .bad) > b { color: var(--look); }
 .f-hcard .f-hparts > li > :is(i, small) { display: none; }
 /* The ring sits 12px under the name and keeps at least 16px clear under it: the name's line, the gap and that room. */
@@ -284,22 +283,22 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { .f-hcard-dial .vl { animation: none; } }
 .f-hcard-ring { display: block; width: 100%; height: 100%; }
 .f-hcard-dial > div, .f-hcard-ring > div { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; }
-.f-hcard-dial b { color: var(--text); font: 600 calc(var(--d) * .3)/1 var(--font); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.f-hcard-dial span { color: var(--text-3); font-size: 13px; font-weight: 500; }
-.f-hcard.unscored .f-hcard-dial b { color: var(--text-3); font-size: calc(var(--d) * .14); }
+.f-hcard-dial b { color: var(--text); font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.f-hcard-dial span { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
+.f-hcard.unscored .f-hcard-dial b { color: var(--text-3); font-size: var(--fs-mid); }
 /* Wide: the ring the tile's full height on the left; beside it the name, what the score is missing, and the readings. */
 @container wbox (min-aspect-ratio: 3 / 2) {
   .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto auto auto 1fr; grid-template-areas: "dial ." "dial head" "dial why" "dial parts" "dial link" "dial ."; column-gap: clamp(24px, 6cqi, 48px); row-gap: 10px; }
   .f-hcard-dial { --d: min(100cqh, 48cqi); }
   .f-hcard-dial circle { stroke-width: 4; }
-  .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 clamp(15px, 3.2cqi, 18px)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
+  .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 var(--fs)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
   .f-hcard > .f-link { align-self: start; justify-self: start; margin-block: 4px 0; }
 }
 /* A short wide tile: what the score is missing keeps to three smaller lines, so the way to the readings still shows
    under it. Where even those have no room beside the ring, the ring opens them instead. */
 @container wbox (min-aspect-ratio: 3 / 2) and (max-height: 170px) {
   .dw .f-hcard { grid-template-rows: minmax(0, 1fr) auto auto auto auto minmax(0, 1fr); row-gap: 6px; }
-  .f-hcard-why { max-height: 4.2em; overflow: hidden; font-size: clamp(14px, 3.2cqi, 16px); }
+  .f-hcard-why { max-height: 4.2em; overflow: hidden; font-size: var(--fs); }
 }
 @container wbox (min-aspect-ratio: 3 / 2) and (max-height: 170px) and (max-width: 280px) {
   .f-hcard-why { display: none; }
@@ -312,14 +311,14 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
 /* In the phone's list nothing sets the card's height: the ring keeps a size of its own, with why beside it. */
 .dash[data-cols="1"] .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head link" "dial why" "parts parts"; column-gap: 20px; }
 .dash[data-cols="1"] .f-hcard-dial { --d: 136px; place-self: center start; }
-.dash[data-cols="1"] .f-hcard-why { display: block; align-self: center; color: var(--text); font: 500 15px/1.4 var(--font); text-wrap: pretty; }
+.dash[data-cols="1"] .f-hcard-why { display: block; align-self: center; color: var(--text); font: 500 var(--fs)/1.4 var(--font); text-wrap: pretty; }
 /* Storage as a small square: how much is free and the way to free up space close it, in place of the list of drives. */
 @container wbox (max-width: 200px) {
   .f-store .f-store-list { display: none; }
   .f-store[data-style="bar"] .f-store-free { display: flex; align-items: baseline; gap: 6px; margin-top: auto; }
   .f-store[data-style="bar"] > .f-store-clear { margin-top: -14px; padding-bottom: 0; }
   .f-store[data-style="bar"] .pl-head .f-faint { display: none; }
-  .f-store-free b { color: var(--text); font: 600 semi-condensed 20px/1.1 var(--font); letter-spacing: -.02em; }
-  .f-store-free span { color: var(--text-3); font-size: 13px; font-weight: 500; }
+  .f-store-free b { color: var(--text); font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
+  .f-store-free span { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
 }
 

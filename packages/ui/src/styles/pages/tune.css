@@ -32,8 +32,8 @@
 :root[data-motion="reduce"] .row-wait { animation: none; }
 /* A setting's sheet: what it is, the values, then the card. */
 .ws-setting { display: grid; gap: 14px; }
-.ws-setting > p { margin: 0; color: var(--text-2); font-size: 14px; }
-.ws-names { display: grid; gap: 6px; margin: 0 0 14px; padding-left: 18px; font-size: 14px; }
+.ws-setting > p { margin: 0; color: var(--text-2); font-size: var(--fs); }
+.ws-names { display: grid; gap: 6px; margin: 0 0 14px; padding-left: 18px; font-size: var(--fs); }
 
 /* A change in its dialog: the head with Close in its corner, the values to pick on one line, then the card, flat on
    the dialog rather than a card on a card. */
@@ -57,27 +57,27 @@
 .km-card { display: grid; gap: 12px; padding: 16px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .km-card.km-sliders { gap: 0; padding-block: 6px; }
 .km-why { display: block; color: var(--text-2); }
-.km-line { margin: 0; font-size: 13px; }
+.km-line { margin: 0; font-size: var(--fs); }
 .km-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.km-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 12px; border-radius: var(--r-pill); background: var(--card-well); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 500; }
+.km-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 12px; border-radius: var(--r-pill); background: var(--card-well); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs); font-weight: 500; }
 .km-chip:not(:has(.km-x)) { padding-right: 12px; }
 .km-x { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .km-x:hover { background: var(--hover); color: var(--text); } }
 /* As tall with one line as with the two a second keyboard brings, so the room held while Rig reads is right for both. */
-.km-switch { min-height: 2lh; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font-size: 13px; }
+.km-switch { min-height: 2lh; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font-size: var(--fs); }
 .km-switch b { font-weight: 600; }
 .km-sliders { display: grid; }
 /* Every row lines up on the same columns: label, value, slider, preview, buttons. */
 .km-row { display: grid; grid-template-columns: 14em minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; min-height: 44px; padding-block: 6px; }
 .km-row + .km-row { border-top: 1px solid var(--hair); }
 .km-slide { grid-template-columns: 14em minmax(8em, 1fr) 260px minmax(0, 190px) 9.5em; }
-.km-label { color: var(--text-2); font-size: 13px; font-weight: 500; }
-.km-val { min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.km-label { color: var(--text-2); font-size: var(--fs); font-weight: 500; }
+.km-val { min-width: 0; font-size: var(--fs); font-variant-numeric: tabular-nums; }
 .km-val b { font-weight: 600; }
 .km-was, .km-arrow { color: var(--text-3); margin-right: 6px; }
 .km-track { display: flex; align-items: center; gap: 8px; }
 .km-range { flex: 1; min-width: 100px; accent-color: var(--accent); }
-.km-end { font-size: 11px; }
+.km-end { font-size: var(--fs); }
 .km-preview { display: flex; align-items: center; min-width: 0; min-height: 28px; overflow: hidden; color: var(--text); }
 .km-text { overflow: hidden; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
 .km-cursor { display: block; fill: var(--surface); stroke: var(--text); stroke-width: 1.2; stroke-linejoin: round; }

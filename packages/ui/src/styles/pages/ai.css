@@ -36,11 +36,11 @@
 [aria-disabled="true"] > .ai-radio { border-style: dashed; }
 .ai-way-text { display: grid; gap: 2px; min-width: 0; }
 .ai-way-title { font-weight: 500; }
-.ai-way-line { color: var(--text-3); font-size: 13px; line-height: 1.45; }
+.ai-way-line { color: var(--text-3); font-size: var(--fs); line-height: 1.45; }
 [aria-disabled="true"] > .ai-way-text > .ai-way-title { color: var(--text-2); font-weight: 500; }
 
 /* Where something stands, in a few quiet words: a dot when it's good, rust when it needs a look. */
-.ai-note { display: inline-flex; align-items: center; gap: 7px; color: var(--text-3); font-size: 13px; font-weight: 500; line-height: 22px; white-space: nowrap; }
+.ai-note { display: inline-flex; align-items: center; gap: 7px; color: var(--text-3); font-size: var(--fs); font-weight: 500; line-height: 22px; white-space: nowrap; }
 .ai-note:empty { display: none; }
 .ai-note.ok::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--good-mark); }
 .ai-note.warn { color: var(--warn); }
@@ -54,9 +54,9 @@
 .ai-way .ai-setup { padding: 0 0 16px 30px; }
 .ai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .ai-row > .btn:not(.primary):first-child { margin-left: calc(-1 * var(--hang)); }
-.ai-hint { color: var(--text-3); font-size: 13px; line-height: 1.45; }
+.ai-hint { color: var(--text-3); font-size: var(--fs); line-height: 1.45; }
 .ai-hint a { color: var(--text-2); font-weight: 500; text-underline-offset: 2px; white-space: nowrap; }
-.ai-said { color: var(--text-2); font-size: 13px; }
+.ai-said { color: var(--text-2); font-size: var(--fs); }
 .ai-said:empty { display: none; }
 
 /* Adding Rig to a Claude app, one app at a time. */
@@ -72,7 +72,7 @@
 .ai-conn-row > .btn.ghost { margin-right: calc(-1 * var(--hang)); }
 
 /* Whether Claude has connected: a calm pulse while waiting, a steady dot once it has. */
-.ai-conn { display: flex; align-items: center; gap: 9px; color: var(--text-2); font-size: 13px; font-weight: 500; }
+.ai-conn { display: flex; align-items: center; gap: 9px; color: var(--text-2); font-size: var(--fs); font-weight: 500; }
 .ai-conn i { position: relative; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--expected); transition: background-color 300ms var(--ease-out); }
 .ai-conn:not(.on) i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: ai-pulse 2.4s var(--ease-out) infinite; }
 .ai-conn.on { color: var(--text); }
@@ -83,11 +83,11 @@
 .ai-checks { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .ai-check { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 12px; }
 .ai-check:not(:last-child)::after { content: ""; position: absolute; top: 28px; bottom: -14px; left: 10.5px; width: 1px; background: var(--line); }
-.ai-check-mark { display: grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--text-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out); }
+.ai-check-mark { display: grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--text-2); font-size: var(--fs); font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out); }
 .ai-check.wait .ai-check-mark { opacity: .5; }
 .ai-check.done .ai-check-mark { border-color: transparent; color: var(--accent-text); }
 .ai-check-text { display: grid; gap: 8px; min-width: 0; padding-top: 1px; }
-.ai-check-text > b { font-size: 14px; font-weight: 600; line-height: 20px; }
+.ai-check-text > b { font-size: var(--fs); font-weight: 600; line-height: 20px; }
 .ai-check.done .ai-check-text > b { font-weight: 500; color: var(--text-2); }
 .ai-check-text > .ai-hint { margin-top: -6px; }
 .ai-check-text > .ai-row + .ai-hint { margin-top: 2px; }
@@ -95,7 +95,7 @@
 .btn .ai-term { flex: none; width: 15px; height: 15px; margin-left: -2px; }
 /* Where the claude.exe Rig runs is, quietly, with a way to point Rig at another. */
 .ai-where { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: -6px; }
-.ai-where code { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-3); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.ai-where code { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-3); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--fs); text-overflow: ellipsis; white-space: nowrap; }
 .ai-where .btn { flex: none; }
 /* Why Rig didn't find it, and the way round that: said once, under the next step. */
 .ai-elsewhere { padding-top: 10px; border-top: 1px dashed var(--line); }
@@ -106,20 +106,20 @@
 
 /* The API key: only its last four characters once it's kept. */
 .ai-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 32px; }
-.ai-key-text { font-size: 14px; font-weight: 500; }
+.ai-key-text { font-size: var(--fs); font-weight: 500; }
 .ai-key-text code,
 .ai-key-field .input,
 .copy-line code,
 .copy-line pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
-.ai-key-text code { margin-left: 4px; font-size: 13px; letter-spacing: .04em; }
+.ai-key-text code { margin-left: 4px; font-size: var(--fs); letter-spacing: .04em; }
 .ai-key-acts { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 calc(-1 * var(--hang)) 0 auto; }
 .ai-key + .ai-hint { margin-top: -8px; }
 .ai-key + .ai-said { margin-top: -8px; }
 .ai-said + .ai-row { margin-top: -6px; column-gap: 0; }
 .ai-key-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ai-key-field { position: relative; display: flex; flex: 1 1 240px; min-width: 0; }
-.ai-key-field .input { flex: 1; min-width: 0; height: 40px; padding-right: 100px; font-size: 13px; }
-.ai-key-field .input::placeholder { font-family: var(--font); font-size: 14px; }
+.ai-key-field .input { flex: 1; min-width: 0; height: 40px; padding-right: 100px; font-size: var(--fs); }
+.ai-key-field .input::placeholder { font-family: var(--font); font-size: var(--fs); }
 .ai-key-form > .btn { height: 40px; }
 .ai-show { position: absolute; top: 6px; right: 6px; color: var(--text-2); }
 
@@ -127,18 +127,18 @@
 .copy-line { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--raised, var(--surface)); }
 .copy-line.block { align-items: flex-start; padding: 10px 6px 10px 12px; }
 .copy-line code,
-.copy-line pre { flex: 1; min-width: 0; margin: 0; overflow-x: auto; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.5; white-space: pre; }
+.copy-line pre { flex: 1; min-width: 0; margin: 0; overflow-x: auto; color: var(--text); font-size: var(--fs); font-weight: 500; line-height: 1.5; white-space: pre; }
 .copy-line pre { max-height: 180px; }
 /* A sentence to say, not code. */
-.copy-line.words code { font-family: var(--font); font-size: 14px; font-weight: 400; white-space: normal; }
+.copy-line.words code { font-family: var(--font); font-size: var(--fs); font-weight: 400; white-space: normal; }
 .copy-btn { flex: none; }
 .copy-btn[data-said="copied"] { color: var(--ok); }
 
 /* ---------- Where Rig's AI is needed but not set up ---------- */
 /* A line and its one way forward, in the flow of what it sits in: no panel of its own. */
-.ai-needed { display: grid; justify-items: start; gap: 10px; font-size: 13px; }
+.ai-needed { display: grid; justify-items: start; gap: 10px; font-size: var(--fs); }
 /* Over the message box: the same hairline card as a change or a recording in the thread. */
-.ai-fix { display: grid; gap: 6px; padding: 16px 18px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-card); font-size: 13px; transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
+.ai-fix { display: grid; gap: 6px; padding: 16px 18px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-card); font-size: var(--fs); transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
 @starting-style { .ai-fix { opacity: 0; transform: translateY(6px); } }
 .ai-fix-h { font: var(--t-title); }
 .ai-fix > .ai-row { margin-top: 6px; }
@@ -160,8 +160,8 @@
 .ac-try { font-weight: 400; }
 .lr-rows > li.ac-item { display: grid; gap: 10px; min-height: 52px; align-content: center; box-sizing: border-box; padding: 12px 20px; transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
 @starting-style { .lr-rows > li.ac-item { opacity: 0; transform: translateY(4px); } }
-.ac-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; font-size: 14px; }
-.ac-time { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.ac-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; font-size: var(--fs); }
+.ac-time { color: var(--text-3); font-size: var(--fs); white-space: nowrap; }
 /* A change or test Claude proposed sits in the row: the row is the card. */
 .ac-inner .proposal { max-width: 760px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .ask-claude .recent-chats { margin: 0; }
@@ -204,9 +204,9 @@
   box-shadow: var(--shadow-lg);
 }
 .ai-head { display: grid; gap: 6px; }
-.ai-step { margin: 0; color: var(--text-3); font: 500 12px/16px var(--font); letter-spacing: .01em; }
-.ai-head h2 { font: 600 20px/1.25 var(--font); letter-spacing: -.015em; }
-.ai-head .muted { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.ai-step { margin: 0; color: var(--text-3); font: 500 var(--fs)/16px var(--font); letter-spacing: .01em; }
+.ai-head h2 { font: 600 var(--fs-mid)/1.25 var(--font); letter-spacing: -.015em; }
+.ai-head .muted { margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 1.5; }
 .ai-foot { display: flex; align-items: center; gap: 8px; }
 .ai-foot-gap { flex: 1; }
 /* The sheet is glass and its body scrolls inside it, so the foot shows the same glass, not a band of its own. */

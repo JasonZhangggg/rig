@@ -86,12 +86,12 @@ function BoardNow({ rows, simple, place }: Props) {
 }
 
 function NetworkNow({ rows, simple, place }: Props) {
-  const one = (id: string) => under(rows, `network.now.${id}`)[0], at = (id: string) => one(id)?.reading?.value ?? undefined, signal = at("signal");
+  const one = (id: string) => under(rows, `network.now.${id}`)[0], at = (id: string) => one(id)?.reading?.value ?? undefined, signal = at("signal"); // Windows' percent is its dBm on a scale from -100 to -50.
   // Internet plans are sold in megabits, so a speed says that too.
   const speed = (name: string, v: number | undefined): Fig | false => v !== undefined && { name, ...byteRate(v), under: `${(v * 8 / 1e6).toLocaleString("en-US", { maximumFractionDigits: v < 1.25e6 ? 1 : 0 })} Mb/s` };
   const total = (name: string, id: string): Fig | false => { const r = one(id)?.reading, [value, unit] = r ? sensorWords(r).split(" ") : []; return !!value && { name, value, unit, under: "since startup" }; };
   return <Page place={place} simple={simple} shown={{
-    figs: [speed("Download", at("down")), speed("Upload", at("up")), signal !== undefined && { name: "Signal", value: Math.round(signal), unit: "%", look: signal < WEAK_SIGNAL, under: signal < WEAK_SIGNAL ? "Weak" : signal < FAIR_SIGNAL ? "Fair" : "Strong" }, total("Downloaded", "received"), total("Uploaded", "sent")],
+    figs: [speed("Download", at("down")), speed("Upload", at("up")), signal !== undefined && { name: "Signal", value: Math.round(signal), unit: "%", look: signal < WEAK_SIGNAL, under: `${signal < WEAK_SIGNAL ? "Weak" : signal < FAIR_SIGNAL ? "Fair" : "Strong"}${signal > 0 && signal < 100 ? `, ${Math.round(signal / 2 - 100)} dBm` : ""}` }, total("Downloaded", "received"), total("Uploaded", "sent")],
     charts: ["down", "up", "signal"].flatMap((id) => { const row = one(id); return row ? [{ row }] : []; }),
   }} />;
 }

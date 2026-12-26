@@ -10,7 +10,9 @@
   --font: "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Code and commands only. Labels and readings stay in --font. */
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --fs: 13px;
+  /* The only three text sizes: everything, then what leads a page (its figures, a dialog's or a section's name), then the page's
+     own name. What stands out does it by weight and color. --fs follows how close the person likes things (appearance.ts). */
+  --fs: 13px; --fs-mid: 18px; --fs-title: 24px;
 
   /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
      Pages are on the surface; --bg is the quiet fill inside them (wells, tracks, a hovered row). */
@@ -138,29 +140,25 @@
   --r-glass: var(--r-menu);
   --shadow-glass: 0 1px 2px rgba(0, 0, 0, .06), 0 10px 30px rgba(0, 0, 0, .10);
 
-  /* Type: hierarchy comes from size and weight, set with confidence: a page's name, the lede sentence that leads a
-     page and carries its numbers, a section's title, a figure, and labels. Numbers are semibold and tabular, never
-     thin. Body text is --fs. */
-  --t-page: 600 semi-condensed 42px/1.04 var(--font);
-  --t-lede: 500 29px/1.22 var(--font);
-  --t-lede-sm: 500 21px/1.3 var(--font);
-  --t-lead: 600 semi-condensed 22px/1.25 var(--font);
+  /* Type: hierarchy comes from weight and color first, and the three sizes: a page's name, the lede sentence that leads a
+     page and carries its numbers, a section's title, a figure, and labels. Numbers are semibold and tabular, never thin. */
+  --t-page: 600 var(--fs-title)/1.2 var(--font);
+  --t-lede: 500 var(--fs-mid)/1.3 var(--font);
+  --t-lede-sm: 500 var(--fs-mid)/1.3 var(--font);
+  --t-lead: 600 var(--fs-mid)/1.25 var(--font);
   /* Home's greeting: the title voice, a step under --t-page. */
-  --t-page-sm: 600 semi-condensed 30px/1.1 var(--font);
+  --t-page-sm: 600 var(--fs-title)/1.2 var(--font);
   /* The line under a page's title: its verdict, in ink. */
-  --t-sub: 400 17px/1.4 var(--font);
+  --t-sub: 400 var(--fs)/1.4 var(--font);
   /* A section's heading with no card round it, clearly above the rows under it. */
-  --t-section: 600 17px/1.3 var(--font);
-  --t-title: 500 14px/1.35 var(--font);
-  --t-figure: 600 semi-condensed 28px/1.1 var(--font);
-  --t-label: 500 12px/1.3 var(--font);
+  --t-section: 600 var(--fs)/1.4 var(--font);
+  --t-title: 500 var(--fs)/1.35 var(--font);
+  --t-figure: 600 var(--fs-mid)/1.2 var(--font);
+  --t-label: 500 var(--fs)/1.3 var(--font);
   /* The weight a number takes inside a sentence. */
   --w-n: 650;
-  /* Home's big name, and a big reading beside the PC. */
-  --t-hero: 600 condensed 76px/.95 var(--font);
-  --t-big: 600 condensed 44px/1 var(--font);
   /* A card's label: small and quiet, in sentence case. */
-  --t-cap: 500 12px/16px var(--font);
+  --t-cap: 500 var(--fs)/16px var(--font);
   --cap-space: 0;
 
   /* Corners: panels, dialogs and cards take --r, controls and rows --r-sm. A pill is for a status badge, a switch
@@ -343,12 +341,4 @@
   --shadow-md: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 16px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);
   --shadow-lg: 0 0 0 1px rgba(255, 255, 255, .10), 0 16px 48px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .3);
   color-scheme: dark;
-}
-
-/* On a phone a 40px title takes two lines for most part names, and the lede sentence five: one step down each. */
-@media (max-width: 760px) {
-  :root {
-    --t-page: 600 semi-condensed 32px/1.08 var(--font); --t-lede: 500 20px/1.3 var(--font);
-    --t-page-sm: 600 semi-condensed 26px/1.1 var(--font); --t-sub: 400 15px/1.4 var(--font);
-  }
 }

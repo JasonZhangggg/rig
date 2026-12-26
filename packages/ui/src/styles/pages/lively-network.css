@@ -1,4 +1,4 @@
 /* A network adapter's page (pages/network): the figures, with the check at their right end. */
 .net-now { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 24px; }
-.net-do { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-left: auto; color: var(--text-3); font-size: 13px; }
+.net-do { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-left: auto; color: var(--text-3); font-size: var(--fs); }
 @container page (max-width: 640px) { .net-do { width: 100%; } .net-do .btn { flex: 1; } }

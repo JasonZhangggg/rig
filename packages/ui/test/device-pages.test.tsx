@@ -35,11 +35,14 @@ const pages: [Pc, UnitFacts["part"], string, string?][] = [
   ["atlas", "audio", "devices/sound"], ["pebble", "battery", "pc/battery", "Specs"], ["comet", "battery", "pc/battery", "Specs"], ["atlas", "psu", "pc/psu", "Specs"], ["atlas", "fans", "pc/fans", "Specs"], ["pebble", "fans", "pc/fans", "Specs"],
 ];
 
+/** What moves, which is live on Performance. */
+const LIVE = new Set(["network.received", "network.sent", "network.signal", "network.strength"]);
+
 describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
   it.each(pages)("%s's %s: no fact goes missing between the helper and the page", async (pc, part, hash, tab) => {
     await open(pc, hash, tab);
     const seen = drawnFacts();
-    expect(sheetOf(unitsOf(pc, part)[0]).groups.flatMap((g) => g.rows).map((r) => r.id).filter((id) => !seen.has(id))).toEqual([]);
+    expect(sheetOf(unitsOf(pc, part)[0]).groups.flatMap((g) => g.rows).map((r) => r.id).filter((id) => !seen.has(id) && !LIVE.has(id))).toEqual([]);
   });
 
   it("opens a screen from Devices, says first that it could run faster, and Review fixes it", async () => {

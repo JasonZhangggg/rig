@@ -12,7 +12,7 @@
 .waiting .drive-bar p { margin-right: auto; }
 /* Under a card, a line sets the bar apart; alone it needs none. */
 .waiting > .drive-bar:not(:nth-child(2)) { border-top: 1px solid var(--line); }
-.waiting-more { margin: 0; padding: 0 18px 12px; color: var(--text-3); font-size: 12px; }
+.waiting-more { margin: 0; padding: 0 18px 12px; color: var(--text-3); font-size: var(--fs); }
 /* The update notice waits for the question, and a toast comes up at the top, so neither covers its buttons. */
 :root:has(.waiting) .update-notice:not(.safe-mode-notice) { display: none; }
 :root:has(.waiting) .toast { top: max(24px, env(safe-area-inset-top, 0px)); bottom: auto; }
@@ -25,8 +25,8 @@
 
 /* A download on its card, in place of the buttons (components/change/DownloadProgress.tsx). */
 .dl-now { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px 12px; margin-top: 4px; padding: 10px 0 0; border-top: 1px solid var(--line); }
-.dl-words { margin: 0; font-size: 13px; }
-.dl-size { grid-column: 2; color: var(--text-2); font-size: 13px; }
+.dl-words { margin: 0; font-size: var(--fs); }
+.dl-size { grid-column: 2; color: var(--text-2); font-size: var(--fs); }
 .dl-stop { grid-column: 3; grid-row: 1; }
 .dl-bar { grid-column: 1 / -1; grid-row: 2; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--hover); }
 .dl-bar i { display: block; height: 100%; border-radius: inherit; background: var(--hi); transition: width 500ms linear; }

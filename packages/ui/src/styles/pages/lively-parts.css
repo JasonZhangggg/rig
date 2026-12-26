@@ -13,8 +13,8 @@
 @container page (max-width: 560px) { .lp .lv-cols > .ps-card:only-child .ps-rows { columns: 1; } }
 .lp-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
 .lp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 20px; min-height: 24px; }
-.lp-head h2 { margin: 0; font: var(--t-section); } .lp-head b { color: var(--brand-text); font: 600 14px/20px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lp-ends { display: flex; justify-content: space-between; gap: 12px; margin: 6px 0 0; color: var(--text-3); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.lp-head h2 { margin: 0; font: var(--t-section); } .lp-head b { color: var(--brand-text); font: 600 var(--fs)/20px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lp-ends { display: flex; justify-content: space-between; gap: 12px; margin: 6px 0 0; color: var(--text-3); font-size: var(--fs); line-height: 16px; font-variant-numeric: tabular-nums; }
 .lp-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .part-split.is-alone { grid-template-columns: minmax(0, 1fr); }
 .part-split.is-alone > .part-stage { grid-column: 1 / -1; }

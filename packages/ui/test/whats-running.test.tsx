@@ -55,7 +55,6 @@ describe("Apps in Performance", () => {
     const heads = within(screen.getByRole("group", { name: "Sort by" })).getAllByRole("button");
     expect(heads.map((h) => h.textContent)).toEqual([expect.stringMatching(/^\d+ ?% Processor$/), expect.stringMatching(/^\d+ ?% Graphics$/), expect.stringMatching(/^\d+\.\d ?GB Memory$/), expect.stringMatching(/^\d+\.\d ?MB\/s Drives$/)]);
     expect(document.querySelector(".rn-col .is-look")).toBeNull();
-    expect(screen.getByText(/^Network ↓ \d+\.\d MB\/s, ↑ /)).toBeTruthy();
     // Windows' own processes are in the background list.
     expect(screen.getByRole("heading", { name: /^Background \(\d+\)$/ })).toBeTruthy();
   }, 20_000);

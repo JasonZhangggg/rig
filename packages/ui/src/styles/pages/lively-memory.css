@@ -3,31 +3,30 @@
 /* ---------- One read ---------- */
 .read { container: read / inline-size; min-width: 0; }
 .read-row { margin-bottom: 10px; }
-.read-row > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin: 0; color: var(--text-2); font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.read-row > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 20px; font-variant-numeric: tabular-nums; }
 .read-row > p b { color: var(--text); font-weight: 600; } .read :is(p, b, span) > i { font-style: normal; }
 .read-line { position: relative; height: 46px; overflow: hidden; border-radius: 4px; }
 /* Each block is as wide as its time. The gap after it is cut out of its look, so its ticks stay true. */
-.read-step { position: absolute; top: 0; bottom: 0; overflow: hidden; padding: 5px 8px; clip-path: inset(0 2px 0 0 round 4px); background: var(--data); color: var(--ground); font-size: 12px; line-height: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.read-step b { display: block; font-size: 13px; font-weight: 600; } .read-step > span { display: block; }
+.read-step { position: absolute; top: 0; bottom: 0; overflow: hidden; padding: 5px 8px; clip-path: inset(0 2px 0 0 round 4px); background: var(--data); color: var(--ground); font-size: var(--fs); line-height: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.read-step b { display: block; font-size: var(--fs); font-weight: 600; } .read-step > span { display: block; }
 .read-step.is-data { background: var(--hi); color: var(--accent-text); }
 .read-step::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px calc(100% / var(--ticks))); opacity: .45; }
 /* What it's held against is a step quieter. */
 .read-row ~ .read-row .read-step { background: var(--data-quiet); color: var(--s-ink); } .read-row ~ .read-row .read-step.is-data { background: color-mix(in srgb, var(--hi) 70%, var(--data-quiet)); }
-.read-open { position: relative; height: 26px; margin-top: 3px; color: var(--text-3); font-size: 11px; line-height: 14px; }
+.read-open { position: relative; height: 26px; margin-top: 3px; color: var(--text-3); font-size: var(--fs); line-height: 16px; }
 .read-open i { position: absolute; top: 3px; height: 6px; border: 1.5px solid; border-top: 0; border-radius: 0 0 3px 3px; } .read-open span { position: absolute; top: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.read-ruler { position: relative; height: 22px; box-shadow: inset 0 1px 0 var(--line-strong); color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.read-ruler { position: relative; height: 22px; box-shadow: inset 0 1px 0 var(--line-strong); color: var(--text-3); font-size: var(--fs); font-variant-numeric: tabular-nums; }
 .read-ruler span { position: absolute; top: 0; padding-top: 5px; line-height: 16px; white-space: nowrap; transform: translateX(-50%); } .read-ruler span:first-child { transform: none; }
 .read-ruler span::before { content: ""; position: absolute; top: 0; left: 50%; width: 1px; height: 5px; background: var(--line-strong); } .read-ruler span:first-child::before { left: 0; }
 @container read (max-width: 640px) { .read-step { padding: 5px; } .read-step b > i { display: none; } }
 @container read (max-width: 480px) { .read-step > span > i { display: none; } }
-@container read (max-width: 420px) { .read-step { font-size: 11px; } .read-step b { font-size: 11px; } }
 
 /* ---------- The slots ---------- */
 .mem-slots .ps-table col:first-child { width: 10%; } .mem-slots .ps-table col:nth-child(4) { width: 30%; } .mem-slots .ps-table .left { padding-left: 28px; }
-.mem-checks { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .mem-checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--look-text); font-size: 13px; font-weight: 500; line-height: 20px; } .mem-checks svg { width: 14px; height: 14px; } .mem-checks .btn { margin-left: 8px; }
+.mem-checks { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .mem-checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--look-text); font-size: var(--fs); font-weight: 500; line-height: 20px; } .mem-checks svg { width: 14px; height: 14px; } .mem-checks .btn { margin-left: 8px; }
 
 /* ---------- Its timings and its sticks ---------- */
-.tim-says { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--text-2); font-size: 13px; line-height: 20px; } .tim-says.is-look { color: var(--look-text); font-weight: 500; } .tim-says svg { flex: none; width: 14px; height: 14px; }
+.tim-says { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--text-2); font-size: var(--fs); line-height: 20px; } .tim-says.is-look { color: var(--look-text); font-weight: 500; } .tim-says svg { flex: none; width: 14px; height: 14px; }
 .tim, .stick-table { overflow-x: auto; }
 /* A mixed kit's columns say which slot too, so their names may take two lines. */
 .tim thead th { white-space: normal; vertical-align: bottom; }

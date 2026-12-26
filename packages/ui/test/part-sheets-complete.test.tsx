@@ -55,8 +55,8 @@ const counter = (t: string, r: SheetRow) => (r.text === "None" ? /0/.test(t) : t
 const minutes = (t: string, r: SheetRow) => [...t.matchAll(/Minutes busy([\d,]+)/g)].some((m) => Math.abs(Number(m[1].replace(/,/g, "")) / 60 - parseFloat(lead(r))) < 1);
 const sata = (t: string, r: SheetRow) => t.includes(r.text!.replace(/^SATA /, ""));
 const ghz = (t: string, r: SheetRow) => t.includes(((r.value as number) / 1000).toFixed(2));
-/** The card's link rests and wakes all day: the graphics card's page marks it, and the board's has what its slot can do. */
-const READINGS = new Set(["motherboard.gpuLink"]);
+/** The card's link rests and wakes all day: the graphics card's page marks it, and the board's has what its slot can do. What the network moves and how strong it is are live on Performance. */
+const READINGS = new Set(["motherboard.gpuLink", "network.received", "network.sent", "network.signal", "network.strength"]);
 /** NVMe's and SATA's counters of heat. */
 const HEAT = /^(02|C2|BE)$/i;
 /** A few facts read better in a picture, a table or a sentence of the page's own. What that has to say, by fact. */

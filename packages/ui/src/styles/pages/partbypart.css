@@ -12,9 +12,9 @@
 .pbp-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); animation: f-live 2.4s ease-in-out infinite; }
 @keyframes f-live { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .pbp-live i { animation: none; } }
-.pbp-says > span { color: var(--text); font: 400 14px/1.5 var(--font); }
-.pbp-head h2 { display: inline; color: var(--text); font: 400 14px/1.5 var(--font); }
-.pbp-head p { display: inline; color: var(--text-3); font: 400 14px/1.5 var(--font); }
+.pbp-says > span { color: var(--text); font: 400 var(--fs)/1.5 var(--font); }
+.pbp-head h2 { display: inline; color: var(--text); font: 400 var(--fs)/1.5 var(--font); }
+.pbp-head p { display: inline; color: var(--text-3); font: 400 var(--fs)/1.5 var(--font); }
 .pbp-head .look { color: var(--text-3); }
 .pbp-head .f-link { flex: none; padding-block: 0; }
 
@@ -40,14 +40,14 @@
 .pbp-name { display: flex; align-items: center; gap: 8px; }
 .pbp-name > i { display: none; }
 /* The part in plain words over its model, each on a line of its own, so neither is cut short. */
-.pbp-name b { min-width: 0; display: grid; font-size: 13px; line-height: 18px; }
-.pbp-name small { color: var(--text-3); font-size: 12px; font-weight: 400; line-height: 16px; overflow-wrap: anywhere; }
-.pbp-state { display: grid; font-size: 13px; line-height: 18px; }
-.pbp-state > span { font-size: 12px; line-height: 16px; }
+.pbp-name b { min-width: 0; display: grid; font-size: var(--fs); line-height: 18px; }
+.pbp-name small { color: var(--text-3); font-size: var(--fs); font-weight: 400; line-height: 16px; overflow-wrap: anywhere; }
+.pbp-state { display: grid; font-size: var(--fs); line-height: 18px; }
+.pbp-state > span { font-size: var(--fs); line-height: 16px; }
 .pbp-state > span { color: var(--text-3); }
 .pbp-now { text-align: right; }
-.pbp-now b { font: 500 13px/1.1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pbp-now b small { margin-left: 1px; color: var(--text-3); font: 400 12px var(--font); }
+.pbp-now b { font: 500 var(--fs)/1.1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pbp-now b small { margin-left: 1px; color: var(--text-3); font: 400 var(--fs) var(--font); }
 .pbp-week { display: grid; gap: 1px; }
 .pbp-week > span:not(.pbp-track) { display: none; }
 .pbp-state .look { color: var(--look-text); }
@@ -73,7 +73,7 @@
 
 /* The first row names its dot and band, once, in place of a key at the tile's foot: a line under the reading and the
    track, ending where the track ends, while the name and the words beside it span both lines so the row keeps its height. */
-.pbp-row > .pbp-label { grid-column: 2 / 4; grid-row: 2; justify-self: end; display: flex; gap: 12px; margin-top: 2px; color: var(--text-3); font: 400 12px/16px var(--font); white-space: nowrap; }
+.pbp-row > .pbp-label { grid-column: 2 / 4; grid-row: 2; justify-self: end; display: flex; gap: 12px; margin-top: 2px; color: var(--text-3); font: 400 var(--fs)/16px var(--font); white-space: nowrap; }
 .pbp-row:has(> .pbp-label) > :is(.pbp-name, .pbp-state) { grid-row: 1 / 3; }
 .pbp-label > span { display: inline-flex; align-items: center; gap: 6px; }
 .pbp-label i { display: block; flex: none; }
@@ -86,9 +86,9 @@
   .pbp-name { grid-area: name; }
   .pbp-now { grid-area: now; align-self: start; }
   .pbp-week { grid-area: track; }
-  .pbp-state { grid-area: state; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; font-size: 12px; }
+  .pbp-state { grid-area: state; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; font-size: var(--fs); }
   .pbp-state > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .pbp-head h2, .pbp-head p { font-size: 14px; }
+  .pbp-head h2, .pbp-head p { font-size: var(--fs); }
   .pbp-says { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   .pbp-name b { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
   .pbp-name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
@@ -134,4 +134,4 @@
 @container pbp (max-width: 520px) { .pbp-cols { display: none; } }
 
 /* The parts Rig can't read, in one quiet line under the list. */
-.pbp-unread { flex: none; margin-top: 6px; color: var(--text-3); font-size: 12px; line-height: 18px; }
+.pbp-unread { flex: none; margin-top: 6px; color: var(--text-3); font-size: var(--fs); line-height: 18px; }

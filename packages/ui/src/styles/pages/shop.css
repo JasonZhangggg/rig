@@ -10,10 +10,10 @@
 .shop-pick > div { display: grid; gap: 2px; min-width: 0; flex: 1 1 320px; }
 .shop-pick .label { margin-bottom: 4px; }
 .shop-pick h2 { margin: 0; font: var(--t-section); letter-spacing: -.012em; }
-.shop-pick .muted { margin: 0; max-width: 60ch; font-size: 13px; }
+.shop-pick .muted { margin: 0; max-width: 60ch; font-size: var(--fs); }
 .shop-pick .btn:active { transform: scale(.97); }
 /* The free change: one line under the card, its action a text button lined up with the words. */
-.shop-free { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; padding: 0; font-size: 13px; }
+.shop-free { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; padding: 0; font-size: var(--fs); }
 .shop-free-l { color: var(--text-3); font: var(--t-label); }
 .shop-free-t { color: var(--text-2); }
 .shop-free .linkish { font-weight: 500; }
@@ -24,17 +24,17 @@
 .shop-rail ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
 .shop-rail button { width: 100%; display: grid; gap: 1px; padding: 6px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
 .shop-rail button[aria-current="true"] { background: var(--sel); }
-.shop-rail-l { font-size: 13px; font-weight: 500; line-height: 18px; }
-.shop-rail-have { overflow: hidden; color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.shop-rail-l { font-size: var(--fs); font-weight: 500; line-height: 18px; }
+.shop-rail-have { overflow: hidden; color: var(--text-3); font-size: var(--fs); line-height: 16px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .shop-rail-list { position: relative; margin-top: 9px; }
 .shop-rail-n { display: none; color: var(--text-3); font-weight: 400; }
 .shop-rail-list::before { content: ""; position: absolute; top: -6px; left: 8px; right: 8px; border-top: 1px solid var(--line); }
-.shop-closed { margin: 0; padding: 0 8px; font-size: 12px; line-height: 1.45; }
+.shop-closed { margin: 0; padding: 0 8px; font-size: var(--fs); line-height: 1.45; }
 
 .shop-main { min-width: 0; display: grid; gap: 16px; }
 .shop-main > section { display: grid; gap: 12px; }
 .shop-cat-head h2 { margin: 0 0 2px; font: var(--t-section); letter-spacing: -.012em; }
-.shop-cat-head p { margin: 0; max-width: 70ch; font-size: 13px; }
+.shop-cat-head p { margin: 0; max-width: 70ch; font-size: var(--fs); }
 .shop-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 4px; }
 .shop-q { flex: 1 1 240px; min-width: 0; max-width: 420px; margin-right: auto; }
 .shop-sort-btn, .shop-filter-btn { gap: 4px; }
@@ -46,17 +46,17 @@
 .shop-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 4px 0; }
 .shop-makers { display: flex; flex-wrap: wrap; gap: 14px; }
 /* Makers to filter by are words with their count, picked as the counts over a list are (components.css). */
-.shop-maker { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 1px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
-.shop-maker .num { color: var(--text-3); font-size: 12px; font-weight: 400; }
-.shop-check { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; cursor: pointer; }
+.shop-maker { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 1px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs); font-weight: 500; cursor: pointer; }
+.shop-maker .num { color: var(--text-3); font-size: var(--fs); font-weight: 400; }
+.shop-check { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--fs); cursor: pointer; }
 .shop-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
-.shop-demo { display: block; margin: 0; font-size: 12px; }
+.shop-demo { display: block; margin: 0; font-size: var(--fs); }
 .shop-psu { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .shop-psu label { flex: 1 1 280px; }
 .shop-psu-in { display: inline-flex; align-items: center; gap: 8px; }
 .shop-psu-in .input { width: 90px; }
-.shop-psu-hint { flex: 1 1 100%; margin: 0; font-size: 12px; }
-.shop-pick-here { font-size: 13px; }
+.shop-psu-hint { flex: 1 1 100%; margin: 0; font-size: var(--fs); }
+.shop-pick-here { font-size: var(--fs); }
 .shop-cat-head h2:focus { outline: none; }
 
 /* Rows: the part, its fit in a status column, the price, then Add. The whole line lights under the pointer. */
@@ -67,9 +67,9 @@
 .shop-row-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) 88px 16px; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .shop-row-main.is-static { grid-template-columns: 32px minmax(0, 1fr) 88px; cursor: default; }
 .shop-name { display: grid; gap: 1px; min-width: 0; }
-.shop-name b { overflow: hidden; font-size: 14px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.shop-name b { overflow: hidden; font-size: var(--fs); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 /* The grey line: how it fits in color, then what it adds. */
-.shop-meta { display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; font-size: 12px; line-height: 16px; }
+.shop-meta { display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; font-size: var(--fs); line-height: 16px; }
 .shop-meta .muted { overflow: hidden; color: var(--text-3); white-space: nowrap; text-overflow: ellipsis; }
 .shop-meta { column-gap: .3em; }
 .shop-meta .shop-fitw:has(+ .muted:not(:empty))::after { content: ","; }
@@ -81,32 +81,32 @@
 .shop-fitw.no { color: var(--look-text); }
 .shop-fitw.unk { color: var(--text-3); }
 .shop-price { display: grid; justify-items: end; gap: 1px; }
-.shop-price b { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.shop-price .faint { font-size: 12px; }
+.shop-price b { font-size: var(--fs); font-weight: 500; font-variant-numeric: tabular-nums; }
+.shop-price .faint { font-size: var(--fs); }
 .shop-chev { width: 16px; height: 16px; color: var(--text-3); transition: transform .2s var(--ease-out); }
 .shop-item.is-open .shop-chev { transform: rotate(180deg); }
 /* As wide as "On your list", so the row doesn't shift when it toggles. */
 .shop-add { flex: none; min-width: 96px; }
 .shop-add:active { transform: scale(.97); }
 .shop-detail { display: grid; gap: 16px; padding: 4px 16px 16px 52px; }
-.shop-fit { display: grid; gap: 4px; font-size: 13px; }
+.shop-fit { display: grid; gap: 4px; font-size: var(--fs); }
 .shop-fit p { margin: 0; max-width: 70ch; }
 .shop-fit p:first-child { font-weight: 500; }
-.shop-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 24px; font-size: 13px; }
+.shop-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 24px; font-size: var(--fs); }
 .shop-cols .label { display: block; margin-bottom: 6px; }
 .shop-offers td { white-space: nowrap; }
 .shop-offers td.num { text-align: right; padding-right: 16px; font-variant-numeric: tabular-nums; }
 .shop-out { text-decoration: line-through; }
 .shop-hist { margin: 14px 0 0; color: var(--text-2); }
-.shop-hist figcaption { margin-top: 4px; font-size: 12px; }
+.shop-hist figcaption { margin-top: 4px; font-size: var(--fs); }
 .shop-hist-dot { fill: var(--surface); stroke: currentColor; stroke-width: 1.6; }
 /* The line's lowest week ringed, and this week's price at its end, so the low and now read without the pointer. */
 .shop-hist-plot { display: flex; align-items: center; gap: 8px; }
 .shop-hist-plot svg { display: block; width: min(100%, 240px); height: auto; min-width: 0; }
 .shop-hist-low { fill: var(--surface); stroke: var(--hi); stroke-width: 1.6; }
-.shop-hist-now { color: var(--text); font-size: 12px; font-weight: 600; }
+.shop-hist-now { color: var(--text); font-size: var(--fs); font-weight: 600; }
 .shop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.shop-hidden, .shop-all { justify-self: start; font-size: 13px; }
+.shop-hidden, .shop-all { justify-self: start; font-size: var(--fs); }
 .shop-photo { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-3); overflow: hidden; }
 .shop-photo svg { width: 18px; height: 18px; }
 .shop-photo img { width: 100%; height: 100%; object-fit: contain; background: var(--paper); }
@@ -114,24 +114,24 @@
 .shop-photo.is-big svg { width: 36px; height: 36px; }
 .shop-top { display: flex; align-items: flex-start; gap: 20px; }
 .shop-fig { flex: none; display: grid; gap: 6px; width: 96px; margin: 0; }
-.shop-fig figcaption { font-size: 12px; line-height: 1.35; }
+.shop-fig figcaption { font-size: var(--fs); line-height: 1.35; }
 /* No photo until a shop feed sends one: the kind of part's glyph in a smaller box, with nothing to say about it. */
 .shop-fig:not(:has(.has-img)) { width: 56px; }
 .shop-photo.is-big:not(.has-img) { width: 56px; height: 56px; border-radius: var(--r-sm); }
 .shop-photo.is-big:not(.has-img) svg { width: 26px; height: 26px; }
-.shop-none, .shop-elsewhere { margin: 0; font-size: 13px; }
-.shop-source { margin: 0; font-size: 12px; }
+.shop-none, .shop-elsewhere { margin: 0; font-size: var(--fs); }
+.shop-source { margin: 0; font-size: var(--fs); }
 .shop-source-mark { font-weight: 500; color: var(--text-2); }
 .shop-live { margin: 0 0 10px; }
 .shop-live b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .shop-elsewhere { color: var(--text-2); }
-.shop-own { font-size: 13px; }
+.shop-own { font-size: var(--fs); }
 .shop-own-form { display: grid; gap: 12px; }
 .shop-own-form p { margin: 0; }
 .shop-own-in { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
-.shop-own-in label { display: grid; gap: 6px; color: var(--text-2); font-size: 13px; }
+.shop-own-in label { display: grid; gap: 6px; color: var(--text-2); font-size: var(--fs); }
 .shop-sum { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); }
-.shop-sum p { margin: 0; font-size: 13px; }
+.shop-sum p { margin: 0; font-size: var(--fs); }
 .shop-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .shop-total b { font: var(--t-figure); font-variant-numeric: tabular-nums; }
 /* The list's power: the supply as a track, the draw at full load filling it, a tick at what Rig would want. Amber only

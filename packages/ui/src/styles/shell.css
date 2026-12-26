@@ -23,7 +23,7 @@
 /* The first Tab stop on every page: out of sight until it has focus, then a small card in the corner. */
 .skip-link {
   position: fixed; z-index: 200; top: 8px; left: 8px; display: inline-flex; align-items: center; height: var(--ctl); padding: 0 14px;
-  border-radius: var(--r-btn); background: var(--raised, var(--surface)); box-shadow: var(--shadow-menu); color: var(--text); font-size: 13px; font-weight: 500; text-decoration: none;
+  border-radius: var(--r-btn); background: var(--raised, var(--surface)); box-shadow: var(--shadow-menu); color: var(--text); font-size: var(--fs); font-weight: 500; text-decoration: none;
 }
 .skip-link:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* --stick is where a page's own sticky parts rest: just under its bar. */
@@ -55,8 +55,8 @@
 /* A badge's letter is drawn, not written, so the button's visible words are exactly its name for voice control. */
 [data-letter]::before { content: attr(data-letter); }
 .fp-brand-txt { display: grid; min-width: 0; }
-.fp-brand-txt b { font: 600 14px/17px var(--font); letter-spacing: -.01em; }
-.fp-brand-txt small { font: 400 12px/16px var(--font); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-brand-txt b { font: 600 var(--fs)/17px var(--font); letter-spacing: -.01em; }
+.fp-brand-txt small { font: 400 var(--fs)/16px var(--font); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fp-collapse { width: 28px; height: 28px; flex: none; border-radius: var(--r-sm); border: 0; background: transparent; color: var(--text-3); display: grid; place-items: center; cursor: pointer; }
 .fp-collapse svg { width: 16px; height: 16px; }
 .fp-top, .fp-close { display: none; }
@@ -76,7 +76,7 @@
 .fp-label { font: var(--t-label); color: var(--text-3); padding: 0 10px 6px; white-space: nowrap; }
 .fp-item {
   display: flex; align-items: center; gap: 10px; height: 34px; flex: none; padding: 0 10px; border-radius: 10px;
-  border: 0; background: transparent; color: var(--text); text-decoration: none; font: 500 13px var(--font);
+  border: 0; background: transparent; color: var(--text); text-decoration: none; font: 500 var(--fs) var(--font);
   cursor: pointer; white-space: nowrap; text-align: left;
 }
 .fp-item:not([aria-current]):active { background: var(--sel); }
@@ -91,7 +91,7 @@
 /* The page you're on is raised off the ground, a card of its own; the icons stay neutral. */
 .fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--raised, var(--surface)); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); color: var(--text); font-weight: 600; }
 /* A count is the number alone in its colour, no badge around it. */
-.fp-count { min-width: 18px; height: 18px; padding: 0 2px; font: 600 12px/18px var(--font); font-style: normal; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.fp-count { min-width: 18px; height: 18px; padding: 0 2px; font: 600 var(--fs)/18px var(--font); font-style: normal; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
 /* A count that appears grows in from a little smaller; one that changes just changes. */
 /* An answer came in while the person was elsewhere. */
 .fp-item .fp-ready { flex: none; width: 7px; height: 7px; margin-right: 1px; border-radius: 50%; background: var(--accent); }
@@ -99,7 +99,7 @@
 @starting-style { .fp-count { opacity: 0; scale: .8; } }
 /* Search is a pill on the ground, its shortcut a small key at the end. */
 .fp-search { height: 34px; margin-bottom: 4px; border: 0; border-radius: var(--r-btn); background: var(--well); color: var(--text-3); font-weight: 400; }
-.fp-search kbd { height: 20px; padding: 0 6px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text-3); font: 500 11px/1 var(--font); }
+.fp-search kbd { height: 20px; padding: 0 6px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text-3); font: 500 var(--fs)/1 var(--font); }
 /* Settings' own sidebar: Back to app where the PC's name was, then its sections. The section in view takes the
    picked fill, the way the page you're on does. */
 .fp-set-top { height: 44px; }
@@ -109,25 +109,25 @@
 .fp-group.bare { margin-top: 12px; }
 
 .fp-setup { margin-top: auto; background: var(--surface); border-radius: calc(var(--r) + 4px); padding: 14px; display: grid; gap: 4px; box-shadow: var(--shadow-card); }
-.fp-setup b { font-size: 13px; font-weight: 500; }
-.fp-setup p { font-size: 12px; line-height: 1.45; color: var(--text-2); margin: 0 0 6px; }
-.fp-setup-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
+.fp-setup b { font-size: var(--fs); font-weight: 500; }
+.fp-setup p { font-size: var(--fs); line-height: 1.45; color: var(--text-2); margin: 0 0 6px; }
+.fp-setup-row { display: flex; align-items: center; gap: 6px; font-size: var(--fs); color: var(--text-3); }
 .fp-ring { width: 14px; height: 14px; flex: none; fill: none; stroke-width: 3.5; }
 .fp-ring circle:first-child { stroke: var(--band); }
 .fp-ring circle + circle { stroke: var(--text); }
 /* A step done or skipped fills the ring on to the next count rather than jumping. */
 @media (prefers-reduced-motion: no-preference) { .fp-ring circle + circle { transition: stroke-dasharray 300ms var(--ease-out); } }
 .fp-skip,
-.fp-next { height: 26px; padding: 0 10px; border-radius: var(--r-sm); border: 0; font: 500 12px var(--font); cursor: pointer; }
+.fp-next { height: 26px; padding: 0 10px; border-radius: var(--r-sm); border: 0; font: 500 var(--fs) var(--font); cursor: pointer; }
 .fp-skip { margin-left: auto; background: transparent; color: var(--text-2); }
 .fp-next { border-radius: var(--r-btn); background: var(--accent); color: var(--accent-text); }
 
 .fp-foot { position: relative; flex: none; padding: 6px 8px 8px; }
 .fp-foot .sh-menu { left: 8px; right: 8px; }
-.fp-me { display: flex; align-items: center; gap: 9px; width: 100%; height: 36px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: 13px var(--font); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
-.fp-me span { width: 22px; height: 22px; margin: 0 2px; flex: none; border-radius: 50%; background: var(--band); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+.fp-me { display: flex; align-items: center; gap: 9px; width: 100%; height: 36px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: var(--fs) var(--font); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.fp-me span { width: 22px; height: 22px; margin: 0 2px; flex: none; border-radius: 50%; background: var(--band); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); display: grid; place-items: center; font-size: var(--fs); font-weight: 600; }
 .fp-me b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-.fp-me small { margin-left: auto; color: var(--text-3); font-size: 12px; }
+.fp-me small { margin-left: auto; color: var(--text-3); font-size: var(--fs); }
 .fp-me-caret { width: 14px; height: 14px; flex: none; color: var(--text-3); }
 .fp-me[aria-expanded="true"] { background: var(--sel); }
 /* On Settings the account is where you are, marked the way the current page is in the list above. */
@@ -143,7 +143,7 @@
   .shell-fpanel.mini .fp-label { display: none; }
   .shell-fpanel.mini .fp-item { width: 36px; height: 34px; padding: 0; justify-content: center; position: relative; }
   .shell-fpanel.mini .fp-ready { position: absolute; top: 2px; right: 2px; }
-  .shell-fpanel.mini .fp-count { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 4px; font-size: 10px; line-height: 15px; text-align: center; border-radius: 8px; background: var(--text); color: var(--ground); }
+  .shell-fpanel.mini .fp-count { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 4px; font-size: var(--fs); line-height: 16px; text-align: center; border-radius: 8px; background: var(--text); color: var(--ground); }
   .shell-fpanel.mini .fp-foot { display: flex; justify-content: center; }
   .shell-fpanel.mini .fp-rec { display: none; }
   .shell-fpanel.mini .fp-rec-mini { display: grid; }
@@ -178,7 +178,7 @@
   :root { --top-bar: 53px; }
   .fp-top { position: sticky; top: 0; z-index: 20; box-sizing: border-box; min-height: var(--top-bar); display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; background: var(--ground); border-bottom: 1px solid var(--line); }
   .fp-top .fp-brand-txt { flex: 1; }
-  .fp-top .fp-brand-txt b { font-size: 15px; line-height: 18px; }
+  .fp-top .fp-brand-txt b { font-size: var(--fs); line-height: 18px; }
   /* The page is the whole screen: no inset, no frame, no cap. */
   .fp-main { --stick: var(--top-bar); padding: 0 16px 40px; }
   .fp-side { display: none; background: var(--ground); }
@@ -194,11 +194,11 @@
   .fp-search kbd { display: none; }
   .fp-collapse { display: none; }
   .fp-close { display: grid; }
-  .fp-item { height: 44px; gap: 12px; border-radius: 12px; font-size: 15px; }
+  .fp-item { height: 44px; gap: 12px; border-radius: 12px; font-size: var(--fs); }
   .fp-search { height: 44px; }
   .fp-item svg { width: 18px; height: 18px; }
-  .fp-me { height: 48px; font-size: 15px; }
-  .fp-me span { width: 28px; height: 28px; font-size: 13px; }
+  .fp-me { height: 48px; font-size: var(--fs); }
+  .fp-me span { width: 28px; height: 28px; font-size: var(--fs); }
 }
 
 /* ---------- The page and its head ----------
@@ -209,7 +209,7 @@
 .page.mid { max-width: 1400px; }
 .page-head { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 34px 0 18px; }
 .page-head > div:first-child { display: grid; gap: 8px; min-width: 0; }
-.page-head h1 { font: var(--t-page); letter-spacing: -.035em; text-wrap: balance; }
+.page-head h1 { font: var(--t-page); letter-spacing: -.015em; text-wrap: balance; }
 .page-head .sub { max-width: 64ch; color: var(--text); font: var(--t-sub); text-wrap: pretty; }
 /* A head with tabs: the tabs are its last row and their line is the head's. */
 .page-head.has-tabs { padding-bottom: 0; border-bottom: 0; }
@@ -246,11 +246,11 @@
   :root:not([data-motion="reduce"]) .shell-fpanel[data-swap] .fp-brand-txt small { animation: name-in 160ms var(--ease-out); }
 }
 
-.splash { min-height: calc(100vh / var(--z)); min-height: calc(100dvh / var(--z)); display: grid; place-items: center; align-content: center; gap: 14px; background: var(--ground); color: var(--text-2); font-size: 13px; text-align: center; padding: 24px; }
+.splash { min-height: calc(100vh / var(--z)); min-height: calc(100dvh / var(--z)); display: grid; place-items: center; align-content: center; gap: 14px; background: var(--ground); color: var(--text-2); font-size: var(--fs); text-align: center; padding: 24px; }
 .splash p { max-width: 44ch; }
 .splash .splash-title { max-width: 44ch; color: var(--text); font: var(--t-title); }
 .splash .splash-title:has(+ .splash-detail) { font: var(--t-section); letter-spacing: -.012em; }
-.splash .splash-detail { margin-top: -6px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.splash .splash-detail { margin-top: -6px; color: var(--text-2); font-size: var(--fs); line-height: 1.5; }
 .splash-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .splash .fp-logo { width: 40px; height: 40px; }
 /* The start screen draws the mark itself (App.tsx), so it can trace it: the outline draws in, the blue fills it, then it
@@ -290,19 +290,19 @@
 /* ---------- Recorder line at the foot of the sidebar ----------
    Nothing while nothing happens. Otherwise one quiet line with no box: a recording's minutes left and Stop, one waiting
    or just done, or a background log that stopped. Every state is the same height, so the line never jumps. */
-.fp-rec { margin-top: auto; display: flex; align-items: center; gap: 8px; height: 30px; flex: none; padding: 0 2px 0 8px; color: var(--text-2); font-size: 13px; }
+.fp-rec { margin-top: auto; display: flex; align-items: center; gap: 8px; height: 30px; flex: none; padding: 0 2px 0 8px; color: var(--text-2); font-size: var(--fs); }
 .fp-setup + .fp-rec { margin-top: 8px; }
 .fp-rec-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 button.fp-rec-txt { cursor: pointer; }
 .fp-rec:has(.rc-mark.rec) .fp-rec-txt { color: var(--text); }
-.fp-rec-act { flex: none; height: 26px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 500 13px var(--font); cursor: pointer; }
+.fp-rec-act { flex: none; height: 26px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 500 var(--fs) var(--font); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { button.fp-rec-txt:hover { color: var(--text); } .fp-rec-act:hover:not(:disabled) { background: var(--hover); } }
 .fp-rec-act:disabled { color: var(--text-3); cursor: default; }
-.fp-rec-mini { display: none; place-items: center; align-content: center; gap: 2px; width: 36px; min-height: 36px; margin-top: auto; border-radius: var(--r-sm); color: var(--text-2); font-size: 11px; text-decoration: none; }
+.fp-rec-mini { display: none; place-items: center; align-content: center; gap: 2px; width: 36px; min-height: 36px; margin-top: auto; border-radius: var(--r-sm); color: var(--text-2); font-size: var(--fs); text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .fp-rec-mini:hover { background: var(--hover); } }
 .fp-rec-chip { display: none; }
 @media (max-width: 760px) {
-  .fp-rec-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 0 6px; color: var(--text-2); font-size: 13px; font-weight: 500; text-decoration: none; }
+  .fp-rec-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 0 6px; color: var(--text-2); font-size: var(--fs); font-weight: 500; text-decoration: none; }
 }
 
 /* ---------- Quiet, monochrome shell ----------

@@ -13,7 +13,7 @@
 @container page (min-width: 761px) { .dv-card:nth-child(3n + 1):not(:first-child) + .is-wide { grid-column: span 2; } }
 .dv-lines, .dv-found { list-style: none; margin: 0; padding: 0; }
 .dv-line, .dv-find { display: flex; align-items: center; width: 100%; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; }
-.dv-line { gap: 8px; min-height: 36px; font-size: 13px; }
+.dv-line { gap: 8px; min-height: 36px; font-size: var(--fs); }
 button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { button:is(.dv-line, .dv-find):hover, a.dv-line:hover { background: var(--hover); } }
 /* A hairline between lines, from the words on, that steps back under the pointer. */
@@ -25,7 +25,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
 .dv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
 .dv-dot.is-bad { background: var(--red); }
 .dv-all .dv-name, .dv-old .dv-name { color: var(--text-2); font-weight: 400; }
-.dv-none { margin: 0; padding: 6px 10px; color: var(--text-3); font-size: 13px; }
+.dv-none { margin: 0; padding: 6px 10px; color: var(--text-3); font-size: var(--fs); }
 .dv-card .read-failed { padding-inline: 10px; }
 .dv-card .read-failed .btn { margin-left: calc(-1 * var(--hang)); }
 /* What to do on a page, as one card with no name over it (Devices, Sleep and wake, Events): the same rows as Safety's
@@ -41,7 +41,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
 .dv-found li { display: flex; align-items: center; gap: 8px; }
 .dv-found li > .btn { flex: none; margin-right: 8px; }
 .dv-find { flex: 1; min-width: 0; gap: 12px; min-height: 56px; padding-block: 6px; }
-.dv-find-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; color: var(--text-2); text-wrap: pretty; }
+.dv-find-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: var(--fs); color: var(--text-2); text-wrap: pretty; }
 .dv-find-text b { color: var(--text); font: var(--t-title); font-weight: 600; }
 .dv-cap { margin: 0; padding: 12px 10px 0; border-top: 1px solid var(--hair); color: var(--text-3); font: var(--t-cap); }
 /* Drivers go in two columns, so their list is half as tall. */
@@ -58,7 +58,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
 .dv-card > i { display: flex; }
 .dv-card .ph-line { --w: 62%; }
 /* The same card on the other pages (components/OpenRows.tsx): a name, its rows, and what's open under one. */
-.or-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding-right: 10px; font-size: 13px; }
+.or-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding-right: 10px; font-size: var(--fs); }
 .or-head .btn:not(.primary) { margin-right: calc(-1 * var(--hang, 11px)); }
 .rows-card .dv-found li { flex-wrap: wrap; }
 .rows-card .dv-found li > .dv-find { flex: 1 1 0; }
@@ -96,7 +96,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
 .dv-sheet { display: grid; gap: 20px; }
 .dv-sheet > *, .dv-about { min-width: 0; }
 .dv-sheet p { margin: 0; }
-.dv-sheet .muted { font-size: 13px; }
+.dv-sheet .muted { font-size: var(--fs); }
 .dv-sheet h3 { margin: 0 0 8px; font: var(--t-title); }
 .dv-about { display: grid; gap: 6px; }
 .dv-sheet .dv-lines { margin-inline: -10px; }
@@ -108,7 +108,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
   .dv-sheet .row-acts:has(> .btn:not(.primary):last-child) { margin-right: calc(-1 * var(--hang)); }
 }
 .dv-act { display: grid; gap: 6px; }
-.dv-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.45; }
+.dv-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: var(--fs); line-height: 1.45; }
 .dv-steps li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
 
 /* Drivers: the version each device's driver is at, in a big figure with its date and maker, and every version Windows
@@ -116,33 +116,33 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
    a ring, a newer one a dashed ring. A driver that went in just before new crashes says so in an amber note, with
    Roll back as its main button. Remove old versions shows a panel with a meter of the space picked, a tick per
    version and whether Rig keeps a copy for undo. The same picture shows on the graphics card's page. */
-.drv-line { margin: 0; font-size: 13px; }
+.drv-line { margin: 0; font-size: var(--fs); }
 .drv { display: grid; gap: 10px; min-width: 0; }
 .drv-now { display: grid; gap: 2px; }
 .drv-now p { margin: 0; }
 .drv-ver { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.drv-num { font-size: 22px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-.drv-since { font-size: 13px; }
-.drv-label { font-size: 13px; }
+.drv-num { font-size: var(--fs-mid); font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.drv-since { font-size: var(--fs); }
+.drv-label { font-size: var(--fs); }
 .drv-how { display: grid; gap: 8px; max-width: 72ch; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
-.drv-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.45; }
+.drv-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: var(--fs); line-height: 1.45; }
 .drv-steps .f-link { min-height: 0; padding: 0; font: inherit; font-weight: 600; }
 .drv-steps li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .drv-alert { display: grid; justify-items: start; gap: 4px; padding-block: 4px; }
 .drv-alert-head { position: relative; margin: 0; padding-left: 16px; color: var(--look-text); font-weight: 600; }
 .drv-alert-head::before { content: ""; position: absolute; top: 7px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
 .drv-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(86px, 1fr); max-width: 560px; overflow-x: auto; list-style: none; margin: 4px 0 0; padding: 0 0 2px; }
-.drv-mark { position: relative; display: grid; justify-items: center; align-content: start; gap: 1px; padding: 20px 4px 0; text-align: center; font-size: 12px; }
+.drv-mark { position: relative; display: grid; justify-items: center; align-content: start; gap: 1px; padding: 20px 4px 0; text-align: center; font-size: var(--fs); }
 .drv-mark::before { content: ""; position: absolute; top: 7px; left: 0; right: 0; height: 2px; background: var(--line-strong); }
 .drv-mark:first-child::before { left: 50%; }
 .drv-mark:last-child::before { right: 50%; }
 .drv-dot { position: absolute; top: 2px; left: calc(50% - 6px); width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--text-3); background: var(--surface); }
 .drv-mark.is-now .drv-dot { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 3px var(--foam); }
 .drv-mark.is-newer .drv-dot { border-style: dashed; }
-.drv-mark-ver { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.drv-mark-ver { font-size: var(--fs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .drv-mark-state { color: var(--text-3); }
 .drv-mark.is-now .drv-mark-state { color: var(--accent); font-weight: 600; }
-.drv-use { font-size: 12px; }
+.drv-use { font-size: var(--fs); }
 .drv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .drv-acts > .btn:not(.primary):first-child { margin-left: calc(-1 * var(--hang)); }
 .drv-card { display: grid; gap: 6px; }
@@ -152,15 +152,15 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
 .drv-pick { display: grid; gap: 2px; list-style: none; margin: 0; padding: 0; }
 .drv-pick li { display: grid; gap: 0; padding-block: 4px; }
 .drv-pick li + li { border-top: 1px solid var(--hair); }
-.drv-pick label { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.drv-pick label { display: flex; align-items: center; gap: 10px; font-size: var(--fs); }
 .drv-pick-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .drv-pick-size { font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
-.drv-pick-note { padding-left: 26px; font-size: 12px; }
-.drv-keep { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.drv-pick-note { padding-left: 26px; font-size: var(--fs); }
+.drv-keep { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs); }
 .drv-keep input { margin-top: 2px; }
 .drv-own { display: grid; gap: 6px; }
 .drv-part { display: grid; gap: 12px; padding-top: 8px; scroll-margin-top: 24px; }
-.cc-drivers { font-size: 13px; }
+.cc-drivers { font-size: var(--fs); }
 
 /* Screens: the screens drawn to scale where Windows has them, then the picked one's settings as rows of label, now and
    a choice (devices/Screens.tsx). */
@@ -169,20 +169,20 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
 .scr-box rect { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1.5; transition: fill 120ms ease, stroke 120ms ease; }
 .scr-box.is-on rect { fill: var(--foam); stroke: var(--accent); stroke-width: 2; }
 .scr-box:focus-visible rect { stroke: var(--focus); stroke-width: 3; }
-.scr-box-name { fill: var(--text); font: 600 13px/1 var(--font); }
-.scr-box-mode { fill: var(--text-3); font: 500 11px/1 var(--font); font-variant-numeric: tabular-nums; }
-.scr-box-main { fill: var(--accent); font: 600 10px/1 var(--font); letter-spacing: .04em; text-transform: uppercase; }
+.scr-box-name { fill: var(--text); font: 600 var(--fs)/1 var(--font); }
+.scr-box-mode { fill: var(--text-3); font: 500 var(--fs)/1 var(--font); font-variant-numeric: tabular-nums; }
+.scr-box-main { fill: var(--accent); font: 600 var(--fs)/1 var(--font); letter-spacing: .04em; text-transform: uppercase; }
 @media (hover: hover) and (pointer: fine) { .scr-box:hover rect { stroke: var(--text-3); } }
 .scr-panel { display: grid; gap: 10px; }
 .scr-rows { display: grid; margin: 0; }
 .scr-row { display: grid; grid-template-columns: 7em minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; min-height: 40px; padding-block: 4px; }
 .scr-row + .scr-row { border-top: 1px solid var(--hair); }
 .scr-row dt { color: var(--text-3); font: var(--t-label); }
-.scr-row dd { margin: 0; min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.scr-row dd { margin: 0; min-width: 0; font-size: var(--fs); font-variant-numeric: tabular-nums; }
 .scr-row dd b { font-weight: 600; }
 .scr-act { justify-self: end; display: flex; align-items: center; gap: 8px; }
 .scr-act .seg { margin-inline: 0; }
-.scr-pick { max-width: 16em; height: var(--ctl-sm); padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.scr-pick { max-width: 16em; height: var(--ctl-sm); padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs); }
 @container page (max-width: 379px) {
   .scr-row { grid-template-columns: minmax(0, 1fr) auto; }
   .scr-row dt { grid-column: 1 / -1; }

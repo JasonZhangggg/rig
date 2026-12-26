@@ -1,12 +1,12 @@
 /* The battery's page (pages/battery): its figures, what it held week by week, and the last nights. */
 .batt-two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px 48px; align-items: start; }
-.night-used, .weeks-now { font: 600 semi-condensed 22px/20px var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .night-used { color: var(--look-text); } .weeks-now small { margin-left: 3px; color: var(--text-3); font: 500 13px/1 var(--font); letter-spacing: 0; }
+.night-used, .weeks-now { font: 600 var(--fs-mid)/24px var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .night-used { color: var(--look-text); } .weeks-now small { margin-left: 3px; color: var(--text-3); font: 500 var(--fs)/1 var(--font); letter-spacing: 0; }
 .weeks { position: relative; height: 136px; margin: 26px 7px 0 0; } .weeks svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.night-why { margin-top: 8px; } .night-why p { margin: 0 0 4px; color: var(--text-2); font-size: 13px; line-height: 19px; }
+.night-why { margin-top: 8px; } .night-why p { margin: 0 0 4px; color: var(--text-2); font-size: var(--fs); line-height: 19px; }
 .weeks { cursor: ew-resize; touch-action: pan-y; user-select: none; border-radius: 2px; }
 .weeks-new { stroke: var(--line-strong); stroke-dasharray: 3 4; } .weeks-line { stroke: var(--text); stroke-width: 2; stroke-linejoin: round; }
 .weeks .heat-now { transition: transform 120ms var(--ease-out); }
-.weeks span { position: absolute; left: 0; color: var(--text-3); font: 500 12px/16px var(--font); font-variant-numeric: tabular-nums; } .weeks-top { bottom: calc(100% + 1px); } .weeks-low { bottom: 2px; }
+.weeks span { position: absolute; left: 0; color: var(--text-3); font: 500 var(--fs)/16px var(--font); font-variant-numeric: tabular-nums; } .weeks-top { bottom: calc(100% + 1px); } .weeks-low { bottom: 2px; }
 /* Nothing asleep or drained to tell of: what's left has the width. */
 .batt-two > :empty { display: none; } .batt-two:has(> :empty) { grid-template-columns: minmax(0, 1fr); }
 @container page (max-width: 700px) { .batt-two { grid-template-columns: minmax(0, 1fr); } }

@@ -26,12 +26,12 @@
 
 /* What the box found, over the page, so the page stays where it was. */
 .ps-hits { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: min(440px, 92vw / var(--z)); max-height: min(420px, 60vh / var(--z)); display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 6px; border-radius: var(--r-menu); background: var(--surface); box-shadow: var(--shadow-menu); }
-.ps-hits > p { margin: 0; padding: 4px 10px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.ps-hits > p { margin: 0; padding: 4px 10px; color: var(--text-3); font-size: var(--fs); line-height: 16px; }
 .ps-hits > .btn { justify-self: start; }
 .ps-hits [role="listbox"] { overflow: auto; overscroll-behavior: contain; }
-.ps-hits [role="option"] { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: baseline; gap: 16px; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 400 13px/18px var(--font); text-align: left; cursor: pointer; }
+.ps-hits [role="option"] { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: baseline; gap: 16px; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 400 var(--fs)/18px var(--font); text-align: left; cursor: pointer; }
 .ps-hits [role="option"][aria-selected="true"] { background: var(--hover); }
-.ps-hits b { display: block; font-weight: 500; } .ps-hits small { display: block; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.ps-hits b { display: block; font-weight: 500; } .ps-hits small { display: block; color: var(--text-3); font-size: var(--fs); line-height: 16px; }
 .ps-hits em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; }
 .ps-hits .is-none em { color: var(--text-3); }
 @container page (max-width: 640px) { .ps-hits { left: 0; right: auto; } }
@@ -40,19 +40,19 @@
 .lv-figs { display: grid; gap: 12px; padding: 4px 0; }
 .lv-figs dl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 40px; margin: 0; }
 .lv-figs dl > div { display: grid; gap: 2px; }
-.lv-figs dt { color: var(--text-3); font: 500 12px/16px var(--font); }
+.lv-figs dt { color: var(--text-3); font: 500 var(--fs)/16px var(--font); }
 .lv-figs dd { display: grid; margin: 0; font-variant-numeric: tabular-nums; }
-.lv-figs dd b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; white-space: nowrap; }
-.lv-figs dl > div:first-child b { font: 600 condensed 48px/.95 var(--font); letter-spacing: -.03em; }
-.lv-figs dd small { margin-left: 3px; color: var(--text-3); font: 500 13px/1 var(--font); letter-spacing: 0; }
+.lv-figs dd b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; white-space: nowrap; }
+.lv-figs dl > div:first-child b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.015em; }
+.lv-figs dd small { margin-left: 3px; color: var(--text-3); font: 500 var(--fs)/1 var(--font); letter-spacing: 0; }
 /* What it was sold as, struck through before what it's set to. */
-:is(.lv-figs, .ps-table) s { color: var(--text-3); font-weight: 400; text-decoration-thickness: 1px; } .lv-figs dd b > s { font-size: .68em; letter-spacing: 0; }
-.lv-figs dd span { color: var(--text-3); font-size: 12px; line-height: 16px; }
+:is(.lv-figs, .ps-table) s { color: var(--text-3); font-weight: 400; text-decoration-thickness: 1px; } .lv-figs dd b > s { font-size: var(--fs); letter-spacing: 0; }
+.lv-figs dd span { color: var(--text-3); font-size: var(--fs); line-height: 16px; }
 /* With nothing under it a figure keeps that line's room, so all of them stand on one. */
 .lv-figs dl:has(dd > span) dd:not(:has(> span)) { padding-bottom: 16px; }
 .lv-figs dd.is-look b { color: var(--look-text); }
 /* Beside a table that leads the page, figures are all of one size. */
-.drv-part .lv-figs dl > div:first-child b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
+.drv-part .lv-figs dl > div:first-child b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
 
 /* ---------- The rest of the facts, in columns ---------- */
 .lv-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 36px; align-items: start; }
@@ -78,7 +78,7 @@
 /* ---------- What has no value: one button at the very end ---------- */
 .lv-missing { padding-top: 8px; }
 .lv-missing .btn { color: var(--text-3); }
-.lv-why { display: grid; margin: 0; font-size: 13px; line-height: 20px; }
+.lv-why { display: grid; margin: 0; font-size: var(--fs); line-height: 20px; }
 .lv-why > div { padding: 8px 0; } .lv-why > div + div { box-shadow: 0 -1px 0 var(--hair); }
 .lv-why dt { color: var(--text-3); } .lv-why dd { margin: 0; color: var(--text); }
 @media (prefers-reduced-motion: reduce) { [data-fact].is-found { animation: none; background: var(--hi-wash); } }
