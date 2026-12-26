@@ -1036,15 +1036,13 @@ function ShowPicker({ pick, onPick, parts, kinds }: {
  * on each part's row as on Home over its main charts; one part, with all of its sensors; or one kind of reading across
  * every part. A search finds any sensor on the PC.
  */
-export function AllSensors({ only, tall, startPart, onAskFans, r, whole, from, to, limits, bands, marks, compact, live, liveSpan, week, device, stretch }: {
+export function AllSensors({ only, tall, onAskFans, r, whole, from, to, limits, bands, marks, compact, live, liveSpan, week, device, stretch }: {
   /** The one part it's about, on that part's own page: its charts alone, with nothing to pick another by. */
   only?: string;
   /** One chart at a time is drawn tall, where the page is about it. */
   tall?: boolean;
   /** Names the stretch on screen, like the span and day picked: a new one draws its lines in. */
   stretch?: string;
-  /** The part to open on, from a part's "See history". */
-  startPart?: string;
   /** Asks Rig why the fans ran as they did over this stretch. */
   onAskFans?: () => void;
   r: Recorded; /** Every reading, not thinned, so the lowest and highest are exact. */ whole?: Recorded | null;
@@ -1056,7 +1054,7 @@ export function AllSensors({ only, tall, startPart, onAskFans, r, whole, from, t
   /** A laptop's words and battery for the part rows. */
   device?: Device;
 }) {
-  const [picked, setPick] = useKept<Pick>("lanes.pick", { part: startPart && r.parts.some((p) => p.id === startPart) ? startPart : "all" });
+  const [picked, setPick] = useKept<Pick>("lanes.pick", { part: "all" });
   const [query, setQuery] = useKept("lanes.search", "");
   // Sensors ticked in the search's list, charted together in place of what the picker shows.
   const [chosen, setChosen] = useKept<ReadonlySet<number>>("lanes.chosen", () => new Set());

@@ -181,7 +181,7 @@ export interface UI {
   /** Counts the questions asked from a page, so the Ask panel moves the keyboard in for each one and for nothing else. */
   asked: number;
   /**
-   * Where Logs opens next: a part over a stretch, from a part's "See history" or a mark on a Home chart, or the exact
+   * Where Logs opens next: a part over a stretch, from "See it over the day" or a mark on a Home chart, or the exact
    * stretch an answer cites, with a marker at `at`. `day` is the local midnight of the day the mark was on. Taken once
    * Logs opens.
    */
