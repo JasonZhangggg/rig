@@ -35,7 +35,7 @@ describe("stylesheet", () => {
       });
     }
     expect(sizes).toEqual([]);
-    expect(readFileSync(tokens, "utf8").match(/--fs(?:-\w+)?: \d+px/g)).toEqual(["--fs: 13px", "--fs-lead: 15px", "--fs-mid: 18px", "--fs-big: 28px"]);
+    expect(readFileSync(tokens, "utf8").match(/--fs(?:-\w+)?: \d+px/g)).toEqual(["--fs: 13px", "--fs-lead: 15px", "--fs-mid: 18px", "--fs-big: 24px"]);
   });
 
   it("styles only classes that appear in the app's source", () => {

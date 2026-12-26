@@ -12,7 +12,7 @@
   /* The only four text sizes, each clearly a step up: everything, then a row's or a card's own name, then a heading and the
      name of a part or dialog, then what's large, which is the page's name and its main figures, all of them the same.
      --fs follows how close the person likes things (appearance.ts). */
-  --fs: 13px; --fs-lead: 15px; --fs-mid: 18px; --fs-big: 28px;
+  --fs: 13px; --fs-lead: 15px; --fs-mid: 18px; --fs-big: 24px;
 
   /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
      Pages are on the surface; --bg is the quiet fill inside them (wells, tracks, a hovered row). */
