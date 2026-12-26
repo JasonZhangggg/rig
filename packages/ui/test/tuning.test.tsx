@@ -216,7 +216,9 @@ describe("one change", { timeout: 40000 }, () => {
     await memory();
     expect([...document.querySelectorAll(".tu-steps li")].map((l) => l.textContent)).toEqual(["1Back up", "2Set it", "3Test", "4Keep"]);
     cleanup();
-    await tuning(owner(), "Resizable BAR");
+    await tuning(owner());
+    await waitFor(() => expect(titles("motherboard").length).toBeGreaterThan(0), SLOW);
+    pick(titles("motherboard")[0]!);
     await waitFor(() => expect([...document.querySelectorAll(".tu-steps li")].map((l) => l.textContent)).toEqual(["1Set it", "2Test", "3Keep"]), SLOW);
   });
   it("is where it was after a restart, on Home and on Tune, then is kept or goes back", async () => {

@@ -28,7 +28,7 @@ const change = (units: UnitFacts[], i: number, facts: UnitFacts["facts"]) => uni
 describe("The memory page", { timeout: 20000 }, () => {
   it("leads with how much there is and its speed against what it was sold as, with every slot under it", async () => {
     const page = await openPart(RigApp, "ram", new WithUnits(jasonRam, [{ id: "d1", part: "ram", name: "DIMM #1", type: "temperature", value: 38.4 }, { id: "u", part: "ram", name: "Memory Used", type: "data", value: 8 }]));
-    expect(Object.entries(figures())).toEqual([["Memory", "16 GB2 × 8 GB"], ["Speed", "3000 MT/sits rated speed"], ["Timing", "CL15rated, by the sticks' own list"], ["Slots filled", "2 of 4"], ["Channels", "248 GB/s at most"]]);
+    expect(Object.entries(figures())).toEqual([["Memory", "16 GB2 × 8 GB"], ["Speed", "3000 MT/sits rated speed"], ["Timing", "CL15rated, at 3000 MT/s"], ["Slots filled", "2 of 4"], ["Channels", "248 GB/s at most"]]);
     expect(slots()).toEqual(["A1 | Free", "A2 | 8 GB | Corsair | CMK16GX4M2B3000C15 | 3000 CL15 | 3000", "B1 | Free", expect.stringMatching(/^B2 \| 8 GB \| Corsair \| CMK16GX4M2B3000C15 \| 3000 CL15 \| 3000/)]);
     expect([...page.querySelectorAll(".lv-figs, .ps-card h2")].slice(0, 3).map((e) => (e.matches(".lv-figs") ? "figures" : e.textContent))).toEqual(["figures", "Slots", "Timings"]);
     expect([value("Room for more", "Free slots"), value("Room for more", "Board takes up to")]).toEqual(["A1 and B1", "64 GB"]);
@@ -37,7 +37,8 @@ describe("The memory page", { timeout: 20000 }, () => {
   it("says memory run past its rating is overclocked, what it was sold as and who says so", async () => {
     await openPart(RigApp, "ram", new WithUnits(ownUnits.filter((u) => u.part === "ram")));
     expect(figures().Speed).toMatch(/^stock 2400, now\s+2933 MT\/soverclocked, 1\.22x its rating$/);
-    expect(figures().Timing).toBe("CL16rated, by the part number");
+    expect(figures().Timing).toBe("CL16rated, at 2400 MT/s");
+    expect(within(card("Timings")).getByText("Overclocked. Rated 2400 CL16, by the part number")).toBeTruthy();
     expect(slots()[0]).toBe("Stick 1 | 8 GB | Crucial | BLS8G4D240FSC.16FARG | 2400 CL16 | 2933");
     const cells = (row: RegExp) => within(within(screen.getByRole("table", { name: "Timings" })).getByRole("row", { name: row })).getAllByRole("cell").map((c) => c.textContent);
     expect([cells(/^Speed/), cells(/^CAS/)]).toEqual([["2933", "2400"], ["–none", "16"]]);

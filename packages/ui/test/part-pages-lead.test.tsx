@@ -15,9 +15,9 @@ const { RigApp } = await import("../src/App");
 
 /** The page, its first figure, its first table or list, and its own stylesheet. */
 const PAGES: [part: string, figure: string, first: string, css?: string][] = [
-  ["cpu", "Clock now", "Boost", "lively-cpu.css"],
-  ["gpu", "Temperature", "Chip"],
-  ["ram", "Speed now", "Slots", "lively-memory.css"],
+  ["cpu", "Cores", "Clocks", "lively-cpu.css"],
+  ["gpu", "Memory", "Chip"],
+  ["ram", "Memory", "Slots", "lively-memory.css"],
   ["motherboard", "Chipset", "Slots and ports", "lively-board.css"],
 ];
 

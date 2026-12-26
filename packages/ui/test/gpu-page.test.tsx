@@ -52,7 +52,7 @@ describe("what it leads with", { timeout: 20_000 }, () => {
   });
   it("strikes the boost it came with through beside the one it's set to", async () => {
     await open({ ...rtx3070, facts: { ...rtx3070.facts, "gpu.clock.boost": 1830 } }, REST);
-    expect(figures()[2]).toMatch(/^Boost clock: stock 1725, now 1830 MHzoverclocked$/);
+    expect(figures()[2]).toMatch(/^Boost clock: stock 1725, now\s+1830 MHzoverclocked$/);
     expect(document.querySelector(".lv-figs s")!.textContent).toContain("1725");
   });
   it("puts GPU-Z's first page right under them, with the clocks it's set to beside the ones it came with", async () => {

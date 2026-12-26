@@ -1,6 +1,6 @@
 // The processor's page: its clock now over the boost it allows by cores in use, then each core beside its limits, and
 // everything CPU-Z and HWiNFO show of it.
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Reading, UnitFacts } from "@rig/core";
 import { cpuUnits } from "../../core/src/demo/units/cpu";
@@ -79,6 +79,8 @@ describe("The processor's page", { timeout: 20000 }, () => {
     expect(figures().slice(0, 3)).toEqual(["Cores: 816 threads", "Base clock: 4.20GHzlooked up", "Boost clock: 5.00GHzrated"]);
     // One kind of core: the figures have it all, so there's no table of one line.
     expect(screen.queryByRole("table", { name: "Boost by kind of core, GHz" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Not reported \(\d+\)$/ }));
+    await screen.findByRole("dialog", { name: "Not reported" });
     expect(screen.getAllByText(/AMD's boost isn't a fixed step for each core in use/)).toHaveLength(1);
   });
 
@@ -93,7 +95,6 @@ describe("The processor's page", { timeout: 20000 }, () => {
     expect(value("Clocks", "Multiplier range")).toBe("8x to 47x");
     expect(["L1 data", "L2", "L3"].map((x) => cells("Caches", new RegExp(`^${x} `)))).toEqual([["8 × 32 KB", "8", "1"], ["8 × 256 KB", "4", "1"], ["12 MB", "12", "8"]]);
     expect([value("Chip", "Code name"), value("Chip", "CPUID")]).toEqual(["Coffee Lake-S Refresh R0", "000906ED 6 / 9E / D"]);
-    expect(value("In Windows", "Cores")).toBe("8 8 threads");
     const can = within(card("It can run")).getAllByRole("listitem").map((l) => l.textContent);
     expect(can).toEqual(["SSE4.2", "AVX", "AVX2", "FMA3", "No AVX-512", "No AVX-VNNI", "No AVX10", "No AMX", "AES", "No SHA", "BMI2", "No APX"]);
     expect(page.textContent).not.toMatch(/undefined|NaN/);

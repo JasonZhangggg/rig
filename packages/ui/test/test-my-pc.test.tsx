@@ -25,14 +25,14 @@ const sheetOf = async (row: HTMLElement) => {
 };
 const partRow = async (part: string) => within(await screen.findByRole("list", { name: "The last load test" })).getAllByRole("listitem").find((li) => li.querySelector("b")?.textContent === part) as HTMLElement;
 
-describe("the Test tab", () => {
+describe("the Tests tab", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; DemoClient.pace = 0; });
   afterEach(() => { cleanup(); DemoClient.pace = 1; });
 
-  it("is a tab of My PC, and says what needs a look first", async () => {
+  it("is a tab of Tune, and says what needs a look first", async () => {
     await openTab();
     expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Test" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Tests" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Drive speed", "Under load"]);
   });
 
@@ -182,7 +182,7 @@ describe("the Test tab", () => {
     location.hash = "tune";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("button", { name: /^As fast as it should be\?/ }));
+    fireEvent.click(await screen.findByRole("link", { name: "Tests" }));
     expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
     expect(location.hash).toBe("#test");
     cleanup();

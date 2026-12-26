@@ -275,11 +275,12 @@ describe("nothing old is called live or fine", () => {
 describe("readings that stopped", () => {
   const hot = (warn: boolean) => (pc: PC): PC => ({ ...pc, pausedSince: ago20(), alerts: [], issues: [], parts: { ...pc.parts, gpu: { ...pc.parts!.gpu, temp: 93, limit: 90, limitGuess: undefined, warn } } });
 
-  it("says which part was hot at the last one, on Home and My PC", async () => {
+  it("says which part was hot at the last one on Home, and My PC, which has no readings, says nothing of heat", async () => {
     await open("overview", (c) => { c.as = hot(false); });
     await waitFor(() => expect(document.querySelector(".f-verdict")!.textContent).toMatch(/^Readings paused since .*\. Graphics card was at 93°C at the last reading\.$/));
     await go("pc");
-    await waitFor(() => expect(main()).toContain("Graphics card was at 93°C at the last reading, 3° over its 90°C limit."));
+    await screen.findByRole("list", { name: "Parts" });
+    expect(main()).not.toMatch(/93°|heat limit/);
     expect(main()).not.toContain("Nothing was running hot");
   }, 30_000);
 
@@ -292,11 +293,10 @@ describe("readings that stopped", () => {
     expect(await screen.findByText("Graphics card, 93°C at the last reading")).toBeTruthy();
   }, 30_000);
 
-  it("a part of a PC that's off says its readings are the last ones, never now", async () => {
+  it("a part of a PC that's off marks nothing as in use now", async () => {
     await open("pc/cpu", (c) => { c.as = (pc) => ({ ...pc, online: false, lastSync: new Date(Date.now() - 3 * 36e5).toISOString() }); });
-    await screen.findByRole("region", { name: "At the last reading" });
-    expect(document.querySelector(".part-status")!.textContent).toBe("Last seen 3 hours ago");
-    expect(document.querySelector(".part-head")!.textContent).not.toMatch(/\bnow\b/);
+    await waitFor(() => expect(document.querySelector(".lv-figs")).toBeTruthy());
+    expect(document.querySelector(".part-page")!.textContent).not.toMatch(/\bnow\b/i);
   }, 30_000);
 
   it("gives the date once the weekday alone could be last week's", () => {

@@ -34,11 +34,11 @@ const press = (region: ReturnType<typeof card>, title: string) => fireEvent.clic
 const sheet = (name: string) => within(screen.getByRole("dialog", { name }));
 
 describe("Tune", () => {
-  it("sits under Fix problems in the sidebar and opens from it", async () => {
+  it("sits under Fix and tune in the sidebar and opens from it", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     const side = within(screen.getByRole("navigation", { name: "Main" }));
-    const group = side.getByText("Fix problems").closest(".fp-group")!;
+    const group = side.getByText("Fix and tune").closest(".fp-group")!;
     expect(within(group as HTMLElement).getByRole("link", { name: /^Tune/ }).getAttribute("href")).toBe("#tune");
     fireEvent.click(side.getByRole("link", { name: /^Tune/ }));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
@@ -100,7 +100,7 @@ describe("Tune", () => {
     // Atlas's Windows drive has plenty of room.
     expect(trying.queryByText("Free up space")).toBeNull();
     const checks = card("Checks and power");
-    expect(checks.getAllByRole("button").map((b) => b.querySelector("b")!.textContent)).toEqual(["Slow or loud?", "Is it my PC or my internet?", "As fast as it should be?", "Power plan"]);
+    expect(checks.getAllByRole("button").map((b) => b.querySelector("b")!.textContent)).toEqual(["Slow or loud?", "Is it my PC or my internet?", "Power plan"]);
     expect(checks.getByText("Balanced")).toBeTruthy();
   });
 

@@ -28,7 +28,8 @@ describe("a PC with 2400 sticks set to 2933 by hand", () => {
 
   it("says on the memory page: 2933 now, overclocked, rated 2400 CL16, by the part number", async () => {
     const page = await openPart(RigApp, "ram", new Z370());
-    await waitFor(() => expect(page.querySelector(".lv-figs")!.textContent).toMatch(/Speedstock 2400, now\s+2933 MT\/soverclocked, 1\.22x its ratingTimingCL16rated, by the part number/));
+    await waitFor(() => expect(page.querySelector(".lv-figs")!.textContent).toMatch(/Speedstock 2400, now\s+2933 MT\/soverclocked, 1\.22x its ratingTimingCL16rated, at 2400 MT\/s/));
+    expect(page.textContent).toContain("Rated 2400 CL16, by the part number");
     expect(within(page).getByRole("table", { name: "Memory slots" }).textContent).toContain("BLS8G4D240FSC.16FARG2400 CL162933");
     expect(page.textContent).toContain("Crucial");
     expect(page.textContent).not.toMatch(/are the same/);

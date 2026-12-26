@@ -97,12 +97,12 @@ function Ruler({ label, tool, dial: d, v, onV, onDone }: { label: string; tool: 
   }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
   const place = (e: PointerEvent) => { const r = box.current!.getBoundingClientRect(); return r.width ? (e.clientX - r.left) / r.width : 0; };
   const end = (e: PointerEvent) => { if (held.current?.id !== e.pointerId) return; held.current = null; at.current?.to(share(v)); onDone(v); };
-  const step = (by: number) => { const all = [...d.stops].sort((a, b) => (a - b) * Math.sign(d.to - d.from)), i = all.indexOf(near(d, v)), next = all[Math.max(0, Math.min(all.length - 1, i + by))]; onV(next); at.current?.jump(share(next)); onDone(next); };
+  const step = (by: number) => { const all = [...new Set(d.stops)].sort((a, b) => (a - b) * Math.sign(d.to - d.from)), i = all.indexOf(near(d, v)), next = all[Math.max(0, Math.min(all.length - 1, i + by))]; onV(next); at.current?.jump(share(next)); onDone(next); };
   const [figure, words] = dialSays(tool, v);
   return (
     <div ref={box} className={`tu-ruler${d.open ? " is-open-ended" : ""}`}>
       <div className="tu-track" /><div ref={fill} className="tu-fill" />
-      {d.stops.length <= 8 && d.stops.map((s) => <i key={s} className="tu-stop" style={{ left: `${share(s) * 100}%` }} />)}
+      {d.stops.length <= 8 && [...new Set(d.stops)].map((s) => <i key={s} className="tu-stop" style={{ left: `${share(s) * 100}%` }} />)}
       <i className="tu-was" style={{ left: `${share(d.now) * 100}%` }} />
       <span className="tu-end">{d.ends[0]}</span><span className="tu-end is-last">{d.ends[1]}</span>
       <div ref={knob} className="tu-knob-at">

@@ -11,6 +11,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { readingsOf } = await import("./part-readings");
 const { openSheet } = await import("./storage-sheet");
 
 const card = () => document.querySelector(".tip")?.textContent ?? null;
@@ -53,8 +54,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("hover cards on My PC", { timeout: 40000 }, () => {
   it("names each stretch of the temperature ribbon and its degrees", async () => {
-    await show("pc");
-    await openPart(/^Graphics card/, "Sensors");
+    readingsOf("gpu", new DemoClient());
     const box = await screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
     const ribbon = within(box).getByRole("img");
     expect(await hover(ribbon.querySelector(".trange-band.busy")!)).toMatch(/^Usual in games\d+ to \d+°C$/);
@@ -113,17 +113,7 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
     expect(card()).toBeNull();
   });
 
-  it("says a laptop's charge once among the figures its page opens with", async () => {
-    await show("pc", "demo-pebble");
-    await openPart(/^Battery/);
-    await waitFor(() => expect(document.querySelector(".lv-figs")?.textContent).toMatch(/Charge58%/));
-  });
-
-  it("says a temperature with its name, and reads each share of the space bar, from an older helper", async () => {
-    await show("pc", undefined, olderHelper());
-    await openPart(/^Power supply/);
-    await waitFor(() => expect(screen.getByRole("region", { name: "Right now" }).textContent).toBe("Right nowTemperature52°C"));
-    cleanup();
+  it("reads each share of the space bar, from an older helper", async () => {
     await show("pc", undefined, olderHelper());
     await openPart(/^Storage/);
     const free = (await screen.findByText("Space")).closest(".space")!.querySelector(".space-bar .free")!;

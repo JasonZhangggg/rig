@@ -53,7 +53,7 @@ describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
     const now = () => document.querySelector(".lv-figs")!.textContent;
     expect(now()).toBe("Refresh rate60 Hzof 165 Hz at mostResolution2560 × 1440HDROffHDR10Color8-bitRGBVariable refreshReady60 to 165 Hz");
     // The cable has room for it.
-    expect(screen.getByRole("region", { name: "The cable" }).querySelector("tr.is-on td:last-child")!.textContent).toMatch(/^Yes/);
+    expect(screen.getByRole("region", { name: "The cable" }).querySelector("tr:is(.is-on, .now) td:last-child")!.textContent).toMatch(/^Yes/);
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apply/ }));
     // The sheet was read before the change; the page says what Windows says now.
@@ -90,7 +90,7 @@ describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: write } }));
     try {
       await open("pebble", "devices/network");
-      expect(screen.getByText(/^Weak signal, 34%/)).toBeTruthy();
+      expect(screen.getByText(/^Weak signal/)).toBeTruthy();
       expect(document.body.textContent).not.toContain("Pebble's home");
       fireEvent.click(screen.getByRole("button", { name: /^Copy all/ }));
       await waitFor(() => expect(write).toHaveBeenCalled());

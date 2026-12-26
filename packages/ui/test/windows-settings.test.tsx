@@ -48,12 +48,12 @@ const PS_MISSING = [
 ].join("\r\n");
 
 describe("Windows settings", () => {
-  it("sits under Fix problems in the sidebar and opens from it", async () => {
+  it("sits under Fix and tune in the sidebar and opens from it", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     const side = within(screen.getByRole("navigation", { name: "Main" }));
-    const fix = side.getByText("Fix problems").closest(".fp-group")!;
-    expect(within(fix as HTMLElement).getByRole("link", { name: /^Windows settings/ }).getAttribute("href")).toBe("#windows");
+    const fix = side.getByText("Fix and tune").closest(".fp-group")!;
+    expect(within(fix as HTMLElement).getByRole("link", { name: /^Windows/ }).getAttribute("href")).toBe("#windows");
   });
 
   // It was one page of 70 settings, 12 screens long, and most of them said only "Windows default".
