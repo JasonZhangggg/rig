@@ -4,12 +4,26 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ASIDE, readAside, downloadPlace, isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, type SnapshotCost, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes, type StepProgress, type HelperTestStart, type HelperTestState, type UpdatesCheck } from "@rig/core";
+import { log } from "./log";
 
 export const inTauri = "__TAURI_INTERNALS__" in window;
 
 const direct = (method: string, params?: unknown) => invoke<unknown>("helper_call", { method, params: params ?? null });
+/** A read aside goes in the log by its own name when it takes this long, as the Rust side does for the other calls. */
+const SLOW_MS = 2000;
 /** One call to the helper. A slow read runs aside there, so the sensors are read in between (aside.ts). */
-const call = <T>(method: string, params?: unknown) => (ASIDE.has(method) ? readAside<T>(direct, method, params) : direct(method, params) as Promise<T>);
+const call = async <T>(method: string, params?: unknown): Promise<T> => {
+  if (!ASIDE.has(method)) return await direct(method, params) as T;
+  const t = performance.now(), took = () => Math.round(performance.now() - t);
+  try {
+    const got = await readAside<T>(direct, method, params);
+    if (took() >= SLOW_MS) log("info", `helper: ${method} took ${took()} ms, aside`);
+    return got;
+  } catch (e) {
+    log("warn", `helper: ${method} failed after ${took()} ms, aside: ${e instanceof Error ? e.message : String(e)}`);
+    throw e;
+  }
+};
 
 /** The elevated helper, started by the Rust side on first use. */
 export const tauriLink: HelperLink = {

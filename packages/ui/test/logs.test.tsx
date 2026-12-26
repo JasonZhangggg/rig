@@ -363,7 +363,7 @@ describe("Logs", () => {
     within(readings).getByRole("heading", { name: "Last 5 minutes" });
     // What's on screen is not a recording, so it carries no record light.
     expect(within(readings).queryByText("Live")).toBeNull();
-    within(readings).getByText(/^Live, a reading every 2 s$/);
+    within(readings).getByText(/^Live, a reading every 1 s$/);
     // Now, then the stretches back to the month.
     expect(within(screen.getByRole("radiogroup", { name: "When" })).getAllByRole("radio").map((b) => b.textContent)).toEqual(["Now", "Hour", "Last night", "Day", "Week", "Month"]);
     const liveSwitch = time("Now");
