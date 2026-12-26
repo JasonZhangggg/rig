@@ -307,6 +307,8 @@ describe("Games", () => {
 
   it("says when a game's address isn't one Rig has seen, after looking through the month", async () => {
     location.hash = "games/no-such-game";
+    // Rig opens on an address that's already there, so its change is over by then.
+    await new Promise((r) => setTimeout(r, 20));
     render(<RigApp client={new DemoClient()} />);
     expect(await screen.findByText("Rig hasn't seen that game in the last 30 days.")).toBeTruthy();
     expect(screen.getByText("Games this month")).toBeTruthy();

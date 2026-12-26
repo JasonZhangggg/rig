@@ -73,9 +73,9 @@ export function Games({ range: [range, setRange], frame = (list) => list }: { ra
   const arrive = useArrive(library == null && !failed);
   useEffect(() => {
     if (!open || !settled) return;
-    if (game) { setWidened(open); return; }
-    if (range === "7d" && widened !== open) { setWidened(open); setRange("30d"); return; }
-    replaceHash("games");
+    setWidened(open);
+    if (game) return;
+    if (range === "7d" && widened !== open) setRange("30d"); else replaceHash("games");
   }, [open, settled, game, range]); // eslint-disable-line react-hooks/exhaustive-deps
   const unseen = !!open && settled && !game && widened === open;
   if (game && library) return <Detail key={`${game.name}-${showing}`} game={game} library={library} tuning={tuning(game.name)} when={when} range={seg} onBack={() => show(null)} />;

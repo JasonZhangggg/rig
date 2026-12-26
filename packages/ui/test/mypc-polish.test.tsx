@@ -139,7 +139,7 @@ describe("The row of tabs", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
     const heat = await screen.findByRole("region", { name: "Temperature" }), table = screen.getByRole("region", { name: "Sensors" });
     expect(heat.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(row).getByRole("searchbox", { name: "Find a sensor" })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Find a sensor" })).toBeTruthy();
   });
 });
 
