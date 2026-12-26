@@ -1,13 +1,13 @@
-// Windows settings: every Windows setting Rig knows that can do something on this PC. The page opens on a search, the
-// changes people make together, and a tile for each group ("#windows/privacy"); a group shows its settings and what
-// each is set to now. The page only shows. A row opens the setting's sheet: what it is, the values to pick, and the same
+// Windows: its settings, its safety, sleep and wake, and the apps on it, a tab each. Settings has every Windows setting Rig
+// knows that can do something on this PC. It opens on a search, the changes people make together, and a tile for each
+// group ("#windows/privacy"); a group shows its settings and what each is set to now. The page only shows. A row opens the setting's sheet: what it is, the values to pick, and the same
 // card the chat shows, read first, made only once approved, and undone from the card or from Changes. Another page
 // opens one with openDetail("windows", recipe id). Ask can make every one of them too.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, GROUP_TITLES, memoryGbOf, readShown, recipeDoes, recipeOf, recipeValueWords, settingApplies, settingChanged, settingGroups, settingNowWords, settingStateWords, settingUnsure, setRow, setRows, setWhy, storeAppRows, storeAppStep,
-  type Change, type Recipe, type RecipeSet, type RecipeStep, type SetRow, type SettingNow, type SettingRow, type SettingsPC, type SettingsRead, type StoreAppRow,
+  type Change, type Recipe, type RecipeSet, type RecipeStep, type Route, type SetRow, type SettingNow, type SettingRow, type SettingsPC, type SettingsRead, type StoreAppRow,
 } from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
 import { DetailSheet, useDetail } from "../components/DetailSheet";
@@ -18,6 +18,10 @@ import { useHere } from "./logs/Recorder";
 import { KeyboardMouse, keyboardMouseShown } from "./windows/KeyboardMouse";
 import { ABOUT, ABOUT_TITLE, useWindowsLine, useWindowsName } from "./windows/WindowsSheet";
 import { ToolRow } from "../components/sheet";
+import { TabsHead } from "../components/TabsHead";
+import { AppsTab } from "./apps/AppsTab";
+import { SafetyTab } from "./safety/SafetyTab";
+import { SleepWakeTab } from "./sleep/SleepWakeTab";
 import { StateLine } from "./PartPage";
 import { useUnits } from "./sheets";
 import { goBack, useKept } from "../nav";
@@ -53,7 +57,20 @@ function choices(r: Recipe): (string | number)[] {
   return "values" in p ? p.values : [p.min, 200, 400].filter((v) => v >= p.min && v <= p.max);
 }
 
+const TABS: readonly [Route, string][] = [["windows", "Settings"], ["safety", "Safety"], ["sleep", "Sleep and wake"], ["apps", "Apps and setup"]];
+
 export function WindowsSettings() {
+  const { route } = useUI();
+  if (route === "windows") return <SettingsTab />;
+  return (
+    <div className="page pg-focus">
+      <TabsHead title="Windows" tabs={TABS} at={route} />
+      {route === "safety" ? <SafetyTab /> : route === "sleep" ? <SleepWakeTab /> : <AppsTab />}
+    </div>
+  );
+}
+
+function SettingsTab() {
   const { client } = useActions();
   const here = useHere();
   const { sub } = useUI();
@@ -119,17 +136,12 @@ function Every({ s }: { s: Settings }) {
   ];
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Windows settings</h1>
-          <p className="sub">Every change is shown to you before it's made.</p>
-        </div>
-        {s.from.state === "read" && <CheckAgain read={s.from} className="btn sm ghost" />}
-      </div>
+      <TabsHead title="Windows" tabs={TABS} at="windows" end={s.from.state === "read" && <CheckAgain read={s.from} className="btn sm ghost" />} />
       <div className="tn-main">
         <div className="ws-search">
           <label className="sr-only" htmlFor={searchId}>Search settings</label>
-          <input id={searchId} className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search, like dark mode or Copilot" maxLength={60} />
+          <input id={searchId} className="input" type="search" aria-describedby={`${searchId}-say`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search settings, like dark mode or Copilot" maxLength={60} />
+          <p id={`${searchId}-say`} className="muted">Every change is shown to you before it's made.</p>
         </div>
         <Notes s={s} />
         {typed ? <Found search={search} s={s} onOpen={setOpen} go={go} /> : (

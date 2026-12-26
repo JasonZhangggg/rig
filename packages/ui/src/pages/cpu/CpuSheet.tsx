@@ -1,37 +1,39 @@
-// The processor's page: its clock now over the boost it allows by cores in use, then each core, its limits, and the rest of
-// what's known of it. Facts come from its sheet (packages/core/src/sheet/fields/cpu.json), what runs now from its sensors.
-import { useMemo, type ReactNode } from "react";
-import { coresBusy, coresNow, inUse, slowsAt, formatTemp, isTable, kbWords, turboSteps, type CoreNow, type CpuNow, type FactTable } from "@rig/core";
-import { useApp, useTempText, useTempUnit } from "../../state";
-import { cpuHotFrom, lastOnly } from "../../heatWords";
-import { Doors, Figures, HasList, LiveRows, MiniTable, PartSheet, SheetCard, Stack, Stacks, useFact, useFigure, useRowsOf, useSheet, type MiniCell, type SheetProps, type TableRow } from "../../components/sheet";
+// The processor's page: the facts people look for first, the boost it allows by cores in use, its limits, and the rest of
+// what's known of it, from its sheet (packages/core/src/sheet/fields/cpu.json). What it does now is on Performance. Its
+// sensors only mark which of these applies right now.
+import { useMemo } from "react";
+import { coresBusy, coresNow, cpuOverclock, slowsAt, formatTemp, isTable, kbWords, limitOf, turboSteps, type FactTable, type FigureId } from "@rig/core";
+import { useApp, useTempText } from "../../state";
+import { lastOnly } from "../../heatWords";
+import { Doors, Figures, HasList, MiniTable, NowKey, PartSheet, SheetCard, Stack, Stacks, useFact, useFigure, useSheet, useSteady, type SheetProps } from "../../components/sheet";
+import { Stock } from "../simple/pieces";
 import { useCpuNow } from "./useCpuNow";
 
 const number = (v: unknown) => (typeof v === "number" ? v : undefined);
-const ghz = (mhz: number) => (mhz / 1000).toFixed(2), short = (mhz: number) => Number((mhz / 1000).toFixed(2));
-/** The steps it allows by how many cores are busy, as this PC has them set. Empty on the processors without. */
+const ghz = (mhz: number) => (mhz / 1000).toFixed(2);
+/** The steps it allows by how many cores are busy, as this PC has them set, and the first one's stock value where it's set past that. Empty on the processors without. */
 function useSteps() {
-  const text = useFigure("cpu.turboRatios").text, bus = useFact("cpu.busMhz").num ?? 100;
-  return { text, steps: useMemo(() => turboSteps(text, bus), [text, bus]) };
+  const { unit } = useSheet(), text = useFigure("cpu.turboRatios").text, bus = useFact("cpu.busMhz").num ?? 100;
+  return useMemo(() => { const steps = turboSteps(text, bus); return { text, steps, over: cpuOverclock(unit, steps) }; }, [unit, text, bus]);
 }
-/** Said in place of its table on the processors that have none. */
-const SAID = ["cpu.turboRatios"];
+/** The highest clock it's set to, and the facts that says. */
+function useBoost(): { mhz?: number; one?: boolean; says: FigureId[] } {
+  const { steps, over } = useSteps(), rated = useFigure("cpu.boostMhz").num, top = steps[0]?.mhz;
+  return { mhz: top ?? rated, one: top !== undefined, says: rated !== undefined && (rated === (top ?? rated) || rated === over?.stock) ? ["cpu.boostMhz"] : [] };
+}
+/** Each kind of core has clocks of its own, in a table that says why there's none by cores in use. */
+const SAID = ["cpu.turboRatios"], kindsOf = (v: unknown) => (isTable(v) && v.rows.length > 1 ? v.rows : null);
 
 export function CpuSheet(props: SheetProps) {
-  const { pc } = useApp();
-  const { unit, part } = props;
-  const { now, rows } = useCpuNow(part, unit);
-  const cores = useMemo(() => coresNow(unit, (pc.readings ?? []).filter((r) => r.part === "cpu")), [unit, pc.readings]);
-  const live = useRowsOf(rows, LIVE);
+  const { unit, part } = props, on = useBusy(props), at = useHeld(props);
   return (
-    <PartSheet {...props} said={SAID}>
-      <div className={`lv-flat${lastOnly(pc) ? " is-last" : ""}`}>
-        <Now now={now} last={lastOnly(pc)} hot={cpuHotFrom(pc)} />
-        <Boost cores={cores} now={now.mhz} />
-        <div className="lv-two"><Cores cores={cores} hot={cpuHotFrom(pc)} /><Limits now={now} rows={rows} /></div>
+    <PartSheet {...props} said={kindsOf(unit.facts["cpu.kinds"]) ? SAID : undefined}>
+      <div className="lv-flat">
+        <Figs />
+        <Boost on={on} />
         <Stacks>
-          <Stack><Clocks /><InWindows /></Stack>
-          <Stack><Caches /><SheetCard title="Memory and lanes" of={["cpu.memory", "cpu.pcie"]} /><LiveRows title="Other readings" rows={live} /></Stack>
+          <Stack><Limits at={at} first={on === undefined} /><Clocks /><InWindows /></Stack>
+          <Stack><Caches /><SheetCard title="Memory and lanes" of={["cpu.memory", "cpu.pcie"]} /></Stack>
           <Stack><Chip soldered={part.soldered} /><Can /></Stack>
         </Stacks>
       </div>
@@ -40,107 +42,92 @@ export function CpuSheet(props: SheetProps) {
   );
 }
 
-const LIVE = ["cpu.temp.ccd", "cpu.volt.core", "cpu.power.cores", "cpu.power.soc", "cpu.clock.bus", "cpu.clock.memory", "cpu.clock.uncore", "cpu.clock.fabric"];
+/** How many of its cores are busy, held steady. Undefined once readings stop. */
+function useBusy({ unit }: SheetProps): number | undefined {
+  const { pc } = useApp(), busy = useMemo(() => coresBusy(coresNow(unit, (pc.readings ?? []).filter((r) => r.part === "cpu"))), [unit, pc.readings]), on = useSteady(busy, pc.readings);
+  return lastOnly(pc) ? undefined : on;
+}
+/** The limit that holds it back right now, held steady: its heat's, or the lowest its watts stand at. */
+function useHeld({ part, unit }: SheetProps): string | undefined {
+  const { pc } = useApp(), { now } = useCpuNow(part, unit), watts = now.watts, hold = now.hold?.place;
+  const at = useSteady(hold === "heat" ? "cpu.tjmax" : hold === "power" && watts !== undefined ? (["cpu.pl1", "cpu.ppt", "cpu.pl2"] as const).find((id) => { const w = limitOf(unit, id); return w !== undefined && watts <= w * 1.05 && watts >= w * 0.9; }) : undefined, pc.readings);
+  return lastOnly(pc) ? undefined : at;
+}
 
-function Now({ now, last, hot }: { now: CpuNow; last: boolean; hot: number }) {
-  const unit = useTempUnit(), top = useSteps().steps[0]?.mhz, boost = useFigure("cpu.boostMhz").num, tj = slowsAt(useSheet().unit), pl1 = useFigure("cpu.pl1").num, ppt = useFigure("cpu.ppt").num, tdp = useFigure("cpu.tdp").num;
-  const watts = pl1 !== undefined ? `of ${pl1} W long limit` : ppt !== undefined ? `of ${ppt} W limit` : tdp !== undefined ? `${tdp} W base` : undefined;
+/** What people look for first. */
+function Figs() {
+  const { over } = useSteps(), boost = useBoost(), cores = useFact("cpu.cores").text, threads = useFact("cpu.threads").text, base = useFigure("cpu.baseMhz"), tdp = useFigure("cpu.tdp"), socket = useFigure("cpu.socket");
   return (
-    <Figures label={last ? "At the last reading" : "Now"} figures={[
-      now.mhz !== undefined && { name: now.average ? "Clock now" : "Fastest core now", value: ghz(now.mhz), unit: "GHz", ...(top ? { of: `of ${short(top)} GHz at most` } : boost ? { of: `${short(boost)} GHz rated boost` } : {}) },
-      now.temp !== undefined && { name: "Temperature", value: formatTemp(now.temp, unit, { mark: "none" }), unit: unit === "f" ? "°F" : "°C", look: now.temp >= hot, ...(tj !== undefined ? { of: `of ${formatTemp(tj, unit)} limit` } : {}) },
-      now.load !== undefined && { name: "Load", value: Math.round(now.load), unit: "%" },
-      now.watts !== undefined && { name: "Power", value: now.watts.toFixed(1), unit: "W", ...(watts ? { of: watts } : {}) },
+    <Figures label="The processor" figures={[
+      !!cores && { name: "Cores", value: cores, of: threads && `${threads} threads`, fact: `cpu.cores${threads ? " cpu.threads" : ""}` },
+      base.num !== undefined && { name: "Base clock", value: ghz(base.num), unit: "GHz", of: base.said, fact: "cpu.baseMhz" },
+      boost.mhz !== undefined && { name: "Boost clock", value: <>{over && <Stock was={ghz(over.stock)} />}{ghz(boost.mhz)}</>, unit: "GHz", of: over ? <>{over.times > over.stockTimes && <Stock was={`${over.stockTimes}x`} />}{over.times}x, overclocked</> : boost.one ? "1 core busy" : "rated", fact: boost.says.join(" ") || undefined },
+      !!tdp.text && { name: "Base power", value: tdp.text.replace(/ W$/, ""), unit: / W$/.test(tdp.text) ? "W" : undefined, of: tdp.said, fact: "cpu.tdp" },
+      !!socket.text && { name: "Socket", value: socket.text, of: socket.said, fact: "cpu.socket" },
     ]} />
   );
 }
 
-const Col = ({ children, now }: { children: ReactNode; now: boolean }) => (now ? <>{children}<span className="sr-only"> busy now</span></> : <>{children}</>);
-
-/** The clock it allows with each number of cores busy, with the number busy now marked and what it runs at under it. */
-function Boost({ cores, now }: { cores: readonly CoreNow[]; now?: number }) {
+/** The clock it allows with each number of cores busy, with the number busy now marked. */
+function Boost({ on: busy }: { on?: number }) {
   const { rows, coming } = useSheet();
-  const { text, steps } = useSteps();
-  if (!steps.length) return <ByKind cores={cores} now={now} why={coming ? undefined : rows.get("cpu.turboRatios")?.say ?? text} />;
-  const busy = coresBusy(cores), at = cores.filter(inUse).flatMap((c) => c.mhz ?? []), runs = at.length ? at.reduce((a, b) => a + b, 0) / at.length : now, on = busy === undefined ? undefined : Math.min(steps.length, busy);
-  const row = (name: string, of: (s: (typeof steps)[number]) => string) => ({ key: name, cells: [name, ...steps.map(of)] });
+  const { text, steps, over } = useSteps();
+  if (!steps.length) return <ByKind why={coming ? undefined : rows.get("cpu.turboRatios")?.say ?? text} />;
+  const on = busy === undefined ? undefined : Math.min(steps.length, busy);
   return (
-    <SheetCard title="Boost by cores in use" note="GHz" of={["cpu.turboRatios"]} drawn={["cpu.turboRatios"]} always>
+    <SheetCard title="Boost by cores in use" note={<>{on !== undefined && <NowKey />}<span>GHz</span></>} of={["cpu.turboRatios"]} drawn={["cpu.turboRatios"]} always>
       <div className="cpu-boost" data-fact="cpu.turboRatios"><span className="sr-only">{text}</span>
-        <MiniTable label="Boost by cores in use, GHz" cols={[{ name: "Cores in use" }, ...steps.map((s) => ({ name: <Col now={s.cores === on}>{s.cores}</Col>, now: s.cores === on }))]}
-          rows={[row("Allowed", (s) => ghz(s.mhz)), ...(runs !== undefined && on !== undefined ? [row("Busy cores now", (s) => (s.cores === on ? ghz(runs) : ""))] : []), row("Multiplier", (s) => `${s.times}x`)]} />
+        <MiniTable label="Boost by cores in use, GHz" nowWords="busy now" cols={[{ name: "Cores in use" }, ...steps.map((s) => ({ name: s.cores, now: s.cores === on }))]}
+          rows={[
+            { key: "allowed", cells: ["Allowed", ...steps.map((s, i) => ({ text: i === 0 && over ? <><Stock was={ghz(over.stock)} />{ghz(s.mhz)}</> : ghz(s.mhz) }))] },
+            { key: "times", cells: ["Multiplier", ...steps.map((s, i) => ({ text: i === 0 && over && over.times > over.stockTimes ? <><Stock was={`${over.stockTimes}x`} />{s.times}x</> : `${s.times}x` }))] },
+          ]} />
       </div>
     </SheetCard>
   );
 }
 
-/** Where the boost isn't a step for each number of cores: base, boost and now for each kind of core, and why. */
-function ByKind({ cores, now, why }: { cores: readonly CoreNow[]; now?: number; why?: string }) {
+/** Where the boost isn't a step for each number of cores: base and boost for each kind of core, and why. */
+function ByKind({ why }: { why?: string }) {
   const base = useFigure("cpu.baseMhz").num, boost = useFigure("cpu.boostMhz").num, table = useFact("cpu.kinds").value;
-  const runs = (kind: string) => { const at = cores.flatMap((c) => (c.kind === kind && c.mhz ? [c.mhz] : [])); return at.length ? at.reduce((a, b) => a + b, 0) / at.length : undefined; };
-  const listed = isTable(table) ? table.rows.map(([kind, n, , b, m]) => ({ kind: String(kind), n: number(n), base: number(b), boost: number(m) })) : [];
-  const kinds = listed.length ? listed : cores.length ? [{ kind: "Core", n: cores.length, base: undefined, boost: undefined }] : [];
+  const kinds = kindsOf(table)?.map(([kind, n, , b, m]) => ({ kind: String(kind), n: number(n), base: number(b), boost: number(m) }));
   const cell = (v: number | undefined) => (v === undefined ? null : ghz(v));
-  if (!kinds.length) return null;
+  // One kind of core has its clocks in the figures.
+  if (!kinds) return null;
   return (
-    <SheetCard title="Boost" note="GHz" of={["cpu.turboRatios"]} drawn={["cpu.turboRatios"]} always>
+    <SheetCard title="Boost by kind of core" note="GHz" of={["cpu.turboRatios"]} drawn={["cpu.turboRatios"]} always>
       <div className="cpu-boost">
-        <MiniTable label="Boost by kind of core, GHz" cols={[{ name: "" }, { name: "Cores" }, { name: "Base" }, { name: "Boost" }, { name: "Now", now: true }]}
+        <MiniTable label="Boost by kind of core, GHz" cols={[{ name: "" }, { name: "Cores" }, { name: "Base" }, { name: "Boost" }]}
           // The published figures are the fast cores' own, where the chip doesn't give them itself.
-          rows={kinds.map((k, i) => ({ key: k.kind, cells: [kinds.length > 1 ? `${k.kind}s` : "Every core", k.n === undefined ? null : String(k.n), cell(k.base ?? (i ? undefined : base)), cell(k.boost ?? (i ? undefined : boost)), cell(kinds.length > 1 ? runs(k.kind) : now)] }))} />
+          rows={kinds.map((k, i) => ({ key: k.kind, cells: [`${k.kind}s`, k.n === undefined ? null : String(k.n), cell(k.base ?? (i ? undefined : base)), cell(k.boost ?? (i ? undefined : boost))] }))} />
       </div>
       {why && <p className="ps-note" data-fact="cpu.turboRatios">Boost by cores in use: {why.replace(/^(On|This|The)\b/, (w) => w.toLowerCase())}</p>}
     </SheetCard>
   );
 }
 
-/** Past this many cores the list stands in two columns, then in three over the whole page. */
-const TWO = 10, MANY = 32;
-/** Every core now: its clock, how busy it is, its heat and its watts, each where the processor reads it. */
-function Cores({ cores, hot }: { cores: readonly CoreNow[]; hot: number }) {
-  const unit = useTempUnit(), has = (f: "mhz" | "load" | "temp" | "watts") => cores.some((c) => c[f] !== undefined);
-  const cols: { name: string; cell: (c: CoreNow) => MiniCell | null }[] = [
-    ...(has("mhz") ? [{ name: "GHz", cell: (c: CoreNow) => (c.mhz === undefined ? null : { text: ghz(c.mhz) }) }] : []),
-    ...(has("load") ? [{ name: "Load", cell: (c: CoreNow) => (c.load === undefined ? null : { text: <span className="cpu-load"><i><i style={{ width: `${c.load}%` }} /></i>{c.load}%</span> }) }] : []),
-    ...(has("temp") ? [{ name: unit === "f" ? "°F" : "°C", cell: (c: CoreNow) => (c.temp === undefined ? null : { text: formatTemp(c.temp, unit, { mark: "none" }), look: c.temp >= hot }) }] : []),
-    ...(has("watts") ? [{ name: "W", cell: (c: CoreNow) => (c.watts === undefined ? null : { text: c.watts.toFixed(1) }) }] : []),
-  ];
-  if (!cols.length) return null;
-  const n = cores.length > MANY ? 3 : cores.length > TWO ? 2 : 1, tall = Math.ceil(cores.length / n);
-  return (
-    <SheetCard title="Cores now" of={[]} always className={`cpu-cores${n > 2 ? " is-many" : n > 1 ? " is-two" : ""}`}>
-      <div style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
-        {Array.from({ length: n }, (_, k) => <MiniTable key={k} label={n > 1 ? `Cores now, ${k + 1} of ${n}` : "Cores now"} cols={[{ name: "" }, ...cols.map(({ name }) => ({ name }))]} rows={cores.slice(k * tall, (k + 1) * tall).map((c) => ({ key: c.label, cells: [c.label, ...cols.map((x) => x.cell(c))] }))} />)}
-      </div>
-    </SheetCard>
-  );
-}
-
-/** What it may use and how hot it may get, against what it uses now. */
-function Limits({ now, rows }: { now: CpuNow; rows: readonly TableRow[] }) {
-  const inUnit = useTempText(), temp = useTempUnit(), tau = useFigure("cpu.tau").text;
+/** What it may use and how hot it may get, with the one that holds it back now marked. */
+function Limits({ at, first }: { at?: string; /** No table over it has a mark. */ first: boolean }) {
+  const inUnit = useTempText(), tau = useFigure("cpu.tau").text;
   const [pl1, pl2, ppt, tdc, edc, tj] = [useFigure("cpu.pl1"), useFigure("cpu.pl2"), useFigure("cpu.ppt"), useFigure("cpu.tdc"), useFigure("cpu.edc"), useFigure("cpu.tjmax")];
-  const read = (id: string, unit: string) => { const v = rows.find((r) => r.id === id)?.reading?.value; return v == null ? undefined : `${v.toFixed(1)} ${unit}`; };
-  const watts = now.watts === undefined ? undefined : `${now.watts.toFixed(1)} W`;
   const slows = slowsAt(useSheet().unit), lower = slows !== undefined && slows < (tj.num ?? 0) ? { ...tj, text: formatTemp(slows, "c"), said: `from ${inUnit(tj.text!)}` } : tj;
   const lines = ([
-    ["cpu.pl1", tau ? `Long (PL1), ${tau}` : "Long (PL1)", pl1, watts], ["cpu.pl2", "Short (PL2)", pl2, watts], ["cpu.ppt", "Socket (PPT)", ppt, read("cpu.power.ppt", "W") ?? watts],
-    ["cpu.tdc", "Long current (TDC)", tdc, read("cpu.amps.tdc", "A")], ["cpu.edc", "Peak current (EDC)", edc, read("cpu.amps.edc", "A")],
-    ["cpu.tjmax", "Heat", lower, now.temp === undefined ? undefined : formatTemp(now.temp, temp)],
+    ["cpu.pl1", tau ? `Long (PL1), ${tau}` : "Long (PL1)", pl1], ["cpu.pl2", "Short (PL2)", pl2], ["cpu.ppt", "Socket (PPT)", ppt],
+    ["cpu.tdc", "Long current (TDC)", tdc], ["cpu.edc", "Peak current (EDC)", edc], ["cpu.tjmax", "Heat", lower],
   ] as const).filter(([, , limit]) => limit.text !== undefined);
   const withTau = !!tau && pl1.text !== undefined;
   return (
-    <SheetCard title="Limits" of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjmax", "cpu.tjOffset", "cpu.pl4", "cpu.powerLock"]} drawn={[...lines.map(([id]) => id), ...(withTau ? ["cpu.tau"] : [])]}>
-      {lines.length > 0 && <MiniTable label="Limits" cols={[{ name: "", width: "50%" }, { name: "Now", now: true }, { name: "Limit" }]}
-        rows={lines.map(([id, name, limit, at]) => ({ key: id, cells: [{ text: name, ...(id === "cpu.pl1" && withTau ? { fact: "cpu.tau" } : {}) }, at ?? null, { text: <>{inUnit(limit.text!)}{limit.said && <small> {limit.said}</small>}</>, fact: id }] }))} />}
+    <SheetCard title="Limits" note={at && first ? <NowKey /> : undefined} of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjmax", "cpu.tjOffset", "cpu.pl4", "cpu.powerLock"]} drawn={[...lines.map(([id]) => id), ...(withTau ? ["cpu.tau"] : [])]}>
+      {lines.length > 0 && <MiniTable label="Limits" nowWords="holds it back now" cols={[{ name: "", width: "60%" }, { name: "Limit" }]}
+        rows={lines.map(([id, name, limit]) => ({ key: id, now: id === at, cells: [{ text: name, ...(id === "cpu.pl1" && withTau ? { fact: "cpu.tau" } : {}) }, { text: <>{inUnit(limit.text!)}{limit.said && <small> {limit.said}</small>}</>, fact: id }] }))} />}
     </SheetCard>
   );
 }
 
-/** What it's made to run at, and how it picks. */
+/** How it picks its clock. What it's made to run at is in the figures. */
 function Clocks() {
-  const off = !!useFact("cpu.boostState").text?.startsWith("Off");
-  return <SheetCard title="Clocks" of={["cpu.baseMhz", "cpu.boostMhz", "cpu.multiplier", "cpu.busMhz", "cpu.boostState", "cpu.speedShift", "cpu.bestCores"]} words={{ "cpu.boostState": { look: off }, "cpu.speedShift": { name: "Picks its own" } }} />;
+  const off = !!useFact("cpu.boostState").text?.startsWith("Off"), { says } = useBoost();
+  return <SheetCard title="Clocks" of={["cpu.baseMhz", "cpu.boostMhz", "cpu.multiplier", "cpu.busMhz", "cpu.boostState", "cpu.speedShift", "cpu.bestCores"]} drawn={["cpu.baseMhz", ...says]} words={{ "cpu.boostState": { look: off }, "cpu.speedShift": { name: "Picks its own" } }} />;
 }
 
 const col = (t: FactTable, name: string) => t.cols.indexOf(name);
@@ -164,28 +151,27 @@ function Caches() {
 /** What it is: the few facts people check it by. The name is the page's own title. */
 function Chip({ soldered }: { soldered?: boolean }) {
   const { rows } = useSheet();
-  const revision = useFigure("cpu.revision").text, turbo = useFigure("cpu.maxTurboPower").text, [family, model, stepping] = [useFact("cpu.extFamily").text, useFact("cpu.extModel").text, useFact("cpu.stepping").text];
+  const revision = useFigure("cpu.revision").text, [family, model, stepping] = [useFact("cpu.extFamily").text, useFact("cpu.extModel").text, useFact("cpu.stepping").text];
   const vmin = rows.get("cpu.vminFix");
   // A fix that's missing is a warning, so it's on the page though the rest of its group is behind a press.
   const missing = typeof vmin?.value === "string" && vmin.value.startsWith("Missing");
   return (
-    <SheetCard title="Chip" note={soldered ? "Soldered to the board" : undefined} drawn={turbo ? ["cpu.maxTurboPower"] : []}
-      of={[...(missing ? ["cpu.vminFix"] : []), "cpu.codeName", "cpu.socket", "cpu.process", "cpu.tdp", "cpu.maxTurboPower", "cpu.released", "cpu.signature", "cpu.microcode", "cpu.unlocked"]}
+    <SheetCard title="Chip" note={soldered ? "Soldered to the board" : undefined}
+      of={[...(missing ? ["cpu.vminFix"] : []), "cpu.codeName", "cpu.process", "cpu.maxTurboPower", "cpu.released", "cpu.signature", "cpu.microcode", "cpu.unlocked"]}
       words={{
         "cpu.vminFix": { name: "Vmin fix", look: true },
         "cpu.codeName": { note: revision },
-        "cpu.tdp": { name: "Base power", ...(turbo ? { note: `${turbo} turbo`, noteId: "cpu.maxTurboPower" } : {}) },
         "cpu.signature": { ...(family && model && stepping ? { note: `${family} / ${model} / ${stepping}` } : {}) },
       }} />
   );
 }
 
-/** How Windows sees it: its cores and threads, and what it runs on them. */
+/** What Windows can run on it. Its cores and threads are in the figures. */
 function InWindows() {
-  const threads = useFact("cpu.threads").text, amd = /\bAMD\b/i.test(useSheet().unit.name);
+  const amd = /\bAMD\b/i.test(useSheet().unit.name);
   return (
-    <SheetCard title="In Windows" of={["cpu.cores", "cpu.threads", "cpu.coreKinds", "cpu.smt", "cpu.virtualization", "cpu.npu"]} drawn={threads ? ["cpu.threads"] : []}
-      words={{ "cpu.cores": threads ? { note: `${threads} threads`, noteId: "cpu.threads" } : {}, "cpu.smt": { name: amd ? "SMT" : "Hyper-Threading" } }} />
+    <SheetCard title="In Windows" of={["cpu.coreKinds", "cpu.smt", "cpu.virtualization", "cpu.npu"]}
+      words={{ "cpu.smt": { name: amd ? "SMT" : "Hyper-Threading" } }} />
   );
 }
 

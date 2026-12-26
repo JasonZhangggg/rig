@@ -23,10 +23,10 @@
 
 /* ---------- Windows settings ----------
    A search, a tile for each group and the changes made together; a group is one card of rows (list.css). */
-.ws-page .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.ws-page .page-head > div { flex: 1; }
+.ws-page .page-head:not(.has-tabs) { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ws-page .page-head:not(.has-tabs) > div { flex: 1; }
 .ws-page h1:focus-visible { outline: none; }
-.ws-search .input { width: 100%; max-width: 420px; }
+.ws-search { display: grid; gap: 8px; } .ws-search .input { width: 100%; max-width: 420px; }
 .row-wait { display: block; width: 64px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--line) 0%, var(--line-strong) 50%, var(--line) 100%); background-size: 200% 100%; animation: row-wait 1.6s ease-in-out infinite; opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .row-wait { animation: none; } }
 :root[data-motion="reduce"] .row-wait { animation: none; }

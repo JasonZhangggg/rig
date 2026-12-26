@@ -18,7 +18,7 @@ const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n ===
 export function useChecks(d: DriveMap, now: DriveNow | undefined, warm: boolean): string[] {
   const temp = useTemp();
   return [
-    ...(warm ? [`It's at ${temp(now!.temp)}. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(now!.limit)}` : `Drives like it slow down at ${temp(now!.limit)}`}, so more air over it helps.`] : []),
+    ...(warm ? [`It runs warm. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(now!.limit)}` : `Drives like it slow down at ${temp(now!.limit)}`}, so more air over it helps.`] : []),
     ...(now?.link?.slow ? [now.link.slow.why] : []),
   ];
 }
@@ -110,14 +110,12 @@ function Measured({ used, unscanned }: { used: number; unscanned: boolean }) {
 
 /** What the drive counts about itself, and what Windows doesn't say. */
 export function Figures({ d, now }: { d: DriveMap; now?: DriveNow }) {
-  const temp = useTemp();
   const noAdmin = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "needs-admin"));
-  const wear = wearWords(d.lifeLeft), slow = now?.link?.slow, at = now?.temp ?? d.temp;
+  const wear = wearWords(d.lifeLeft), slow = now?.link?.slow;
   const tb = (n: number) => `${n.toFixed(1)} TB`;
   const add = (label: string, value: ReactNode | null | undefined, more: Partial<Fact> = {}): Fact[] => (value == null ? [] : [{ key: label, label, value, ...more }]);
   const facts: Fact[] = [
     ...add("Life left", d.lifeLeft != null ? `${d.lifeLeft}%` : null, { tone: d.lifeLeft != null && d.lifeLeft < 20 && "look", note: wear?.short }),
-    ...add("Temperature", at != null ? temp(at) : null),
     ...add("Connection", now?.link?.text, { tone: slow && "look", note: slow ? `It can use ${slow.best}` : now?.link?.top ? "This board's fastest" : undefined }),
     ...(d.badSpots && d.health.sev === "ok" ? add("Bad spots", d.badSpots.moved || d.badSpots.failedReads ? d.badSpots.moved.toLocaleString("en-US") : "None", { note: d.badSpots.moved ? `${newSpots(d.badSpots) ?? "Moved to spare room"}. Rig says so if more come` : undefined }) : []),
     ...(d.badSpots?.failedReads && d.health.sev === "ok" ? add("Reads it gave up on", d.badSpots.failedReads.toLocaleString("en-US"), { note: "Over its life. Rig says so if more come" }) : []),

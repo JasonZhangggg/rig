@@ -1,34 +1,27 @@
 import { pageZoom } from "../appearance";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit, pausedLabel } from "@rig/core";
+import { coolers, machineWord, type Issue, type Part, type Route } from "@rig/core";
 import { StageSlot, StageTools, getStage, hoverPart, isBeside, useStageHover, useWheelScrollsPage } from "../components/Stage";
-import { useActions, useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
+import { useActions, useApp, useAppSelector, useTempText } from "../state";
 import { replaceHash } from "../nav";
 import { ManualsTab } from "../manuals/ManualsTab";
 import { pcAccents } from "../themes";
 import { issueAction } from "./shared";
-import { isPlaceholderName } from "./partNames";
+import { partFact } from "./partFact";
+import { inOrder, isPlaceholderName } from "./partNames";
 import { morePages } from "./sheets";
 import { useUpgrades } from "./upgrades/PCUpgrades";
-import { SafetyTab } from "./safety/SafetyTab";
 import { DevicesTab } from "./devices/DevicesTab";
 import { DevicePage } from "./devices/DevicePage";
 import { deviceAt } from "./devices/deviceKinds";
-import { SleepWakeTab } from "./sleep/SleepWakeTab";
-import { TestTab } from "./test/TestTab";
-import { AppsTab } from "./apps/AppsTab";
-import { UpgradesTab } from "./upgrades/Shop";
-import { Warm } from "../components/common";
-import { hotAtLast } from "../heatWords";
-import { PartPage, limitWords } from "./PartPage";
+import { UpgradesTab, useSupplyWatts } from "./upgrades/Shop";
+import { PartPage } from "./PartPage";
 import { PartsEditor } from "./PartsEditor";
 import { PickContext, StageMarks, useLitPart, type HomePick } from "./overview/PCStage";
 import { ExplodeIcon, useHomeIssues, useMarkDone, useOpenIssue } from "./overview/widgets";
 
-export { limitWords };
-
 /** The tabs of My PC, each its own address so a link opens the right one. */
-const pcViews: [Route, string][] = [["pc", "Parts"], ["upgrades", "Upgrades"], ["manuals", "Manuals and drivers"], ["safety", "Safety"], ["devices", "Devices"], ["sleep", "Sleep and wake"], ["apps", "Apps and setup"], ["test", "Test"]];
+const pcViews: [Route, string][] = [["pc", "Parts"], ["devices", "Devices"], ["upgrades", "Upgrades"], ["manuals", "Manuals and drivers"]];
 
 export function PCPage() {
   const { ui, pc, set } = useApp();
@@ -50,7 +43,6 @@ export function PCPage() {
     return () => document.removeEventListener("keydown", esc);
   });
   const ups = useUpgrades();
-  const unit = useTempUnit();
   const parts = pc.parts ?? {};
   const more = useMemo(() => morePages({ parts: pc.parts, units: pc.units }), [pc.parts, pc.units]);
   const list = Object.entries(parts);
@@ -75,10 +67,8 @@ export function PCPage() {
   const shared = useMemo(() => ({ pick, setPick }), [pick]);
   const { issues, open } = useHomeIssues();
   const inUnit = useTempText();
-  // How the PC is doing, in the same words as Home. On Parts alone: every other tab has a title of its own, which counts
-  // what's on it. That readings stopped is said on each. It sits under the tabs, so they stay put between one and another.
-  const paused = pausedLabel(pc);
-  const sub = `${paused ? `${paused}. ` : ""}${partsSummary(list.map(([, v]) => v), pc.name, pc.online && !paused, unit, open.map((i) => inUnit(i.title)), hotAtLast(pc))}`;
+  // What needs a look, in the same words as Home. On Parts alone: every other tab has a title of its own, which counts what's on it.
+  const sub = partsSummary(list.map(([, v]) => v), pc.name, open.map((i) => inUnit(i.title)));
   const openIssue = useOpenIssue();
   const markDone = useMarkDone();
   // Leaving a part (Escape, All parts) takes away what had the keyboard, so it goes back to that part's row.
@@ -113,8 +103,8 @@ export function PCPage() {
         )}
         {partsOpen && <PartsEditor onClose={() => { setPartsOpen(false); customizeBtn.current?.focus(); }} />}
       </div>
-      {(view === "pc" || paused) && <p className="pc-line">{view === "pc" ? sub : `${paused}.`}</p>}
-      {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : view === "devices" ? <DevicesTab /> : view === "sleep" ? <SleepWakeTab /> : view === "apps" ? <AppsTab /> : view === "test" ? <TestTab /> : (
+      {view === "pc" && <p className="pc-line">{sub}</p>}
+      {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "devices" ? <DevicesTab /> : (
       <div className="pc-view" ref={viewRef}>
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />
@@ -250,24 +240,16 @@ function Customize({ onDone, onParts }: { onDone: () => void; onParts: () => voi
   );
 }
 
-/** One line that says what the parts list means: what needs a look, or that nothing does. `open`: the titles of what Home lists as needing a look, so this page never says all is well while Home doesn't. `wasHot`: once readings stopped, the part that was hot at the last one. */
-export function partsSummary(parts: Part[], name: string, online: boolean, unit: TempUnit = "c", open: string[] = [], wasHot?: Part) {
+/** One line over the parts list: what needs a look, or what the list is for. `open`: the titles of what Home lists as needing a look. */
+export function partsSummary(parts: Part[], name: string, open: string[] = []) {
   if (!parts.length) return `Rig hasn't read ${name}'s parts yet. They show up here once the Rig app on ${name} sends its first reading.`;
   if (open.length === 1) return `${open[0]}.`;
   if (open.length > 1) return `${open.length} things need a look. ${open[0]}.`;
-  if (wasHot) return `${wasHot.type} was at ${formatTemp(wasHot.temp!, unit)} at the last reading, ${limitWords(wasHot.temp, wasHot.limit, unit, wasHot.limitGuess)}.`;
-  // Still hot with its finding marked done: the rows below say so, so this line does too.
-  const hot = parts.find((p) => p.warn && p.temp != null);
-  if (hot) return hot.limit ? `${hot.type} is at ${formatTemp(hot.temp!, unit)}, ${limitWords(hot.temp, hot.limit, unit, hot.limitGuess)}.` : `${hot.type} is running warm at ${formatTemp(hot.temp!, unit)}.`;
-  if (parts.some((p) => p.temp != null)) return online ? "Nothing is running hot right now." : "Nothing was running hot at the last reading.";
-  return "Pick one for its specs, manual and drivers.";
+  return "Pick a part for its specs, manual and drivers.";
 }
 
-/** One part in the list: what it is in its own color, its temperature as a figure with how busy it is or how fast its
- *  fan turns beneath, and a light on it in the 3D view while pointed at. */
-function PartRow({ id, part, lit, issue }: { id: string; part: Part; lit: boolean; issue?: string }) {
-  const temp = useTemp();
-  const also = part.load !== undefined ? `${Math.round(part.load)}% busy` : part.fan !== undefined ? `${Math.round(part.fan).toLocaleString("en-US")} rpm` : null;
+/** One part in the list: what it is in its own color, how much of it there is, and a light on it in the 3D view while pointed at. */
+function PartRow({ id, part, fact, lit, issue }: { id: string; part: Part; fact?: string; lit: boolean; issue?: string }) {
   const { pc } = useApp();
   // Storage is the drive Windows runs from; with more drives the row says so, so they aren't missed.
   const more = id === "ssd" ? (pc.drives ?? []).filter((d) => d.model !== "Other drives").length - 1 : 0;
@@ -282,18 +264,13 @@ function PartRow({ id, part, lit, issue }: { id: string; part: Part; lit: boolea
           {/* Something Home lists as needing a look on this part: said on its row, in words, not only as a dot in 3D. */}
           {issue && <span className="chip warn part-look">Needs a look<span className="sr-only">: {issue}</span></span>}
         </span>
-        {part.temp !== undefined ? (
-          <span className="part-fig">
-            <span className={`num part-temp${part.warn ? " look" : ""}`}>{temp(part.temp)}{part.warn && <Warm />}</span>
-            {also && <span className="part-also num">{also}</span>}
-          </span>
-        ) : part.asleep ? <span className="part-temp faint">Asleep</span> : also && <span className="part-fig"><span className="part-also num">{also}</span></span>}
+        {fact && <span className="part-fact num">{fact}</span>}
       </button>
     </li>
   );
 }
 
-/** Every part, one row each: what it is, its model under it and how warm it runs. Pointing at a row lights the part in 3D. */
+/** Every part, one row each: what it is, its model under it and the one fact that matters. Pointing at a row lights the part in 3D. */
 function PartsList() {
   const { ui, pc } = useApp();
   const lit = useStageHover();
@@ -302,7 +279,7 @@ function PartsList() {
   const inUnit = useTempText();
   // Leaving the page or opening a part takes the light off whatever row was pointed at.
   useEffect(() => () => hoverPart(null), [ui.selected]);
-  const list = Object.entries(pc.parts ?? {});
+  const list = inOrder(pc.parts ?? {}), { watts } = useSupplyWatts();
   const issueOf = (k: string): Issue | undefined => open.find((i) => i.part === k);
   const lead = open[0];
   return (
@@ -317,7 +294,7 @@ function PartsList() {
       )}
       {list.length > 0 && (
         <ul className="part-list" aria-label="Parts">
-          {list.map(([k, v]) => { const i = issueOf(k); return <PartRow key={k} id={k} part={v} lit={lit === k} issue={i && inUnit(i.title)} />; })}
+          {list.map(([k, v]) => { const i = issueOf(k); return <PartRow key={k} id={k} part={v} fact={partFact(k, v, pc, watts)} lit={lit === k} issue={i && inUnit(i.title)} />; })}
         </ul>
       )}
       <MoreParts />

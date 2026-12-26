@@ -6,7 +6,7 @@ export interface Entry {
   /** The fact it's from, or the sensor, and whose it is on a page with several units. */
   id: string;
   unit: string;
-  /** Where it lives, as the person would look for it: "Clocks", "Sensors, now". */
+  /** Where it lives, as the person would look for it: "Clocks", "Sensors". */
   where: string;
   label: string;
   /** Its value in words, or the reason there is none. */
@@ -76,6 +76,6 @@ export function figure(value: number, type: SensorType, part?: string, whole = N
 }
 export const unitOf = (type: SensorType, part?: string) => (inMb(type, part) ? "MB" : UNITS[type] ?? "");
 
-/** `of`: whose sensors, where the page has several units. */
+/** A part's sensors, found by their names among its facts. What each reads is on Performance. `of`: whose, where the page has several units. */
 export const sensorEntries = (rows: readonly SensorRow[], of?: string): Entry[] =>
-  rows.flatMap(({ reading: r, label, what }) => (r?.value == null ? [] : [{ key: `sensor:${r.id}`, id: r.id, unit: "", where: of ? `${of}, sensors now` : "Sensors, now", label, text: r.text ?? `${figure(r.value, r.type, r.part)} ${unitOf(r.type, r.part)}`.trim(), ...(what ? { what } : {}) }]));
+  rows.flatMap(({ reading: r, label, what }) => (r?.value == null ? [] : [{ key: `sensor:${r.id}`, id: r.id, unit: "", where: of ? `${of}, sensors` : "Sensors", label, text: "On Performance", ...(what ? { what } : {}) }]));

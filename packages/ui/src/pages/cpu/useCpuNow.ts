@@ -1,10 +1,8 @@
-// The processor right now, for its page, and the line under its name.
+// The processor right now, for Performance and the marks on its specs.
 import { useMemo } from "react";
 import { cpuNow, runsHot, type CpuNow, type Part, type UnitFacts } from "@rig/core";
 import type { TableRow } from "../../components/sheet";
-import { useApp, useTempUnit } from "../../state";
-import { formatTemp } from "@rig/core";
-import type { SheetPageDef } from "../sheets";
+import { useApp } from "../../state";
 import { useSensorRows } from "../sensorRows";
 
 export function useCpuNow(part: Part, unit: UnitFacts | undefined): { now: CpuNow; rows: TableRow[] } {
@@ -15,8 +13,3 @@ export function useCpuNow(part: Part, unit: UnitFacts | undefined): { now: CpuNo
   const now = useMemo(() => cpuNow(unit, rows, { limit, asBuilt }), [unit, rows, limit, asBuilt]);
   return { now, rows };
 }
-
-export const useCpuLine: NonNullable<SheetPageDef["useHeadLine"]> = ({ part, unit }) => {
-  const { now } = useCpuNow(part, unit), inUnit = useTempUnit();
-  return { say: now.says && (now.hold?.place === "heat" && now.temp !== undefined && now.says === "Heat limited" ? `Heat limited, ${formatTemp(now.temp, inUnit)}` : now.says), look: now.hold?.look };
-};

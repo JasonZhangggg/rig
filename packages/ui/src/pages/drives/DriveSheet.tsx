@@ -28,7 +28,7 @@ export function DriveHead({ d, now, warm, care, unit, lanes }: { d: DriveMap; no
   const temp = useTemp(), tip = useTip(), state = stateOf(d, now, warm, care), tight = isTight(d), because = unit && factOf(unit, "ssd.because");
   const lane = unit && laneOf(lanes, unit.id)?.lane;
   const wrong = [
-    ...(warm && now?.temp != null ? [`${temp(now.temp)}, ${d.media === "hdd" ? "wears faster" : "slows down"} past ${temp(now.limit)}`] : []),
+    ...(warm && now ? [`Runs warm, ${d.media === "hdd" ? "wears faster" : "slows down"} past ${temp(now.limit)}`] : []),
     ...(lane?.slow ? [`Runs at ${lane.slow.replace(/, though it and its slot can do /, " of ")}`] : now?.link?.slow ? [`Runs at ${now.link.slow.now} of ${now.link.slow.best}`] : []),
     ...(tight ? ["Nearly full, so it slows down"] : []), ...(care ? [care] : []),
   ];

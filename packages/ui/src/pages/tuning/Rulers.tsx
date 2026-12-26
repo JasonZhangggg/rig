@@ -1,26 +1,40 @@
 // The Tune page's list: every setting worth a try on its own line from the least to the most, so what's now, what to try
-// and how far it goes are one look. A line opens into the setting itself, as its part's Tuning tab has it.
+// and how far it goes are one look. A line opens into the setting itself.
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { dialOf, dialSays, dialTo, isChange, keyOf, runWords, SHUT_WORDS, type Advice, type Dial, type Setting, type SheetPart, type Tool, type ToolAt } from "@rig/core";
 import { spring } from "../../spring";
+import { reducedMotion } from "../../appearance";
 import { arrows, byKeys } from "./draw";
 import { PsuAsk } from "./PsuAsk";
 import { TimingsAsk } from "./TimingsAsk";
 import { useAppSelector } from "../../state";
 import { Quiet } from "./Quiet";
-import { useRuns } from "./runs";
+import { useRuns, type Runs } from "./runs";
 import { AdviceStage, RiskMark } from "./Stage";
-import { openable } from "./TuningTab";
 import { useTuning } from "./useTuning";
 
 const PARTS: [SheetPart, string][] = [["gpu", "Graphics card"], ["fans", "Fans"], ["ram", "Memory"], ["cpu", "Processor"], ["motherboard", "Motherboard"], ["psu", "Power supply"], ["display", "Screen"], ["ssd", "Storage"], ["network", "Network"], ["audio", "Sound"], ["battery", "Battery"], ["windows", "Windows"]];
 
-export function Rulers({ open, onOpen: setOpen }: { open: string | null; onOpen: (key: string | null) => void }) {
-  const { tuning, reading, events, setPsu } = useTuning(), runs = useRuns();
+/** What's worth opening: first what's under way, also when Rig's advice about it is gone because it worked. What was kept is under Kept, further down the page. */
+function openable(advice: readonly Advice[], runs: Runs): Advice[] {
+  const mine = advice.filter((a) => isChange(a) || a.state === "waiting"), going = runs.runs.filter((r) => !r.kept);
+  const first = going.map((r): Advice => mine.find((a) => keyOf(a) === r.key && isChange(a)) ?? r.advice);
+  return [...first, ...mine.filter((a) => !runs.of(keyOf(a)))];
+}
+
+/** `part`: the one a link asked for, brought into view once the list is here, then `onShown`. */
+export function Rulers({ open, onOpen: setOpen, part: asked, onShown }: { open: string | null; onOpen: (key: string | null) => void; part?: string | null; onShown?: () => void }) {
+  const { tuning, reading, events, setPsu } = useTuning(), runs = useRuns(), chips = useAppSelector((c) => c.pc.units, Object.is)?.filter((u) => u.part === "gpu") ?? [];
+  useEffect(() => {
+    if (!asked || reading) return;
+    // Nothing to try there: what was kept of it, or what needs nothing.
+    const kept = runs.runs.some((r) => r.kept && r.advice.part === asked), at = document.getElementById(`tu-${asked}`) ?? document.querySelector<HTMLElement>(`.tu-line[data-part="${asked}"] button`) ?? (kept ? document.getElementById("tn-kept-h") : null) ?? document.querySelector<HTMLElement>(".tu-quiet button");
+    if (at) { at.scrollIntoView?.({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" }); at.focus({ preventScroll: true }); }
+    onShown?.();
+  }, [asked, reading]); // eslint-disable-line react-hooks/exhaustive-deps
   // Room for the first lines, so what's under the list isn't pushed down as they come.
   if (reading) return <div className="tu-rows is-reading ph-list loading" role="status"><span className="sr-only">Looking through your log…</span>{Array.from({ length: 6 }, (_, i) => <div key={i} className="ph" aria-hidden="true" />)}</div>;
-  // What was kept is under Kept, further down the page.
-  const list = openable(tuning.advice, runs).filter((a) => !runs.of(keyOf(a))?.kept), going = list.filter((a) => { return !!runs.of(keyOf(a)); });
+  const list = openable(tuning.advice, runs), going = list.filter((a) => !!runs.of(keyOf(a)));
   const first = list.filter((a) => a.state === "careful" && !going.includes(a)), rest = list.filter((a) => a.state !== "careful" && !going.includes(a));
   const why = tuning.shut && SHUT_WORDS[tuning.shut];
   if (!tuning.advice.length && !list.length) return why ? <p className="tu-shut">{why}</p> : null;
@@ -31,7 +45,12 @@ export function Rulers({ open, onOpen: setOpen }: { open: string | null; onOpen:
       {list.some((a) => isChange(a) && a.tool && dialOf(a.tool)) && <div className="tu-key" aria-hidden="true"><span><i />Now</span><span><i className="is-try" />Worth a try</span></div>}
       {going.length > 0 && <section className="tu-rows"><h2>Under way</h2>{going.map(line)}</section>}
       {first.length > 0 && <section className="tu-rows"><h2>Put right first</h2>{first.map(line)}</section>}
-      {PARTS.map(([part, name]) => { const mine = rest.filter((a) => a.part === part); return mine.length > 0 && <section key={part} className="tu-rows"><h2>{name}</h2>{mine.map(line)}</section>; })}
+      {PARTS.map(([part, name]) => {
+        const mine = rest.filter((a) => a.part === part), of = (u: string) => mine.filter((a) => (a.unit ?? chips[0]?.id) === u);
+        // A PC with two graphics chips has a list for each, by its name.
+        const lists: [string, Advice[]][] = part === "gpu" && chips.length > 1 ? chips.map((c) => [c.name, of(c.id)]) : [[name, mine]];
+        return lists.filter(([, l]) => l.length > 0).map(([title, l], i) => <section key={title} className="tu-rows"><h2 id={i ? undefined : `tu-${part}`} tabIndex={i ? undefined : -1}>{title}</h2>{l.map(line)}</section>);
+      })}
       <Quiet advice={tuning.advice} />
     </div>
   );
@@ -46,7 +65,7 @@ function Line({ a, open, onOpen, runs, events, setPsu }: { a: Advice; open: bool
   // Under way: it stands on the run's own values, which the setting under it moves.
   const typed = run, says = tool && dial ? dialSays(tool, v) : null;
   return (
-    <div className={`tu-line${open ? " is-open" : ""}`}>
+    <div className={`tu-line${open ? " is-open" : ""}`} data-part={a.part}>
       <button type="button" className="tu-name" aria-expanded={open} aria-controls={id} onClick={() => { if (!open && !run && tool && dial) setFrom(dialTo(tool, v)); onOpen(); }}>
         <b>{a.title}</b>
         <span>{change ? arrows(change.gain) : a.state === "waiting" ? a.need : ""}</span>

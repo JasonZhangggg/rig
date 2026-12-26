@@ -1,4 +1,4 @@
-// A part's readings now, as figures with their names: the first one large. They stand in the same places whatever they read.
+// What people look for first of a part, as figures with their names: the first one large.
 import type { ReactNode } from "react";
 
 export interface Figure { name: string; value: ReactNode; unit?: string; /** Under it, in a few words: "of 220 W". */ of?: ReactNode; look?: boolean; /** The facts it says, by id. */ fact?: string }

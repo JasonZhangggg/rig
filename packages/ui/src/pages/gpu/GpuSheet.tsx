@@ -1,45 +1,43 @@
-// The graphics card's page: what it does now against its limits, then what GPU-Z's first page has of it (its chip, memory,
-// clocks, link and driver), and the rest under that. What the driver says beyond it is a press away at the foot.
+// The graphics card's page: the facts people look for first, then what GPU-Z's first page has of it (its chip, memory,
+// clocks, link and driver), and the rest under that. What the driver says beyond it is a press away at the foot. What it
+// does now is on Performance: its sensors only mark the level and the link it runs at right now.
 import { useMemo } from "react";
-import { builtIn, cardLive, chipBlocks, factOf, formatTemp, linkRate, mhzDigits, movesText, parseLink, rebarAdvice, type GpuNow, type RebarAdvice, type SheetRow } from "@rig/core";
+import { builtIn, cardLive, chipBlocks, factOf, genText, gpuOverclock, isTable, linkRate, mhzDigits, parseLink, rebarAdvice, type RebarAdvice, type SheetRow } from "@rig/core";
 import { lastOnly } from "../../heatWords";
-import { useApp, useTempUnit } from "../../state";
-import { Doors, FactRows, Figures, HasList, LiveRows, MiniTable, PartSheet, SheetCard, Stack, Stacks, StepList, useFact, useFigure, useRowsOf, useSheet, type MiniCell, type RowWords, type SheetProps } from "../../components/sheet";
+import { useApp } from "../../state";
+import { Amount, Doors, FactRows, Figures, HasList, MiniTable, NowKey, PartSheet, SheetCard, Stack, Stacks, StepList, useFact, useFigure, useSheet, useSteady, type MiniCell, type RowWords, type SheetProps } from "../../components/sheet";
 import { openDetail } from "../../components/DetailSheet";
 import { CardModel } from "./CardPick";
 import { useCard } from "./gpuStage";
 import { MAY_NOT, RebarReach, RebarSheet, STATE_WORDS, stepsLeft } from "./RebarSheet";
 import { useGpuNow } from "./useGpuNow";
+import { Stock } from "../simple/pieces";
 
 const count = (n: number) => n.toLocaleString("en-US");
 const watts = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })} W`;
-const oneMore = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-/** Beside the figures, what people watch on a card. The Sensors tab has every one of them. */
-const LIVE = ["gpu.temp.memory", "gpu.temp.vrm", "gpu.power.plug", "gpu.power.pins", "gpu.power.slot", "gpu.power.chip", "gpu.volt.core", "gpu.load.controller", "gpu.clock.video", "gpu.load.video", "gpu.load.encoder", "gpu.load.decoder", "gpu.memory.shared", "gpu.bus.rx", "gpu.bus.tx", "gpu.pstate", "gpu.perfcap", "gpu.fps"];
 
 export function GpuSheet(props: SheetProps) {
   const { pc } = useApp();
   const { unit, part, main = true } = props;
-  const { now, rows } = useGpuNow(part, unit, main);
+  const { rows } = useGpuNow(part, unit, main), { level, link } = useMarks(props);
   const readings = useMemo(() => rows.flatMap((r) => (r.reading && !r.under ? [r.reading] : [])), [rows]);
   const board = pc.parts?.motherboard?.name, processor = pc.parts?.cpu?.name;
   const advice = useMemo(() => rebarAdvice(unit, board, processor), [unit, board, processor]);
   const inside = builtIn(unit), slotted = !inside && !(pc.kind === "laptop" && factOf(unit, "gpu.external") !== true);
   // What the chip can't do is dashed in its list, so it isn't said again as not reported.
   const said = useMemo(() => CAN.filter((id) => { const v = unit.facts[id]; return typeof v === "object" && v !== null && "why" in v && v.why === "unsupported"; }), [unit]);
-  const own = useMemo(() => rows.filter((r) => !r.under), [rows]), live = useRowsOf(own, LIVE);
   return (
     <PartSheet {...props} readings={readings} noLive={main && part.asleep ? "Asleep" : undefined} picture={["driver"]} said={said}>
-      <div className={`lv-flat${lastOnly(pc) ? " is-last" : ""}`}>
-        <Figs now={now} hotSpot={rows.find((r) => r.id === "gpu.temp.hotspot")?.reading?.value ?? undefined} last={lastOnly(pc)} />
+      <div className="lv-flat">
+        <Figs />
         <Stacks>
           <Stack><Chip /></Stack>
-          <Stack><Memory /><Clocks now={now} memory={rows.find((r) => r.id === "gpu.clock.memory")?.reading?.value ?? undefined} /></Stack>
-          <Stack><Link now={now} advice={advice} main={main} inside={inside} /></Stack>
+          <Stack><Memory /><Clocks /><Levels at={level} /></Stack>
+          <Stack><Link at={link} first={!level} advice={advice} main={main} inside={inside} /></Stack>
         </Stacks>
         <Stacks>
           <Stack><More /><Ids main={main} /></Stack>
-          <Stack><LiveRows title="Other readings" rows={live} /><Limits /><Heat /></Stack>
+          <Stack><Limits /><Heat /></Stack>
           <Stack>{!inside && <Rebar advice={advice} />}{!inside && <SheetCard title={slotted ? "Card and slot" : "Its link"} of={["gpu.bus.card", "gpu.bus.slot", "gpu.bus.interface", "gpu.bus.location"]} words={{ "gpu.bus.location": { name: "Location" } }} />}<Driver /><Can /></Stack>
         </Stacks>
       </div>
@@ -55,19 +53,26 @@ function useSlowLink(main: boolean): string | undefined {
   return l && cardLive([], { link: l }).link?.slow ? `Runs on ${l.lanes} of ${l.maxLanes} lanes` : undefined;
 }
 
-/** What it does now, each against the limit or the rating it has. */
-function Figs({ now, hotSpot, last }: { now: GpuNow; hotSpot?: number; last: boolean }) {
-  const unit = useTempUnit();
-  const size = useFact("gpu.memory.size").num, shared = useFigure("gpu.memory.shared").num, boost = useFigure("gpu.clock.boost").num;
-  const fast = Math.max(0, ...now.fans);
+/** The level and the PCIe version it runs at right now, held steady. Undefined once readings stop, and while nothing says. */
+function useMarks({ part, unit, main = true }: SheetProps): { level?: string; link?: number } {
+  const { pc } = useApp(), { now, rows } = useGpuNow(part, unit, main), state = rows.find((r) => r.id === "gpu.pstate")?.reading?.text;
+  const level = useSteady(state && /^P\d+/.exec(state)?.[0], pc.readings), link = useSteady(/(\d)\.\d$/.exec(now.link ?? "")?.[1], pc.readings);
+  return lastOnly(pc) ? {} : { level, ...(link ? { link: Number(link) } : {}) };
+}
+
+/** Its own memory in whole gigabytes. Graphics built into the processor has a little set aside, which isn't that. */
+const hasOwn = (mb: number | undefined): mb is number => mb !== undefined && mb >= 1000;
+/** What people look for first. */
+function Figs() {
+  const { unit } = useSheet(), over = useMemo(() => gpuOverclock(unit), [unit]);
+  const size = useFact("gpu.memory.size").num, shaders = useFigure("gpu.shaders"), boost = useFigure("gpu.clock.boost").num, limit = useFigure("gpu.limit.power").text, usual = useFigure("gpu.limit.powerDefault").text, bus = useFigure("gpu.memory.bus");
   return (
-    <Figures label={last ? "At the last reading" : "Now"} figures={[
-      now.temp !== undefined && { name: now.spot ? "Hot spot" : "Temperature", value: formatTemp(now.temp, unit, { mark: "none" }), unit: unit === "f" ? "°F" : "°C", look: now.hold?.place === "cooling", ...(!now.spot && hotSpot !== undefined ? { of: `${formatTemp(hotSpot, unit)} hot spot` } : {}) },
-      now.mhz !== undefined && { name: "GPU clock", value: mhzDigits(now.mhz), unit: "MHz", ...(boost ? { of: `${mhzDigits(boost)} MHz rated boost` } : {}) },
-      now.load !== undefined && { name: "Load", value: Math.round(now.load), unit: "%" },
-      now.watts !== undefined && { name: "Power", value: oneMore(now.watts), unit: "W", ...(now.limit !== undefined ? { of: `of ${Math.round(now.limit)} W limit` } : now.rated !== undefined ? { of: `${Math.round(now.rated)} W rated` } : {}) },
-      now.used !== undefined && { name: "Memory used", value: oneMore(now.used / 1024), unit: "GB", ...(size && size >= 1000 ? { of: `of ${Math.round(size / 1024)} GB` } : shared ? { of: `of ${oneMore(shared / 1024)} GB from the PC` } : {}) },
-      now.fans.length > 0 && { name: now.fans.length > 1 ? "Fans" : "Fan", ...(fast ? { value: count(fast), unit: "rpm" } : { value: "Stopped" }), ...(now.duty !== undefined && fast ? { of: `${Math.round(now.duty)}% of full speed` } : {}) },
+    <Figures label="The card" figures={[
+      hasOwn(size) && { name: "Memory", value: <Amount text={`${Math.round(size / 1024)} GB`} />, of: `${count(size)} MB`, fact: "gpu.memory.size" },
+      !!shaders.text && { name: "Shaders", value: shaders.text, of: shaders.said, fact: "gpu.shaders" },
+      !!boost && { name: "Boost clock", value: <>{over && <Stock was={mhzDigits(over.stock)} />}<Amount text={`${mhzDigits(boost)} MHz`} /></>, of: over && "overclocked" },
+      !!limit && { name: "Power limit", value: <Amount text={limit} />, of: usual && usual !== limit ? `comes with ${usual}` : undefined, fact: "gpu.limit.power" },
+      !!bus.text && { name: "Memory bus", value: <Amount text={bus.text} />, of: bus.said, fact: "gpu.memory.bus" },
     ]} />
   );
 }
@@ -81,28 +86,26 @@ function Chip() {
     ...(blocks ? { "gpu.computeUnits": { note: blocks.on === blocks.most ? "all of them on" : `of ${blocks.most} on ${blocks.chip}` } } : {}),
     "gpu.rtCores": { name: "RT cores" },
   };
-  return <SheetCard title="Chip" words={words} drawn={rev && code ? ["gpu.revision"] : []} of={["gpu.code", "gpu.revision", "gpu.arch", "gpu.shaders", "gpu.tmus", "gpu.rops", "gpu.rtCores", "gpu.aiCores", "gpu.computeUnits"]} />;
+  return <SheetCard title="Chip" words={words} drawn={rev && code ? ["gpu.revision"] : []} of={["gpu.code", "gpu.revision", "gpu.arch", "gpu.tmus", "gpu.rops", "gpu.rtCores", "gpu.aiCores", "gpu.computeUnits"]} />;
 }
 
 function Memory() {
   const maker = useFact("gpu.memory.maker").text, type = useFigure("gpu.memory.type").text, size = useFact("gpu.memory.size").num;
   return (
-    <SheetCard title="Memory" of={["gpu.memory.type", "gpu.memory.maker", "gpu.memory.size", "gpu.memory.bus", "gpu.memory.bandwidth"]} drawn={maker && type ? ["gpu.memory.maker"] : []}
-      words={{ "gpu.memory.size": { name: "Size", ...(size && size >= 1024 && size % 1024 === 0 ? { note: `${count(size)} MB` } : {}) }, "gpu.memory.type": { name: "Type", ...(maker ? { note: maker, noteId: "gpu.memory.maker" } : {}) } }} />
+    <SheetCard title="Memory" of={["gpu.memory.type", "gpu.memory.maker", ...(hasOwn(size) ? [] : ["gpu.memory.size"]), "gpu.memory.bandwidth"]} drawn={maker && type ? ["gpu.memory.maker"] : []}
+      words={{ "gpu.memory.size": { name: "Size" }, "gpu.memory.type": { name: "Type", ...(maker ? { note: maker, noteId: "gpu.memory.maker" } : {}) } }} />
   );
 }
 
 /** What it's set to beside what it came with, as GPU-Z lays them out, then what that adds up to. */
-function Clocks({ now, memory }: { now: GpuNow; memory?: number }) {
+function Clocks() {
   const { rows } = useSheet();
   const cols = ([["base", "defaultBase", "Base"], ["game", undefined, "Game"], ["boost", "defaultBoost", "Boost"], ["memory", "defaultMemory", "Memory"]] as const).filter(([id]) => typeof rows.get(`gpu.clock.${id}`)?.value === "number");
   const cell = (id: string | undefined): MiniCell | null => { const r = id === undefined ? undefined : rows.get(`gpu.clock.${id}`); return typeof r?.value === "number" ? { text: mhzDigits(r.value), fact: r.id } : null; };
   // What the driver has set, apart from what's only published for the model.
   const by = (list: boolean) => cols.map(([id]) => ((rows.get(`gpu.clock.${id}`)?.from === "list") === list ? cell(id) : null));
-  const reads: Record<string, number | undefined> = { boost: now.mhz, memory };
   const lines: [string, (MiniCell | null)[]][] = [
     ["Default", cols.map(([, was]) => cell(was))], ["Set to", by(false)], ["Looked up", by(true)],
-    ["Now", cols.map(([id]) => { const v = reads[id]; return v === undefined ? null : { text: mhzDigits(v) }; })],
   ];
   if (!cols.length) return null;
   return (
@@ -113,17 +116,34 @@ function Clocks({ now, memory }: { now: GpuNow; memory?: number }) {
   );
 }
 
-/** What its link runs at and could, and the software it runs on. */
-function Link({ now, advice: a, main, inside }: { now: GpuNow; advice: RebarAdvice; main: boolean; inside: boolean }) {
-  const { coming } = useSheet(), slow = useSlowLink(main), read = useFact("gpu.bus.now").text;
-  const live = now.link && parseLink(now.link.replace(/^(x\d+) (\d)\.\d$/, "$1 PCIe $2")), rate = linkRate(live || parseLink(read));
-  const rebar = a.state === "unknown" && coming ? [] : ["gpu.rebar.on"];
+/** The steps it moves between, from full speed down to rest, with the one it's at marked. */
+function Levels({ at }: { at?: string }) {
+  const t = useFigure("gpu.clock.states").value;
+  if (!isTable(t)) return null;
+  // Every clock is in MHz, so the table says it once.
+  const clock = (v: unknown) => (v == null || v === "" ? null : String(v).replace(/ MHz$/, ""));
   return (
-    <SheetCard title={inside ? "Driver" : "Link and driver"} of={[...(inside ? [] : ["gpu.bus.now", "gpu.bus.reach", ...rebar]), "gpu.driver.version", "gpu.driver.date", "gpu.bios"]}
+    <SheetCard title="Performance levels" note={<>{at && <NowKey />}<span>MHz</span></>} of={["gpu.clock.states"]} drawn={["gpu.clock.states"]}>
+      <div data-fact="gpu.clock.states"><MiniTable label="Performance levels, MHz" cols={[{ name: "", width: "27%" }, { name: "GPU" }, { name: "Memory data" }]} rows={t.rows.map(([level, gpu, memory]) => ({ key: String(level), now: level === at, cells: [String(level), clock(gpu), clock(memory)] }))} /></div>
+    </SheetCard>
+  );
+}
+
+/** What its link can run at, with the version it's at marked, and the software it runs on. */
+function Link({ at, first, advice: a, main, inside }: { at?: number; /** No table before it has a mark. */ first: boolean; advice: RebarAdvice; main: boolean; inside: boolean }) {
+  const { coming } = useSheet(), slow = useSlowLink(main), read = useFact("gpu.bus.now").text, reach = useFigure("gpu.bus.reach").text;
+  const most = parseLink(reach) ?? parseLink(read), rebar = a.state === "unknown" && coming ? [] : ["gpu.rebar.on"];
+  // Without a sensor for it there's nothing to mark, and what the driver said when it was asked is a row.
+  const drawn = !inside && !!most?.gen && !!at && at <= most.gen;
+  const lanes = parseLink(read)?.lanes ?? most?.lanes ?? 0, gens = drawn ? Array.from({ length: most!.gen! }, (_, i) => i + 1) : [];
+  return (
+    <SheetCard title={inside ? "Driver" : "Link and driver"} note={drawn && first ? <NowKey /> : undefined} of={[...(inside ? [] : ["gpu.bus.now", "gpu.bus.reach", ...rebar]), "gpu.driver.version", "gpu.driver.date", "gpu.bios"]} drawn={drawn ? ["gpu.bus.now"] : []}
       words={{
-        "gpu.bus.now": { name: "Link now", look: !!slow, ...(now.link ? { children: now.link } : {}), note: slow ?? (rate ? movesText(rate) : undefined) }, "gpu.bus.reach": { name: "Link at most" },
+        "gpu.bus.now": { name: "Link", look: !!slow, note: slow }, "gpu.bus.reach": { name: "Link at most", look: drawn && !!slow, ...(drawn && slow ? { note: slow } : {}) },
         "gpu.rebar.on": { children: STATE_WORDS[a.state], look: a.state === "off" && !a.unlisted }, "gpu.driver.version": { name: "Driver" },
-      }} />
+      }}>
+      {drawn && <div data-fact="gpu.bus.now"><MiniTable label={`What PCIe moves over ${lanes} lanes, GB/s`} cols={[{ name: "PCIe", width: "27%" }, ...gens.map((g) => ({ name: genText(g), now: g === at }))]} rows={[{ key: "rate", cells: [`GB/s, x${lanes}`, ...gens.map((g) => linkRate({ lanes, gen: g })!.toFixed(1))] }]} /></div>}
+    </SheetCard>
   );
 }
 
@@ -141,7 +161,7 @@ function Limits() {
   const most = useFigure("gpu.limit.powerMax").num, least = useFigure("gpu.limit.powerMin").num;
   const range = rows.get("gpu.limit.powerRange")?.value !== undefined && least !== undefined && most !== undefined;
   return (
-    <SheetCard title="Power and clock limits" of={["gpu.limit.power", "gpu.limit.powerDefault", "gpu.limit.powerRange", "gpu.limit.powerMin", "gpu.limit.powerMax", "gpu.clock.overclock", "gpu.clock.max", "gpu.clock.rated", "gpu.clock.shader", "gpu.clock.states", "gpu.clock.curve"]} drawn={range ? ["gpu.limit.powerMin", "gpu.limit.powerMax"] : []}
+    <SheetCard title="Power and clock limits" of={["gpu.limit.powerDefault", "gpu.limit.powerRange", "gpu.limit.powerMin", "gpu.limit.powerMax", "gpu.clock.overclock", "gpu.clock.max", "gpu.clock.rated", "gpu.clock.shader", "gpu.clock.curve"]} drawn={range ? ["gpu.limit.powerMin", "gpu.limit.powerMax"] : []}
       words={{ "gpu.limit.powerRange": { name: "Can be set to", ...(range ? { note: `${watts(least!)} to ${watts(most!)}`, noteId: "gpu.limit.powerMin gpu.limit.powerMax" } : {}) }, "gpu.limit.powerDefault": { name: "Comes with" }, "gpu.clock.max": { name: "Highest clock allowed" }, "gpu.clock.rated": { name: "Reference clocks" },
         ...(rows.get("gpu.clock.overclock")?.text?.startsWith("None") ? { "gpu.clock.overclock": { children: "None" } } : {}) }} />
   );
