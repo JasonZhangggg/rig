@@ -256,13 +256,14 @@ const LIVE_ALL_MS = 10 * 60_000, LIVE_APART_MS = 1_900;
 export function withLive(prev: LivePoint[], pc: PC): LivePoint[] {
   if (!pc.online || !pc.parts) return prev;
   const t = pc.seenAt ? Date.parse(pc.seenAt) : Date.now();
-  if (!Number.isFinite(t) || (prev.length && prev[prev.length - 1].t >= t)) return prev;
+  if (!Number.isFinite(t) || prev[prev.length - 1]?.t === t) return prev;
   const vals: Record<string, number> = {};
   // Only the ones the live charts draw: an hour of the rest would be kept for nothing.
   for (const r of pc.readings ?? []) if (r.value != null && !isExtra(r)) vals[r.id] = r.value;
   const from = t - LIVE_KEEP_MS, all = t - LIVE_ALL_MS;
   const keep: LivePoint[] = [];
-  for (const p of prev) if (p.t >= from && (p.t >= all || !keep.length || p.t - keep[keep.length - 1].t >= LIVE_APART_MS)) keep.push(p);
+  // What a clock set back leaves ahead of now goes.
+  for (const p of prev) if (p.t >= from && p.t < t && (p.t >= all || !keep.length || p.t - keep[keep.length - 1].t >= LIVE_APART_MS)) keep.push(p);
   keep.push({ ...livePoint(pc, t), vals });
   return keep;
 }

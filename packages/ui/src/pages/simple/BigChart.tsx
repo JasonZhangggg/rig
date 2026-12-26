@@ -3,7 +3,7 @@
 // beside the limits it's held against. What's under the line is tinted, in every chart alike. Over it, the lowest, average
 // and highest of what's drawn. The line runs in from the right at the speed of time (flow.ts); its points are the readings.
 // Pointing at it, or the arrow keys, marks that moment and says what it read in a small card beside it, and a press keeps the moment.
-import { useContext, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { SensorTrace } from "@rig/core";
 import { copy, menuOn, type MenuItem } from "../../components/Menu";
 import { useOverDay } from "../../components/sheet/SensorTable";
@@ -68,8 +68,11 @@ export function BigChart({ title: name, menu, unit, points, now, nowWords, say, 
   const places = spread([y(last), ...levels.map((l) => y(l.at))], H, LABEL);
   const seen = known.filter((p) => p.t >= end - span && p.t <= end - ahead() + 500), reading = (m: Moment | null) => {
     const t = m && ("t" in m ? m.t : end - ahead() - (1 - m.x) * span);
-    return t === null || !seen.length ? null : seen.reduce((best, p) => (Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best));
+    return t === null || !seen.length || ("t" in m! && m.t < end - span) ? null : seen.reduce((best, p) => (Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best));
   }, at = reading(picked);
+  // A kept moment that has run off the left edge is let go of.
+  const gone = pinned && !at;
+  useEffect(() => { if (gone) { setPinned(false); setPicked(null); } }, [gone]);
   const over = (e: { clientX: number }): Moment | null => { const r = plot.current!.getBoundingClientRect(); return r.width ? { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) } : null; };
   const point = (e: PointerEvent) => setPicked(over(e));
   const key = (e: KeyboardEvent) => {

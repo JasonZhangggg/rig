@@ -295,7 +295,12 @@ public static class Program
                     if (method == "aside.start") result = aside.Start(p);
                     else if (method == "aside.state") result = aside.State(p);
                     else if (method is "snapshot" or "sensors.cost" or "recorder.recent") result = rig.Handle(method, p);
-                    else lock (aside.Work) result = rig.Handle(method, p);
+                    else
+                    {
+                        // Waited for only so long: until then no sensor is read either.
+                        if (!Monitor.TryEnter(aside.Work, 30_000)) throw new RigException("Rig is still reading something else. Try that again in a minute.");
+                        try { result = rig.Handle(method, p); } finally { Monitor.Exit(aside.Work); }
+                    }
                     reply = new JsonObject { ["id"] = id, ["result"] = result };
                 }
                 catch (Exception e)
@@ -305,10 +310,11 @@ public static class Program
                 // Only a fresh helper can read a card whose driver was updated while this one ran (Sensors.cs). The app starts it
                 // again on its next call. Never when that would bring up Windows' prompt (only the task starts one without it),
                 // nor within five minutes of anything but the regular readings (a card may be open), nor while a test or a
-                // Windows Update install runs. Its last answer says it's leaving, so the app starts the next one and no call fails.
+                // Windows Update install runs. A slow read that never ends (Aside.cs) is left behind the same way.
+                // Its last answer says it's leaving, so the app starts the next one and no call fails.
                 bool regular = Regular.Contains(called);
                 if (!regular) worked = Environment.TickCount64;
-                bool leaving = regular && hw.NeedsFreshStart && appExe != null && Environment.TickCount64 - worked > 300_000 && !PcTest.Busy && !WindowsUpdateStep.Working && !aside.Busy;
+                bool leaving = regular && appExe != null && !PcTest.Busy && !WindowsUpdateStep.Working && (aside.Stuck || hw.NeedsFreshStart && Environment.TickCount64 - worked > 300_000 && !aside.Busy);
                 if (leaving) reply["leaving"] = true;
                 await writer.WriteLineAsync(reply.ToJsonString(Json.Options));
                 if (leaving) break;

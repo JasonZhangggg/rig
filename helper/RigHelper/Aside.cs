@@ -23,17 +23,21 @@ public sealed class Aside(Func<string, JsonNode?, JsonNode?> handle)
     /// An answer nobody came for is let go of after this long.
     const long KeepMs = 120_000;
 
-    sealed class Job(string method, JsonNode? p) { public string Method => method; public JsonNode? Params => p; public JsonNode? Result; public Exception? Failed; public long? DoneAt; }
+    sealed class Job(string method, JsonNode? p) { public string Method => method; public JsonNode? Params => p; public JsonNode? Result; public Exception? Failed; public long? DoneAt; /** 0 until it runs: waiting its turn behind a step that takes hours isn't being stuck. */ public long BeganAt; }
 
     /// Held while anything but a sensor reading runs.
     public readonly object Work = new();
     readonly ConcurrentDictionary<int, Job> jobs = [];
     readonly BlockingCollection<Job> queue = [];
     Thread? thread;
-    int last;
+    /// From a number of its own, so an ask for a read of the helper before this one never gets this one's answer.
+    int last = Random.Shared.Next(1, 1_000_000_000);
 
-    /// Something waits or runs.
-    public bool Busy => jobs.Values.Any(j => j.DoneAt == null);
+    /// Something waits or runs, or has only just finished and its answer is still to be fetched.
+    public bool Busy => jobs.Values.Any(j => j.DoneAt is not long at || Environment.TickCount64 - at < 10_000);
+    /// A read that has run this long won't end, and holds up everything after it: only a fresh helper goes on.
+    const long StuckMs = 5 * 60_000;
+    public bool Stuck => jobs.Values.Any(j => j.DoneAt == null && j.BeganAt is > 0 and var at && Environment.TickCount64 - at > StuckMs);
 
     /// The read a call is for: an "aside.start" is as regular as what it starts.
     public static string Of(string method, JsonNode? p) => method == "aside.start" && p?["method"] is JsonValue v && v.TryGetValue(out string? inner) ? inner : method;
@@ -72,7 +76,7 @@ public sealed class Aside(Func<string, JsonNode?, JsonNode?> handle)
         {
             JsonNode? result = null;
             Exception? failed = null;
-            try { lock (Work) result = handle(job.Method, job.Params); } catch (Exception e) { failed = e; }
+            try { lock (Work) { job.BeganAt = Environment.TickCount64; result = handle(job.Method, job.Params); } } catch (Exception e) { failed = e; }
             lock (job) (job.Result, job.Failed, job.DoneAt) = (result, failed, Environment.TickCount64);
         }
     }

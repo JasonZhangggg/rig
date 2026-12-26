@@ -60,8 +60,8 @@ export function useHeld(why: SensorRow | undefined, loads: SensorTrace["points"]
   const kept = useTraces(), id = why?.reading?.id, said = id === undefined ? undefined : kept?.get(id)?.points;
   return useMemo(() => {
     if (!said || !kept || id === undefined) return undefined;
-    // Every sensor keeps the same moments, so one's place in the line is the other's.
-    const words = said.map((p) => kept.words(id, p.v)), on = (i: number) => (loads?.[i]?.v ?? 100) >= works && strain(words[i]) > 0, all = words.filter((_, i) => on(i));
+    // By the moment: one sensor's line may start before the other's (sensorTrace.ts).
+    const load = new Map(loads?.map((p) => [p.t, p.v])), words = said.map((p) => kept.words(id, p.v)), on = (i: number) => (load.get(said[i].t) ?? 100) >= works && strain(words[i]) > 0, all = words.filter((_, i) => on(i));
     return { spans: spansOf(said, on), words: all.every((w) => strain(w) === 2) ? "Held back by heat" : all.every((w) => /power limit|current limit/i.test(w!)) ? `Held at the ${limit}power limit` : "Held back" };
   }, [said, id, kept, loads, works, limit]);
 }

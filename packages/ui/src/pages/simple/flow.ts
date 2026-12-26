@@ -13,10 +13,13 @@ const MOST_MS = 3000;
  */
 export function useFlow(box: RefObject<HTMLElement | null>, span: number, line: readonly { t: number; /** From the top, as a share of the height. */ y: number }[]): () => number {
   const at = useRef({ end: 0, ahead: 0, since: 0 }), end = line[line.length - 1]?.t ?? 0;
-  const ahead = () => Math.max(0, at.current.ahead - (performance.now() - at.current.since));
+  // The newest reading counts from the moment it's drawn, before the effect below has set it going.
+  const ahead = () => {
+    const was = at.current, came = was.end ? end - was.end : 0, left = Math.max(0, was.ahead - (performance.now() - was.since));
+    return came < 0 || came > MOST_MS || left + came > MOST_MS || reducedMotion() ? 0 : left + came;
+  };
   useLayoutEffect(() => {
-    const was = at.current, came = was.end ? end - was.end : 0, left = ahead();
-    const go = came < 0 || came > MOST_MS || left + came > MOST_MS || reducedMotion() ? 0 : left + came;
+    const go = ahead();
     at.current = { end, ahead: go, since: performance.now() };
     const root = box.current;
     if (!root || typeof root.animate !== "function") return;

@@ -162,6 +162,8 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
         while (!stop.IsCancellationRequested)
         {
             long now = Now;
+            // The clock was set back: everything is due now, not once it has caught up with where it was.
+            if (now < lastRound) lastRound = lastSample = lastApps = lastStatus = lastPrune = lastWatchdog = detailUntil = 0;
             (List<SensorDto> Kept, Reading Reading)? lastReading = null;
             try
             {
