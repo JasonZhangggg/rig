@@ -791,15 +791,14 @@ export function pullFlow(base: readonly Cell[], id: string, w: number, h: number
   return clone(base);
 }
 
-/** Whether a tile already at the grid's own edge there can be made smaller from it: something has to take the room it leaves. */
-export function canPull(cells: readonly Cell[], id: string, cols: number, from: Pull): boolean {
-  const me = cells.find((c) => c.i === id)!, lim = limits(kindOf(id), cols);
-  const room = from.left ? me.w - lim.minW : me.h - lim.minH;
-  for (let by = 1; by <= room; by++) {
-    const got = pullFlow(cells, id, me.w - (from.left ? by : 0), me.h - (from.left ? 0 : by), cols, from).find((c) => c.i === id)!;
-    if (got.w !== me.w || got.h !== me.h) return true;
-  }
-  return false;
+/**
+ * The same as the grid runs it. A tile at the page's own left edge or top has nothing beyond it to take the room it would
+ * leave there, so it gets smaller towards that edge instead: its handle there always does something.
+ */
+export function pullOrShrink(base: readonly Cell[], id: string, w: number, h: number, cols: number, from: Pull): Cell[] {
+  const me = base.find((c) => c.i === id), out = pullFlow(base, id, w, h, cols, from), got = out.find((c) => c.i === id);
+  if (!me || !got || got.w !== me.w || got.h !== me.h) return out;
+  return (from.left && me.x === 0 && w < me.w) || (from.top && me.y === 0 && h < me.h) ? resizeFlow(base, id, Math.min(w, me.w), Math.min(h, me.h), cols) : out;
 }
 
 /** Shows `id` again at its default size, after everything else: at the end of the page, or in a stretch only it fits. */

@@ -2,7 +2,7 @@
 // resizing, and a seeded run of thousands of changes that must never leave a gap or an overlap. No page is drawn, so it's quick.
 import { describe, expect, it } from "vitest";
 import { classicDashboard } from "./classic-home";
-import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, packOrder, arrange, cellsFor, chosenOf, clampCell, compactUp, defaultDashboard, dragFlow, holes, limits, orderOf, parseDashboard, presetCells, pullFlow, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
+import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, packOrder, arrange, cellsFor, chosenOf, clampCell, compactUp, defaultDashboard, dragFlow, holes, limits, orderOf, parseDashboard, presetCells, pullFlow, pullOrShrink, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
 
 const at = (cells: Cell[], i: string) => cells.find((c) => c.i === i)!;
 // Empty cells with a tile somewhere below them; a ragged bottom edge doesn't count.
@@ -351,6 +351,15 @@ describe("the grid while dragging", () => {
     expect(at(pullFlow(home, "fans", 4, 3, 12, { left: true }), "storage")).toMatchObject({ x: 3, w: 5 });
     expect(at(pullFlow(home, "evenings", 7, 4, 12, { top: true }), "evenings")).toMatchObject({ y: 10, h: 4 });
     expect(pullFlow(home, "fans", 5, 3, 12, { left: true })).toEqual(home);
+  });
+
+  it("makes a tile at the page's own left edge smaller from its left too, with the tile beside it taking the room", () => {
+    const home = defaultDashboard().layouts.lg!, health = home.find((c) => c.i === "health")!;
+    expect(health.x).toBe(0);
+    const wide = resizeFlow(home, "health", health.w + 1, health.h, 12), was = at(wide, "health"), out = pullOrShrink(wide, "health", was.w - 1, was.h, 12, { left: true });
+    expect(at(out, "health").w).toBeLessThan(was.w);
+    expect([gaps(out), overlapping(out)]).toEqual([0, false]);
+    for (const c of home) for (const by of [1, 2, 3]) { const o = pullOrShrink(home, c.i, c.w - by, c.h, 12, { left: true }); expect([gaps(o), overlapping(o)]).toEqual([0, false]); }
   });
 
   it("keeps the PC from getting small", () => {

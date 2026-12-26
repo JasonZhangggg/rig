@@ -158,8 +158,6 @@
 .dw-rh-s::before { top: 10px; }
 .dw-rh-n { top: calc(-1 * var(--out)); }
 .dw-rh-n::before { bottom: 10px; }
-/* A tile at the grid's own left edge or top, where nothing could take the room it would leave, has nothing to pull there. */
-.dg[data-fixed~="left"] > .dw-rh-w, .dg[data-fixed~="top"] > .dw-rh-n { display: none; }
 .dg.resizing .dw-rh::before { scale: 1.15; }
 @media (hover: hover) and (pointer: fine) { .dw-rh:hover::before { scale: 1.15; } }
 .dg:has(> .tone-dark) .dw-rh { --rh: var(--text-2); }
