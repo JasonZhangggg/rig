@@ -1,4 +1,4 @@
-// Logs and Games: each chart, track, strip and bar answers a hover (or focus, or tap) with the shared card.
+// Performance over time and Games: each chart, track, strip and bar answers a hover (or focus, or tap) with the shared card.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -42,7 +42,7 @@ async function openCyberpunk(client = new DemoClient()) {
   return screen.findByRole("region", { name: "When it got hot" });
 }
 
-describe("hover cards in Logs", () => {
+describe("hover cards over the whole PC", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
   afterEach(() => cleanup());
 
@@ -54,7 +54,7 @@ describe("hover cards in Logs", () => {
       await start();
       await open("logs");
       const readings = await screen.findByRole("region", { name: "Readings" });
-      fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Week" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Week" }));
       const chart = await within(readings).findByRole("img", { name: "Graphics card temperature, last 7 days" });
 
       fireEvent.keyDown(chart, { key: "ArrowLeft" });
@@ -90,7 +90,7 @@ describe("hover cards in Logs", () => {
   it("reads a part's track: now, its stretch, its usual and where it slows down", async () => {
     await start();
     await open("logs");
-    fireEvent.click(await screen.findByRole("button", { name: "Now" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Now" }));
     const parts = await screen.findByRole("region", { name: "Parts" });
     const row = within(parts).getAllByRole("button").find((b) => b.textContent!.startsWith("Graphics card"))!;
     mouse(row.querySelector(".pbp-track")!);
@@ -105,7 +105,7 @@ describe("hover cards in Logs", () => {
     try {
       await start();
       await open("logs");
-      fireEvent.click(await screen.findByRole("button", { name: "Now" }));
+      fireEvent.click(await screen.findByRole("radio", { name: "Now" }));
       const parts = await screen.findByRole("region", { name: "Parts" });
       fireEvent.click(within(parts).getAllByRole("button").find((b) => b.textContent!.startsWith("Graphics card"))!);
       const table = await screen.findByRole("table", { name: /Temperatures, every sensor$/ });

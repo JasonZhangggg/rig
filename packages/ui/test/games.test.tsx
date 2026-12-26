@@ -30,12 +30,11 @@ describe("Games", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); });
   afterEach(() => cleanup());
 
-  it("is a tab of Logs, marked as the one open", async () => {
+  it("is on Performance's list, marked as the one open", async () => {
     await openGames();
     await screen.findByRole("list", { name: "Games" });
-    const tabs = screen.getByRole("navigation", { name: "Logs" });
-    expect(within(tabs).getByRole("link", { name: "Games" }).getAttribute("aria-current")).toBe("page");
-    expect(within(tabs).getByRole("link", { name: "Readings" }).getAttribute("aria-current")).toBeNull();
+    const list = screen.getByRole("navigation", { name: "Performance" });
+    expect([...list.querySelectorAll("[aria-current]")].map((a) => a.querySelector("b")!.textContent)).toEqual(["Games"]);
   });
 
   it("lists the week's games most played first and opens one", async () => {

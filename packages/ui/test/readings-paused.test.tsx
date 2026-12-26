@@ -56,10 +56,10 @@ describe("Readings that stopped", () => {
     expect((await screen.findByRole("img", { name: /^At the last reading \d+°C\. Usually / })).textContent).toMatch(/^Last reading/);
   });
 
-  it("Logs doesn't call them live", async () => {
+  it("Performance doesn't call them live", async () => {
     location.hash = "#logs";
     render(<RigApp client={new Paused()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Now" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Now" }));
     await waitFor(() => expect(words()).toContain(said), { timeout: 5000 });
     expect(words()).not.toMatch(/Live, (a reading every|waiting for)/);
   });

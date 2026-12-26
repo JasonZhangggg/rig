@@ -38,9 +38,8 @@ function onPress(e: Event) {
 }
 
 function onHash() {
-  if (location.hash === hash) return;
-  const leaving = stepOf(key);
-  const s = stateOf();
+  const s = stateOf(), leaving = stepOf(key);
+  if (location.hash === hash && (typeof s.rigKey !== "string" || s.rigKey === key)) return;
   if (typeof s.rigKey === "string") {
     // Back or Forward to a step already taken.
     key = s.rigKey;
@@ -58,6 +57,14 @@ function onHash() {
   pressed = null;
   hash = location.hash;
 }
+
+/** Back or Forward between two steps with one address (a part now, then its day): the browser changes no address then, so it's heard here. */
+function onPop() {
+  if (location.hash !== hash || stateOf().rigKey === key) return;
+  onHash();
+  for (const cb of [...onSame]) cb();
+}
+const onSame = new Set<() => void>();
 
 /** The browser's own word that it's about to go somewhere (the Navigation API), where it has one. */
 interface NavigateEvent extends Event { navigationType: string; destination: { url: string } }
@@ -79,6 +86,7 @@ export function startNav() {
   hash = location.hash;
   // Heard before the page's own listeners, so the place is read before the next page draws.
   window.addEventListener("hashchange", onHash);
+  window.addEventListener("popstate", onPop);
   (window as { navigation?: EventTarget }).navigation?.addEventListener("navigate", onStep);
   // Where each step was scrolled, as the person left it. The shell's own jump to a new page's top doesn't count: it
   // can land before the address changes.
@@ -208,7 +216,7 @@ export function useCarried<T>(name: string, initial: () => T): [T, (v: T) => voi
   return [v, useCallback((next: T) => { stepOf(key).kept[name] = next; draw(); }, [name])];
 }
 
-const onStepChange = (cb: () => void) => { window.addEventListener("hashchange", cb); return () => window.removeEventListener("hashchange", cb); };
+const onStepChange = (cb: () => void) => { window.addEventListener("hashchange", cb); onSame.add(cb); return () => { window.removeEventListener("hashchange", cb); onSame.delete(cb); }; };
 /**
  * The step of history the app is on, as a key. For something drawn over every page that keeps state on the step
  * (useKept): the address itself changes a moment before its step does, so a key made of the address would read the

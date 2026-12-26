@@ -1,4 +1,4 @@
-// Logs > Readings > Week, told as a story, on the demo PC.
+// Performance > Whole PC > Week, told as a story, on the demo PC.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -47,9 +47,8 @@ describe("The week as a story", () => {
       await screen.findByText(/Things to look at/i);
       await open("logs");
       const readings = await screen.findByRole("region", { name: "Readings" });
-      // Logs opens on the week told as a story, with one switch at the end of the range row for every sensor instead.
-      const spans = within(readings).getByRole("group", { name: "How far back" });
-      expect(within(spans).getByRole("button", { name: "Week" }).getAttribute("aria-pressed")).toBe("true");
+      // The whole PC opens on the week told as a story, with one switch over it for every sensor instead.
+      expect(screen.getByRole("radio", { name: "Week" }).getAttribute("aria-checked")).toBe("true");
       const all = within(readings).getByRole("switch", { name: "All sensors" });
       expect(all.getAttribute("aria-checked")).toBe("false");
 
@@ -83,13 +82,13 @@ describe("The week as a story", () => {
       fireEvent.click(within(list).getByRole("button", { name: "See the change" }));
       await screen.findByRole("heading", { level: 1, name: "Changes" });
 
-      // Back on Logs, the switch shows the week's sensors, and a shorter span only has the sensors.
+      // Back on the whole PC, the switch shows the week's sensors, and a shorter span only has the sensors.
       await open("logs");
       const again = await screen.findByRole("region", { name: "Readings" });
       fireEvent.click(within(again).getByRole("switch", { name: "All sensors" }));
       await within(again).findByRole("img", { name: "Temperatures" });
       expect(within(again).queryByRole("region", { name: /^A normal week/ })).toBeNull();
-      fireEvent.click(within(within(again).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Day" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Day" }));
       expect(within(again).queryByRole("switch", { name: "All sensors" })).toBeNull();
       await within(again).findByRole("img", { name: "Temperatures" });
     } finally { vi.useRealTimers(); }
@@ -166,7 +165,7 @@ describe("The week as a story", () => {
       expect(document.querySelector(".tip")!.textContent).toMatch(/^Wed, Nov 18Hottest89°.*driver reset/);
       fireEvent.keyDown(chart, { key: "Enter" });
       expect(await within(readings).findByRole("heading", { name: "Yesterday" })).toBeTruthy();
-      expect(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("radio", { name: "Day" }).getAttribute("aria-checked")).toBe("true");
     } finally { vi.useRealTimers(); }
   });
 

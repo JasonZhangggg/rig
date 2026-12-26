@@ -1,5 +1,5 @@
-// The Simple pages of the four main parts, and the switch between them and everything Rig knows of a part.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// A part now, on Performance: its figures and its chart, and the switch between Simple and every sensor it has. Storage's own Simple page is on My PC.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Reading, UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
@@ -36,7 +36,7 @@ class Kept extends WithUnits {
 
 const shows = () => document.querySelector("[data-view=simple]");
 async function open(part: string, client: DemoClient = new DemoClient(), view: "Simple" | "Full" | null = "Simple") {
-  location.hash = `pc/${part}`;
+  location.hash = part === "ssd" ? "pc/ssd" : `performance/${part}`;
   render(<RigApp client={client} />);
   const pick = await screen.findByRole("radio", { name: "Simple" }, { timeout: 10_000 });
   if (view === "Simple") { fireEvent.click(pick); await waitFor(() => expect(shows()).toBeTruthy()); }
@@ -46,49 +46,44 @@ async function open(part: string, client: DemoClient = new DemoClient(), view: "
 const words = (el: Element) => { const c = el.cloneNode(true) as Element; c.querySelectorAll(".sr-only").forEach((x) => x.remove()); c.querySelectorAll("s").forEach((x) => { x.textContent = `~${x.textContent}~`; }); return c.textContent!.replace(/\s+/g, " ").trim(); };
 const figures = () => Object.fromEntries([...document.querySelectorAll(".sp-figs dl > div")].map((d) => [d.querySelector("dt")!.textContent!, [...d.querySelectorAll("dd")].map(words).filter(Boolean).join(" | ")]));
 const rows = () => Object.fromEntries([...document.querySelectorAll(":is(.sp-lists, .sp-strip) dl > div")].map((d) => [d.querySelector("dt")!.textContent!, words(d.querySelector("dd")!)]));
-const cells = (row: RegExp) => within(screen.getByRole("table", { name: "Boost by cores in use, GHz" })).getAllByRole("row", { name: row })[0].querySelectorAll("td");
+const go = (to: string) => act(async () => { location.hash = to; window.dispatchEvent(new HashChangeEvent("hashchange")); });
 
+const at = (name: string) => screen.getByRole("radio", { name }).getAttribute("aria-checked");
 describe("Simple and Full", { timeout: 20_000 }, () => {
-  it("opens on Full, and keeps what was picked for all four parts and the next start", async () => {
+  it("opens on Full with every sensor, and keeps what was picked for every part and the next start", async () => {
     await open("cpu", undefined, null);
-    expect(screen.getByRole("radio", { name: "Full" }).getAttribute("aria-checked")).toBe("true");
-    expect(shows()).toBeNull();
+    expect(at("Full")).toBe("true");
+    screen.getByRole("searchbox", { name: "Find a sensor" });
+    screen.getByRole("table", { name: "Every core" });
     fireEvent.click(screen.getByRole("radio", { name: "Simple" }));
-    await waitFor(() => expect(shows()).toBeTruthy());
-    for (const part of ["gpu", "ram", "ssd"]) {
-      cleanup();
-      await open(part, undefined, null);
-      await waitFor(() => expect(shows(), part).toBeTruthy());
+    await waitFor(() => expect(screen.queryByRole("searchbox", { name: "Find a sensor" })).toBeNull());
+    // Simple still has each core, side by side.
+    screen.getByRole("table", { name: /^Cores now|^P-cores now/i });
+    for (const part of ["gpu", "ram", "motherboard", "fans", "ssd"]) {
+      await go(`performance/${part}`);
+      expect(at("Simple"), part).toBe("true");
+      expect(screen.queryByRole("searchbox", { name: "Find a sensor" }), part).toBeNull();
     }
-    fireEvent.click(screen.getByRole("radio", { name: "Full" }));
-    await waitFor(() => expect(shows()).toBeNull());
     cleanup();
     await open("cpu", undefined, null);
-    expect(shows()).toBeNull();
+    expect(at("Simple")).toBe("true");
   });
 
-  it("is on the first tab of those four alone", async () => {
+  it("is only for what a part reads now", async () => {
     await open("cpu", undefined, null);
-    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
-    await waitFor(() => expect(screen.queryByRole("radio", { name: "Simple" })).toBeNull());
-    cleanup();
-    location.hash = "pc/motherboard";
-    render(<RigApp client={new DemoClient()} />);
-    await screen.findByRole("tab", { name: "Specs", selected: true }, { timeout: 10_000 });
+    fireEvent.click(screen.getByRole("radio", { name: "Day" }));
     expect(screen.queryByRole("radio", { name: "Simple" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Now" }));
+    expect(screen.getByRole("radio", { name: "Simple" })).toBeTruthy();
   });
 
-  it("shows Full for a fact that was searched for, and still opens on Simple the next time", async () => {
+  it("shows Full for a sensor that was searched for, and still opens on Simple the next time", async () => {
     await open("cpu", new Kept([i79700], working()));
-    openDetail("fact-cpu", "cpu.microcode");
-    await waitFor(() => expect(shows()).toBeNull());
-    await waitFor(() => expect(document.querySelector('[data-fact~="cpu.microcode"]')).toBeTruthy());
+    act(() => openDetail("sensor-cpu", "temperature CPU Package"));
+    await waitFor(() => expect(at("Full")).toBe("true"));
     expect(localStorage.getItem("rig.view")).toBe("simple");
-    // Another part, and back.
-    for (const part of ["gpu", "cpu"]) {
-      location.hash = `pc/${part}`; window.dispatchEvent(new HashChangeEvent("hashchange"));
-      await waitFor(() => expect(shows(), part).toBeTruthy());
-    }
+    await go("performance/ram"); await go("performance/cpu");
+    expect(at("Simple")).toBe("true");
   });
 });
 
@@ -99,12 +94,10 @@ describe("The simple processor page", { timeout: 20_000 }, () => {
     const chart = screen.getByRole("region", { name: "Clock, last 5 minutes" });
     expect([...chart.querySelectorAll(".sp-end, .sp-gap")].map(words)).toEqual(["0.47lost to power limit", "3.83 now", "4.70 with 1 core busy", "4.30 with 8 cores busy"]);
     expect(chart.querySelector(".sp-held")!.textContent).toBe("Held at the 65 W power limit");
-    expect(rows()).toEqual({ Cores: "8", Threads: "8", "Base clock": "3.00 GHz", "L3 cache": "12 MB", Socket: "LGA 1151" });
   });
 
   it("strikes nothing through on a processor that isn't overclocked", async () => {
     await open("cpu", new Kept([i79700], working()));
-    expect([...cells(/^Multiplier/)].map(words)).toEqual(["47x", "46x", "45x", "45x", "43x", "43x", "43x", "43x"]);
     expect(document.querySelector("#main s")).toBeNull();
   });
 
@@ -121,9 +114,6 @@ describe("The simple processor page", { timeout: 20_000 }, () => {
   it("strikes the published boost and its multiplier through beside what they're set to", async () => {
     await open("cpu", new Kept([cpuK], working(5100)));
     expect(figures().Clock).toBe("~4.90~ 5.10GHz | ~49x~ 51x, overclocked");
-    // Nobody publishes a boost for more cores, so only the first has a stock value.
-    expect([...cells(/^Allowed/)].map(words)).toEqual(["~4.90~ 5.10", ...Array(7).fill("5.10")]);
-    expect([...cells(/^Multiplier/)].map(words)).toEqual(["~49x~ 51x", ...Array(7).fill("51x")]);
   });
 
   it("doesn't call a clock at rest overclocked, only its limit", async () => {
@@ -158,6 +148,7 @@ describe("The other simple pages", { timeout: 20_000 }, () => {
     await open("gpu", new Kept([rtx3070], card));
     expect(figures()).toMatchObject({ Temperature: "70°C | limit 83°C", Clock: "1890MHz | rated 1725 MHz" });
     expect(words(document.querySelector(".sp-gap")!)).toBe("13°Cto spare");
+    // Simple's rows under the chart hold the rest it reads.
     expect(rows()).toMatchObject({ "Hot spot": "82°C", Fan: "1,851 rpm" });
   });
 
@@ -182,8 +173,7 @@ describe("The other simple pages", { timeout: 20_000 }, () => {
 
   it("strikes the memory's rating through beside what it runs at, with how much faster that is", async () => {
     await open("ram", new Kept(ownUnits.filter((u) => u.part === "ram"), [r("data", "Memory Used", 13.4, "ram")]));
-    expect(figures()).toMatchObject({ "In use": "13.4GB | of 32 GB", "Runs at": "~2400~ 2933MT/s | overclocked, 1.22x its rating", "Rated timing": "CL16 | at 2400 MT/s" });
-    expect(rows()).toMatchObject({ "Sticks 1 and 2": "8 GB BLS8G4D240FSC.16FARG", "Sticks 3 and 4": "8 GB BLS8G4D240FSC.16FBD" });
+    expect(figures()).toMatchObject({ "In use": "13.4GB | of 32 GB", "Runs at": "~2400~ 2933MT/s | overclocked, 1.22x its rating" });
     expect(words(document.querySelector(".sp-gap")!)).toBe("18.6 GBfree");
   });
 

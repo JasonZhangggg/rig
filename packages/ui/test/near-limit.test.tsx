@@ -94,6 +94,7 @@ describe("a card whose limit Rig only guessed", { timeout: 20000 }, () => {
     expect(page).not.toMatch(/Never hot|Hot after|gets? hot|near the limit|safe limit|Infinity|NaN|null/i);
     cleanup();
     open("logs");
+    fireEvent.click(await screen.findByRole("radio", { name: "Week" }));
     await screen.findByText("Usual limit for cards like it", {}, { timeout: 10000 });
     expect(document.querySelector("main")!.textContent).not.toMatch(/ran hot|Close to its limit/);
   });

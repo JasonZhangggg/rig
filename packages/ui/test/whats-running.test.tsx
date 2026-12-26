@@ -1,4 +1,4 @@
-// Logs' Right now: what each app uses this moment, a frozen app marked and first, and End this app, Lower priority and
+// Performance's Apps: what each app uses this moment, a frozen app marked and first, and End this app, Lower priority and
 // Restart File Explorer on Rig's own card; Slow or loud links the culprit to its row.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,30 +37,25 @@ let pace = 1;
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; pace = DemoClient.pace; DemoClient.pace = 0; });
 afterEach(() => { cleanup(); DemoClient.pace = pace; });
 
-describe("Right now", () => {
-  it("is a view of Logs that shows the whole PC, then each app with its bars, the frozen one first and marked", async () => {
+describe("Apps in Performance", () => {
+  it("shows each app under the whole PC's totals, shaded by its share, the frozen one first and marked", async () => {
     await open("running");
-    expect(screen.getByRole("link", { name: "Right now" }).getAttribute("aria-current")).toBe("page");
+    expect(within(screen.getByRole("navigation", { name: "Performance" })).getByRole("link", { name: /^Apps/ }).getAttribute("aria-current")).toBe("page");
     await appsList();
     expect(names(screen.getByRole("list", { name: "Apps" })).slice(0, 2)).toEqual(["Microsoft Excel", "HandBrake"]);
     const excel = row("Microsoft Excel");
     expect(within(excel).getByText("Not responding").className).toBe("chip bad");
     expect(excel.className).toContain("is-hung");
-    // Each row has a figure and a bar for the processor, memory, the drive and graphics.
-    const hb = row("HandBrake");
-    expect(within(hb).getByLabelText(/^Processor \d+%$/)).toBeTruthy();
-    expect(within(hb).getByLabelText(/^Memory 1\.\d GB$/)).toBeTruthy();
-    expect(within(hb).getByLabelText(/^Drive \d+\.\d MB\/s$/)).toBeTruthy();
-    expect(within(hb).getByLabelText("Graphics 4%")).toBeTruthy();
-    expect(hb.querySelectorAll(".rn-meter")).toHaveLength(4);
-    // The whole PC in tiles, from the same read.
-    const totals = within(screen.getByRole("list", { name: "The whole PC right now" }));
-    // Two thirds of the memory in use is an ordinary day, not a warning.
-    expect(screen.getByRole("list", { name: "The whole PC right now" }).querySelectorAll(".rn-tile")[1].querySelector(".is-warn, .is-bad")).toBeNull();
-    expect([...screen.getByRole("list", { name: "The whole PC right now" }).querySelectorAll(".rn-tile-name")].map((n) => n.textContent)).toEqual(["Processor", "Memory", "Drive", "Graphics", "Network"]);
-    expect(totals.getByText(/^\d+\.\d GB of 32\.0 GB$/)).toBeTruthy();
-    expect(totals.getByText(/^↓ \d+\.\d MB\/s$/)).toBeTruthy();
-    expect(screen.getByText("Live, every 2 seconds")).toBeTruthy();
+    // Each row has a figure for the processor, graphics, memory and the drives, shaded by its share of all there is.
+    const hb = row("HandBrake"), cell = (name: RegExp | string) => within(hb).getByLabelText(name) as HTMLElement, share = (name: RegExp | string) => Number(cell(name).style.getPropertyValue("--share"));
+    expect(cell(/^Drives \d+\.\d MB\/s$/)).toBeTruthy();
+    expect(share(/^Processor \d+%$/)).toBeGreaterThan(share("Graphics 4%"));
+    expect(cell(/^Memory 1\.\d GB$/)).toBeTruthy();
+    // The whole PC heads each column, from the same read, and two thirds of the memory in use isn't a warning.
+    const heads = within(screen.getByRole("group", { name: "Sort by" })).getAllByRole("button");
+    expect(heads.map((h) => h.textContent)).toEqual([expect.stringMatching(/^\d+ ?% Processor$/), expect.stringMatching(/^\d+ ?% Graphics$/), expect.stringMatching(/^\d+\.\d ?GB Memory$/), expect.stringMatching(/^\d+\.\d ?MB\/s Drives$/)]);
+    expect(document.querySelector(".rn-col .is-look")).toBeNull();
+    expect(screen.getByText(/^Network ↓ \d+\.\d MB\/s, ↑ /)).toBeTruthy();
     // Windows' own processes are in the background list.
     expect(screen.getByRole("heading", { name: /^Background \(\d+\)$/ })).toBeTruthy();
   }, 20_000);
@@ -68,8 +63,8 @@ describe("Right now", () => {
   it("sorts by the measure picked", async () => {
     await open("running");
     await appsList();
-    fireEvent.click(screen.getByRole("button", { name: "Memory" }));
-    expect(screen.getByRole("button", { name: "Memory" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Memory$/ }));
+    expect(screen.getByRole("button", { name: /Memory$/ }).getAttribute("aria-pressed")).toBe("true");
     // The frozen app stays first; the rest by memory.
     expect(names(screen.getByRole("list", { name: "Apps" })).slice(0, 3)).toEqual(["Microsoft Excel", "Google Chrome", "HandBrake"]);
   }, 20_000);
@@ -142,12 +137,12 @@ describe("Right now", () => {
     const client = new DemoClient();
     (client as { runningApps?: unknown }).runningApps = undefined;
     await open("running", client);
-    expect(await screen.findByText(/^Right now shows what each app on Atlas is using this moment\. It needs the Rig app open on Atlas\.$/, {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText("This shows what each app on Atlas is using now. It needs the Rig app open on Atlas.", {}, { timeout: 4000 })).toBeTruthy();
   }, 20_000);
 });
 
-describe("Slow or loud with Right now", () => {
-  it("names the frozen app first and opens its row in Right now", async () => {
+describe("Slow or loud with Performance's apps", () => {
+  it("names the frozen app first and opens its row in Performance", async () => {
     await open("overview");
     await openSlowLoud();
     const sheet = within(await screen.findByRole("dialog", { name: /Atlas/ }));

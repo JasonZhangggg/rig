@@ -56,18 +56,18 @@ describe("Sources open their place in Rig", { timeout: 25000 }, () => {
   }
   const follow = async () => { await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); }); };
 
-  it("a readings source opens Logs at its stretch", async () => {
+  it("a readings source opens its part in Performance at its stretch", async () => {
     const sources = await ask(new DemoClient(), "Why were my fans loud last night?");
     fireEvent.click(sources.getByRole("button", { name: "Atlas's readings, 9:40 to 9:55 PM yesterday" }));
     expect(location.hash).toBe("#logs");
     await follow();
+    expect(location.hash).toBe("#performance/fans");
+    expect(await screen.findByRole("heading", { name: /^Yesterday, 9:40\sPM to 9:55\sPM$/ })).toBeTruthy();
+    expect(screen.getByText(/^Marked at 9:48\sPM$/)).toBeTruthy();
+    // On the fans' own charts, with the marker drawn, and none of the times picked: it's a stretch of its own.
     const readings = await screen.findByRole("region", { name: "Readings" });
-    expect(await within(readings).findByRole("heading", { name: /^Yesterday, 9:40\sPM to 9:55\sPM$/ })).toBeTruthy();
-    expect(within(readings).getByText(/^Marked at 9:48\sPM$/)).toBeTruthy();
-    // On the fans' own charts, with the marker drawn, and none of the span buttons pressed: it's a stretch of its own.
-    expect(await within(readings).findByRole("button", { name: /^Whole / })).toBeTruthy();
-    expect(within(readings).getByRole("button", { name: /^Show / }).textContent).toMatch(/Fans/);
-    expect(within(within(readings).getByRole("group", { name: "How far back" })).getAllByRole("button").filter((b) => b.getAttribute("aria-pressed") === "true")).toEqual([]);
+    expect(await within(readings).findByRole("img", { name: /^Fan/ })).toBeTruthy();
+    expect(within(screen.getByRole("radiogroup", { name: "When" })).queryAllByRole("radio", { checked: true })).toEqual([]);
     expect(readings.querySelector(".ln-mark")).toBeTruthy();
   });
 

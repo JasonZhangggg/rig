@@ -33,7 +33,7 @@ export function PartPast({ place, time, onTime }: { place: Place; time: Time; on
     <>
       <PartHead place={place} now={false} right={<StretchHead of={s} />} />
       <section className="rd-readings" aria-label="Readings">
-        <StretchBody of={s} empty={has ? undefined : KEPT[place.filed] || place.filed === "battery" ? `Nothing logged of ${name} in this stretch.${place.drive ? " Rig's background log keeps every drive; without it only the one Windows starts from." : ""}` : `Rig doesn't keep ${name} over time. Pick Now to see what it reads.`}>
+        <StretchBody of={s} empty={has ? undefined : KEPT[place.filed] || place.filed === "battery" ? `Nothing logged of ${name} in this stretch.${place.drive && !place.drive.main ? " Rig's background log keeps every drive; without it only the one Windows starts from." : ""}` : `Rig doesn't keep ${name} over time. Pick Now to see what it reads.`}>
           {line && <Past line={line} points={s.points} kept={kept} span={s.to - s.from} />}
           {r && <AllSensors only={place.filed} tall onAskFans={ask} r={r} whole={whole} from={s.from} to={s.to} limits={s.limits} bands={s.bands} marks={s.marks} compact={isPhone()} live={s.live} liveSpan={s.liveSpan} week={s.week} stretch={s.key} device={s.device} />}
         </StretchBody>
