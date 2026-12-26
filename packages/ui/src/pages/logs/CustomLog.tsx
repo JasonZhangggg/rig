@@ -7,7 +7,7 @@ import { clockSec, isPhone, shortDay } from "./words";
 
 /** How a column a custom log wrote is charted: memory in MB, a share, or a plain number. */
 /** The back link names the tab it goes back to. */
-export const backTo = (route: string) => (route === "events" ? "Events" : route === "recorded" ? "Recordings" : "Logs");
+export const backTo = (route: string) => (route === "events" ? "Problems" : route === "recorded" ? "Recordings" : "Performance");
 
 function columnLane(name: string, i: number, who?: string): Lane {
   const line = who ?? name;

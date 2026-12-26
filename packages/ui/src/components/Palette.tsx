@@ -28,19 +28,21 @@ import { tunedParts } from "../pages/tuning/useTuning";
 /** What a page is about, so a search in a person's own words finds it. */
 const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
   overview: ["Your dashboard: health, temperatures and things to look at", "home dashboard overview health summary tiles customize"],
-  pc: [`Your ${word} in 3D with every part and how warm it runs`, "my pc laptop 3d parts specs components hardware temperature"],
-  games: ["In Logs: how your games ran and how warm they got", "games fps gaming performance tuning"],
+  pc: [`Your ${word} in 3D with every part and what it is`, "my pc laptop 3d parts specs components hardware"],
+  performance: ["Task Manager and more: every app and part now, and back to the last month", "performance task manager live now real time monitor graphs graph charts sensors cores per core usage load clock speed temperature temps heat fps cpu gpu ram memory drive fans hwmonitor hwinfo"],
+  games: ["On Performance: how your games ran and how warm they got", "games fps gaming performance tuning"],
   upgrades: [`On My ${word}: parts that fit, with prices`, "upgrades buy parts price prices compatible compatibility ram memory ssd storage graphics card gpu cpu processor cooler fan power supply psu wattage"],
   manuals: [`On My ${word}: every part's manual, drivers and BIOS`, "manuals manual diagrams pdf drivers driver bios update updates newest latest version"],
-  safety: [`On My ${word}: Windows updates, virus protection, the firewall and backup`, "safety safe secure security up to date windows update updates restart antivirus anti-virus virus defender malware firewall backup backups backed up onedrive file history system image windows backup recovery options advanced startup protection system restore points safe mode bitlocker encryption"],
+  safety: [`On Windows: Windows updates, virus protection, the firewall and backup`, "safety safe secure security up to date windows update updates restart antivirus anti-virus virus defender malware firewall backup backups backed up onedrive file history system image windows backup recovery options advanced startup protection system restore points safe mode bitlocker encryption"],
   devices: [`On My ${word}: monitors, mice, keyboards, audio, controllers, USB and Bluetooth`, "devices device manager monitor monitors second dual external screen display refresh rate hz hdr mouse mice keyboard audio headset headphones speakers microphone controller gamepad usb port drive bluetooth battery driver problem code not working"],
-  sleep: [`On My ${word}: what keeps it awake, what wakes it at night, and wake timers`, "sleep wake wakes up woke night won't sleep wont sleep stays awake keeps waking turns on by itself powers on random power requests powercfg wake timers network card wake on lan mouse wakes lastwake insomnia"],
-  apps: [`On My ${word}: update every app at once, WSL and Linux, Windows features, your PATH, and Access denied on a folder`, "apps app update updates update all upgrade winget software programs outdated wsl linux ubuntu debian hyper-v hyperv virtual machine sandbox .net 3.5 net framework windows features path environment variable variables add to path access denied permission permissions folder take ownership owner icacls takeown old drive old pc developer dev setup"],
-  test: [`On My ${word}: test drive speed, and the processor and graphics card under load`, "test my pc benchmark speed test disk drive ssd nvme slow speed read write mb/s stress test load test burn in throttle throttling heat temperature clock overclock stable stability check upgrade worked"],
+  sleep: [`On Windows: what keeps it awake, what wakes it at night, and wake timers`, "sleep wake wakes up woke night won't sleep wont sleep stays awake keeps waking turns on by itself powers on random power requests powercfg wake timers network card wake on lan mouse wakes lastwake insomnia"],
+  apps: [`On Windows: update every app at once, WSL and Linux, Windows features, your PATH, and Access denied on a folder`, "apps app update updates update all upgrade winget software programs outdated wsl linux ubuntu debian hyper-v hyperv virtual machine sandbox .net 3.5 net framework windows features path environment variable variables add to path access denied permission permissions folder take ownership owner icacls takeown old drive old pc developer dev setup"],
+  test: [`On Tune: test drive speed, and the processor and graphics card under load`, "test my pc benchmark speed test disk drive ssd nvme slow speed read write mb/s stress test load test burn in throttle throttling heat temperature clock overclock stable stability check upgrade worked"],
   chat: [`Ask Rig anything about your ${word}`, "ask chat chats help question past previous history conversation"],
-  logs: ["Every sensor, live or back to the last month", "logs readings live now real time realtime sensors temperature history temps heat chart graph day week month usage load cpu gpu memory ram fans performance task manager hwmonitor recordings recorded background log closer look custom log yesterday"],
-  events: ["In Logs: everything that happened, newest first", "events log feed tail alerts windows event log crash crashed crashes crashing errors blue screen bsod stop error driver shutdown restarted rebooted problems closer look freeze froze frozen freezing hang hung"],
-  running: ["In Logs: what each app is using right now, with End and Lower priority", "right now running apps processes task manager end task kill close app frozen froze not responding hung stuck slow cpu hog processor memory ram disk graphics network priority lower priority"],
+  logs: ["On Performance: every sensor, live or back to the last month", "logs readings live now real time realtime sensors temperature history temps heat chart graph day week month usage load cpu gpu memory ram fans hwmonitor yesterday"],
+  recorded: ["On Performance: what Rig recorded, and your custom logs", "recordings recorded recording background log logs closer look custom log"],
+  events: ["What Rig found, and every crash and error, newest first", "events log feed tail alerts windows event log crash crashed crashes crashing errors blue screen bsod stop error driver shutdown restarted rebooted problems closer look freeze froze frozen freezing hang hung"],
+  running: ["On Performance: what each app is using right now, with End and Lower priority", "right now running apps processes task manager end task kill close app frozen froze not responding hung stuck slow cpu hog processor memory ram disk graphics network priority lower priority"],
   changes: ["What Rig or you changed, with undo", "changes undo fixes applied review"],
   tune: [`Make your ${word} faster or quieter, and see what each change gained`, "tune faster speed speed up slow quiet quieter noise noisy loud fan fans startup background apps widgets power plan boost performance optimize lighter memory"],
   windows: ["Privacy, File Explorer, the taskbar, sleep and the rest, one page", "windows settings privacy ads start menu taskbar explorer look performance updates sleep network browsers"],
@@ -168,7 +170,7 @@ function score(i: Item, terms: string[], query: string, loose = false): number {
   return (slipped ? total / 10 : total) / (1 + missed * 3);
 }
 
-const kindLabel: Record<Kind, string> = { problems: "Problems", check: "Check", pages: "Pages", parts: "Parts", chats: "Chats", events: "Events", manuals: "Manuals", changes: "Changes", games: "Games", upgrades: "Upgrades", logs: "Logs", windows: "Windows settings", settings: "Settings" };
+const kindLabel: Record<Kind, string> = { problems: "Problems", check: "Check", pages: "Pages", parts: "Parts", chats: "Chats", events: "Events", manuals: "Manuals", changes: "Changes", games: "Games", upgrades: "Upgrades", logs: "Recordings", windows: "Windows settings", settings: "Settings" };
 const recTone = { pending: "muted", recording: "info", done: "ok", cancelled: "muted", failed: "warn" } as const;
 const icon: Record<Kind, string> = {
   problems: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.8 9.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.8-1.1 1.6M12 16.2h.01",
@@ -297,7 +299,7 @@ function OpenPalette() {
     if (named) items.push({ id: "can-run-named", kind: "check", title: `Can ${pc.name} run ${named}?`, sub: `Compares its minimum and recommended specs with this ${word}`, hit: true, rank: 100, searchOnly: true, run: () => { set({ canRun: named }); close(); } });
     for (const [route] of navItems) {
       const [sub, keys] = words[route] ?? ["", ""];
-      items.push({ id: `page-${route}`, kind: "pages", title: navLabel(route, word), sub, keys, searchOnly: true, run: () => open(route, route === "logs" || route === "events" ? { recordingId: null } : {}) });
+      items.push({ id: `page-${route}`, kind: "pages", title: navLabel(route, word), sub, keys, searchOnly: true, run: () => open(route, route === "recorded" || route === "events" ? { recordingId: null } : {}) });
     }
     // What's wrong, as people say it, each to what Rig already found about it or the check that finds out.
     for (const p of problemsFor(pc)) items.push({

@@ -6,14 +6,12 @@ import { useActions, useAppSelector, useData, useStillPC, useTempText, useUI } f
 import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
 import { BY_RIG, Counters, EventRow, EventSheet, MINOR, type EventPick } from "./Events";
-import { LogsHead } from "./Head";
 import { Loading } from "../../components/Loading";
 import { ReadFailed, readValue, useHoldBack } from "../../reads";
 import { useDetail } from "../../components/DetailSheet";
-import { OpenRows } from "../../components/OpenRows";
 import { blueScreen, highlights, serious } from "./summary";
-import { causeMeta, CrashCause, CrashRow, useCrashRead } from "./CrashCause";
-import { StopsRow, useStopsSummary } from "./Stops";
+import { causeMeta, CrashCause, useCrashRead } from "./CrashCause";
+import { Findings } from "./Findings";
 import { alertRows } from "../shared";
 import { useOpenIssue } from "../overview/widgets";
 import { clock, dayName } from "./words";
@@ -123,7 +121,6 @@ export function EventLog() {
     const d = blueScreen(e) ? dumpForEvent(e, causes) : undefined;
     return d?.cause ? { meta: causeMeta(d.cause), node: <CrashCause cause={d.cause} of={causes!.dumps.length} /> } : undefined;
   };
-  const stops = useStopsSummary();
   // The first time, the log waits for the crash dumps too, so what they say doesn't push it down.
   const hold = useHoldBack(read, crashes);
   const timesOf = (e: PCEvent) => { const n = explainedAs(e) ? 1 : repeats.get(eventTitle(e)) ?? 1; return n > 1 ? `${n} times in ${DAYS} days` : undefined; };
@@ -146,7 +143,7 @@ export function EventLog() {
   if (events == null || hold) {
     return (
       <div className="page lg-page lv-page">
-        <LogsHead />
+        <Head />
         <section className="lv-feed" aria-label="Log" aria-busy="true">
           <h2 className="mt-h">Log</h2>
           <div className="lv-card"><Loading rows={5} shape="event">Reading the logs…</Loading></div>
@@ -156,7 +153,8 @@ export function EventLog() {
   }
   return (
     <div className="page lg-page lv-page">
-      <LogsHead />
+      <Head />
+      <Findings top={top} />
       <section className="lv-feed" aria-label="Log">
         <div className="lv-top">
           <h2 className="mt-h">{read.state === "failed" ? "Log" : problems ? `${problems} ${problems === 1 ? "problem" : "problems"} in the last ${DAYS} days` : `Nothing went wrong in the last ${DAYS} days`}</h2>
@@ -165,14 +163,6 @@ export function EventLog() {
         </div>
         {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
         <ReadFailed read={read} what="the event log" chart={read.state === "failed"} />
-        {(stops || top) && (
-          <div className="dv-card rows-card todo-card lv-look">
-            <OpenRows label="What stands out">
-              {stops && <StopsRow stops={stops} main />}
-              {top && <CrashRow top={top} main={!stops} />}
-            </OpenRows>
-          </div>
-        )}
         {windows.length > 0 && <Counters groups={groups} events={windows} rig={entries.filter((e) => !e.event && e.problem).length} pick={pick} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
         {blue && causes?.dumpsOff && !top && <p className="faint lv-off">Windows keeps no crash dump at a blue screen, so Rig can't tell which driver caused one.</p>}
         {list.length === 0 ? read.state !== "failed" && (
@@ -198,6 +188,12 @@ export function EventLog() {
       {sheet?.event && <EventSheet key={sheet.key} e={sheet.event} crash={crashOf(sheet.event)?.node} look={sheet.look} onClose={() => setDetail(null)} />}
     </div>
   );
+}
+
+/** The page's title, and a report of all of it to share. */
+function Head() {
+  const { set } = useActions();
+  return <div className="page-head"><div><h1>Problems</h1></div><button type="button" className="btn sm ghost" onClick={() => set({ shareReport: true })}>Share a report…</button></div>;
 }
 
 /** Entries split by day, so last night's don't read as this afternoon's. */

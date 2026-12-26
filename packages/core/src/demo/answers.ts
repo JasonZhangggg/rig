@@ -99,7 +99,7 @@ function overclock(pc: PC): DemoAnswer {
   const lim = limitsOf(pc).gpu;
   return {
     doing: [],
-    text: `Rig doesn't overclock or undervolt. Changing clock speeds and voltages can make a PC crash or stop starting, so that's left to you and the maker's own tool, like MSI Afterburner for a graphics card.\n\nIf you try it, Rig can still help: Logs shows whether the card stays under its ${lim != null ? `${lim}°C ` : ""}limit and whether the graphics driver resets.`,
+    text: `Rig doesn't overclock or undervolt. Changing clock speeds and voltages can make a PC crash or stop starting, so that's left to you and the maker's own tool, like MSI Afterburner for a graphics card.\n\nIf you try it, Rig can still help: Performance shows whether the card stays under its ${lim != null ? `${lim}°C ` : ""}limit and whether the graphics driver resets.`,
   };
 }
 
@@ -113,7 +113,7 @@ const EVENTS: [RegExp, (pc: PC) => Omit<DemoAnswer, "doing">][] = [
     const card = pc.parts?.gpu?.name ?? "";
     const maker = /nvidia|geforce/i.test(card) ? "NVIDIA's" : /amd|radeon/i.test(card) ? "AMD's" : "the card maker's";
     return {
-      text: `That's the screen going black for a second or two. The graphics driver stopped responding, and Windows restarted it so the game could carry on. It isn't a full crash.\n\nWhen it happens while the graphics card is hot${lim != null ? `, near its ${lim}°C limit` : ""}, heat is the usual cause. When the card is cool, it's the driver or an overclock. Logs shows how hot the card was at the time.`,
+      text: `That's the screen going black for a second or two. The graphics driver stopped responding, and Windows restarted it so the game could carry on. It isn't a full crash.\n\nWhen it happens while the graphics card is hot${lim != null ? `, near its ${lim}°C limit` : ""}, heat is the usual cause. When the card is cool, it's the driver or an overclock. Performance shows how hot the card was at the time.`,
       steps: ["Clean the dust from the intake filters and the graphics card's fans.", `If it happens again, do a clean install of the graphics driver from ${maker} site.`, "Undo any overclock on the card."],
     };
   }],

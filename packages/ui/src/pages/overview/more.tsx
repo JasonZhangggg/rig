@@ -533,13 +533,13 @@ export function LogsWidget(props: WidgetProps) {
   });
   return (
     <section className="f-list" data-style={style}>
-      <Head title="Logs" sub={running ? "Recording now" : list.length ? `On this ${word}` : undefined} figure={list.length || undefined} word={list.length === 1 ? "Log" : "Logs"} roomy />
+      <Head title="Recordings" sub={running ? "Recording now" : list.length ? `On this ${word}` : undefined} figure={list.length || undefined} word={list.length === 1 ? "Recording" : "Recordings"} roomy />
       {lines.length ? (
-        <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.daily}${opts.found}`} more={(n) => `${n} more`} onMore={() => { location.hash = "logs"; }} />
+        <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.daily}${opts.found}`} more={(n) => `${n} more`} onMore={() => { location.hash = "recorded"; }} />
       ) : (
         <EmptyNote ghost={false}>No logs yet. Ask Rig to watch while you play, and the log shows up here.</EmptyNote>
       )}
-      {!lines.length && <a className="f-link" href="#logs">Open Logs<Go /></a>}
+      {!lines.length && <a className="f-link" href="#recorded">See recordings<Go /></a>}
     </section>
   );
 }

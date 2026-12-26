@@ -77,13 +77,6 @@
   .rec-moments li .ev-text { grid-column: 2; }
 }
 
-/* The Logs page's head: the title, then its views as underlined tabs with Record at the end of their row. */
-/* The title scrolls away and the views row sticks under the top of the window, so the head's two parts are the page's
-   own children (display: contents), the row hugging the title. */
-.lg-head { display: contents; }
-.lg-head > .page-head { padding-bottom: 14px; border-bottom: 0; margin-bottom: calc(-1 * var(--lg-gap, 24px)); }
-.lg-views-row { position: sticky; z-index: 6; top: 0; margin: 0 calc(-1 * var(--page-pad)); padding: 0 var(--page-pad); background: var(--bg); }
-@media (max-width: 760px) { .lg-views-row { top: var(--top-bar); } }
 /* Underlined tabs: plain words on the head's bottom line, the picked one in ink with a line under it. Side room so a
    tab's focus ring isn't cut off by the scrolling row; the margin gives it back. */
 .lg-views { display: flex; gap: 24px; overflow: auto hidden; scrollbar-width: none; padding: 0 4px; margin: 0 -4px; }
@@ -93,19 +86,11 @@
 @media (hover: hover) and (pointer: fine) { .lg-views a:not([aria-current="page"]):hover { color: var(--text); } }
 .lg-views a[aria-current="page"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--text); }
 .lg-views a:focus-visible { outline-offset: -3px; border-radius: var(--r-sm); }
-.lg-head + .card { border-top: 0; margin-top: -8px; }
 /* On a phone the bar scrolls away with the page and the tabs sit closer, so My PC's four fit across a 390px screen
    without scrolling. */
 @media (max-width: 760px) {
   .lg-views { gap: 18px; }
   .lg-views a { padding: 0 0; font-size: 13px; }
-  /* The views come first and take the whole row; the head, with the view's own controls and Record, sits under them. */
-  .lg-views-row { order: -2; }
-  .lg-head > .page-head { order: -1; align-items: center; min-height: 0; padding: 0; margin: calc(12px - var(--lg-gap, 24px)) 0 0; }
-  /* With no tools of its own (the title is in the top bar), the head takes no room, so the view starts one gap under the row. */
-  .lg-head > .page-head:not(:has(> :nth-child(2))) { margin-top: calc(-1 * var(--lg-gap, 24px)); }
-  /* A view's quiet tools under the row, like Games' "Can it run a game?", line their words up with the content's edge. */
-  .lg-head > .page-head > :nth-child(2) > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
 }
 
 .custom-table { overflow-x: auto; }
@@ -262,6 +247,7 @@
 .lv-badge { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 13px; font-weight: 500; }
 .lv-badge.on { color: var(--text-2); }
 .lv-badge.on::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--good); }
+.pr-found h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; } .pr-found h2 span { font-size: 13px; font-weight: 400; } .pr-acts { display: flex; flex: none; align-items: center; gap: 6px; margin-right: 16px; }
 .lv-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .lv-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .lv-feed .mt-h { margin: 0; }
@@ -457,15 +443,7 @@
   .ln-switch button { flex: 0 0 auto; height: 44px; }
 }
 
-/* ---------- Record, at the end of the views row ----------
-   Plain text like the tabs beside it, so starting a recording is easy to find without a card on the page. The views
-   row scrolls sideways, so Record sits beside it rather than in it, or its menu would be cut off; the row's line runs
-   under both and stops at the content's edges, like every other page's tabs. */
-.lg-views-row {
-  min-width: 0; display: flex; align-items: center; gap: 8px;
-  background: linear-gradient(var(--line), var(--line)) center bottom / calc(100% - 2 * var(--page-pad)) 1px no-repeat, var(--bg);
-}
-.lg-views-row .lg-views { flex: 1; min-width: 0; }
+/* ---------- Record, at the end of Performance's head ---------- */
 .rc-rec-menu { position: relative; flex: none; }
 .rc-rec-btn { display: inline-flex; align-items: center; gap: 4px; height: var(--ctl-sm); padding: 0 6px 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px var(--font); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .rc-rec-btn:hover { background: var(--hover); color: var(--text); } }
@@ -474,7 +452,7 @@
 /* While a recording waits or runs, Record's place says how long is left, and opens it. */
 .rc-rec-now { display: inline-flex; flex: none; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 10px 0 6px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .rc-rec-now:hover { background: var(--hover); color: var(--text); } }
-/* On a phone Record is a dot and a chevron after the four views, a 36px target; the top bar has the recording's minutes. */
+/* On a phone Record is a dot and a chevron a 36px target; the top bar has the recording's minutes. */
 @media (max-width: 760px) {
   .rc-rec-btn { height: 36px; min-width: 44px; justify-content: center; gap: 2px; padding: 0 4px 0 6px; }
   .rc-rec-btn .rc-rec-dot { display: block; }
@@ -491,8 +469,6 @@
 .keep-start input { flex: none; width: 16px; height: 16px; margin: 1px 0; }
 /* A page's views are plain tabs on a hairline, the one you're on underlined in ink: no track or chip, so the range
    and view controls under them stay the only segmented ones. */
-.lg-views-row { justify-content: space-between; }
-.lg-views-row .lg-views { flex: 0 1 auto; }
 .page-head.has-tabs { row-gap: 16px; }
 
 /* A recording's or a log's state: a dot and a word, no badge. Sage done, terracotta failed, red while recording. */

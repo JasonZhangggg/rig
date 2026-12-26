@@ -21,7 +21,7 @@
 @media (hover: hover) and (pointer: fine) { .btn.primary:not(:disabled, [aria-disabled="true"]):hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); border-color: color-mix(in srgb, var(--accent) 86%, var(--text)); } }
 .btn.ghost { color: var(--text-2); }
 /* A text button that ends a head row lines its words up with the content edge; its hover fill reaches past it. */
-:is(.page-head, .chat-acts, .gm-tools) > .btn:not(.primary):last-child, .lg-views-row > .rc-rec-menu:last-child > .btn:not(.primary) { margin-inline-end: -12px; }
+:is(.page-head, .chat-acts, .gm-tools) > .btn:not(.primary):last-child { margin-inline-end: -12px; }
 /* On a graphite tile the one filled button turns light, so it never sinks into its ground. */
 .tone-dark .btn.primary { background: var(--text); border-color: var(--text); color: var(--graphite); }
 @media (hover: hover) and (pointer: fine) { .btn.ghost:not([aria-pressed="true"], :disabled, [aria-disabled="true"]):hover { background: var(--hover); color: var(--text); } }
@@ -989,4 +989,3 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .sr-wait { display: grid; place-items: center; font: inherit; color: var(--text-3); }
 @media (hover: hover) and (pointer: fine) { .sr-opt:hover { background: var(--surface-2); } .sr-private .sr-opt:hover { background: color-mix(in srgb, var(--good) 10%, transparent); } }
 @media (max-width: 760px) { .sr-body { grid-template-columns: minmax(0, 1fr); } .sr-preview { min-height: 220px; max-height: calc(40vh / var(--z)); } }
-.lg-head-acts { display: flex; align-items: center; gap: 8px; }

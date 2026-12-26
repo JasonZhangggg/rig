@@ -1,4 +1,4 @@
-// The times the PC turned off without shutting down, on the card over the log on the Events page: how many and how it
+// The times the PC turned off without shutting down, on the card over the log on Problems: how many and how it
 // stands since. Its button says what to check, in order, and lets the person say which ones they can explain
 // (components/FindingDetail.tsx), as Home's finding does.
 

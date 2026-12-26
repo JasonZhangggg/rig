@@ -33,10 +33,10 @@ export function TestCard({ req }: { req: TestRequest }) {
       {result?.kind === "load" && <LoadResult r={result} />}
       {error && pressed != null && !running && !result && <p className="pt-error" role="alert">{error}</p>}
       <div className="proposal-foot">
-        {!here ? <span className="faint">Tests run in the Rig app on {pc.name}. Open Rig there and use My PC, Test.</span>
+        {!here ? <span className="faint">Tests run in the Rig app on {pc.name}. Open Rig there and use Tune, Tests.</span>
           : result ? <button type="button" className="btn sm" onClick={() => go("test")}>Open Test my PC</button>
             : running ? (running.req.kind === "disk" ? <button type="button" className="btn sm" disabled={running.stopping} onClick={stop}>{running.stopping ? "Stopping…" : "Stop"}</button> : null)
-              : declined ? <span className="faint">Not run. You can start it any time from My PC, Test.</span>
+              : declined ? <span className="faint">Not run. You can start it any time from Tune, Tests.</span>
                 : <>
                   <button type="button" className="btn ghost sm" onClick={() => setDeclined(true)}>Not now</button>
                   <button type="button" className="btn primary sm" disabled={!!other || answering} onClick={() => { setPressed(Date.now()); void start(req); }}>Start</button>

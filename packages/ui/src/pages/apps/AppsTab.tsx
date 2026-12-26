@@ -220,7 +220,7 @@ function OpCard({ id, step, why, rigBuilt, onClose, onDone, working }: { /** The
 }
 
 const native = (op: NativeOp): HelperStep => ({ kind: "native", op });
-const WHY = "You chose this on My PC, Apps and setup.";
+const WHY = "You chose this on Windows, Apps and setup.";
 
 /** Which card is open on the tab, by a key of its own. */
 function useOpen() {

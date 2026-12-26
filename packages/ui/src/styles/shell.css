@@ -217,7 +217,7 @@
   .page-head { padding: 16px 0 14px; }
   /* The phone's top bar names the page too, so a title that only repeats it is kept for screen readers and taken off
      the screen. A head with nothing else in it goes with it. */
-  .lg-head > .page-head > div:first-child, :is(.set-page, .ch-page) > .page-head { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :is(.set-page, .ch-page) > .page-head { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   :is(.set-page, .ch-page) { padding-top: 16px; }
 }
 

@@ -63,7 +63,7 @@ export function stepsFor(i: StepIssue, pc: StepPC): IssueStep[] {
       storage: [s.backUp, step("drive", "Check the drive's health", "Then check its cable, if it has one.", link("See your drives", "pc", { part: "ssd", tab: "drives" })), s.repair],
       driver: [s.drivers, s.repair, s.memoryTest],
     };
-    const list = [...changed, step("cause", "See which driver Windows blamed", "Each crash in Events names the file it happened in.", link("See the crashes", "events")), ...(i.hint?.points ? by[i.hint.points] : [s.drivers, s.memoryTest, s.repair])];
+    const list = [...changed, step("cause", "See which driver Windows blamed", "Each crash in Problems names the file it happened in.", link("See the crashes", "events")), ...(i.hint?.points ? by[i.hint.points] : [s.drivers, s.memoryTest, s.repair])];
     // A change to go back on and a fresh driver are the same step twice.
     return list.filter((x, n) => list.findIndex((y) => y.id === x.id) === n);
   }
@@ -91,7 +91,7 @@ export function stepsFor(i: StepIssue, pc: StepPC): IssueStep[] {
   }
   if (like(/^gpu-(hot|warm|hotspot-hot|vram-hot)$|^(too-hot|hotter-than-usual|fan-stopped):gpu$/)) return [s.fans, s.dust, ...(pc.parts?.gpu?.powerLimit?.usual != null ? [s.stock] : []), laptop ? step("service", "Have it opened and cleaned", "If it still runs hot, a repair shop can clear the fan and put in fresh paste.") : step("air", "Give it more air", "A case fan blowing in at the front usually takes off a few degrees.", link("See what fits", "upgrades"))];
   if (is("gpu-hotspot-gap")) return [s.loadTest("It shows the gap at full load, to compare after a fix."), step("warranty", "Ask the card's maker", "Under warranty they can put on fresh paste. Opening it yourself can end the warranty.")];
-  if (is("mem-full")) return [step("busy", "Close what's using it", "Right now lists every app by the memory it takes.", link("See what's running", "running")), step("startup", "Stop apps starting by themselves", "Fewer in the background leaves more for what you use.", { label: "See startup apps", dialog: "startup" }), step("more", "Add memory", "If it fills up most days, more of it is the real fix.", link("See what fits", "upgrades"))];
+  if (is("mem-full")) return [step("busy", "Close what's using it", "Performance lists every app by the memory it takes.", link("See what's running", "running")), step("startup", "Stop apps starting by themselves", "Fewer in the background leaves more for what you use.", { label: "See startup apps", dialog: "startup" }), step("more", "Add memory", "If it fills up most days, more of it is the real fix.", link("See what fits", "upgrades"))];
 
   if (is("mem-small")) return [step("startup", "Stop apps starting by themselves", "Fewer in the background leaves more for what you use.", { label: "See startup apps", dialog: "startup" }), step("more", "Add memory", "A second stick is often the cheapest upgrade there is.", link("See what fits", "upgrades"))];
 

@@ -46,7 +46,7 @@ const STEPS: Record<Group, IssueStep[]> = {
   graphics: [
     { id: "driver", title: "Put the graphics driver in fresh", detail: "Or go back to the one before, if this began after an update.", open: link("See the graphics card", "pc", { part: "gpu", tab: "specs" }) },
     { id: "clock", title: "Take off any overclock", detail: "Set the card back to how it came. A power limit that's raised counts too." },
-    { id: "heat", title: "Look at how hot it gets", detail: "Rig shows the card's temperature while the game ran.", open: link("See Logs", "logs") },
+    { id: "heat", title: "Look at how hot it gets", detail: "Rig shows the card's temperature while the game ran.", open: link("See the readings", "logs") },
   ],
   printer: [{ id: "printer", title: "Look at the printer", detail: "Rig shows each printer, its driver and a stuck queue.", open: link("See printers", "devices", { detail: "printers" }) }, again],
 };

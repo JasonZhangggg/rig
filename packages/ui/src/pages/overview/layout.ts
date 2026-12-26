@@ -196,7 +196,7 @@ export const KINDS: Record<Kind, KindMeta> = {
     ],
   },
   trend: {
-    title: "Last hour", blurb: "Temperatures or load as a live chart, the way Logs draws them.",
+    title: "Last hour", blurb: "Temperatures or load as a live chart, the way Performance draws them.",
     sizes: { s: [4, 3], m: [5, 4], wide: [8, 3], l: [7, 5], full: [12, 4] }, size: "wide", min: [3, 3], max: [12, 7],
     styles: [["temps", "Temperatures"], ["load", "Load"]], tone: "light", frame: "open", hidden: true,
     options: [
@@ -262,7 +262,7 @@ export const KINDS: Record<Kind, KindMeta> = {
     ],
   },
   logs: {
-    title: "Logs", blurb: "Logs Rig recorded and what each one found.",
+    title: "Recordings", blurb: "What Rig recorded and what each one found.",
     sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [6, 5],
     styles: [["list", "List"], ["compact", "Compact"]], tone: "light", frame: "open", hidden: true,
     options: [

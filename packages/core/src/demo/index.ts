@@ -1672,13 +1672,13 @@ export class DemoClient implements RigClient {
         const at = new Date(reset.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
         await say(`Found it. At ${at} Windows logged that the graphics driver stopped responding and recovered. That's the black screen.\n\nIt wasn't random: the graphics card had been climbing for half an hour and was at ${gpu}°C, ${limit - gpu}° under its ${limit}°C limit, running flat out in Cyberpunk 2077. Its load fell to 4% for about twenty seconds, then the game carried on. The same reset is in the log from a week earlier, also on a Cyberpunk evening.\n\nA card that runs this close to its limit at the same settings usually has dust in the way. Clean the intake filters first; if it still happens, a clean install of the graphics driver is the next step.`);
         await doing("Writing out the steps");
-        onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play again and check Logs: the card should stay under 80°C."] });
+        onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play again and check Performance: the card should stay under 80°C."] });
         onEvent({ type: "sources", sources: [
           { label: "Recording, 45 minutes", kind: "Your PC", url: appLink({ kind: "recording", id: rec.id }) },
           { label: `${eventTitle(reset)}, ${at}`, kind: "Your PC", url: appLink({ kind: "event", t: reset.t, source: reset.source, id: reset.id }) },
         ] });
       } else if (done) {
-        await say(`${done.headline ?? "Nothing unusual happened while Rig recorded."} This is the demo, so the readings are made up. Open Logs to see the recording's charts.`);
+        await say(`${done.headline ?? "Nothing unusual happened while Rig recorded."} This is the demo, so the readings are made up. Open Performance, Recordings to see its charts.`);
       } else {
         await say("There's no finished recording yet. When one finishes, I'll go through it here.");
       }
@@ -1728,7 +1728,7 @@ export class DemoClient implements RigClient {
       await doing("Comparing the same game, then and now");
       await say("It's warmer than it used to be in the same game at the same settings, so the card is working the same and cooling worse. That's almost always dust on the intake filters or in the card's fans. It's still under its limit, so nothing is wrong yet, and cleaning takes about ten minutes.");
       await doing("Writing out the steps");
-      onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play the same game again and check Logs: it should be back near its usual."] });
+      onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play the same game again and check Performance: it should be back near its usual."] });
       onEvent({ type: "sources", sources: [{ label: "Your temperature history, 30 days", kind: "Your PC" }] });
     } else if (/what (did|has) rig change|last change|what changed/.test(q)) {
       await doing("Looking at what Rig changed");

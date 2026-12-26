@@ -367,7 +367,7 @@ function LoadReadings({ r, ...off }: { r: LoadTestResult; parts?: ("cpu" | "gpu"
     <section aria-labelledby="pt-read-h">
       <h3 id="pt-read-h">Over the test</h3>
       <TestChart samples={r.samples} total={Math.max(r.ranFor, 10)} parts={off.parts ?? r.parts.map((p) => p.part)} limits={limits} marks={marks} label={inUnit(chartLabel(r, card))} />
-      {r.recordingId && <button type="button" className="f-link" onClick={() => openRecording(r.recordingId!)}>See it in Logs</button>}
+      {r.recordingId && <button type="button" className="f-link" onClick={() => openRecording(r.recordingId!)}>See its recording</button>}
     </section>
   );
 }

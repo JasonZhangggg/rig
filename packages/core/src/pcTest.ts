@@ -514,7 +514,7 @@ export function partVerdict(samples: readonly LoadSample[], p: PartInput): PartV
       next: ["If the processor or memory is overclocked (including XMP or EXPO), set it back to default and test again.", "Update the BIOS.", "Run Windows' memory test."], ask: "Windows logged a hardware error during Rig's load test. What should I check?" };
   }
   if (crash && p.part === "cpu") {
-    return { ...out, look: "bad", headline: "Something crashed during the test", sub: "A crash under load points to heat, power or an unstable setting.", next: ["Look at the crash in Logs, then ask Rig about it."], ask: "Something crashed during Rig's load test. What should I check?" };
+    return { ...out, look: "bad", headline: "Something crashed during the test", sub: "A crash under load points to heat, power or an unstable setting.", next: ["Look at the crash in Problems, then ask Rig about it."], ask: "Something crashed during Rig's load test. What should I check?" };
   }
   if (load != null && load < LOW_LOAD) {
     return { ...out, look: "info", headline: "Didn't reach full load", sub: `It averaged ${Math.round(load)}%, so this test says little. Close other apps and try again.`, next: [] };

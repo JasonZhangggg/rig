@@ -2,19 +2,16 @@
 // Each part's line stands apart, so pages made side by side don't touch each other's.
 import { useMemo, type ComponentType } from "react";
 import { unitsOf, type Part, type PC, type SheetPart, type UnitFacts } from "@rig/core";
-import { PlainSheet, type Recording, type SheetProps, type TableRow } from "../components/sheet";
+import { PlainSheet, type SheetProps } from "../components/sheet";
 import { useAppSelector } from "../state";
 import { useKept } from "../nav";
 import type { HeadLine } from "./PartPage";
 import { CpuSheet } from "./cpu/CpuSheet";
-import { cpuRecording } from "./cpu/recording";
 import { MemorySheet } from "./memory/MemorySheet";
 import { GpuSheet } from "./gpu/GpuSheet";
 import { useGpuLine } from "./gpu/useGpuLine";
-import { gpuRecording } from "./gpu/recording";
 import { BoardSheet } from "./board/BoardSheet";
 import { useBoardLine } from "./board/useBoardLine";
-import { boardRecording } from "./board/recording";
 import { WindowsSheet } from "./windows/WindowsSheet";
 import { BatterySheet } from "./battery/BatterySheet";
 import { useBatteryLine } from "./battery/useBatteryLine";
@@ -36,20 +33,18 @@ export interface SheetPageDef {
   whole?: true;
   /** The line under its name: what there is to do, or a fact in 2 to 5 words. A hook, called on every reading. */
   useHeadLine?: (at: { part: Part; /** The unit the page is about, once the helper's answers are here. */ unit?: UnitFacts; /** It's the part itself, not another unit picked over its name. */ main: boolean }) => HeadLine;
-  /** The readings its recorder draws, on Performance. */
-  recording?: (rows: readonly TableRow[], unit?: UnitFacts) => Recording;
 }
 
 export const sheetPages: Record<string, SheetPageDef> = {
-  gpu: { sheet: "gpu", Page: GpuSheet, turns: true, useHeadLine: useGpuLine, recording: gpuRecording },
+  gpu: { sheet: "gpu", Page: GpuSheet, turns: true, useHeadLine: useGpuLine },
 
-  cpu: { sheet: "cpu", Page: CpuSheet, recording: cpuRecording },
+  cpu: { sheet: "cpu", Page: CpuSheet },
 
   ram: { sheet: "ram", Page: MemorySheet },
 
-  motherboard: { sheet: "motherboard", Page: BoardSheet, useHeadLine: useBoardLine, recording: boardRecording },
+  motherboard: { sheet: "motherboard", Page: BoardSheet, useHeadLine: useBoardLine },
 
-  board: { sheet: "motherboard", Page: BoardSheet, useHeadLine: useBoardLine, recording: boardRecording },
+  board: { sheet: "motherboard", Page: BoardSheet, useHeadLine: useBoardLine },
 
   ssd: { sheet: "ssd", Page: PlainSheet },
 

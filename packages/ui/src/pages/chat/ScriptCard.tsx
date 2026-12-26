@@ -21,7 +21,7 @@ export function ScriptCard({ m }: { m: ChatMessage }) {
       </div>
       <div className="script-body">
         <p className="faint">
-          A {s.shell === "cmd" ? "cmd" : "PowerShell"} script that runs {s.admin ? <b>as admin</b> : "as you"}, {probeWhen(p)}, until {day(p.expiresAt)}. Each run stops after {s.timeout ?? 30} seconds, and what it prints goes to Logs.
+          A {s.shell === "cmd" ? "cmd" : "PowerShell"} script that runs {s.admin ? <b>as admin</b> : "as you"}, {probeWhen(p)}, until {day(p.expiresAt)}. Each run stops after {s.timeout ?? 30} seconds, and what it prints goes to Recordings.
         </p>
         <pre className="script-text">{s.text}</pre>
         {s.admin && sc.status === "waiting" && <p className="faint">Windows will ask for permission when you approve, because this runs as admin.</p>}
@@ -45,5 +45,5 @@ export function ScriptCard({ m }: { m: ChatMessage }) {
 export function ProbeNote({ m }: { m: ChatMessage }) {
   const p = m.probe!;
   if (p.error) return <p className="probe-note warn">Rig couldn't {p.op === "add" ? "set up that custom log" : "turn that custom log off"}: {p.error}</p>;
-  return <p className="probe-note">{p.op === "add" ? <>Custom log set up: {p.label}. See it in <a href="#logs">Logs</a>; turn it off in <a href="#settings">Settings</a>.</> : "Custom log turned off."}</p>;
+  return <p className="probe-note">{p.op === "add" ? <>Custom log set up: {p.label}. See it in <a href="#recorded">Recordings</a>; turn it off in <a href="#settings">Settings</a>.</> : "Custom log turned off."}</p>;
 }

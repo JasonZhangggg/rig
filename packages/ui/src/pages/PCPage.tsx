@@ -68,7 +68,7 @@ export function PCPage() {
   const { issues, open } = useHomeIssues();
   const inUnit = useTempText();
   // What needs a look, in the same words as Home. On Parts alone: every other tab has a title of its own, which counts what's on it.
-  const sub = partsSummary(list.map(([, v]) => v), pc.name, open.map((i) => inUnit(i.title)));
+  const sub = partsSummary(list.map(([, v]) => v), pc.name, open.filter((i) => i.part && parts[i.part]).map((i) => inUnit(i.title)));
   const openIssue = useOpenIssue();
   const markDone = useMarkDone();
   // Leaving a part (Escape, All parts) takes away what had the keyboard, so it goes back to that part's row.
@@ -240,7 +240,7 @@ function Customize({ onDone, onParts }: { onDone: () => void; onParts: () => voi
   );
 }
 
-/** One line over the parts list: what needs a look, or what the list is for. `open`: the titles of what Home lists as needing a look. */
+/** One line over the parts list: a part that needs a look, or what the list is for. `open`: the titles of what Rig found about the parts. */
 export function partsSummary(parts: Part[], name: string, open: string[] = []) {
   if (!parts.length) return `Rig hasn't read ${name}'s parts yet. They show up here once the Rig app on ${name} sends its first reading.`;
   if (open.length === 1) return `${open[0]}.`;
@@ -281,7 +281,8 @@ function PartsList() {
   useEffect(() => () => hoverPart(null), [ui.selected]);
   const list = inOrder(pc.parts ?? {}), { watts } = useSupplyWatts();
   const issueOf = (k: string): Issue | undefined => open.find((i) => i.part === k);
-  const lead = open[0];
+  // What isn't about a part is on Problems.
+  const lead = open.find((i) => i.part && pc.parts?.[i.part]);
   return (
     <section className="parts" aria-labelledby="parts-h">
       <h2 id="parts-h" className="parts-h">Parts</h2>

@@ -181,16 +181,16 @@ export interface UI {
   /** Counts the questions asked from a page, so the Ask panel moves the keyboard in for each one and for nothing else. */
   asked: number;
   /**
-   * Where Logs opens next: a part over a stretch, from "See it over the day" or a mark on a Home chart, or the exact
+   * Where Performance opens next: a part over a stretch, from "See it over the day" or a mark on a Home chart, or the exact
    * stretch an answer cites, with a marker at `at`. `day` is the local midnight of the day the mark was on. Taken once
-   * Logs opens.
+   * it opens.
    */
   logsAt: { part: string; span: "1h" | "day" | "week"; day?: number } | { part?: string; span: "stretch"; from: number; to: number; at?: number } | null;
   /** The Windows event Events shows next, scrolled to and opened. Taken once Events opens. */
   eventAt: { t: number; source: string; id: number } | null;
   /** The change Changes opens next. Taken once Changes opens. */
   changeAt: string | null;
-  /** The recording open on the Logs page. */
+  /** The recording open on Performance or Problems. */
   recordingId: string | null;
   /** Temperatures on screen, saved on this device. */
   tempUnit: TempUnit;
@@ -297,7 +297,7 @@ function readSeen(pcId: string): SeenChanges | null {
 }
 const unseenOf = (list: Change[], s: SeenChanges) => list.filter((c) => time(c.at) > time(s.at) && !s.ids.includes(c.id)).length;
 
-/** The views of the Logs page, where a log opens in place. */
+/** The pages where a recording opens in place. */
 const logRoutes: Route[] = ["logs", "recorded", "events"];
 
 /**
@@ -315,7 +315,7 @@ function subFromHash(hash = location.hash): string | null {
   if (!m) return null;
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
-/** The recording open on a Logs view, as its address names it. */
+/** The recording open on one of them, as its address names it. */
 const recordingFromHash = (hash = location.hash) => (logRoutes.includes(routeFromHash(hash)) ? subFromHash(hash) : null);
 /** The part in the address, as "#pc/gpu" names it. */
 const partFromHash = (hash = location.hash) => /^#pc\/(.+)$/.exec(hash)?.[1] ?? null;
@@ -719,7 +719,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   useEffect(() => {
     for (const r of data.recordings) {
       const active = r.state === "pending" || r.state === "recording";
-      if (!active && wasActive.current.has(r.id) && r.state === "done") toast("Rig finished recording. Open Logs or Ask to see what it found.");
+      if (!active && wasActive.current.has(r.id) && r.state === "done") toast("Rig finished recording. Open Performance or Ask to see what it found.");
       if (active) wasActive.current.add(r.id); else wasActive.current.delete(r.id);
     }
   }, [data.recordings, toast]);

@@ -9,7 +9,6 @@ export * from "./UnitSwitch";
 export * from "./draw";
 export * from "./steady";
 export * from "./SensorTable";
-export * from "./Recorder";
 export * from "./Tools";
 export * from "./NotReported";
 export * from "./Figures";

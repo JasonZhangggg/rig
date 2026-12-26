@@ -95,12 +95,12 @@ function slowStep(c: SlowLoudCause, f: GuideFacts): GuideStep {
   if (s.kind === "fix") return step(c.id === "built-in-graphics" ? "Run it on the graphics card" : "Let it run at full speed", "Rig shows what changes first, and you can undo it.", { do: { kind: "review", label: "Review", fix: s.fix } });
   if (s.kind === "issue") { const first = stepsFor(s.issue, stepPc(f.pc))[0]; if (first) return step(first.title, first.detail, first.open ? open(first.open) : {}); }
   if (s.kind === "tip") return step(s.label === "Plug in" ? "Plug it in" : "Close the game and open it again", s.label === "Plug in" ? "On the charger it goes back to full speed." : "It's already set to use the graphics card, from its next start.");
-  if (s.kind === "go") return step(s.app ? "End it if it stays like this" : s.part === "fans" ? "Look at the fans" : "Look at the readings", s.app ? "Right now shows what it uses, with End beside it. Save anything open in it first." : "Rig shows each one's speed, and whether it follows the heat.", open({ label: s.app ? "Show the app" : s.label, go: s.route, part: s.part, app: s.app }));
+  if (s.kind === "go") return step(s.app ? "End it if it stays like this" : s.part === "fans" ? "Look at the fans" : "Look at the readings", s.app ? "Performance shows what it uses, with End beside it. Save anything open in it first." : "Rig shows each one's speed, and whether it follows the heat.", open({ label: s.app ? "Show the app" : s.label, go: s.route, part: s.part, app: s.app }));
   if (c.id.startsWith("background-")) return step("Let it finish", "Leave it on for an hour, plugged in, and don't close anything. It ends by itself.");
   if (c.id === "gpu-busy") return step("Ask less of the graphics card", "In the game's own settings, cap the frame rate at your screen's refresh rate, or lower shadows and reflections a step.");
   if (c.id === "cpu-limit" || c.id === "gpu-limit" || c.id === "cpu-hot-rest") return stepOf(dust(f, "", ""));
   if (c.id === "power-saver") return step("Change the power plan", "Open Settings, System, Power, and pick Balanced or Best performance.");
-  return step("Close what you don't need", "Right now lists every app with what it uses, the busiest first.", open(link("See what's running", "running")));
+  return step("Close what you don't need", "Performance lists every app with what it uses, the busiest first.", open(link("See what's running", "running")));
 }
 const stepOf = (c: GuideCause) => c.step;
 const fromSlow = (f: GuideFacts, ids: RegExp, bump = 0): GuideCause[] => slowCauses(f).flatMap((c, n) => (ids.test(c.id) ? [cause(c.id, 85 - n + bump, c.title, c.why ?? (c.evidence ? `${c.evidence}.` : undefined), slowStep(c, f))] : []));
@@ -242,7 +242,7 @@ const slow: Guide = {
   ],
   also: (f, a) => [
     ...(fresh(f) ? [] : [restart]),
-    ...(a.when === "start" ? [] : [maybe("open-apps", "Too much may be open at once", "Each app and browser tab takes a share, even when you aren't using it.", step("Close what you don't need", "Right now lists every app with what it uses, the busiest first.", open(link("See what's running", "running"))))]),
+    ...(a.when === "start" ? [] : [maybe("open-apps", "Too much may be open at once", "Each app and browser tab takes a share, even when you aren't using it.", step("Close what you don't need", "Performance lists every app with what it uses, the busiest first.", open(link("See what's running", "running"))))]),
     ...(a.when === "start" ? [maybe("fast-startup", "Fast startup may be getting in the way", "It saves part of Windows at each shut down. When that part goes wrong, every start is slow until a real restart.", step("Turn off fast startup for a few days", "Each start is then a full one. Rig can turn it back on.", { do: { kind: "card", label: "Turn off fast startup…", step: { kind: "recipe", id: "fastStartup", params: { state: "off" } }, title: "Turned fast startup off", own: "To do it yourself: open Control Panel, Power Options, Choose what the power buttons do, and untick Turn on fast startup." } }))] : []),
     scan, repair("That can slow down everything built on them."),
   ],
@@ -449,7 +449,7 @@ const freezes: Guide = {
   ],
   also: (f, a) => [
     ...(a.what === "app" ? [
-      maybe("wait", "It may be waiting for something", "An app that opens a big file or waits for the internet looks frozen until it's done.", step("Give it a minute, then end it", "Right now shows whether it's still working. End closes it, and anything unsaved in it is lost.", open(link("See what's running", "running")))),
+      maybe("wait", "It may be waiting for something", "An app that opens a big file or waits for the internet looks frozen until it's done.", step("Give it a minute, then end it", "Performance shows whether it's still working. End closes it, and anything unsaved in it is lost.", open(link("See what's running", "running")))),
       maybe("app", "The app itself may be broken", undefined, step("Update it, or put it in again", "A newer version often fixes this. If not, uninstall it, restart and install it fresh.", open(link("Check for app updates", "apps")))),
     ] : []),
     ...(whole(a) ? [drivers("One that stops answering holds up everything else.")] : []),
@@ -741,7 +741,7 @@ const games: Guide = {
     const overlay = maybe("overlay", "An overlay may get in its way", "Discord, Steam and recording apps draw over games, and some games don't take it well.", step("Turn overlays off for one try", "Switch off the overlay in each app's own settings, then start the game."));
     const driver = graphicsDriver(f, "New games are often made for the newest one.");
     return [
-      ...(a.what === "start" ? [verify, maybe("admin", "Another copy may still be running", undefined, step("End it, then start it again", "Look for the game or its launcher in Right now, end it, and start it fresh.", open(link("See what's running", "running")))), driver, overlay] : []),
+      ...(a.what === "start" ? [verify, maybe("admin", "Another copy may still be running", undefined, step("End it, then start it again", "Look for the game or its launcher under Apps in Performance, end it, and start it fresh.", open(link("See what's running", "running")))), driver, overlay] : []),
       ...(a.what === "crash" ? [verify, driver, overlay, stock(f), memoryTest(f)] : []),
       ...(a.what === "stutter" ? [
         maybe("settings", "It may ask more than this " + wordOf(f) + " has", undefined, step("Lower its settings one step", "Textures, shadows and ray tracing cost the most. Then cap the frame rate a little under what it reaches.")),

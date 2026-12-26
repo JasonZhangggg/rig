@@ -257,7 +257,7 @@ export function CaughtTodo({ caught, info }: { caught: Caught; info: RecordingIn
     client.rename(pc.id, { cleanedAt: new Date().toISOString() }).catch(() => toast("Couldn't save that. Try again.")).finally(() => setCleaning(false));
   };
   const recordRow = (title: string, meta: string) => (
-    <Row name={title} title={title} meta={recording ? "Recording now. It shows in Logs." : meta}
+    <Row name={title} title={title} meta={recording ? "Recording now. It shows in Performance." : meta}
       action={!recording && <button type="button" className="btn ghost sm" disabled={starting} onClick={record}>{starting ? "Starting…" : "Record"}</button>} />
   );
   const heat = caught.cause === "heat";

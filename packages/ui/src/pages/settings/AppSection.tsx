@@ -43,7 +43,7 @@ function CustomLogs({ status, refresh }: { status: RecorderStatus; refresh: () =
     setBusy(id);
     try {
       await rec.probes!({ op, id });
-      toast(op === "remove" ? "Turned off. What it wrote stays in Logs until the log's usual clean-up." : op === "pause" ? "Paused." : "Back on.");
+      toast(op === "remove" ? "Turned off. What it wrote stays in Performance until the log's usual clean-up." : op === "pause" ? "Paused." : "Back on.");
       void client.refreshBackground?.();
     } catch (e) {
       toast(`Couldn't change that. ${e instanceof Error ? e.message : String(e)} Try again, and choose Yes if Windows asks for permission.`.replace(/\s+/g, " ").trim());
@@ -148,7 +148,7 @@ export function AppSection() {
         </SettingRow>
         <KeepWatching auto={on} />
         {rec && status?.supported && (
-          <SettingRow id="app-recorder" title="Background log" body={`Writes down temperatures, crashes and restarts every 30 seconds while Rig is closed, so Logs can show what happened. It stays on this ${word} and changes nothing.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>
+          <SettingRow id="app-recorder" title="Background log" body={`Writes down temperatures, crashes and restarts every 30 seconds while Rig is closed, so Performance and Problems can show what happened. It stays on this ${word} and changes nothing.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>
             <button type="button" className="switch set-toggle" role="switch" aria-checked={recording} aria-labelledby="app-recorder" aria-disabled={busy} onClick={() => { if (busy) return; if (recording) setAsking(true); else void flipRecorder(); }}><i /></button>
           </SettingRow>
         )}

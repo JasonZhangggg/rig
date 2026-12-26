@@ -437,7 +437,7 @@ export class LocalClient implements RigClient {
       onFinish: (r) => {
         this.o.notify(r.state === "failed"
           ? { title: "Rig's recording stopped", body: "It couldn't collect readings. Open Rig to see why." }
-          : { title: "Rig finished recording", body: "Open Logs in Rig to see what it found." });
+          : { title: "Rig finished recording", body: "Open Performance in Rig to see what it found." });
         void this.sendRecording(r.id);
       },
     });
