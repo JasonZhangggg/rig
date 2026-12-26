@@ -153,7 +153,11 @@ describe("Settings", () => {
 
     await open("pc");
     const main = await screen.findByRole("main");
-    await waitFor(() => expect(main.textContent).toMatch(/\d+°F/));
+    await screen.findByRole("list", { name: "Parts" });
+    expect(main.textContent).not.toMatch(/°C/);
+    // A part's limits are facts, in the unit picked too.
+    await open("pc/cpu");
+    await waitFor(() => expect(main.textContent).toMatch(/\d+°F/), { timeout: 5000 });
     expect(main.textContent).not.toMatch(/°C/);
     await open("history");
     await waitFor(() => expect(within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[0].textContent).toMatch(/\d+°F/));
@@ -166,7 +170,7 @@ describe("Settings", () => {
     await open("settings");
     await section("Units");
     expect(within(await screen.findByRole("group", { name: "Temperatures" })).getByRole("button", { name: "°F" }).getAttribute("aria-pressed")).toBe("true");
-  });
+  }, 20_000);
 
   // The line sat apart from the section's title, pulled up under it with a negative margin, and broke onto a second line
   // for one word. It's the section's own line now, one short sentence, under its title like Appearance's.

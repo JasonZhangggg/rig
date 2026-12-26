@@ -5,9 +5,9 @@ import { pinGroups } from "../../boardPins";
 import { LATE_MS, sceneIn } from "../../components/sceneIn";
 import { statusOf } from "../../appearance";
 import { heatLevel } from "../../heat";
-import { cpuHotFrom, lastOnly } from "../../heatWords";
+import { cpuHotFrom, heatWords, lastOnly } from "../../heatWords";
 import { tableOf } from "../../themes";
-import { useApp, useAppSelector, useAppearance, useTemp } from "../../state";
+import { useApp, useAppSelector, useAppearance } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
 import { useManualFacts } from "../../manuals/manualFacts";
 
@@ -18,17 +18,18 @@ export function useLanes() {
   return useMemo(() => laneMap({ units, drives, board }), [units, drives, board]);
 }
 
-/** Every slot's usage by item id, from the PC's live readings, with the memory slot order from the board's manual. */
+/** Every slot's usage by item id, with the memory slot order from the board's manual. A fan header is in use while its fan turns; how fast is on Performance. */
 export function useUsage(board: BoardShape) {
   const { pc } = useApp();
   const order = useManualFacts()?.memoryOrder;
   const lanes = useLanes();
+  const turning = (pc.readings ?? []).flatMap((r) => (r.type === "fan" && r.value != null ? [`${r.id}=${r.value > 0 ? 1 : 0}`] : [])).join("|");
   return useMemo(() => {
     if (!pc.board) return [];
-    const rpm: Record<string, number | null> = {};
-    for (const r of pc.readings ?? []) if (r.type === "fan") rpm[r.id] = r.value;
-    return usageWithLanes(boardUsage(board, pc.board, rpm, order), lanes);
-  }, [board, pc.board, pc.readings, order, lanes]);
+    const rpm: Record<string, number> = Object.fromEntries(turning.split("|").filter(Boolean).map((t) => { const cut = t.lastIndexOf("="); return [t.slice(0, cut), Number(t.slice(cut + 1))]; }));
+    const fans = new Set(board.items.flatMap((i) => (i.kind === "fan" ? [i.id] : [])));
+    return usageWithLanes(boardUsage(board, pc.board, rpm, order), lanes).map((g) => ({ ...g, slots: g.slots.map((s) => (fans.has(s.id) ? { ...s, what: undefined } : s)) }));
+  }, [board, pc.board, turning, order, lanes]);
 }
 
 /** Where the board runs warm now, from its own sensors: socket, power delivery, chipset. */
@@ -58,13 +59,14 @@ const unknownWords: Partial<Record<BoardItem["kind"], string>> = {
   power: "Optional. Windows can't tell if it's plugged in",
 };
 
-/** What the pointer is over, in a line or two: the item, what's in it, how warm it runs, what's slowing it, how it's wired, and the pin when it's on one. */
-export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts"> & Partial<Pick<PC, "online" | "pausedSince">>, pin?: number, heat: HeatSpot[] = [], checks: BoardCheck[] = [], board?: BoardShape, fmt: (c: number) => string = (c) => `${c}°C`) {
+/** What the pointer is over, in a line or two: the item, what's in it, whether it runs too warm, what's slowing it, how it's wired, and the pin when it's on one. */
+export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts"> & Partial<Pick<PC, "online" | "pausedSince">>, pin?: number, heat: HeatSpot[] = [], checks: BoardCheck[] = [], board?: BoardShape) {
   const lines: string[] = [];
   const warm = heat.find((h) => h.items.includes(item.id));
   if (item.kind === "socket" && pc.parts?.cpu) lines.push(pc.parts.cpu.name);
   else if (use) lines.push(use.what ? use.what : use.state === "unknown" ? unknownWords[item.kind] ?? stateWords.unknown : stateWords[use.state]);
-  if (warm) lines.push(`${fmt(warm.temp)} ${lastOnly(pc) ? "at the last reading" : "now"}`);
+  const words = warm && !lastOnly(pc) ? heatWords(warm) : undefined;
+  if (words?.look) lines.push(words.text);
   // Only a slot in use carries a check's title: a free slot a check points at ("a second stick in B2") stays plainly free.
   const check = use?.state === "used" ? checks.find((c) => c.items.includes(item.id)) : undefined;
   if (check) lines.push(check.title);
@@ -92,7 +94,6 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   const usage = useUsage(board);
   const heat = useBoardHeat(board);
   const checks = useBoardChecks(board);
-  const temp = useTemp();
   const host = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const at = useRef({ x: 0, y: 0 });
@@ -185,7 +186,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
 
   const item = tip ? board.items.find((i) => i.id === tip.id) : undefined;
   const use = item ? usage.flatMap((g) => g.slots).find((s) => s.id === item.id) : undefined;
-  const d = item ? describe(item, use, pc, tip?.pin, heat, checks, board, temp) : null;
+  const d = item ? describe(item, use, pc, tip?.pin, heat, checks, board) : null;
   return (
     <div className="board-stage" ref={host} aria-label={`${board.model}, close up`} role="img">
       {d && (

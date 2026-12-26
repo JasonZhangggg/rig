@@ -1,17 +1,10 @@
-/* The processor's page (pages/cpu): the boost it allows by cores in use, then each core beside its limits. The prefix is cpu-. */
+/* The processor's page (pages/cpu): the boost it allows by cores in use, then its limits and the rest. The prefix is cpu-. */
 .cpu-boost .ps-table { font-size: 15px; }
 .cpu-boost .ps-table col:first-child { width: 124px; }
 .cpu-boost .ps-table :is(th, td) { padding: 6px 12px; } .cpu-boost .ps-table :is(th, td):first-child { padding-left: 0; }
 .cpu-boost .ps-table thead th { font-size: 13px; }
-.cpu-boost .ps-table .now { background: var(--hi-wash); color: var(--hi-wash-ink); }
-.lv-two:has(> .cpu-cores.is-many) { grid-template-columns: minmax(0, 1fr); }
-.cpu-cores > div:not(.ps-h) { display: grid; gap: 0 36px; }
-.cpu-cores .ps-table col:first-child { width: 28%; }
-.cpu-load { display: inline-grid; grid-template-columns: minmax(0, 72px) 36px; align-items: center; justify-content: end; width: 100%; vertical-align: top; }
-.cpu-load i { display: block; height: 6px; border-radius: 3px; background: var(--s-track); overflow: hidden; } .cpu-load i i { background: var(--data-quiet); }
-/* Two lists of cores need the row, or the names run into the clocks. */
-@container page (max-width: 860px) { .lv-two:has(> .cpu-cores.is-two) { grid-template-columns: minmax(0, 1fr); } }
+/* Its figures have room on both sides, so the mark is as wide as the column. */
+.cpu-boost .ps-table .now { background: var(--hi-wash); box-shadow: none; } .cpu-boost .ps-table tbody .now { box-shadow: 0 -1px 0 var(--hair); }
 @container page (max-width: 640px) {
   .cpu-boost .ps-table { font-size: 13px; } .cpu-boost .ps-table :is(th, td) { padding-inline: 4px; } .cpu-boost .ps-table col:first-child { width: 84px; }
 }
-@container page (max-width: 480px) { .cpu-cores > div:not(.ps-h) { grid-template-columns: minmax(0, 1fr) !important; } }

@@ -1,5 +1,5 @@
 // A PC whose memory was once drawn as its processor's limit: nothing on any of its pages says that limit is its memory.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PC } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
@@ -28,16 +28,18 @@ describe("a PC with 2400 sticks set to 2933 by hand", () => {
 
   it("says on the memory page: 2933 now, overclocked, rated 2400 CL16, by the part number", async () => {
     const page = await openPart(RigApp, "ram", new Z370());
-    await waitFor(() => expect(page.querySelector(".lv-figs")!.textContent).toContain("2933MT/sOverclocked, rated 2400 CL16, by the part number"));
-        expect(within(page).getByRole("table", { name: "Memory slots" }).textContent).toContain("BLS8G4D240FSC.16FARG2400 CL162933");
+    await waitFor(() => expect(page.querySelector(".lv-figs")!.textContent).toMatch(/Speedstock 2400, now\s+2933 MT\/soverclocked, 1\.22x its ratingTimingCL16rated, at 2400 MT\/s/));
+    expect(page.textContent).toContain("Rated 2400 CL16, by the part number");
+    expect(within(page).getByRole("table", { name: "Memory slots" }).textContent).toContain("BLS8G4D240FSC.16FARG2400 CL162933");
     expect(page.textContent).toContain("Crucial");
     expect(page.textContent).not.toMatch(/are the same/);
   }, 30000);
 });
 
-it("says on the Tuning tab why it won't tune two kinds of stick, with nothing to press", async () => {
-  await openPart(RigApp, "ram", new Z370());
-  fireEvent.click(screen.getByRole("tab", { name: "Tuning" }));
+it("says on Tune why it won't tune two kinds of stick, with nothing to press", async () => {
+  location.hash = "tune";
+  render(<RigApp client={new Z370()} />);
+  fireEvent.click(await screen.findByRole("button", { name: /^Can't on this PC/ }, { timeout: 20000 }));
   const why = await screen.findByText("Mixed sticks, no tuning");
   expect(why.closest("[hidden]")).toBeNull();
   expect(why.nextElementSibling!.textContent).toMatch(/^The sticks aren't one kit/);

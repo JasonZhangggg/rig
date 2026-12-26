@@ -86,4 +86,4 @@ input[type="search"]::-webkit-search-cancel-button {
 /* Big readings and titles are set narrow, like the figures on a spec sheet. Through the width axis directly, so a rule
    that sets its own font shorthand can't reset it. */
 :is(.f-head h1, .f-ring b, .f-hnum b, .f-store-num b, .f-store-ring b, .pl-figure b, .pl-stat b, .f-live-list > li > b,
-    .f-pick-main b, .f-trend-key b, .part-temp, .rc-fig, .cg-headline, .fact .n) { font-variation-settings: "wdth" 87.5; }
+    .f-pick-main b, .f-trend-key b, .rc-fig, .cg-headline, .fact .n) { font-variation-settings: "wdth" 87.5; }

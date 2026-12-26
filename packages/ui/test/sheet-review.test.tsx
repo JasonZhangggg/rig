@@ -12,6 +12,7 @@ vi.mock("../src/scene", () => ({
 }));
 vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
+const { readingsOf } = await import("./part-readings");
 
 beforeEach(() => {
   localStorage.clear();
@@ -33,6 +34,16 @@ async function open(at: string, tab?: string, change: (pc: PC) => PC = (pc) => p
   await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy());
   return document.querySelector<HTMLElement>(".part-body")!;
 }
+/** A part's readings, as Performance lists them. */
+async function readings(part: string, change: (pc: PC) => PC = (pc) => pc, pc = "atlas") {
+  localStorage.setItem("rig.pc", `demo-${pc}`);
+  const client = new DemoClient(), machines = client.machines.bind(client), watch = client.watch.bind(client);
+  client.machines = async () => (await machines()).map(change);
+  client.watch = (id, fn) => watch(id, (p) => fn(change(p)));
+  readingsOf(part, client);
+  await screen.findByRole("region", { name: "Sensors" });
+  return document.querySelector<HTMLElement>("#main")!;
+}
 const card = (name: string) => screen.getByRole("heading", { name }).closest("section")!;
 const reading = (r: Pick<Reading, "id" | "type" | "name"> & { value: number }): Reading => ({ part: "ssd", min: r.value, max: r.value, ...r });
 
@@ -40,7 +51,7 @@ describe("Storage's Sensors", () => {
   it("lists every drive's sensors, each under its drive's name", async () => {
     // As LibreHardwareMonitor numbers them: Windows' disk number is in the sensor's id.
     const two = [reading({ id: "/nvme/0/temperature/0", type: "temperature", name: "Temperature", value: 41 }), reading({ id: "/hdd/1/temperature/0", type: "temperature", name: "Temperature", value: 33 })];
-    const body = await open("pc/ssd", "Sensors", (pc) => ({ ...pc, readings: [...(pc.readings ?? []).filter((r) => r.part !== "ssd"), ...two] }));
+    const body = await readings("ssd", (pc) => ({ ...pc, readings: [...(pc.readings ?? []).filter((r) => r.part !== "ssd"), ...two] }));
     const heads = [...body.querySelectorAll("tr.g")].map((x) => x.textContent);
     expect(heads).toEqual([expect.stringMatching(/^C: .*990 PRO/), expect.stringMatching(/^D: ST4000DM004/)]);
     expect([...body.querySelectorAll("tbody")].map((b) => b.querySelector("td.v")!.textContent)).toEqual(["41.0°C", "33.0°C"]);
@@ -55,7 +66,7 @@ describe("Storage's Sensors", () => {
 
 describe("a PC where Rig reads one drive's sensors of two", () => {
   it("never gives that drive's heat and hours to the other", async () => {
-    const body = await open("pc/ssd", "Sensors");
+    const body = await readings("ssd");
     expect([...body.querySelectorAll("tr.g")].map((x) => x.textContent)).toEqual([expect.stringMatching(/^C: .*990 PRO/)]);
   });
 });
@@ -78,14 +89,14 @@ describe("the graphics card", () => {
   });
   it("gives a resting link one version everywhere", async () => {
     const body = await open("pc/gpu");
-    expect(card("Link and driver").textContent).toContain("Link nowx16 1.1");
-    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
-    expect(body.querySelector('[data-sensor="gpu.link"]')?.textContent ?? body.textContent).toContain("PCIe x16 1.1");
+    expect(screen.getByRole("table", { name: /PCIe/ }).textContent).toContain("1.1, now");
+    expect(body.textContent).toContain("x16");
     cleanup();
-    expect((await open("pc/motherboard")).textContent).toContain("Graphics link nowx16 PCIe 1.1");
+    const list = await readings("gpu");
+    expect(list.querySelector('[data-sensor="gpu.link"]')?.textContent ?? list.textContent).toContain("PCIe x16 1.1");
   });
   it("says a sleeping card's sensors come back when it wakes, not that it lacks them", async () => {
-    await open("pc/gpu", "Sensors", undefined, "comet");
+    await readings("gpu", undefined, "comet");
     expect(screen.getByRole("button", { name: /^Asleep \(\d+\)$/ })).toBeTruthy();
   });
 });

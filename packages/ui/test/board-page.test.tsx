@@ -12,7 +12,7 @@ vi.mock("../src/scene", () => ({
 }));
 vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
-const { railWords } = await import("../src/pages/board/BoardSheet");
+const { railWords } = await import("../src/pages/board/rails");
 
 beforeEach(() => {
   localStorage.clear(); location.hash = "";
@@ -44,11 +44,11 @@ const withBoard = (change: (f: UnitFacts["facts"]) => UnitFacts["facts"]) => (ow
 const NONE = { why: "unsupported" as const };
 
 describe("a board Rig knows", { timeout: 20_000 }, () => {
-  it("leads with its heat and BIOS, then every slot with its link against what the slot can do", async () => {
+  it("leads with what it takes and its BIOS, then every slot with its link against what the slot can do", async () => {
     await open();
-    expect(figures().map((f) => f.replace(/\d+°C/, "°C"))).toEqual([expect.stringMatching(/^Chipset: °C/), "Board: °C", expect.stringMatching(/^Power stages \(VRM\): °C/), "BIOS: 7D75v1HMar 12, 2026"]);
+    expect(figures()).toEqual([expect.stringMatching(/^Chipset: \w+$/), expect.stringMatching(/^Socket: AM5/), expect.stringMatching(/^Memory: \d+ GBat most, 4 slots$/), "BIOS: 7D75v1HMar 12, 2026"]);
     expect(document.querySelector(".lv-flat .ps-card h2")!.textContent).toBe("Slots and ports");
-    expect(slots()).toEqual(expect.arrayContaining(["PCI_E1 | RTX 4070 SUPER | x16 1.1, at rest | x16 4.0 | Processor", "M2_1 | 990 PRO 2 TB C:On 2 of 4 lanes | x2 4.0 | x4 4.0 | Processor", "M2_3 | Free |  | x4 4.0 | Chipset", "SATA | BarraCuda 4 TB D: | 6 Gb/s | –none | Chipset"]));
+    expect(slots()).toEqual(expect.arrayContaining(["PCI_E1 | RTX 4070 SUPER | x16 4.0 | x16 4.0 | Processor", "M2_1 | 990 PRO 2 TB C:On 2 of 4 lanes | x2 4.0 | x4 4.0 | Processor", "M2_3 | Free |  | x4 4.0 | Chipset", "SATA | BarraCuda 4 TB D: | 6 Gb/s | –none | Chipset"]));
     expect(line()).toContain("990 PRO 2 TB runs on 2 of 4 lanes");
   });
   it("opens a link in full from its slot and from the line under the name, with the free slot that would do better", async () => {
@@ -63,9 +63,12 @@ describe("a board Rig knows", { timeout: 20_000 }, () => {
     fireEvent.click(screen.getByRole("button", { name: "Show on the board" }));
     await waitFor(() => expect(screen.getByRole("tab", { name: "Slots" }).getAttribute("aria-selected")).toBe("true"));
   });
-  it("holds each of the power supply's rails and the coin cell against what they're allowed", async () => {
-    await open();
-    expect(across("Volts")).toEqual(expect.arrayContaining(["+12 V | 12.10 | 11.4 to 12.6", "CMOS battery | 3.10 | 2.8 or more"]));
+  it("says in the head when a rail or the coin cell is off, and has the volts themselves on Performance", async () => {
+    await open("atlas", { units: (own) => own.map((u) => (u.part === "motherboard" ? { ...u, facts: { ...u.facts, "motherboard.slots": NONE, "motherboard.direct": NONE } } : u)), more: (p) => ({ readings: p.readings!.map((r) => (/vbat/i.test(r.name) && r.type === "voltage" ? { ...r, value: 2.6 } : r)) }) });
+    expect(line()).toContain("CMOS battery: low, needs a new CR2032See it");
+    expect(screen.queryByRole("table", { name: "Volts" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "See it" }));
+    expect(location.hash).toBe("#performance/motherboard");
   });
   it("says what still fits only from the slots' own record", async () => {
     await open();
@@ -94,11 +97,6 @@ describe("what isn't there", { timeout: 20_000 }, () => {
     expect(slots().map((s) => s.split(" | ")[0])).toEqual(expect.arrayContaining(["Memory", "USB", "Built in"]));
     expect(slots().some((s) => /^(PCI|M2)/.test(s))).toBe(false);
   });
-  it("leads with the BIOS on a board that reads no heat or volts", async () => {
-    await open("atlas", { more: (p) => ({ readings: p.readings!.filter((r) => r.part !== "motherboard") }) });
-    expect(figures()).toEqual(["BIOS: 7D75v1HMar 12, 2026"]);
-    expect(screen.queryByRole("region", { name: "Volts" })).toBeNull();
-  });
   it("offers a laptop with everything built in nothing to add", async () => {
     await open("pebble");
     expect(slots()[0]).toMatch(/^Memory \| Built in \|/);
@@ -121,12 +119,5 @@ describe("what isn't there", { timeout: 20_000 }, () => {
     expect(railWords("motherboard.volt.12", 1.02)).toBeNull();
     expect(railWords("motherboard.volt.battery", 2.6)).toBe("Low, needs a new CR2032");
     expect(railWords("motherboard.volt.battery", 0)).toBeNull();
-  });
-});
-
-describe("the fans on its headers", { timeout: 20_000 }, () => {
-  it("lists each with its speed, and one that stands still as not spinning", async () => {
-    await open("atlas", { more: (p) => ({ readings: p.readings!.map((r) => (r.type === "fan" && r.name === "Fan #2" ? { ...r, value: 0 } : r)) }) });
-    expect(across("Fan headers").slice(0, 2)).toEqual([expect.stringMatching(/^Fan #1 \| \d+ rpm/), expect.stringMatching(/^Fan #2 \| Not spinning/)]);
   });
 });

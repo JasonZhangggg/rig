@@ -1,23 +1,24 @@
-// The small tables and lists a sheet's cards share. A table has one blue mark: now, or in use.
+// The small tables and lists a sheet's cards share. A table marks the one column or row that applies right now, in blue.
 import { useId, useState, type ReactNode } from "react";
 import { Dash, Down, Tick } from "./parts";
 
 export interface MiniCell { text: ReactNode; quiet?: boolean; look?: boolean; /** The fact it shows, by id. */ fact?: string }
-export interface MiniCol { name: ReactNode; /** The live column: marked with the blue dot. */ now?: boolean; left?: boolean; width?: string }
-export interface MiniRow { key: string; look?: boolean; /** The picked one, where rows are pressed. */ on?: boolean; cells: (MiniCell | string | null)[] }
-/** A small table with fixed columns, so live figures move nothing. The first column is each row's name. `stack`: on a narrow page a row is its name with its values under it, by their columns' names. */
-export function MiniTable({ label, cols, rows, stack }: { label: string; cols: MiniCol[]; rows: MiniRow[]; stack?: boolean }) {
+export interface MiniCol { name: ReactNode; /** The one that applies right now. */ now?: boolean; left?: boolean; width?: string }
+export interface MiniRow { key: string; look?: boolean; /** The picked one, where rows are pressed. */ on?: boolean; /** The one that applies right now. */ now?: boolean; cells: (MiniCell | string | null)[] }
+/** A small table with fixed columns, so a mark that moves shifts nothing. The first column is each row's name. `stack`: on a narrow page a row is its name with its values under it, by their columns' names. `nowWords`: what a screen reader hears of the marked one. */
+export function MiniTable({ label, cols, rows, stack, nowWords = "now" }: { label: string; cols: MiniCol[]; rows: MiniRow[]; stack?: boolean; nowWords?: string }) {
+  const said = <span className="sr-only">, {nowWords}</span>;
   return (
     <table className={`ps-table${stack ? " is-stack" : ""}`} aria-label={label}>
       <colgroup>{cols.map((c, i) => <col key={i} style={c.width ? { width: c.width } : undefined} />)}</colgroup>
-      <thead><tr>{cols.map((c, i) => <th key={i} scope="col" className={c.now ? "now" : c.left ? "left" : undefined}>{c.name}</th>)}</tr></thead>
+      <thead><tr>{cols.map((c, i) => <th key={i} scope="col" className={c.now ? "now" : c.left ? "left" : undefined}>{c.name}{c.now && said}</th>)}</tr></thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.key} className={[r.look && "is-look", r.on && "is-on"].filter(Boolean).join(" ") || undefined}>
+          <tr key={r.key} className={[r.look && "is-look", r.on && "is-on", r.now && "now"].filter(Boolean).join(" ") || undefined}>
             {r.cells.map((c, i) => {
               const cell: MiniCell = c === null ? { text: <><span aria-hidden="true">–</span><span className="sr-only">none</span></>, quiet: true } : typeof c === "string" ? { text: c } : c;
-              const cls = [cols[i]?.now && !cell.quiet && "now", cols[i]?.left && "left", cell.quiet && "quiet", cell.look && "look"].filter(Boolean).join(" ") || undefined;
-              return i === 0 ? <th key={i} scope="row" className={cls} data-fact={cell.fact}>{cell.text}</th> : <td key={i} className={cls} data-fact={cell.fact} data-col={stack ? cols[i]?.name : undefined}>{cell.text}</td>;
+              const cls = [cols[i]?.now && "now", cols[i]?.left && "left", cell.quiet && "quiet", cell.look && "look"].filter(Boolean).join(" ") || undefined;
+              return i === 0 ? <th key={i} scope="row" className={cls} data-fact={cell.fact}>{cell.text}{r.now && said}</th> : <td key={i} className={cls} data-fact={cell.fact} data-col={stack ? cols[i]?.name : undefined}>{cell.text}</td>;
             })}
           </tr>
         ))}
@@ -25,6 +26,8 @@ export function MiniTable({ label, cols, rows, stack }: { label: string; cols: M
     </table>
   );
 }
+/** What the blue mark means, once on a page: over its first table that has one. */
+export const NowKey = () => <span className="ps-now" aria-hidden="true">Now</span>;
 /** A row's name as the button that picks the row, pressed anywhere on it. */
 export const RowPick = ({ on, children, ...more }: { on: boolean; onClick: () => void; "aria-label"?: string; "aria-haspopup"?: "dialog"; "data-unit"?: number; children: ReactNode }) => (
   <button type="button" className="ps-pick" aria-pressed={more["aria-haspopup"] ? undefined : on} {...more}>{children}</button>

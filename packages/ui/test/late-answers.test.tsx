@@ -12,6 +12,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
 const { reason } = await import("../src/reads");
 const { homeWith } = await import("./home");
+const { readingsOf } = await import("./part-readings");
 
 type Method = Exclude<{ [K in keyof RigClient]-?: NonNullable<RigClient[K]> extends (...a: never[]) => unknown ? K : never }[keyof RigClient], undefined>;
 type Loose = Record<string, (...a: unknown[]) => Promise<unknown>>;
@@ -248,10 +249,11 @@ describe("nothing old is called live or fine", () => {
     expect(screen.getByText(/^Rig couldn't read the manuals again just now/)).toBeTruthy();
   }, 30_000);
 
-  it("the Sensors tab doesn't say it's still learning when the week couldn't be read", async () => {
-    await open("pc/cpu", (c) => c.failing.add("history"));
-    fireEvent.click(await screen.findByRole("tab", { name: "Sensors" }));
-    expect(await screen.findByText(/^Rig couldn't read this week's history\./)).toBeTruthy();
+  it("a part's usual temperature doesn't say it's still learning when the week couldn't be read", async () => {
+    const client = new Steered();
+    client.failing.add("history");
+    readingsOf("cpu", client);
+    expect(await screen.findByText(/^Rig couldn't read this week's history\./, {}, { timeout: 10_000 })).toBeTruthy();
     expect(main()).not.toContain("once it has a few hours of readings");
   }, 30_000);
 
@@ -274,11 +276,12 @@ describe("nothing old is called live or fine", () => {
 describe("readings that stopped", () => {
   const hot = (warn: boolean) => (pc: PC): PC => ({ ...pc, pausedSince: ago20(), alerts: [], issues: [], parts: { ...pc.parts, gpu: { ...pc.parts!.gpu, temp: 93, limit: 90, limitGuess: undefined, warn } } });
 
-  it("says which part was hot at the last one, on Home and My PC", async () => {
+  it("says which part was hot at the last one on Home, and My PC, which has no readings, says nothing of heat", async () => {
     await open("overview", (c) => { c.as = hot(false); });
     await waitFor(() => expect(document.querySelector(".f-verdict")!.textContent).toMatch(/^Readings paused since .*\. Graphics card was at 93°C at the last reading\.$/));
     await go("pc");
-    await waitFor(() => expect(main()).toContain("Graphics card was at 93°C at the last reading, 3° over its 90°C limit."));
+    await screen.findByRole("list", { name: "Parts" });
+    expect(main()).not.toMatch(/93°|heat limit/);
     expect(main()).not.toContain("Nothing was running hot");
   }, 30_000);
 
@@ -291,11 +294,10 @@ describe("readings that stopped", () => {
     expect(await screen.findByText("Graphics card, 93°C at the last reading")).toBeTruthy();
   }, 30_000);
 
-  it("a part of a PC that's off says its readings are the last ones, never now", async () => {
+  it("a part of a PC that's off marks nothing as in use now", async () => {
     await open("pc/cpu", (c) => { c.as = (pc) => ({ ...pc, online: false, lastSync: new Date(Date.now() - 3 * 36e5).toISOString() }); });
-    await screen.findByRole("region", { name: "At the last reading" });
-    expect(document.querySelector(".part-status")!.textContent).toBe("Last seen 3 hours ago");
-    expect(document.querySelector(".part-head")!.textContent).not.toMatch(/\bnow\b/);
+    await waitFor(() => expect(document.querySelector(".lv-figs")).toBeTruthy());
+    expect(document.querySelector(".part-page")!.textContent).not.toMatch(/\bnow\b/i);
   }, 30_000);
 
   it("gives the date once the weekday alone could be last week's", () => {

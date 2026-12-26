@@ -1,7 +1,8 @@
-// The fans' page: every fan on a line, and under them the picked one's speed against the heat it answers.
+// The fans' page: every fan on a line with what it answers and how far it goes, and under them the picked one's curve. How
+// fast each turns now is on Performance: here only a dot on the curve says where it stands.
 import { useMemo, useState } from "react";
-import { fanAt, isTable, manualLines, type FanNow, type FanStep, type Reading } from "@rig/core";
-import { Doors, MiniTable, PartSheet, RowPick, SheetCard, useFact, useSensorWords, type MiniRow, type SheetProps } from "../../components/sheet";
+import { fanAt, isTable, manualLines, type FanNow, type FanStep } from "@rig/core";
+import { Doors, MiniTable, NowKey, PartSheet, RowPick, SheetCard, useFact, type MiniRow, type SheetProps } from "../../components/sheet";
 import { lastOnly } from "../../heatWords";
 import { FromManual, useManualFacts } from "../../manuals/manualFacts";
 import { useKept } from "../../nav";
@@ -50,28 +51,28 @@ function Fans() {
   return units.length > 0 ? <Table units={units} named={named} /> : null;
 }
 function Table({ units, named }: { units: readonly FanUnit[]; named: boolean }) {
-  const { pc } = useApp(), temp = useTemp(), { stats } = useSensorWords();
+  const { pc } = useApp(), temp = useTemp();
   const [kept, pick] = useKept<string | null>("fans.pick", null), [at, setAt] = useState<number | null>(null);
-  const u = units.find((x) => x.id === kept) ?? units.find((x) => x.trouble) ?? units[0], still = lastOnly(pc);
-  const then = at !== null && u.heat ? fanAt(u.heat.line, at) : null;
+  const u = units.find((x) => x.id === kept) ?? units.find((x) => x.trouble) ?? units[0], line = u.heat?.line;
+  const then = at !== null && line ? fanAt(line, at) : null;
   const row = (x: FanUnit, f: FanNow): MiniRow => {
-    const reading = pc.readings?.find((r) => r.id === f.id), own = x.fastest ? undefined : x.heat, now = reading && stats({ id: f.id, label: f.label, reading: reading as Reading });
-    const seen = (worst: (...n: number[]) => number, a?: number | null, b?: number) => { const all = [a, b, f.rpm].filter((n): n is number => n != null); return count(worst(...all)); };
-    const name = x.kind === "card" ? (x.fans.length > 1 ? `Card's fan ${x.fans.indexOf(f) + 1}` : "Card's fan") : x.name, duty = f.duty ?? x.duty;
+    // What the log saw of this fan itself: the card's fans share one line, and another fan's stands in only for the curve.
+    const own = x.fastest || x.fans.length > 1 ? undefined : x.heat, seen = (rpm: number | undefined) => (rpm === undefined ? null : rpm ? { text: <>{count(rpm)} <small>rpm</small></> } : "Stopped");
+    const name = x.kind === "card" ? (x.fans.length > 1 ? `Card's fan ${x.fans.indexOf(f) + 1}` : "Card's fan") : x.name;
     return { key: f.id, on: x === u, cells: [
       { text: <><RowPick on={x === u} aria-label={name} onClick={() => { setAt(null); pick(x.id); }}>{name}</RowPick>{x.trouble ? <StateWord s={{ text: x.trouble === "stopped" ? "Stopped, the others turn" : "Ignores its setting", tone: "look" }} /> : x.kind === "pump" ? <StateWord s={{ text: "Rig's guess, from how it runs" }} /> : f.header && f.header !== name && <StateWord s={{ text: f.header }} />}</> },
-      { text: f.rpm ? <>{count(f.rpm)} <small>rpm</small></> : "Stopped", look: x.trouble === "stopped", quiet: still }, duty === undefined ? null : `${duty}%`, risesWith(x) ?? null,
-      seen(Math.min, now?.lo, x.fans.length > 1 ? undefined : own?.least), seen(Math.max, now?.hi, x.fans.length > 1 ? undefined : own?.most),
+      risesWith(x) ?? null, seen(own?.least), seen(own?.most),
     ] };
   };
-  const rows = units.flatMap((x) => x.fans.map((f) => row(x, f))), sets = rows.some((r) => r.cells[2] !== null), rises = rows.some((r) => r.cells[3] !== null), has = [true, true, sets, rises, true, true];
+  const rows = units.flatMap((x) => x.fans.map((f) => row(x, f))), has = [0, 1, 2, 3].map((k) => !k || rows.some((r) => r.cells[k] !== null));
+  const ends = line && `${count(line[0].rpm)} rpm at ${temp(line[0].temp)}, ${count(line[line.length - 1].rpm)} rpm at ${temp(line[line.length - 1].temp)}`;
+  const now = u.heat && !u.fastest && !lastOnly(pc) && u.rpm ? nowOf(u, pc.parts?.[u.heat.heat]?.temp) : undefined;
   return (
-    <section className="fans" aria-label={still ? "Fans at the last reading" : "Fans now"}>
-      <MiniTable label="Fans" stack cols={[{ name: "Fan", width: "28%" }, { name: still ? "Last" : "Now" }, { name: "Set to" }, { name: "Speeds up with", width: "20%" }, { name: "Lowest seen" }, { name: "Highest seen" }].filter((_, k) => has[k])} rows={rows.map((r) => ({ ...r, cells: r.cells.filter((_, k) => has[k]) }))} />
+    <section className="fans" aria-label="Fans">
+      <MiniTable label="Fans" stack cols={[{ name: "Fan", width: "34%" }, { name: "Speeds up with" }, { name: "Slowest seen" }, { name: "Fastest seen" }].filter((_, k) => has[k])} rows={rows.map((r) => ({ ...r, cells: r.cells.filter((_, k) => has[k]) }))} />
       <div className="fan-more">
-        <div className="lp-head"><h2>{u.heat ? `${u.fastest ? "Fastest fan" : u.name}, as the ${u.kind === "card" ? "card" : "processor"} warms` : u.name}</h2>{then && <b>{count(then.rpm)} rpm at {temp(then.temp)}</b>}</div>
-        {u.heat && <HeatChart heat={u.heat} name={u.name} now={u.fastest || still || !u.rpm ? undefined : nowOf(u, pc.parts?.[u.heat.heat]?.temp)} at={at} onAt={setAt}
-          says={then ? `${count(then.rpm)} rpm at ${temp(then.temp)}` : `${u.rpm ? `${count(u.rpm)} rpm` : "Stopped"} now`} />}
+        <div className="lp-head"><h2>{u.heat ? `${u.fastest ? "Fastest fan" : u.name}, as the ${u.kind === "card" ? "card" : "processor"} warms` : u.name}</h2>{then ? <b>{count(then.rpm)} rpm at {temp(then.temp)}</b> : now && <NowKey />}</div>
+        {u.heat && <HeatChart heat={u.heat} name={u.name} now={now} at={at} onAt={setAt} says={then ? `${count(then.rpm)} rpm at ${temp(then.temp)}` : ends!} />}
         <Facts u={u} named={named} />
       </div>
     </section>

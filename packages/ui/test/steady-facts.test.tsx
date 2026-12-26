@@ -70,11 +70,13 @@ describe("Fans", () => {
       }
     }
     await open("demo-atlas", "pc/fans", new Spinning());
-    const line = await screen.findByText(/^All \d+ turning$/);
-    // The card's two have a line each.
-    const drawn = within(await screen.findByRole("table", { name: "Fans" })).getAllByRole("button").length;
-    expect(line.textContent).toBe(`All ${drawn} turning`);
-  });
+    // The card's two have a line each, beside the board's own.
+    const table = await screen.findByRole("table", { name: "Fans" }, { timeout: 10_000 }), drawn = within(table).getAllByRole("button").length;
+    expect(table.textContent).toMatch(/Card.*fan/);
+    cleanup();
+    await open("demo-atlas", "pc", new Spinning());
+    expect((await screen.findByRole("button", { name: /^Cooling/ }, { timeout: 10_000 })).textContent).toContain(`${drawn} fans`);
+  }, 20_000);
 });
 
 describe("the Storage line", () => {

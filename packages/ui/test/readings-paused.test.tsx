@@ -43,17 +43,15 @@ describe("Readings that stopped", () => {
     await waitFor(() => expect(document.querySelector(".f-verdict")!.textContent).toBe(`Atlas needs a look. Windows says a drive is failing. ${said}.`));
   });
 
-  it("My PC and a part's page say it too", async () => {
+  it("My PC, which has no readings, marks nothing as in use now", async () => {
     location.hash = "#pc";
     render(<RigApp client={new Paused()} />);
-    await waitFor(() => expect(document.querySelector(".pc-line")!.textContent).toContain(`${said}. `));
+    await screen.findByRole("list", { name: "Parts" });
     expect(words()).not.toContain("right now");
     cleanup(); location.hash = "#pc/cpu";
     render(<RigApp client={new Paused()} />);
-    await waitFor(() => expect(document.querySelector(".part-head")!.textContent).toContain(said));
-    expect(screen.getByRole("region", { name: "At the last reading" }).textContent).toMatch(/^Clock now[\d.]+GHz.*Temperature\d+°C/);
-    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
-    expect((await screen.findByRole("img", { name: /^At the last reading \d+°C\. Usually / })).textContent).toMatch(/^Last reading/);
+    await waitFor(() => expect(document.querySelector(".lv-figs")).toBeTruthy());
+    expect(document.querySelector(".part-page")!.textContent).not.toMatch(/\bnow\b/i);
   });
 
   it("Performance doesn't call them live", async () => {

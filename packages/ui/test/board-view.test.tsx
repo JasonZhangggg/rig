@@ -263,34 +263,22 @@ describe("The motherboard on My PC", () => {
     expect(document.querySelector(".board-tip")).toBeNull();
   });
 
-  it("shows where the board runs warm, each spot lighting its heatsink, which warms on the board as it nears its limit", async () => {
+  it("warms a heatsink on the board as it nears its limit, and says so there in words, never in degrees", async () => {
     await openBoard();
-    const heat = group("Heat");
-    const cells = within(heat).getAllByRole("button");
-    expect(cells.map((c) => c.textContent!.replace(/\d+/, "N"))).toEqual(["Socket N°", "Power N°", "Chipset N°"]);
-    expect(cells[1].getAttribute("aria-label")).toMatch(/^Power delivery: \d+°C, (well within its limit|warm, within its limit|near its limit)\. Show on the board$/);
-    fireEvent.pointerEnter(cells[1], { pointerType: "mouse" });
-    expect(board.calls.at(-1)).toEqual(["hover", ["vrm-top", "vrm-left"]]);
-    expect(document.querySelector(".tip")!.textContent).toMatch(/^Power delivery(Well within its limit|Warm, within its limit|Near its limit)$/);
-    fireEvent.click(cells[1]);
-    expect(board.calls.at(-1)).toEqual(["highlight", { id: "vrm-top" }]);
     const warm = board.calls.filter(([n]) => n === "setHeat").at(-1)?.[1] as { items: string[]; level: number }[];
     expect(warm.map((w) => w.items)).toEqual([["socket"], ["vrm-top", "vrm-left"], ["chipset"]]);
     for (const w of warm) expect(w.level).toBeGreaterThanOrEqual(0);
-    // The heatsink's card on the board says how warm it is now.
+    expect(screen.queryByRole("heading", { name: "Heat" })).toBeNull();
     act(() => board.point!({ id: "vrm-left", x: 100, y: 100 }));
-    expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink\d+°C now$/);
-  });
-
-  it("gives the board's heat in the unit picked", async () => {
-    localStorage.setItem("rig.tempUnit", "f");
-    await openBoard();
-    const cells = within(group("Heat")).getAllByRole("button");
-    expect(cells[1].getAttribute("aria-label")).toMatch(/^Power delivery: \d+°F, /);
-    // °F figures for board heat run past 100; the Celsius number would stay under it.
-    expect(Number(/(\d+)°/.exec(cells[1].textContent!)![1])).toBeGreaterThan(100);
-    act(() => board.point!({ id: "vrm-left", x: 100, y: 100 }));
-    expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink\d+°F now$/);
+    expect(document.querySelector(".board-tip")!.textContent).toBe("Power heatsink");
+    cleanup();
+    const client = new DemoClient(), watch = client.watch.bind(client);
+    client.shelf.delay = 0;
+    client.watch = (id, fn) => watch(id, (pc) => fn({ ...pc, readings: pc.readings?.map((r) => (r.name === "VRM MOS" ? { ...r, value: 124 } : r)) }));
+    location.hash = "pc/motherboard";
+    render(<RigApp client={client} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Slots" }));
+    await waitFor(() => { act(() => board.point!({ id: "vrm-left", x: 100, y: 100 })); expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink(Near|Over|At) its limit$/); }, { timeout: 5000 });
   });
 
   it("says when memory runs below its kit's speed, and marks its slots on the board and in the list", async () => {
@@ -568,10 +556,11 @@ describe("The motherboard on My PC", () => {
 
   it("gives the BIOS's own date on its tab, not an install date", async () => {
     await openBoard();
+    // Specs carries the version and its date, once: the date the BIOS was built, not when it was installed.
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/BIOS7D75v1HMar 12, 2026$/);
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     const bios = await screen.findByRole("region", { name: "BIOS settings" });
-    // The line under the board's name carries the version and its date, once: the date the BIOS was built, not when it was installed.
-    expect(document.querySelector(".part-status")!.textContent).toMatch(/^BIOS 7D75v1H \(Mar 2026\)/);
     expect(within(bios).queryByText("Installed")).toBeNull();
     expect(within(bios).queryByText("Dated")).toBeNull();
   });

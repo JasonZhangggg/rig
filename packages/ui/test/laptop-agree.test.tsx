@@ -13,6 +13,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
 const { homeWith } = await import("./home");
+const { readingsOf } = await import("./part-readings");
 
 async function open(pc: string) {
   localStorage.setItem("rig.pc", pc);
@@ -44,44 +45,36 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
   afterEach(() => cleanup());
 
   for (const pc of ["demo-pebble", "demo-atlas"]) {
-    it(`gives ${pc}'s drive the same temperature on Home as on its own page`, async () => {
+    it(`gives ${pc}'s drive the same temperature on Home as in its own readings`, async () => {
       await open(pc);
       const home = degrees((await homeRow(/^Main drive$/)).querySelector(".pbp-now b")!.textContent);
-      await openPart(/^Storage/);
-      // With a map of the drives, Windows' drive is first and its temperature is on its line; without one, it's a figure.
-      const drives = screen.queryByRole("table", { name: "Drives" });
-      let now: string | null | undefined;
-      if (drives) {
-        now = drives.textContent!.match(/\d+°/)![0];
-      } else {
-        now = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")?.querySelector(".big")?.textContent;
-      }
+      cleanup();
+      readingsOf("ssd", new DemoClient());
+      // Windows' drive is first, and its own temperature leads its lines.
+      const table = await screen.findByRole("table", {}, { timeout: 10000 }), now = [...table.querySelectorAll("td.v")].find((e) => /°/.test(e.textContent!))!.textContent!.split(".")[0];
       // A reading can move a degree between the two looks; the hottest sensor and the drive's own differ by several.
       expect(Math.abs(degrees(now) - home)).toBeLessThanOrEqual(1);
     });
   }
 
   for (const pc of ["demo-pebble", "demo-comet", "demo-atlas"]) {
-    it(`gives ${pc}'s processor the same usual range in games on Home as on its own page`, async () => {
+    it(`gives ${pc}'s processor the same usual range in games on Home as on its own ribbon`, async () => {
       await open(pc);
       const usual = (await homeRow(/^Processor$/)).textContent ?? "";
       const [, lo, hi] = /usual (\d+)–(\d+)°/.exec(usual)!;
-      await openPart(/^Processor/);
-      fireEvent.click(await screen.findByRole("tab", { name: "Sensors" }));
+      cleanup();
+      readingsOf("cpu", new DemoClient());
       const ribbon = await screen.findByRole("img", { name: /^Now / }, { timeout: 10000 });
       const [, plo, phi] = /Usually (\d+)°C to (\d+)°C (in games|when busy)/.exec(ribbon.getAttribute("aria-label")!)!;
       expect([plo, phi]).toEqual([lo, hi]);
     });
   }
 
-  it("gives the battery one time left on its page, not two", async () => {
+  it("leaves the battery's time left off its page, which is about what it can hold", async () => {
     await open("demo-pebble");
     await openPart(/^Battery/);
     await screen.findByRole("tab", { name: "Specs", selected: true });
-    const page = document.querySelector(".part-page")!.textContent!, left = screen.getByText("Time left").nextElementSibling!.textContent!;
-    expect(left).toMatch(/\d+ (h|min)/);
-    expect(page.split(left)).toHaveLength(2);
-    expect(page).not.toMatch(/ left\b.* left\b|at this rate|would last/);
+    expect(document.querySelector(".part-page")!.textContent).not.toMatch(/ left\b|at this rate|would last/);
   });
 
   it("says a night that drained the battery once on Home, where it can be acted on, and once on the battery's page", async () => {

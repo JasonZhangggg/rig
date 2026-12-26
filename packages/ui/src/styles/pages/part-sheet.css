@@ -78,15 +78,21 @@
 .ps-table + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
 .ps-table .quiet { color: var(--text-3); font-weight: 400; }
 .ps-table .left { text-align: left; }
-.ps-table td.now { font-weight: 600; }
-.ps-table th.now::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--now); transform: translateY(-1px); }
+/* The column or row that applies right now: washed in blue, with a dot by its name. The wash runs a little past the
+   figures and starts clear of the column before it, and the dot stands where nothing else does, so a mark that moves
+   shifts nothing. */
+.ps-table :is(th.now, td.now) { background: linear-gradient(90deg, transparent 6px, var(--hi-wash) 6px); } .ps-table tr.now > * { background: var(--hi-wash); }
+.ps-table :is(th.now, td.now, tr.now > *) { color: var(--hi-wash-ink); box-shadow: 8px 0 0 var(--hi-wash); } .ps-table tbody :is(th.now, td.now, tr.now > *) { box-shadow: 8px 0 0 var(--hi-wash), 0 -1px 0 var(--hair); }
+.ps-table tbody tr.now > :first-child { box-shadow: -8px 0 0 var(--hi-wash), 0 -1px 0 var(--hair); }
+.ps-table :is(td.now, tr.now > *):not(.quiet) { font-weight: 600; }
+.ps-table thead th.now::before, .ps-table tr.now > th::after, .ps-now::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--now); transform: translateY(-1px); } .ps-table tr.now > th::after { margin: 0 0 0 6px; } .ps-now { color: var(--text-2); } .ps-now + span { margin-left: 12px; }
 .ps-table :is(tr.is-look, .look) { color: var(--look-text); }
 /* Rows that are pressed: the name is the button, and all of its row presses it. */
 .ps-table.is-stack thead th { white-space: normal; vertical-align: bottom; }
 .ps-table.is-stack tbody :is(th, td) { padding-block: 7px; vertical-align: top; }
 .ps-table .ps-meter { width: 100%; height: 4px; margin-top: 4px; }
 .ps-table .st-state { display: block; color: var(--text-3); font-size: 12px; line-height: 16px; white-space: normal; } .ps-table .st-state.is-look { color: var(--look-text); } .ps-table .st-state.is-bad { color: var(--red-text); }
-.ps-table tr:has(.ps-pick) { position: relative; } .ps-table tr.is-on { background: var(--sel); }
+.ps-table tr:has(.ps-pick) { position: relative; } .ps-table tr.is-on { background: var(--sel); box-shadow: -8px 0 0 var(--sel), 8px 0 0 var(--sel); }
 .ps-pick { padding: 0; border: 0; background: none; color: var(--text); font: 600 13px/20px var(--font); text-align: left; white-space: normal; cursor: pointer; }
 .ps-pick::after { content: ""; position: absolute; inset: 0 -8px; border-radius: var(--r-sm); }
 .ps-pick:focus-visible { outline: 0; } .ps-pick:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }

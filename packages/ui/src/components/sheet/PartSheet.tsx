@@ -9,6 +9,7 @@ import { reducedMotion } from "../../appearance";
 import { openDetail, useDetail } from "../DetailSheet";
 import { dateText } from "../../dateText";
 import { rigVersion } from "../../version";
+import { performanceOf } from "../../pages/partNames";
 import { useHere } from "../../pages/logs/Recorder";
 import { useOpenIssue } from "../../pages/overview/widgets";
 import { SheetCtx, unitSheet, useSheet, type SheetPage } from "./context";
@@ -37,11 +38,10 @@ function showFact(at: ParentNode, id: string): boolean {
   return true;
 }
 
-export function PartSheet({ id, part, unit, units, children, readings, noLive, picture = [], said, onUnit }: SheetProps & {
+export function PartSheet({ id, part, unit, units, children, readings, picture = [], said, onUnit }: SheetProps & {
   children: ReactNode;
   /** The unit's own sensors, where the part has several units. Every one of the part's otherwise. */
   readings?: readonly Reading[];
-  noLive?: string;
   /** Deep groups that go on the saved picture with the front ones. */
   picture?: readonly string[];
   /** Facts with no value that the page says "no" for itself, so they aren't in its Not reported list too. */
@@ -49,7 +49,7 @@ export function PartSheet({ id, part, unit, units, children, readings, noLive, p
   /** Turns the page to another unit, for a value of it that Find landed on. False when the page can't. */
   onUnit?: (unitId: string) => boolean;
 }) {
-  const { pc, ask, set } = useApp();
+  const { pc, ask } = useApp();
   const inUnit = useTempText();
   const coming = !!pc.unitsReading;
   const at = useMemo(() => unitSheet(unit, coming), [unit, coming]);
@@ -58,27 +58,27 @@ export function PartSheet({ id, part, unit, units, children, readings, noLive, p
   const live = useMemo(() => readings ?? (pc.readings ?? []).filter((r) => r.part === id), [readings, pc.readings, id]);
   const body = useRef<HTMLDivElement>(null);
   const openIn = useCallback((unitId: string, x: string) => setOpened(`${unitId}|${x}`), [setOpened]);
-  const page = useMemo<SheetPage>(() => ({ ...at, readings: live, noLive, openIn, open: (x) => openIn(at.unit.id, x) }), [at, live, noLive, openIn]);
+  const page = useMemo<SheetPage>(() => ({ ...at, readings: live, openIn, open: (x) => openIn(at.unit.id, x) }), [at, live, openIn]);
 
   // With several units on the page, what's found says whose it is.
   const several = all.length > 1;
   const facts = useMemo(() => all.flatMap((s) => entriesOf(s.sheet, several ? s.sheet.name : undefined)), [all, several]);
   const entries = useMemo(() => [...facts, ...(several && unit.part === "ssd"
-    ? units.flatMap((u) => sensorEntries(sensorRows("ssd", u.name, unitReadings({ readings: live as Reading[], units: [...units] }, u)), u.name))
+    ? units.flatMap((u) => sensorEntries(sensorRows("ssd", u.name, unitReadings({ readings: live as Reading[], units: [...units] }, u)), u.name).map((e) => ({ ...e, unit: u.id })))
     : sensorEntries(sensorRows(unit.part, unit.name, live)))], [facts, live, unit, units, several]);
-  const values = entries.filter((e) => !e.none).length;
+  const values = facts.filter((e) => !e.none).length;
 
-  /** Where a found value lives: its row on the page, its deep group's sheet, the Sensors tab, or the list of what's missing. */
+  /** Where a found value lives: its row on the page, its deep group's sheet, Performance, or the list of what's missing. */
   const goTo = useCallback((e: Pick<Entry, "id" | "unit" | "none">) => {
     const of = all.find((s) => s.unit.id === e.unit && s.rows.has(e.id)) ?? all.find((s) => s.rows.has(e.id));
-    if (!of) { openDetail(`sensor-${id}`, e.id); set({ tab: "sensors" }); return; }
+    if (!of) { openDetail(`sensor-${id}`, e.id); location.hash = performanceOf(id, e.unit || unit.id); return; }
     if (of.unit !== unit && onUnit?.(of.unit.id)) { next.current = e; return; }
     if (e.none) { setMissing("all"); return; }
     const mine = of.unit === unit || unit.part !== "ssd";
     if (mine && body.current && showFact(body.current, e.id)) return;
     const group = of.sheet.groups.find((g) => g.rows.some((r) => r.id === e.id))!;
     openIn(of.unit.id, group.deep ? group.id : e.id);
-  }, [all, id, unit, onUnit, openIn, set, setMissing]);
+  }, [all, id, unit, onUnit, openIn, setMissing]);
   // The value to land on once the page has turned to its unit.
   const next = useRef<Pick<Entry, "id" | "unit" | "none"> | null>(null);
   useEffect(() => { const e = next.current; if (e && e.unit === unit.id) { next.current = null; goTo(e); } }, [unit, goTo]);

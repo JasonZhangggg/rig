@@ -503,7 +503,7 @@ describe("My PC", () => {
     expect(within(list).getAllByRole("button")).toHaveLength(8);
     fireEvent.click(within(list).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ }));
     expect(await screen.findByRole("heading", { name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
-    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Temperature\d+°C.*Load\d+%/);
+    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Memory12 GB.*Boost clock2505 MHzPower limit220 W/);
     expect(screen.getByRole("tab", { name: "Specs" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("region", { name: "Upgrades" })).toBeNull();
     // Going back to every part leaves the keyboard on the part just closed, not lost at the top of the page.
@@ -526,15 +526,12 @@ describe("My PC", () => {
 
   it("says what will appear when Rig hasn't read a PC's parts yet", async () => {
     const { partsSummary } = await import("../src/pages/PCPage");
-    expect(partsSummary([], "Desk PC", true)).toBe("Rig hasn't read Desk PC's parts yet. They show up here once the Rig app on Desk PC sends its first reading.");
+    expect(partsSummary([], "Desk PC")).toBe("Rig hasn't read Desk PC's parts yet. They show up here once the Rig app on Desk PC sends its first reading.");
     const hot = { type: "Graphics card", name: "RTX", warn: true, temp: 90, specs: [], manual: [], modelSource: "generic" as const };
     // What needs a look is counted and named as Home counts it, whatever is found on the parts.
-    expect(partsSummary([hot], "Desk PC", true, "c", ["Drive C: is nearly full", "Graphics card runs hotter than it used to"])).toBe("2 things need a look. Drive C: is nearly full.");
-    expect(partsSummary([{ ...hot, warn: false }], "Desk PC", true, "c", ["Drive C: is nearly full"])).toBe("Drive C: is nearly full.");
-    // A part still hot with its finding marked done isn't called fine.
-    expect(partsSummary([hot], "Desk PC", true)).toBe("Graphics card is running warm at 90°C.");
-    expect(partsSummary([{ ...hot, limit: 88 }], "Desk PC", true)).toBe("Graphics card is at 90°C, 2° over its 88°C limit.");
-    // A card whose maker publishes no limit gets the usual figure for cards like it, said as that.
-    expect(partsSummary([{ ...hot, limit: 88, limitGuess: true }], "Desk PC", true)).toBe("Graphics card is at 90°C, 2° over the 88°C where cards like it usually slow down.");
+    expect(partsSummary([hot], "Desk PC", ["Drive C: is nearly full", "Graphics card runs hotter than it used to"])).toBe("2 things need a look. Drive C: is nearly full.");
+    expect(partsSummary([{ ...hot, warn: false }], "Desk PC", ["Drive C: is nearly full"])).toBe("Drive C: is nearly full.");
+    // How warm it runs is on Performance, and nothing is called fine here.
+    expect(partsSummary([hot], "Desk PC")).toBe("Pick a part for its specs, manual and drivers.");
   });
 });

@@ -11,6 +11,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { readingsOf } = await import("./part-readings");
 const { homeWith } = await import("./home");
 
 async function open(pc: string) {
@@ -50,15 +51,15 @@ describe("Laptop polish", { timeout: 25000 }, () => {
     }
   });
 
-  it("gives the fans the same figure on their page as their row on Home: the fastest fan", async () => {
+  it("gives the fans the same figure in their readings as their row on Home: the fastest fan", async () => {
     await open("demo-pebble");
     const row = (await screen.findAllByRole("button", { name: /^Fans/ })).find((b) => b.closest(".pbp-list"))!;
     const home = row.querySelector(".pbp-now b")!.textContent!.replace(/\D/g, "");
-    await act(async () => { location.hash = "pc"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("button", { name: /^Cooling/ }, { timeout: 10000 }));
-    // The page's figures are one per fan; the fastest of them is Home's.
-    const table = await screen.findByRole("table", { name: "Fans" }, { timeout: 10000 });
-    const fans = [...table.querySelectorAll("tbody td:nth-of-type(1)")].map((e) => Number(e.textContent!.replace(/\D/g, "")));
+    cleanup();
+    readingsOf("fans", new DemoClient());
+    // One line per fan; the fastest of them is Home's.
+    const table = await screen.findByRole("table", {}, { timeout: 10000 });
+    const fans = [...table.querySelectorAll("td.v")].filter((e) => /RPM/i.test(e.textContent!)).map((e) => Number(e.textContent!.replace(/\D/g, "")));
     expect(Math.max(...fans)).toBe(Number(home));
   });
 });

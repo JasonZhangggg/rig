@@ -1,9 +1,10 @@
-// Tune: what makes the PC faster or quieter, in one place, with what each change kept from it gained. First the settings
+// Tune: what makes the PC faster or quieter, in one place, with what each change kept from it gained, and on a tab of its
+// own the tests that say whether each part is as fast as it should be. First the settings
 // Rig has worked out for these parts, each on a line of its own (tuning/Rulers.tsx). Tune makes no change itself. A row or
 // a tile opens the tool: the startup apps list, Storage, the check-ups, or a sheet with the same card the chat shows for each step (openDetail("tune", id): "background", "power" or a kept change's id).
 
 import { lazy, Suspense, useState } from "react";
-import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, type TryTune, type TuneInput, wentWrong } from "@rig/core";
+import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, type Route, type TryTune, type TuneInput, type TuneRun, wentWrong } from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
 import { DetailSheet, useDetail } from "../components/DetailSheet";
 import { OpenButton, OpenCard } from "../components/InPlace";
@@ -12,7 +13,9 @@ import { PageRow, PageRows, PageSection, PageTiles, type PageTile } from "../com
 import { RollingNumber } from "../components/RollingNumber";
 import { netCheckQuestion } from "../components/NetCheck";
 import { ReadFailed, useChangesRead } from "../reads";
-import { useActions, useAppSelector, useMachineWord } from "../state";
+import { TabsHead } from "../components/TabsHead";
+import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
+import { TestTab } from "./test/TestTab";
 import { BeforeAfter, canUndoOrRedo, useMeasures } from "./Changes";
 import { useHere } from "./logs/Recorder";
 import { openFreeSpace } from "./shared";
@@ -20,7 +23,7 @@ import { dateText } from "../dateText";
 import { useRuns } from "./tuning/runs";
 
 /** Its drawings load with the page, not with the app. */
-const Rulers = lazy(() => import("./tuning/Rulers").then((m) => ({ default: m.Rulers })));
+const Rulers = lazy(() => import("./tuning/Rulers").then((m) => ({ default: m.Rulers }))), KeptRun = lazy(() => import("./tuning/KeptRun").then((m) => ({ default: m.KeptRun })));
 
 /** Only what Tune reads, so the page draws again when one of these changes, not with every reading. */
 function useTunePC(): { name: string; pc: TuneInput["pc"]; memoryGb?: number; boot?: BootSummary } {
@@ -39,7 +42,18 @@ function useTunePC(): { name: string; pc: TuneInput["pc"]; memoryGb?: number; bo
 /** Windows' hidden plan Rig can add on a desktop, as a recipe, so its card says what it costs first. */
 const ULTIMATE: RecipeStep = { kind: "recipe", id: "ultimatePlan", params: {} };
 
+/** Rulers shows this part's settings first, asked for with openDetail: "gpu". */
+export const TUNE_PART = "tune-part";
+
+const TABS: readonly [Route, string][] = [["tune", "Tuning"], ["test", "Tests"]];
+
 export function Tune() {
+  const { route } = useUI();
+  if (route !== "test") return <Tuning />;
+  return <div className="page pg-focus"><TabsHead title="Tune" tabs={TABS} at="test" /><TestTab /></div>;
+}
+
+function Tuning() {
   const { name, pc, memoryGb, boot } = useTunePC();
   const { set, go, client } = useActions();
   const word = useMachineWord();
@@ -47,7 +61,7 @@ export function Tune() {
   const changes = useAppSelector((c) => c.data.changes, Object.is);
   const measures = useMeasures(changes);
   const { kept, trying, plans } = tuneRows({ pc, changes, measures, memoryGb });
-  const [open, setOpen] = useDetail("tune"), [line, setLine] = useDetail("tuning");
+  const [open, setOpen] = useDetail("tune"), [line, setLine] = useDetail("tuning"), [part, setPart] = useDetail(TUNE_PART);
   const canSet = here && client.caps.applyChanges && !!client.previewStep && !!client.applyStep && !!client.undoStep;
   // As the sheet was opened, so a step doesn't go from under its card once it's made.
   const [steps, setSteps] = useState<RecipeStep[]>([]);
@@ -61,20 +75,15 @@ export function Tune() {
   const tiles: PageTile[] = [
     { id: "slow", label: "Slow or loud?", value: "Check what's busy or hot now", onOpen: () => set({ slowLoud: true }) },
     { id: "net", label: netCheckQuestion(word), value: "Check the connection", onOpen: () => set({ netCheck: true }) },
-    ...(client.watchTests ? [{ id: "test", label: "As fast as it should be?", value: "Test each part", onOpen: () => go("test"), goes: true }] : []),
     ...(plans.length > 0 ? [{ id: "power", label: "Power plan", value: inUse?.name ?? "None in use", onOpen: () => setOpen("power") }] : []),
   ];
   const shown = kept.find((k) => k.change.id === open);
   return (
     <div className="page pg-focus tn-page">
-      <div className="page-head">
-        <div>
-          <h1>Tune</h1>
-          <p className="sub">{boot ? `${bootLine(boot)}.` : `Make ${name} faster or quieter.`}</p>
-        </div>
-      </div>
+      <TabsHead title="Tune" tabs={TABS} at="tune" />
       <div className="tn-main">
-        <Suspense fallback={null}><Rulers open={line} onOpen={setLine} /></Suspense>
+        <p className="muted">{boot ? `${bootLine(boot)}.` : `Make ${name} faster or quieter.`}</p>
+        <Suspense fallback={null}><Rulers open={line} onOpen={setLine} part={part} onShown={() => setPart(null)} /></Suspense>
         {trying.length > 0 && (
           <PageSection id="tn-try-h" title="Worth trying">
             <PageRows label="Worth trying">
@@ -97,16 +106,18 @@ export function Tune() {
 }
 
 function Kept({ kept, gb, onOpen, onLine }: { kept: KeptTune[]; gb?: number; onOpen: (id: string) => void; /** Opens a setting in the list over this. */ onLine: (key: string) => void }) {
-  const read = useChangesRead(), runs = useRuns(), tuned = runs.runs.filter((r) => r.kept);
+  const read = useChangesRead(), runs = useRuns(), tuned = runs.runs.filter((r) => r.kept), [shown, setShown] = useDetail("tune-run"), run = tuned.find((r) => r.key === shown);
+  const back = (r: TuneRun) => { setShown(null); runs.put(wentWrong(r, Date.now())); onLine(r.key); };
   return (
     <PageSection id="tn-kept-h" title="Kept, and what it gained">
       <PageRows label="Kept, and what it gained">
-        {tuned.map((r) => <PageRow key={r.key} title={r.advice.title} line={`${r.typed.filter((t) => t.on).map((t) => `${t.what} ${t.to}`).slice(0, 3).join(", ")}. Set by hand, ${dateText(r.kept!, { month: "short", day: "numeric" })}`} action={<button className="btn sm ghost" type="button" aria-label={`Go back: ${r.advice.title}`} onClick={() => { runs.put(wentWrong(r, Date.now())); onLine(r.key); }}>Go back</button>} />)}
+        {tuned.map((r) => <PageRow key={r.key} title={r.advice.title} line={`${r.typed.filter((t) => t.on).map((t) => `${t.what} ${t.to}`).slice(0, 3).join(", ")}. Set by hand, ${dateText(r.kept!, { month: "short", day: "numeric" })}`} onOpen={() => setShown(r.key)} action={<button className="btn sm ghost" type="button" aria-label={`Go back: ${r.advice.title}`} onClick={() => back(r)}>Go back</button>} />)}
         {kept.length ? kept.map((k) => <PageRow key={k.change.id} title={k.change.title} line={<Gained k={k} gb={gb} />} wrap look={k.verdict === "heavier"} onOpen={() => onOpen(k.change.id)} action={<UndoIt k={k} />} />)
           : tuned.length ? null : read.state === "reading" ? <li className="lr-say"><Loading>Reading what you've changed…</Loading></li>
           : read.state === "failed" ? <li className="lr-say"><ReadFailed read={read} what="the changes" /></li>
           : <li className="lr-say">Nothing yet</li>}
       </PageRows>
+      {run && <DetailSheet title={run.advice.title} line={`Set by hand, ${dateText(run.kept!, { month: "short", day: "numeric" })}`} onClose={() => setShown(null)}><Suspense fallback={null}><KeptRun run={run} /></Suspense></DetailSheet>}
     </PageSection>
   );
 }

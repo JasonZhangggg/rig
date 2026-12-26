@@ -18,7 +18,7 @@ afterEach(() => cleanup());
 function fast() { const pace = DemoClient.pace; DemoClient.pace = 0; onTestFinished(() => { DemoClient.pace = pace; }); }
 const changesOf = (c: DemoClient, pc = "demo-atlas") => (c as unknown as { pcs: Record<string, { changes: Change[] }> }).pcs[pc].changes;
 
-const TITLES: Record<string, string> = { windows: "Windows settings", "windows/privacy": "Privacy and ads", "windows/explorer": "File Explorer", "windows/power": "Sleep and power", "windows/performance": "Performance", "windows/system": "System", "windows/updates": "Windows Update", "windows/look": "How Windows looks", "windows/apps": "Apps that come with Windows" };
+const TITLES: Record<string, string> = { windows: "Windows", "windows/privacy": "Privacy and ads", "windows/explorer": "File Explorer", "windows/power": "Sleep and power", "windows/performance": "Performance", "windows/system": "System", "windows/updates": "Windows Update", "windows/look": "How Windows looks", "windows/apps": "Apps that come with Windows" };
 async function go(to: string) {
   await act(async () => { location.hash = to; window.dispatchEvent(new HashChangeEvent("hashchange")); });
   await screen.findByRole("heading", { level: 1, name: TITLES[to] });
@@ -48,12 +48,12 @@ const PS_MISSING = [
 ].join("\r\n");
 
 describe("Windows settings", () => {
-  it("sits under Fix problems in the sidebar and opens from it", async () => {
+  it("sits under Fix and tune in the sidebar and opens from it", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     const side = within(screen.getByRole("navigation", { name: "Main" }));
-    const fix = side.getByText("Fix problems").closest(".fp-group")!;
-    expect(within(fix as HTMLElement).getByRole("link", { name: /^Windows settings/ }).getAttribute("href")).toBe("#windows");
+    const fix = side.getByText("Fix and tune").closest(".fp-group")!;
+    expect(within(fix as HTMLElement).getByRole("link", { name: /^Windows/ }).getAttribute("href")).toBe("#windows");
   });
 
   // It was one page of 70 settings, 12 screens long, and most of them said only "Windows default".

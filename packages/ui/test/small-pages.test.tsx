@@ -38,11 +38,11 @@ describe("A network adapter", { timeout: 30000 }, () => {
 
   it("leads with its link, and has a ping only once it's asked for", async () => {
     await open("devices/network");
-    expect(names()).toEqual(["Link", "Downloaded", "Uploaded"]);
+    expect(names()).toEqual(["Link"]);
     expect(figures().Link.textContent).toBe("2.5 Gb/sof 2.5 Gb/s at most");
     expect(screen.queryByRole("table", { name: "The way out" })).toBeNull();
     check();
-    await waitFor(() => expect(names()).toEqual(["Link", "Ping", "Lost", "Downloaded", "Uploaded"]));
+    await waitFor(() => expect(names()).toEqual(["Link", "Ping", "Lost"]));
     expect(figures().Ping.textContent).toMatch(/^[\d<]+ msto the internet$/);
     expect(figures().Lost.textContent).toMatch(/^Noneof \d+ pings$/);
     const way = within(screen.getByRole("table", { name: "The way out" }));
@@ -50,11 +50,10 @@ describe("A network adapter", { timeout: 30000 }, () => {
     expect(way.getByRole("row", { name: /^Router/ }).textContent).toMatch(/^Router[<\d]+ msNone lost$/);
   });
 
-  it("leads a Wi-Fi one with its link and signal, amber when it's weak", async () => {
+  it("leads a Wi-Fi one with its link and band, and says in words when its signal is weak", async () => {
     await open("devices/network", new DemoClient(), "demo-pebble");
-    expect(names().slice(0, 3)).toEqual(["Wi-Fi link", "Signal", "Band"]);
-    expect(figures().Signal.textContent).toBe("34%-78 dBm");
-    expect(figures().Signal.className).toBe("is-look");
+    expect(names().slice(0, 2)).toEqual(["Wi-Fi link", "Band"]);
+    expect(screen.getByText(/^Weak signal/)).toBeTruthy();
   });
 
   it("says in a few words why a check gave nothing, and offers it again", async () => {
@@ -107,13 +106,12 @@ describe("A sound device", { timeout: 30000 }, () => {
 
 describe("The fans", { timeout: 30000 }, () => {
   const fans = () => within(screen.getByRole("table", { name: "Fans" }));
-  it("are a line each: the speed now, what it speeds up with, and the lowest and highest seen", async () => {
+  it("are a line each: what it speeds up with, and the slowest and fastest seen", async () => {
     await open("pc/fans");
-    await waitFor(() => expect(fans().getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Fan", "Now", "Speeds up with", "Lowest seen", "Highest seen"]));
+    await waitFor(() => expect(fans().getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Fan", "Speeds up with", "Slowest seen", "Fastest seen"]));
     for (const row of fans().getAllByRole("row").slice(1)) {
-      const [now, , low, high] = within(row).getAllByRole("cell").map((c) => parseFloat(c.textContent!.replace(",", "")));
-      expect(low).toBeLessThanOrEqual(now);
-      expect(high).toBeGreaterThanOrEqual(now);
+      const [, low, high] = within(row).getAllByRole("cell").map((c) => parseFloat(c.textContent!.replace(",", "")));
+      expect(high || 0).toBeGreaterThanOrEqual(low || 0);
     }
     fireEvent.click(fans().getByRole("button", { name: "Fan 2" }));
     expect(screen.getByRole("heading", { level: 2, name: "Fan 2, as the processor warms" })).toBeTruthy();
@@ -122,8 +120,8 @@ describe("The fans", { timeout: 30000 }, () => {
     const rpm = (id: string, value: number): Reading => ({ id, part: "fans", name: `Fan #${id}`, type: "fan", value, min: 0, max: 1200 });
     await open("pc/fans", new WithUnits(units("fans"), [rpm("1", 900), rpm("2", 0)]));
     const row = fans().getByRole("button", { name: "Fan 2" }).closest("tr")!;
-    expect(row.textContent).toMatch(/^Fan 2Stopped, the others turnStopped/);
-    expect(row.querySelector("td")!.className).toContain("look");
+    expect(row.textContent).toMatch(/^Fan 2Stopped, the others turn/);
+    expect(row.querySelector(".is-look, .look")).toBeTruthy();
     // The page opens on it.
     expect(row.className).toBe("is-on");
   });

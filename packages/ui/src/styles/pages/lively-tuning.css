@@ -1,31 +1,17 @@
-/* Tuning (pages/tuning): a part's Tuning tab, the rulers on the Tune page, and the card for a phone. The prefix is tu-.
+/* Tuning (pages/tuning): the rulers on the Tune page, the setting each opens into, and the card for a phone. The prefix is tu-.
    One rule for color in all of it: ink is what's set now, blue is what's being tried. Amber is only for what can go wrong. */
 
 .tu { display: grid; gap: 26px; min-width: 0; padding-top: 18px; }
-.tu-reading { padding: 28px 0; }
+
 .tu-shut { margin: 0; font: 500 15px/22px var(--font); }
 
-/* ---------- The tab: what to try, beside the setting itself ---------- */
-.tu-bench { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 26px; align-items: start; }
-.tu-bench.is-one { grid-template-columns: minmax(0, 1fr); }
-.tu-list { display: grid; gap: 2px; margin: 0 0 0 -12px; }
-.tu-item { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; padding: 9px 12px; border: 0; border-radius: var(--r); background: none; color: var(--text); font: 400 13px/18px var(--font); text-align: left; cursor: pointer; transition: transform 120ms var(--ease-out); }
-.tu-item:active { transform: scale(.985); }
-.tu-item[aria-pressed="true"] { background: var(--sel); }
-.tu-item > b { font: 600 14px/20px var(--font); }
-.tu-item > em { position: absolute; top: 10px; right: 12px; color: var(--brand-text); font: 500 12px/18px var(--font); }
-.tu-to { overflow: hidden; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
-.tu-to b { color: var(--brand-text); font-weight: 500; }
-:is(.tu-to, .tu-words, .tu-plain) i { margin: 0 .35em; color: var(--text-3); font-style: normal; font-weight: 400; }
-.tu-gain { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--text-3); font-size: 12px; line-height: 16px; }
 .tu-risk { display: inline-flex; align-items: center; gap: 5px; color: var(--text-3); font: 500 12px/16px var(--font); white-space: nowrap; }
 .tu-risk svg { flex: none; width: 14px; height: 14px; }
 .tu-risk.is-files, .tu-risk.is-heat { color: var(--look-text); }
 .tu-risk.is-crash { color: var(--text-2); }
-@media (hover: hover) and (pointer: fine) { .tu-item:not([aria-pressed="true"]):hover { background: var(--hover); } }
 
 /* ---------- The setting ---------- */
-.tu-panel, .tu-under { min-width: 0; }
+.tu-under { min-width: 0; }
 .tu-stage { container: stage / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px 20px 10px; border-radius: var(--r-card); background: var(--surface); }
 .tu-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; min-height: 28px; }
 .tu-head h2 { margin: 0; font: var(--t-lead); letter-spacing: -.015em; }
@@ -170,6 +156,7 @@ ol.tu-lines { padding-left: 20px; list-style: decimal; } ol.tu-lines li::marker 
 .tu-out { display: grid; justify-items: end; margin: 0; text-align: right; }
 .tu-out b { font: 600 semi-condensed 18px/22px var(--font); font-variant-numeric: tabular-nums; } .tu-out.is-try b { color: var(--brand-text); }
 .tu-out span { color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums; }
+:is(.tu-words, .tu-plain) i { margin: 0 .35em; color: var(--text-3); font-style: normal; font-weight: 400; }
 .tu-words { margin: 0; font: 500 15px/22px var(--font); text-wrap: balance; } .tu-words b { color: var(--brand-text); font-weight: 600; }
 .tu-line:has(> .tu-words) > .tu-out:not(:has(b:not(:empty))) { display: none; } .tu-line:has(> .tu-words):not(:has(> .tu-out b:not(:empty))) > .tu-words { grid-column: 2 / -1; }
 .tu-dash { height: 6px; margin: 0 10px; background: repeating-linear-gradient(90deg, var(--line-strong) 0 6px, transparent 6px 12px); border-radius: 3px; }
@@ -206,11 +193,9 @@ ol.tu-lines { padding-left: 20px; list-style: decimal; } ol.tu-lines li::marker 
 .tu-stuck { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink-fixed) 6%, var(--paper)); font: 400 14px/20px var(--font); } .tu-stuck ol { margin: 2px 0 0; padding-left: 18px; }
 .tu-phone-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-menu); } .tu-phone-acts > b { margin-right: 10px; font: 500 14px/20px var(--font); }
 
-@container page (max-width: 860px) { .tu-bench { grid-template-columns: 216px minmax(0, 1fr); gap: 20px; } .tu-line { grid-template-columns: 160px minmax(0, 1fr) 144px; gap: 0 20px; } }
+@container page (max-width: 860px) { .tu-line { grid-template-columns: 160px minmax(0, 1fr) 144px; gap: 0 20px; } }
 @container page (max-width: 700px) {
-  .tu-bench { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .tu-list { grid-auto-flow: column; grid-auto-columns: 218px; gap: 6px; margin: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-  .tu-item { align-content: start; box-shadow: inset 0 0 0 1px var(--line-strong); }
+
   .tu-quiet { grid-template-columns: minmax(0, 1fr); }
   .tu-line { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0 2px; }
   .tu-line > :is(.tu-ruler, .tu-words, .tu-dash) { grid-column: 1 / -1; } .tu-line > .tu-out { grid-row: 1; grid-column: 2; } .tu-line > .tu-words { padding-bottom: 8px; }

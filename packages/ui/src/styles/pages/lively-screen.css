@@ -24,8 +24,8 @@
 .face-pure { position: absolute; inset: 0; border: 0; cursor: pointer; }
 
 /* ---------- The cable ---------- */
-.cable { --hair: var(--line); } .cable .drv-h { margin-bottom: 6px; } .cable .drv-h p { margin: 0; font-variant-numeric: tabular-nums; } .cable .drv-h b { color: var(--text); font-weight: 600; }
-.cable tr.is-on { background: var(--sel); } .cable .ps-note { margin: 6px 0 0; }
+.cable { --hair: var(--line); } .cable .drv-h { margin-bottom: 6px; } .cable .drv-h p { display: flex; gap: 12px; margin: 0; font-variant-numeric: tabular-nums; } .cable .drv-h b { color: var(--text); font-weight: 600; }
+.cable .ps-note { margin: 6px 0 0; }
 
 @container page (max-width: 789px) { .mon-bar { flex-wrap: wrap; } }
 @container page (max-width: 640px) {

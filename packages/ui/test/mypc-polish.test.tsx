@@ -115,14 +115,14 @@ describe("Customize", () => {
 });
 
 describe("Memory's page", () => {
-  it("says how much is in use and how many slots are filled once each, not again in its table", async () => {
+  it("says how fast it runs and how many slots are filled once each, not again in its table", async () => {
     location.hash = "pc";
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }, { timeout: 10000 }));
-    // The figures say how fast it runs and how much is in use, and the line under the name says the slots.
-    await waitFor(() => expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Speed now6000MT\/s.*In use[\d.]+GB/), { timeout: 10000 });
+    await waitFor(() => expect(document.querySelector(".lv-figs")!.textContent).toMatch(/Speed6000 MT\/s.*Slots filled2 of 4/), { timeout: 10000 });
+    // The figures say it, so the tables under them don't.
     expect(screen.queryByText("Slots used")).toBeNull();
-    expect(screen.getByText("2 of 4 slots filled")).toBeTruthy();
+    expect(screen.queryByText("2 of 4 slots filled")).toBeNull();
   });
 });
 
@@ -135,11 +135,6 @@ describe("The row of tabs", () => {
     expect(row.previousElementSibling!.classList.contains("part-head")).toBe(true);
     expect(await within(row).findByRole("combobox", { name: /^Find any of \d+ values$/ })).toBeTruthy();
     for (const name of ["Copy all", "Save picture"]) expect(within(row).getByRole("button", { name })).toBeTruthy();
-    // The heat of the week is on Sensors, over the readings.
-    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
-    const heat = await screen.findByRole("region", { name: "Temperature" }), table = screen.getByRole("region", { name: "Sensors" });
-    expect(heat.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("searchbox", { name: "Find a sensor" })).toBeTruthy();
   });
 });
 

@@ -51,7 +51,8 @@ describe("the motherboard's page", { timeout: 30000 }, () => {
   it("opens on Specs, and reaches every fact the board has", async () => {
     open("pc/motherboard");
     await screen.findByRole("region", { name: "Slots and ports" });
-    expect(missing((await new DemoClientUnits().of("motherboard"))[0])).toEqual([]);
+    // The card's link rests and wakes all day: the graphics card's page marks it.
+    expect(missing((await new DemoClientUnits().of("motherboard"))[0], ["motherboard.gpuLink"])).toEqual([]);
     expect(screen.getByRole("tab", { name: "Specs" }).getAttribute("aria-selected")).toBe("true");
   });
   it("opens every deep group in its own sheet", async () => {

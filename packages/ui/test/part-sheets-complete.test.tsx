@@ -54,8 +54,15 @@ const counter = (t: string, r: SheetRow) => (r.text === "None" ? /0/.test(t) : t
 /** The same counter as the drive keeps it, in minutes. */
 const minutes = (t: string, r: SheetRow) => [...t.matchAll(/Minutes busy([\d,]+)/g)].some((m) => Math.abs(Number(m[1].replace(/,/g, "")) / 60 - parseFloat(lead(r))) < 1);
 const sata = (t: string, r: SheetRow) => t.includes(r.text!.replace(/^SATA /, ""));
+const ghz = (t: string, r: SheetRow) => t.includes(((r.value as number) / 1000).toFixed(2));
+/** The card's link rests and wakes all day: the graphics card's page marks it, and the board's has what its slot can do. */
+const READINGS = new Set(["motherboard.gpuLink"]);
 /** A few facts read better in a picture, a table or a sentence of the page's own. What that has to say, by fact. */
 const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
+  // My PC's figures are in GHz, as a processor is sold.
+  "cpu.baseMhz": ghz, "cpu.boostMhz": ghz, "cpu.tdp": (t, r) => t.includes(r.text!.replace(/ W$/, "")),
+  // The version it runs at is marked in the table of every version.
+  "gpu.bus.now": (t, r) => { const [, v, lanes] = /PCIe (\d\.\d) (x\d+)/.exec(r.text!)!; return t.includes(`${v}, now`) && t.includes(lanes); },
   "gpu.clock.overclock": (t, r) => /OverclockNone/.test(t) === /^None/.test(r.text!),
   // The page's table says what it can do under the same name.
   "display.hdr": (t, r) => /can't/.test(r.text!) && t.includes("None"),
@@ -112,7 +119,7 @@ describe("every fact of every part is on its page", { timeout: 30_000 }, () => {
       }
       const seen = drawnFacts();
       expect(opened.flatMap((t) => COMMA_CLOCK.exec(t)?.[0] ?? [])).toEqual([]);
-      const missing = (turns ? [u] : units).flatMap((x) => sheetOf(x).groups.flatMap((g) => g.rows)).filter((r) => !says(seen.get(r.id) ?? "", r));
+      const missing = (turns ? [u] : units).flatMap((x) => sheetOf(x).groups.flatMap((g) => g.rows)).filter((r) => !READINGS.has(r.id) && !says(seen.get(r.id) ?? "", r));
       expect(missing.map((r) => `${u.name}: ${r.id} "${r.text ?? r.say}" drawn as "${(seen.get(r.id) ?? "nothing").trim().slice(0, 80)}"`).join("\n")).toBe("");
     }
   });

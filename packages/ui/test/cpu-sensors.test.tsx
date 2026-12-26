@@ -1,17 +1,17 @@
 // The processor's sensors: rows off screen wait, and what the recorder draws of them.
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sensorRows, type Reading, type UnitFacts } from "@rig/core";
 import { i79700 } from "../../core/test/fixtures/units/cpu";
 import { cpuRecording } from "../src/pages/cpu/recording";
-import { openPart, WithUnits } from "./part-units";
+import { WithUnits } from "./part-units";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
     new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
 }));
 vi.mock("../src/styles/index.css", () => ({}));
-const { RigApp } = await import("../src/App");
+const { readingsOf } = await import("./part-readings");
 
 let seen: (on: boolean) => void = () => {};
 beforeEach(() => {
@@ -28,8 +28,8 @@ describe("the sensors table", { timeout: 20000 }, () => {
     let say: (v: number) => void = () => {};
     const client = new WithUnits([i79700], loads(8, () => 11)), watch = client.watch.bind(client);
     client.watch = (id, cb) => watch(id, (pc) => { say = (v) => cb({ ...pc, readings: pc.readings?.map((x) => (x.part === "cpu" ? { ...x, value: v } : x)) }); cb(pc); });
-    await openPart(RigApp, "cpu", client);
-    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
+    readingsOf("cpu", client);
+    await screen.findByRole("region", { name: "Sensors" }, { timeout: 10000 });
     const core = () => within(screen.getByRole("region", { name: "Sensors" })).getAllByRole("row").find((x) => /^(CPU )?Core #?1\b/.test(x.textContent!))!.querySelector(".v")!.textContent;
     await waitFor(() => expect(core()).toBe("11%"));
     seen(false); act(() => say(77));

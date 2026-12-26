@@ -59,17 +59,6 @@ describe("finding a value of another drive", { timeout: 20_000 }, () => {
   });
 });
 
-describe("a drive's traffic", { timeout: 20_000 }, () => {
-  it("is read now, and has no column once the PC's readings stopped", async () => {
-    await open();
-    const [ssd] = await linesOf("Drives");
-    await waitFor(() => expect(cellsOf(ssd)["Read, MB/s"].textContent).toMatch(/^[\d.,]+$/), { timeout: 8000 });
-    cleanup();
-    await open({ change: (p) => ({ ...p, online: false }) });
-    expect(cellsOf((await linesOf("Drives"))[0])["Read, MB/s"]).toBeUndefined();
-  });
-});
-
 describe("what's on a drive", { timeout: 20_000 }, () => {
   it("is one bar to scale, the biggest piece opened under it until another is pressed", async () => {
     await open();

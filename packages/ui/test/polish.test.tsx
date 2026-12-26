@@ -13,7 +13,6 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
 const { greeting, firstName } = await import("../src/pages/shared");
-const { limitWords } = await import("../src/pages/PCPage");
 
 async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
@@ -164,19 +163,5 @@ describe("Escape and focus", () => {
     await screen.findByRole("tab", { name: "Drives" });
     fireEvent.keyDown(document.body, { key: "Escape" });
     await screen.findByRole("heading", { name: "Parts" });
-  });
-});
-
-describe("Part limits", () => {
-  it("says over the limit when a part is past it, not zero under", () => {
-    expect(limitWords(80, 88)).toBe("8° under its 88°C limit");
-    expect(limitWords(91, 88)).toBe("3° over its 88°C limit");
-    expect(limitWords(88, 88)).toBe("right at its 88°C limit");
-    expect(limitWords(80, undefined)).toBe("running warm");
-  });
-
-  it("converts the gap as a difference in °F, not as a temperature", () => {
-    expect(limitWords(80, 88, "f")).toBe("14° under its 190°F limit");
-    expect(limitWords(91, 88, "f")).toBe("5° over its 190°F limit");
   });
 });

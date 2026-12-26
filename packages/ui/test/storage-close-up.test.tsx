@@ -46,11 +46,10 @@ describe("The Storage page's drives", { timeout: 15000 }, () => {
     expect((await openSheet("Crucial")).getByText(/SATA SSD, in the drive bay/)).toBeTruthy();
   });
 
-  it("says a drive's life and temperature, and nothing more when all is well", async () => {
+  it("says a drive's life and what's been written, and nothing more when all is well", async () => {
     await openStorage({ link: { lanes: 4, maxLanes: 4, gen: 4, maxGen: 4 } });
     const [ssd] = await linesOf("Drives"), at = cellsOf(ssd);
     expect(at.Health.textContent).toBe("98%");
-    expect(at.Temp.textContent).toMatch(/^\d+°C$/);
     expect(at.Written.textContent).toBe("14.2 TB of 1,200 TB");
     expect(saidOf(ssd)).toBeNull();
     expect(ssd.closest("tr")!.querySelector(".look, .is-look, .is-bad")).toBeNull();
