@@ -26,9 +26,6 @@ import { PickContext, type HomePick } from "./overview/PCStage";
 /** A temperatures tile narrower than this, in pixels, names its rows under the chart rather than beside it. */
 const NARROW_TEMPS = 360;
 
-const Pulse = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4" /></svg>;
-const Bubble = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 18.5V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8.5z" /></svg>;
-const Sliders = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></svg>;
 
 const GAPS = { tight: 8, normal: 16, roomy: 24 } as const;
 /** How long the Undo note stays after a change. */
@@ -371,7 +368,7 @@ export function Overview() {
       {editing && (
         <div className="dash-top">
           <div className="dash-bar" role="toolbar" aria-label="Customize Home">
-            <p><b>Customizing Home</b><span>{list ? "Use the arrows on a widget to move it up or down." : "Drag to move, pull an edge to resize."}</span></p>
+            <p><b>Customizing Home</b></p>
             <div className="dash-bar-tools">
               <button type="button" ref={barAdd} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "add"} onClick={(e) => toggle("add", e.currentTarget)}>Add widget{hidden.length > 0 && <em>{hidden.length}</em>}</button>
               <button type="button" ref={barLayout} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "dash"} onClick={(e) => toggle("dash", e.currentTarget)}>Layout</button>
@@ -386,11 +383,11 @@ export function Overview() {
       {/* The bar: the greeting and the verdict at the left; at the right, one even row of actions ending in the quick
           check, the one filled button, at the right edge. */}
       <header className="page-head f-head">
-        <HomeTitle />
+        <HomeTitle verdict={!shown.some((w) => w.kind === "todo")} />
         <div className="f-head-tools" role="group" aria-label="Home">
-          <button type="button" className="f-act" onClick={() => go("chat")}><Bubble /><span>Ask</span></button>
-          <button type="button" id="f-customize" className="f-act f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /><span>Customize</span></button>
-          <button type="button" className="f-act primary" aria-haspopup="dialog" onClick={openGuides}><Pulse /><span>What's wrong?</span></button>
+          <button type="button" className="f-act" onClick={() => go("chat")}><span>Ask</span></button>
+          <button type="button" id="f-customize" className="f-act f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><span>Customize</span></button>
+          <button type="button" className="f-act primary" aria-haspopup="dialog" onClick={openGuides}><span>What's wrong?</span></button>
         </div>
       </header>
       <UnderWay />

@@ -61,7 +61,7 @@ export function DetailSheet({ title, line, actions, busy: pageBusy, onClose, chi
 }) {
   const box = useRef<HTMLDivElement>(null), fade = useScrollFade<HTMLDivElement>();
   const head = useRef<HTMLHeadingElement>(null);
-  useModal(box, true);
+  const over = useModal(box, true);
   const place = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = place.current!;
@@ -85,13 +85,13 @@ export function DetailSheet({ title, line, actions, busy: pageBusy, onClose, chi
     <div className="scrim detail-scrim" ref={box} onMouseDown={(e) => { if (e.target === e.currentTarget) shut(); }}>
       <div className="detail" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="detail-h">
         <div className="detail-head">
+          {/* In another sheet's place: the way back to it, where Windows' Settings has one. */}
+          {over && <button type="button" className="dpop-x detail-back" aria-label="Back" disabled={busy} onClick={shut}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
           <div className="detail-title">
             <h2 id="detail-h" tabIndex={-1} ref={head}>{title}</h2>
             {line && <div className="detail-line">{line}</div>}
           </div>
-          <button type="button" className="dpop-x" aria-label="Close" disabled={busy} onClick={shut}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-          </button>
+          {!over && <button type="button" className="dpop-x" aria-label="Close" disabled={busy} onClick={shut}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg></button>}
         </div>
         <div className="detail-body" ref={fade}><SheetHold.Provider value={hold}>{children}</SheetHold.Provider></div>
         <div className="detail-waits" ref={place} />

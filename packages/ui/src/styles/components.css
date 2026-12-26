@@ -309,6 +309,11 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .scrim { container: page / inline-size; position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
 .scrim { transition: opacity 200ms var(--ease-out); }
 @starting-style { .scrim { opacity: 0; } }
+/* One dialog at a time (modal.ts): the one behind is out of sight, and the one in its place stands on the same dim. */
+[data-behind], [data-behind] * { visibility: hidden !important; }
+.scrim[data-over] { transition: none; }
+@starting-style { .scrim[data-over] { opacity: 1; } }
+:is(.scrim, .mv-scrim)[data-over][data-closing] { background: transparent; }
 /* The page keeps its scrollbar's gutter while a layer is open (base.css), and inset: 0 stops short of it: the full
    window's width dims that strip too. */
 :is(.scrim, .palette-scrim) { width: calc(100vw / var(--z)); }

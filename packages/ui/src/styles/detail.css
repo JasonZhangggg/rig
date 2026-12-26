@@ -4,6 +4,7 @@
 /* A press on its words lands here, so the keyboard stays in the sheet. */
 .detail:focus { outline: 0; }
 .detail-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 16px 12px 24px; }
+.detail-back { margin-left: -10px; }
 .detail-title { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .detail-title h2 { margin: 0; font: var(--t-title); font-size: var(--fs-mid); outline: 0; overflow-wrap: break-word; }
 .detail-line { color: var(--text-2); font-size: var(--fs); }

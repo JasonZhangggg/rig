@@ -351,7 +351,7 @@
 .ev-day { min-width: 0; display: grid; grid-template-rows: var(--head) minmax(0, 1fr) var(--foot); }
 /* The day's head: its weekday small and quiet over its date, today's date white in a blue disc. */
 .ev-name { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; overflow: hidden; padding-top: 1px; white-space: nowrap; }
-.ev-wd { max-width: 100%; overflow: hidden; color: var(--text-3); font: var(--t-label); letter-spacing: .06em; text-transform: uppercase; }
+.ev-wd { max-width: 100%; overflow: hidden; color: var(--text-3); font: var(--t-label); }
 .ev-date { min-width: 28px; height: 28px; display: grid; place-items: center; padding: 0 4px; border-radius: 14px; color: var(--text); font: 600 var(--fs)/1.2 var(--font); font-variant-numeric: tabular-nums; }
 .ev-day.today .ev-wd { color: var(--text); font-weight: 600; }
 .ev-day.today .ev-date { background: var(--game-a); color: var(--game-a-ink); }
@@ -822,14 +822,10 @@
 .dw.tone-dark[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); }
 .dash.editing .dw::after { border-radius: calc(var(--r-card) + 7px); }
 
-/* Every widget opens the same way: its name, small and quiet, with its icon. The figure that matters most
+/* Every widget opens the same way: its name, small and quiet. The figure that matters most
    sits under it, large and light. */
 .dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 {
   display: flex; align-items: center; gap: 6px; min-width: 0;
-}
-.dw .pl-head h2::before, .dw .f-todo-head h2::before, .dw .f-asks h2::before {
-  content: ""; width: 13px; height: 13px; flex: none; background: currentColor;
-  -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat;
 }
 .dw .pl-head .f-faint { display: block; margin-top: 6px; font-size: var(--fs); line-height: 18px; }
 .pl-figure b { font: var(--t-figure); letter-spacing: -.015em; }
@@ -941,7 +937,6 @@
 /* The views: one quiet group at the PC's top right. What's on is ink on a light fill. */
 .f-pc-tools { grid-area: 1 / 1; align-self: start; justify-self: start; z-index: 3; display: flex; align-items: center; border-radius: var(--r-menu); background: transparent; }
 .f-pc-tools > :is(button, a) { display: inline-flex; align-items: center; border: 0; background: transparent; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
-.f-pc-tools svg { flex: none; }
 @media (hover: hover) and (pointer: fine) {
   .f-pc-tools button[aria-pressed="false"]:hover, .f-open:hover { color: var(--text); background: var(--hover); }
   .f-block:hover .f-block-type { color: var(--text); transition-duration: 0s; }
@@ -954,7 +949,6 @@
 @container pcw (max-width: 680px) {
   .f-pc-in { grid-template-rows: minmax(240px, 1fr) auto; row-gap: 8px; }
   .f-blocks { grid-area: 2 / 1; justify-self: stretch; }
-  .f-pc-tools > :is(button, a) span { display: none; }
   .f-pc-tools .f-open { padding: 0 9px; }
 }
 /* Under about 1280px wide the part blocks go under the PC in a row, and the PC takes the whole width of its tile. */

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { dumpForEvent, explainedAs, eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } from "@rig/core";
-import { Icon } from "../../components/common";
 import { FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC, useTempText, useUI } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
@@ -104,10 +103,10 @@ export function EventLog() {
         const t = Date.parse(r.createdAt);
         if (t < since) continue;
         out.push({ key: r.id, t, problem: true, title: logTitle(r), row: <Row name={logTitle(r)} title={logTitle(r)} time={clock(t)} at={new Date(t).toISOString()}
-          meta={`Closer look, ${clock(r.startedAt)} to ${clock(r.finishedAt ?? r.endsAt ?? r.startedAt)}.`} onOpen={open(r)} /> });
+          meta={`Readings from ${clock(r.startedAt)} to ${clock(r.finishedAt ?? r.endsAt ?? r.startedAt)}`} onOpen={open(r)} /> });
       } else if (r.custom) {
         // What a custom log noted; its rows of readings are on its own page, under Recordings.
-        for (const n of r.custom.notes) if (n.t >= since) out.push({ key: `${r.id}n${n.t}`, t: n.t, problem: false, title: n.text, row: <Row name={n.text} title={n.text} time={clock(n.t)} at={new Date(n.t).toISOString()} meta={`Custom log: ${r.custom!.spec.label}.`} onOpen={open(r)} /> });
+        for (const n of r.custom.notes) if (n.t >= since) out.push({ key: `${r.id}n${n.t}`, t: n.t, problem: false, title: n.text, row: <Row name={n.text} title={n.text} time={clock(n.t)} at={new Date(n.t).toISOString()} meta={`Custom log: ${r.custom!.spec.label}`} onOpen={open(r)} /> });
       }
     }
     return out.sort((a, b) => b.t - a.t);
@@ -160,25 +159,23 @@ export function EventLog() {
       <section className="lv-feed" aria-label="Log">
         <div className="lv-top">
           <h2 className="mt-h">{read.state === "failed" ? "Log" : problems ? `${problems} ${problems === 1 ? "problem" : "problems"} in the last ${DAYS} days` : `Nothing went wrong in the last ${DAYS} days`}</h2>
-          {/* What keeps the list current, beside what it says. */}
-          {online ? read.state === "read" && !read.failed && <span className="lv-badge on">Live</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
+          {!online && <span className="lv-badge">Offline, last read</span>}
         </div>
         {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
         <ReadFailed read={read} what="the event log" chart={read.state === "failed"} />
         {windows.length > 0 && <Counters groups={groups} events={windows} rig={entries.filter((e) => !e.event && e.problem).length} pick={pick} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
         {blue && causes?.dumpsOff && !top && <p className="faint lv-off">Windows keeps no crash dump at a blue screen, so Rig can't tell which driver caused one.</p>}
         {list.length === 0 ? read.state !== "failed" && (
-          // A quiet month is good news, so it reads as one: a tick, then the words.
-          <p className="lv-none"><span className="lv-none-mark"><Icon d="M5 10.5 8.5 14 15 6.5" /></span>{`Nothing logged on ${pc.name} in the last ${DAYS} days.`}</p>
+          problems > 0 && <p className="lv-none">Nothing logged</p>
         ) : (
           // A new filter fades its list in, so the swap reads as one list changing, not the page jumping.
           <div key={pick ?? ""} className="lv-card lv-list">
             {shown.map((g) => (
               <section key={g.day} className="ev-group" aria-label={g.day}>
-                <p className="rows-day">{g.day}{g.list.length > 1 && <span>{g.list.length} entries</span>}</p>
+                <p className="rows-day">{g.day}</p>
                 <Rows>
                   {g.list.map((en) => en.event
-                    ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} cause={crashOf(en.event)?.meta} fresh={fresh(en.key)} cited={en.key === cited} onOpen={() => setDetail(en.key)} />
+                    ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} cause={crashOf(en.event)?.meta} fresh={fresh(en.key)} cited={en.key === cited} look={en.look} onOpen={() => setDetail(en.key)} />
                     : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
                 </Rows>
               </section>
