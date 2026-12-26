@@ -6,7 +6,7 @@ import { createApp } from "../src/app";
 import type { Env } from "../src/env";
 import type { Fetch } from "../src/manuals";
 import type { AuthTables, RigTables } from "../src/sql";
-import { testDb } from "./pglite";
+import { testDb } from "./testDb";
 
 export const ORIGIN = "http://localhost:8787";
 
