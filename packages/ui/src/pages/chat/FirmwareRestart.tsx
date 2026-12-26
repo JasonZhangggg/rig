@@ -44,7 +44,7 @@ export function FirmwareRestart({ m, step }: { m: ChatMessage; step?: number }) 
  * The same restart on the board's BIOS tab, where the person already looks at the BIOS: no chat needed. `main`: it's
  * the tab's one main action, because no setting is off, so its button is the filled one.
  */
-export function BiosRestart({ main = false }: { main?: boolean }) {
+export function BiosRestart({ main = false, say }: { main?: boolean; /** Its line beside the button, where the page has said already what setup is for. */ say?: (name: string) => string }) {
   const r = useAppSelector((c) => c.data.biosRestart, Object.is);
   const changes = useAppSelector((c) => c.data.changes, Object.is);
   // What Rig read after the last restart into setup, until a new one is set here.
@@ -52,7 +52,7 @@ export function BiosRestart({ main = false }: { main?: boolean }) {
   return (
     <section className="bios-restart" aria-label="Restart into BIOS">
       {last && <AfterRestart at={last.at} says={last.says} />}
-      <RestartCard r={r} id={BIOS_TAB} offer={(name) => `BIOS settings are changed in its setup screen. Rig can restart ${name} into it for you.`} button="Restart into BIOS…" main={main} />
+      <RestartCard r={r} id={BIOS_TAB} offer={say ?? ((name) => `BIOS settings are changed in its setup screen. Rig can restart ${name} into it for you.`)} button="Restart into BIOS…" main={main} />
     </section>
   );
 }

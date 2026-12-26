@@ -1,0 +1,31 @@
+{
+  "part": "battery",
+  "groups": [
+    { "id": "health", "title": "Health", "fields": [
+      { "id": "battery.full", "label": "Holds when full", "from": ["pc"], "what": "What it can hold today." },
+      { "id": "battery.design", "label": "Held when new", "from": ["pc"] },
+      { "id": "battery.holds", "label": "Of what it held new", "as": "percent", "from": ["sum"], "what": "Most makers call a battery worn under 80%." },
+      { "id": "battery.wear", "label": "Wear", "as": "percent", "from": ["sum"] },
+      { "id": "battery.cycles", "label": "Charge cycles", "as": "count", "from": ["pc"], "what": "One is a full battery's worth of use, in one go or many. Most laptops are made for 300 to 1,000." }
+    ] },
+    { "id": "battery", "title": "Battery", "fields": [
+      { "id": "battery.name", "label": "Model", "from": ["pc"] },
+      { "id": "battery.maker", "label": "Maker", "from": ["pc"] },
+      { "id": "battery.chemistry", "label": "Kind", "from": ["pc"] },
+      { "id": "battery.voltage", "label": "Made for", "as": "volts", "from": ["pc"], "what": "Its middle voltage." },
+      { "id": "battery.made", "label": "Made", "as": "date", "from": ["pc"] },
+      { "id": "battery.serial", "label": "Serial number", "from": ["pc"], "here": "serial" },
+      { "id": "battery.id", "label": "Unique ID", "from": ["pc"], "here": "serial" }
+    ] },
+    { "id": "windows", "title": "What Windows does with it", "deep": true, "fields": [
+      { "id": "battery.low", "label": "Low battery at", "from": ["pc"] },
+      { "id": "battery.critical", "label": "Nearly empty at", "from": ["pc"] },
+      { "id": "battery.relative", "label": "Counts in", "from": ["pc"] },
+      { "id": "battery.reportEstimate", "label": "Lasts, full to empty", "from": ["pc"], "what": "From how this PC was used on battery, in Windows' battery report." },
+      { "id": "battery.reportNew", "label": "Would have lasted, new", "from": ["pc"] }
+    ] },
+    { "id": "history", "title": "Health over time", "deep": true, "fields": [
+      { "id": "battery.history", "label": "Each week", "as": "table", "from": ["pc"], "what": "From Windows' battery report: what it held when full." }
+    ] }
+  ]
+}

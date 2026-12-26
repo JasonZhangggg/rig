@@ -112,7 +112,7 @@ function BiosCard({ id, part, read, fw, rows, main, boot }: { id: string; part: 
       {open === "boot" && <BootMode onClose={() => setOpen(null)} />}
       <ReadFailed read={read} what="Secure Boot, the security chip and virtualization" className="bios-note" />
       {(read.state === "off" || (read.state === "read" && !fw)) && <p className="faint bios-note">Rig reads Secure Boot, the security chip and virtualization in the Rig app on {pc.name}.</p>}
-      {fw && <p className="faint bios-note">Rig only reads these. It never changes BIOS settings or installs BIOS updates by itself.</p>}
+      {fw && <p className="faint bios-note">Rig reads these and never changes them.</p>}
     </section>
   );
 }

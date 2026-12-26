@@ -1,90 +1,192 @@
-// What Rig says about a PC's processor and graphics card, held to what Windows and the makers' own figures support.
-// The sample PC is an i7-9700 with an RTX 3070 Founders Edition and its Intel UHD Graphics 630 turned on.
-import { describe, expect, it } from "vitest";
-import { buildPC, cableGuide, driverRows, gpuLimit, resolveBuild, type Inventory } from "../src";
-import { fixtures } from "../src/demo";
+// The parts' facts between the helper, this PC and the account: what stays on the PC, what an older or slower helper
+// does to the pages, and what goes up.
+import { describe, expect, it, vi } from "vitest";
+import { ApiError, LocalClient, MemoryStore, REPORT_SECTIONS, SYNC_SEND_ALL, factsForAsk, fieldsOf, groupForAsk, isTable, shareReport, sheetParts, type FactValue, type HelperLink, type MachineSync, type PartFactsReply, type UnitFacts } from "../src";
+import { SimulatedLink, fixtures } from "../src/demo";
+import { demoUnits } from "../src/demo/units";
+import type { CloudClient } from "../src/cloud";
 
-/** The atlas demo PC with a sample processor and graphics. */
-function desktop(gpus: Inventory["gpus"], cpu: Partial<Inventory["cpu"]> = {}): Inventory {
-  const inv = structuredClone(fixtures.atlas.inv);
-  inv.cpu = { ...inv.cpu, name: "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz", cores: 8, threads: 8, maxClockMhz: 3000, ...cpu };
-  inv.gpus = gpus;
-  return inv;
+const everyone = (["atlas", "pebble", "comet", "forge"] as const).flatMap(demoUnits);
+const NEVER = "NEVER-LEAVES";
+
+/** Every fact that stays on the PC holds a word that must not be found anywhere else, and so do the ids Windows makes from a serial number. */
+function marked(units: UnitFacts[]): { units: UnitFacts[]; count: number } {
+  let n = 0;
+  const as = (v: unknown, mark: string): FactValue => (isTable(v) ? { cols: v.cols, rows: [[mark, ...v.cols.slice(1).map(() => mark)]] } : Array.isArray(v) ? [mark] : mark);
+  return {
+    units: units.map((u) => ({
+      ...u, id: /[\\{]/.test(u.id) ? `${u.id}${NEVER}-id-${n++}` : u.id,
+      facts: { ...u.facts, ...Object.fromEntries(fieldsOf(u.part).groups.flatMap((g) => g.fields).filter((f) => f.here === "serial").map((f) => [f.id, as(u.facts[f.id], `${NEVER}-${f.id}-${n++}`)])) },
+    })),
+    count: n,
+  };
 }
-const rtx3070: Inventory["gpus"][number] = { name: "NVIDIA GeForce RTX 3070", vendor: "nvidia", subsysVendor: "10DE", subsysId: "146B", vramMb: 8192, driverVersion: "581.57", integrated: false };
-const uhd630: Inventory["gpus"][number] = { name: "Intel(R) UHD Graphics 630", vendor: "intel", driverVersion: "30.0.101.1002", integrated: true };
-const spec = (p: { specs: [string, string][] } | undefined, k: string) => p?.specs.find(([n]) => n === k)?.[1];
 
-describe("the processor's speed", () => {
-  it("calls Windows' clock the base speed, never a top speed the cores can't pass", () => {
-    const pc = buildPC(desktop([rtx3070]), null, null);
-    expect(spec(pc.parts!.cpu, "Base speed")).toBe("3.00 GHz");
-    expect(spec(pc.parts!.cpu, "Top speed")).toBeUndefined();
+const T0 = new Date("2026-12-24T12:00:00").getTime();
+function setup(partFacts: HelperLink["partFacts"], o: { store?: MemoryStore; reply?: () => object; signedIn?: boolean } = {}) {
+  let t = T0;
+  const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => t }), store = o.store ?? new MemoryStore(), sent: MachineSync[] = [];
+  let graphics: string | undefined = "a", signedIn = o.signedIn ?? true;
+  const link: HelperLink = { hello: () => sim.hello(), inventory: () => sim.inventory(), facts: () => sim.facts(), snapshot: async () => ({ ...(await sim.snapshot()), graphics }), apply: (c) => sim.apply(c), ...(partFacts ? { partFacts } : {}) };
+  const cloud = { signedIn: async () => signedIn, sync: async (_id: string, p: MachineSync) => { sent.push(structuredClone(p)); return { identity: {}, ...o.reply?.() }; }, machines: async () => [], account: async () => null } as unknown as CloudClient;
+  const client = new LocalClient(link, store, cloud, { tickMs: 1e9, syncEveryMs: 1e9, now: () => t });
+  return { client, store, sent, advance: (ms: number) => { t += ms; }, driver: (g: string) => { graphics = g; }, signIn: () => { signedIn = true; } };
+}
+const whole = (units: UnitFacts[], reading = false): PartFactsReply => ({ reading, at: T0, units });
+
+describe("what stays on the PC", () => {
+  const { units, count } = marked(everyone);
+
+  it("covers every part, and every kind of private fact", () => {
+    expect(count).toBeGreaterThan(80);
+    expect(new Set(units.map((u) => u.part)).size).toBe(sheetParts.length);
+  });
+  it("is in no upload: no serial number, address, network, user or PC name, nor an id Windows makes from one", async () => {
+    const { client, sent } = setup(async () => whole(units));
+    await client.start();
+    await client.sync();
+    await vi.waitFor(async () => { await client.sync(); expect(sent.at(-1)!.view.units?.length).toBe(units.length); });
+    client.stop();
+    const up = JSON.stringify(sent);
+    expect(up.match(new RegExp(`${NEVER}[^"]*`, "g")) ?? []).toEqual([]);
+    // The website still tells the units apart.
+    const got = sent.at(-1)!.view.units!;
+    expect(new Set(got.map((u) => `${u.part} ${u.id}`)).size).toBe(new Set(units.map((u) => `${u.part} ${u.id}`)).size);
+  });
+  it("is in nothing Ask gets, the deep groups included", () => {
+    const all = [factsForAsk(units), ...sheetParts.flatMap((p) => fieldsOf(p).groups.map((g) => groupForAsk(units, p, g.title)))];
+    expect(JSON.stringify(all).match(new RegExp(`${NEVER}[^"]*`, "g")) ?? []).toEqual([]);
+  });
+  it("is in no shared report", async () => {
+    const { client } = setup(async () => whole(units));
+    await client.start();
+    await vi.waitFor(async () => expect((await client.machines())[0].units?.length).toBe(units.length));
+    const report = shareReport({ pc: (await client.machines())[0], events: [], changes: [], now: T0 }, REPORT_SECTIONS.map((s) => s.id));
+    client.stop();
+    expect(report.markdown).not.toContain(NEVER);
+  });
+  it("counts a screen's raw EDID, which has its serial number in it", () => {
+    const f = fieldsOf("display").groups.flatMap((g) => g.fields).find((x) => x.id === "display.raw");
+    expect(f?.here).toBe("serial");
   });
 });
 
-describe("the graphics card's temperature limit", () => {
-  it("is NVIDIA's own published maximum for the chip", () => {
-    const gpu = buildPC(desktop([rtx3070]), null, null).parts!.gpu!;
-    expect(gpu.limit).toBe(93);
-    expect(gpu.limitGuess).toBeUndefined();
-    expect(spec(gpu, "Made for up to")).toBe("93°C");
-    expect(spec(gpu, "Slows down at")).toBeUndefined();
-    expect([gpuLimit("nvidia", "NVIDIA GeForce RTX 4070 SUPER"), gpuLimit("nvidia", "NVIDIA GeForce RTX 3090 Ti"), gpuLimit("nvidia", "NVIDIA GeForce RTX 5070")]).toEqual([90, 92, 85]);
-  });
+describe("reading the parts' facts", () => {
+  const atlas = demoUnits("atlas"), gpu = atlas.filter((u) => u.part === "gpu");
+  const parts = async (c: LocalClient) => new Set((await c.machines())[0].units?.map((u) => u.part));
+  /** Runs `work` with the waits between two asks skipped. */
+  async function quick(work: (wait: () => Promise<void>) => Promise<void>) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try { await work(async () => { await vi.advanceTimersByTimeAsync(1600); }); } finally { vi.useRealTimers(); }
+  }
 
-  // nvidia-smi on an RTX 3070 lists 93°C as its highest operating temperature and 95°C as where it slows down. Rig called
-  // the first one "Slows down at".
-  it("gives where the card slows down and its power limit from NVIDIA's own driver", () => {
-    const at = (limits: Inventory["gpus"][number]["limits"]) => buildPC(desktop([{ ...rtx3070, limits }]), null, null).parts!.gpu!;
-    const raised = at({ maxC: 93, slowdownC: 95, powerW: 231, defaultPowerW: 220 });
-    expect(raised.specs.filter(([k]) => /up to|Slows|Power/.test(k))).toEqual([["Made for up to", "93°C"], ["Slows down at", "95°C"], ["Power limit", "231 W, raised from 220 W"]]);
-    expect(raised.powerLimit).toEqual({ watts: 231, usual: 220 });
-    // The checks for a hot card go by the lower one, as before.
-    expect(raised.limit).toBe(93);
-    expect(spec(at({ powerW: 180, defaultPowerW: 220 }), "Power limit")).toBe("180 W, lowered from 220 W");
-    expect(spec(at({ powerW: 220, defaultPowerW: 220 }), "Power limit")).toBe("220 W");
-    expect(spec(at(null), "Power limit")).toBeUndefined();
-  });
+  it("keeps every part's facts on their pages while a new helper reads them one part at a time", () => quick(async (wait) => {
+    const store = new MemoryStore();
+    await store.set("partFacts", whole(atlas));
+    const answers = [whole([], true), whole(gpu.map((u) => ({ ...u, name: "Newer" })), true), whole(atlas.filter((u) => u.part !== "audio"))];
+    let n = 0;
+    const { client } = setup(async () => answers[Math.min(n++, 2)], { store });
+    await client.start();
+    const had = new Set(atlas.map((u) => u.part));
+    expect(await parts(client)).toEqual(had);
+    await wait();
+    expect(n).toBe(2);
+    expect(await parts(client)).toEqual(had);
+    expect((await client.machines())[0].units?.filter((u) => u.part === "gpu").map((u) => u.name)).toEqual(["Newer"]);
+    // Once it's done, a part that's gone is gone.
+    await wait();
+    expect(await parts(client)).toEqual(new Set([...had].filter((p) => p !== "audio")));
+    client.stop();
+  }));
 
-  it("is said as only usual for cards like it where NVIDIA's figure for the chip isn't known", () => {
-    const gpu = buildPC(desktop([{ ...rtx3070, name: "NVIDIA GeForce GTX 970" }]), null, null).parts!.gpu!;
-    expect(gpu.limitGuess).toBe(true);
-    expect(spec(gpu, "Slows down at")).toBeUndefined();
-    expect(spec(gpu, "Usual limit")).toBe(`About ${gpu.limit}°C`);
-  });
+  it("asks again soon after a call that failed, but an older helper only twice a day", () => quick(async () => {
+    const run = async (error: string) => {
+      let asked = 0;
+      const { client, advance } = setup(async () => { asked++; throw new Error(error); });
+      await client.start();
+      for (let i = 0; i < 60; i++) { advance(60_000); await client.tick(); await vi.advanceTimersByTimeAsync(0); }
+      client.stop();
+      return asked;
+    };
+    expect(await run('Rig\'s helper doesn\'t know "partFacts".')).toBe(1);
+    const failed = await run("Rig's helper didn't answer in time.");
+    expect(failed).toBeGreaterThan(5);
+    expect(failed).toBeLessThan(20);
+  }));
+
+  it("reads afresh when a graphics driver changes during a read, once that one is done", () => quick(async (wait) => {
+    const asks: boolean[] = [];
+    let reading = true;
+    const { client, driver } = setup(async (again) => { asks.push(again); return whole(atlas, reading); });
+    await client.start();
+    driver("b");
+    await client.tick();
+    expect(asks).toEqual([false]);
+    reading = false;
+    await wait();
+    await wait();
+    expect(asks).toEqual([false, false, true]);
+    client.stop();
+  }));
+
+  it("reads afresh twice a day", () => quick(async () => {
+    const asks: boolean[] = [];
+    const { client, advance } = setup(async (again) => { asks.push(again); return whole(atlas); });
+    await client.start();
+    advance(11 * 3600_000); await client.tick();
+    expect(asks).toEqual([false]);
+    advance(2 * 3600_000); await client.tick();
+    expect(asks).toEqual([false, true]);
+    client.stop();
+  }));
 });
 
-describe("the chip maker's own card", () => {
-  it("is named from the PCI subsystem vendor when it's the chip's maker", () => {
-    expect(resolveBuild({ gpu: { name: rtx3070.name, subsysVendor: "10DE", subsysId: "146B" } }).gpu).toMatchObject({ source: "detected", model: "NVIDIA RTX 3070 Founders Edition" });
-    expect(resolveBuild({ gpu: { name: "AMD Radeon RX 7800 XT", subsysVendor: "1002", subsysId: "0e3a" } }).gpu).toMatchObject({ source: "detected", model: "AMD's own RX 7800 XT" });
-    // A partner's card with its own id stays unnamed.
-    expect(resolveBuild({ gpu: { name: rtx3070.name, subsysVendor: "1043", subsysId: "87c1" } }).gpu?.source).not.toBe("detected");
+describe("sending the parts' facts up", () => {
+  const start = async (reply?: () => object) => {
+    let units = demoUnits("atlas");
+    const kit = setup(async () => whole(units), { reply, signedIn: false });
+    await kit.client.start();
+    await vi.waitFor(async () => expect((await kit.client.machines())[0].units).toBeTruthy());
+    kit.signIn();
+    return { ...kit, change: (u: UnitFacts[]) => { units = u; } };
+  };
+
+  it("leaves them out while they're the same, once the server says it keeps them", async () => {
+    const { client, sent, advance, change } = await start(() => ({ keepsUnits: true }));
+    await client.sync();
+    await client.sync();
+    expect(sent.map((s) => !!s.view.units)).toEqual([true, false]);
+    // Most of an upload was facts that hadn't moved.
+    expect(JSON.stringify(sent[0].view).length - JSON.stringify(sent[1].view).length).toBeGreaterThan(30_000);
+    expect(sent[1].view.unitsId).toBe(sent[0].view.unitsId);
+    change(demoUnits("atlas").map((u) => ({ ...u, name: `${u.name} 2` })));
+    advance(13 * 3600_000);
+    await client.tick();
+    await vi.waitFor(async () => expect((await client.machines())[0].units![0].name).toMatch(/ 2$/));
+    await client.sync();
+    expect(sent.at(-1)!.view.units?.[0].name).toMatch(/ 2$/);
+    expect(sent.at(-1)!.view.unitsId).not.toBe(sent[0].view.unitsId);
+    client.stop();
   });
 
-  it("takes NVIDIA's 12-pin plug on an RTX 30 Founders Edition, and the cable guide says so", () => {
-    const card = resolveBuild({ gpu: { name: rtx3070.name, subsysVendor: "10DE", subsysId: "146B" } }).gpu!;
-    expect(card.ports?.power.map((p) => p.kind)).toEqual(["12-pin"]);
-    const g = cableGuide(resolveBuild({}).board, rtx3070.name, card.ports?.power).cables.find((c) => c.id === "gpu")!;
-    expect(g.plug).toBe("12-pin");
-    expect(g.how).toMatch(/^This card takes NVIDIA's 12-pin plug, through the adapter/);
+  it("sends them every time to a server from before it kept them", async () => {
+    const { client, sent } = await start();
+    for (let i = 0; i < 3; i++) await client.sync();
+    client.stop();
+    expect(sent.map((s) => !!s.view.units)).toEqual([true, true, true]);
   });
 
-  it("names the Founders Edition's 12-pin beside what most cards of the chip take, when the card isn't known", () => {
-    const g = cableGuide(resolveBuild({}).board, rtx3070.name).cables.find((c) => c.id === "gpu")!;
-    expect(g.how).toMatch(/^Most RTX 3070 cards take one or two 8-pin PCIe plugs\. NVIDIA's own Founders Edition takes NVIDIA's 12-pin plug/);
-  });
-});
-
-describe("the processor's own graphics on a desktop", () => {
-  it("is shown beside the card, with its driver", () => {
-    const pc = buildPC(desktop([rtx3070, uhd630]), null, null);
-    expect(spec(pc.parts!.gpu, "Built-in graphics")).toBe("Intel UHD Graphics 630");
-    const rows = driverRows(pc).map((r) => [r.name, r.what, r.installed]);
-    expect(rows.slice(0, 2)).toEqual([
-      ["NVIDIA GeForce RTX 3070", "Graphics card driver", "NVIDIA 581.57"],
-      ["Intel UHD Graphics 630", "Graphics driver", "Intel 30.0.101.1002"],
-    ]);
+  it("sends them again to an account that hasn't got them, and after an upload that failed", async () => {
+    let fail: number | null = null;
+    const { client, sent } = await start(() => { if (fail && !sent.at(-1)!.view.units) throw new ApiError(fail, "No."); return { keepsUnits: true }; });
+    await client.sync();
+    fail = SYNC_SEND_ALL;
+    await client.sync();
+    expect(sent.map((s) => !!s.view.units)).toEqual([true, false, true]);
+    fail = 500;
+    await client.sync();
+    await client.sync();
+    client.stop();
+    expect(sent.slice(3).map((s) => !!s.view.units)).toEqual([false, true]);
   });
 });

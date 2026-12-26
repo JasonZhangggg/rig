@@ -28,6 +28,7 @@ export const tauriLink: HelperLink = {
   audio: (method: "play" | "listen", params: { endpoint: string }) => call<unknown>(`audio.${method}`, params),
   test: (method: "start" | "state" | "stop", params?: HelperTestStart) => call<HelperTestState>(`test.${method}`, params ?? null),
   drivers: () => call<unknown>("drivers"),
+  partFacts: (again: boolean) => call<unknown>("partFacts", { again }),
   read: (req: PcReadSpec) => call<{ text: string }>("read", { read: req }).then((r) => r.text),
   step: <K extends keyof StepRpc>(method: K, params: StepRpc[K]["params"]) => call<StepRpc[K]["reply"]>(method, params),
   // Read beside the helper, which is busy with the move it reports on.

@@ -41,9 +41,9 @@ describe("the BIOS card's rows", () => {
       ["Boot mode", "on", "UEFI", null],
     ]);
     expect(rows.map((r) => r.why)).toEqual([
-      "XMP runs memory at the speed it's made for. Off, it runs at a slower standard speed.",
+      "Off, memory runs at a slower standard speed.",
       "Windows 11 needs it. It stops malware that loads before Windows.",
-      "Windows 11 needs it. BitLocker and Windows Hello keep their keys in it. On this board it's Intel PTT.",
+      "Windows 11, BitLocker and Hello need it. Here: Intel PTT.",
       "WSL, Android apps on Windows and emulators need it.",
       "Secure Boot and Windows 11 need UEFI mode.",
     ]);

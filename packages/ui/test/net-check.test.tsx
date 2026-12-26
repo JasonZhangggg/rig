@@ -114,7 +114,7 @@ describe("Is it my PC or my internet?", () => {
     const links = within(chain).getAllByRole("listitem");
     expect(links.map((li) => li.querySelector(".nc-label")?.textContent)).toEqual(["Adapter", "Cable", "Router", "DNS", "Internet", "Link speed"]);
     expect(links.map((li) => li.getAttribute("data-tone"))).toEqual(["ok", "ok", "ok", "ok", "ok", "ok"]);
-    expect(links[0].getAttribute("aria-label")).toBe("Adapter: Ethernet, Intel I225-V, fine");
+    expect(links[0].getAttribute("aria-label")).toBe("Adapter: Ethernet, Realtek Gaming 2.5GbE, fine");
     expect(links[3].querySelector(".nc-sub")?.textContent).toBe("Your router");
     // Nothing fails, so no fixes lead; Rig's network fixes wait under a link.
     expect(within(dialog).queryByRole("list", { name: "Fixes to try" })).toBeNull();

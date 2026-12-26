@@ -59,18 +59,18 @@ describe("the offer to stop charging short of full", () => {
     const v = chargeLimitView(as("ASUS", "Zenbook 14 OLED UX3405MA"), onBattery, onChargerAllDay, NOW);
     expect(v?.line).toBe("Charges to 100%");
     expect(v?.offer).toEqual({
-      title: "Stop charging at 80%", meta: "Plugged in at 100% most of the time. Set it in MyASUS.",
+      title: "Stop charging at 80%", meta: "Usually plugged in at 100%. Set it in MyASUS.",
       ask: "My ASUS laptop is plugged in at 100% most of the time. How do I make it stop charging at 80% in MyASUS (Battery Health Charging)?",
     });
     expect(chargeLimitView(as("ASUSTeK COMPUTER INC.", "ROG Zephyrus G14 GA403UV"), onBattery, onChargerAllDay, NOW)?.offer?.meta).toContain("Armoury Crate");
-    expect(chargeLimitView(as("LENOVO"), onBattery, onChargerAllDay, NOW)?.offer).toMatchObject({ title: "Stop charging short of full", meta: "Plugged in at 100% most of the time. Set it in Lenovo Vantage." });
+    expect(chargeLimitView(as("LENOVO"), onBattery, onChargerAllDay, NOW)?.offer).toMatchObject({ title: "Stop charging short of full", meta: "Usually plugged in at 100%. Set it in Lenovo Vantage." });
     expect(chargeApp("Microsoft Corporation", "Surface Laptop 7")).toMatchObject({ app: "the Surface app", at: 80 });
     expect(chargeApp("Some Brand")).toEqual({ app: "your laptop maker's own app" });
   });
 
   it("on a Dell or HP whose firmware Rig may change, is the firmware step itself: tier 3, admin, and undone like any firmware setting", () => {
     const v = chargeLimitView(as("HP"), onBattery, onChargerAllDay, NOW, chargeReadOf(helperRead("Off")));
-    expect(v?.offer).toMatchObject({ title: "Stop charging at 80%", meta: "Plugged in at 100% most of the time. It applies at the next restart." });
+    expect(v?.offer).toMatchObject({ title: "Stop charging at 80%", meta: "Usually plugged in at 100%. It applies at the next restart." });
     const op = v!.offer!.op!;
     expect(op).toMatchObject({ name: "firmware", setting: "chargeLimit", value: "on" });
     expect(checkStep({ kind: "native", op }, { tainted: false })).toMatchObject({ status: "allowed", tier: 3, admin: true });
@@ -81,10 +81,10 @@ describe("the offer to stop charging short of full", () => {
     expect(sealed).toEqual({ maker: "hp", now: "off", canSet: false, why: "Drive encryption is on, so Rig won't change it." });
     const v = chargeLimitView(as("HP"), onBattery, onChargerAllDay, NOW, sealed);
     expect(v?.offer?.op).toBeUndefined();
-    expect(v?.offer?.meta).toBe("Plugged in at 100% most of the time. Drive encryption is on, so Rig won't change it: set it in firmware setup.");
+    expect(v?.offer?.meta).toBe("Usually plugged in at 100%. Drive encryption is on, so Rig won't change it: set it in firmware setup.");
     // Dell's Adaptive or Custom isn't a value Rig offers: it doesn't change it from under the person.
     const dell = chargeLimitView(as("Dell Inc."), onBattery, onChargerAllDay, NOW, { maker: "dell", now: "other", canSet: true });
-    expect(dell?.offer).toMatchObject({ meta: "Plugged in at 100% most of the time. Set it in Dell Optimizer or Dell Power Manager." });
+    expect(dell?.offer).toMatchObject({ meta: "Usually plugged in at 100%. Set it in Dell Optimizer or Dell Power Manager." });
     expect(dell?.offer?.op).toBeUndefined();
   });
 
@@ -130,7 +130,7 @@ describe("the charge limit on the PC view", () => {
     const pcs = await new DemoClient().machines();
     const pc = (id: string) => pcs.find((x) => x.id === id)!;
     expect(pc("demo-comet").battery?.charge).toEqual({ line: "Charging stops at 80% to slow wear", stopsAt: 80 });
-    expect(pc("demo-pebble").battery?.charge).toMatchObject({ line: "Charges to 100%", offer: { title: "Stop charging at 80%", meta: "Plugged in at 100% most of the time. Set it in MyASUS." } });
+    expect(pc("demo-pebble").battery?.charge).toMatchObject({ line: "Charges to 100%", offer: { title: "Stop charging at 80%", meta: "Usually plugged in at 100%. Set it in MyASUS." } });
     expect(pc("demo-atlas").battery).toBeUndefined();
   });
 });

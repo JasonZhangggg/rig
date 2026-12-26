@@ -1,0 +1,11 @@
+{
+  "part": "fans",
+  "groups": [
+    { "id": "fans", "title": "What runs the fans", "fields": [
+      { "id": "fans.chip", "label": "Fan controller chip", "from": ["pc"], "what": "The chip on the board that measures and drives the fans." },
+      { "id": "fans.headers", "label": "Headers it reads", "as": "count", "from": ["pc"], "what": "Places on the board a fan can plug into. An empty one reads 0." },
+      { "id": "fans.cooler", "label": "Cooler or hub on USB", "from": ["pc"] },
+      { "id": "fans.list", "label": "Each fan", "as": "table", "from": ["pc"], "what": "Which chip reads it, and whether its power shows too." }
+    ] }
+  ]
+}

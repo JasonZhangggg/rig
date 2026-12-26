@@ -1,0 +1,87 @@
+{
+  "part": "ram",
+  "groups": [
+    { "id": "memory", "title": "Memory", "only": ["all"], "fields": [
+      { "id": "ram.total", "label": "Total", "as": "mb", "from": ["pc"], "what": "All the memory in the PC." },
+      { "id": "ram.type", "label": "Type", "from": ["pc"], "what": "The generation of memory chips. The board and the processor decide which one fits." },
+      { "id": "ram.sticks", "label": "Sticks", "from": ["pc"] },
+      { "id": "ram.slots", "label": "Slots in use", "from": ["pc"], "what": "How many of the board's memory slots hold a stick." },
+      { "id": "ram.slotMap", "label": "Each slot", "as": "table", "from": ["pc"], "what": "Every memory slot by the board's own name, and the stick in it." },
+      { "id": "ram.channels", "label": "Channels", "from": ["pc"], "what": "Separate roads between the memory and the processor. Two carry twice as much as one." },
+      { "id": "ram.speed", "label": "Speed now", "as": "mts", "from": ["pc"], "what": "How many times a second memory moves data. MT/s is millions of transfers, the number sticks are sold by." },
+      { "id": "ram.clock", "label": "Clock now", "as": "mhz", "from": ["sum"], "what": "DDR memory moves data twice in each tick, so its clock is half its speed." },
+      { "id": "ram.profile", "label": "Profile in use", "from": ["pc"], "what": "The sticks' own list of speeds has a safe one (JEDEC) and faster ones (XMP or EXPO) that are turned on in the BIOS." },
+      { "id": "ram.fast", "label": "XMP or EXPO on", "as": "yesno", "from": ["pc"], "what": "Whether the memory runs at the faster speed it was sold for." },
+      { "id": "ram.timings", "label": "Timings of that profile", "from": ["pc"], "what": "CL-tRCD-tRP-tRAS: waits counted in clock ticks. Lower is quicker at the same speed. This is what the stick lists for this speed." },
+      { "id": "ram.latency", "label": "Real wait", "as": "ns", "from": ["sum"], "what": "From asking for data to getting it, in nanoseconds. It compares sticks of different speeds." },
+      { "id": "ram.bandwidth", "label": "Bandwidth at most", "as": "gbps", "from": ["sum"], "what": "The most data all channels together can move in a second." },
+      { "id": "ram.voltage", "label": "Voltage the board reports", "as": "volts", "from": ["pc"], "what": "What the board says it gives the sticks. Some boards leave the standard figure here when a profile sets more." },
+      { "id": "ram.alike", "label": "Sticks alike", "as": "yesno", "from": ["pc"], "what": "Sticks of one kit are made to run together. Mixed ones run at the slower stick's speed." }
+    ] },
+    { "id": "windows", "title": "In Windows", "only": ["all"], "fields": [
+      { "id": "ram.usable", "label": "Windows can use", "as": "mb", "from": ["pc"] },
+      { "id": "ram.reserved", "label": "Kept for hardware", "as": "mb", "from": ["pc"], "what": "Memory the board or built-in graphics keeps for itself." }
+    ] },
+    { "id": "board", "title": "What the board takes", "only": ["all"], "fields": [
+      { "id": "ram.max", "label": "Memory at most", "as": "mb", "from": ["pc"], "what": "The most the board says it takes. Boards are often wrong about this after a BIOS update: its maker's page has the last word." },
+      { "id": "ram.ecc", "label": "Error correction", "from": ["pc"], "what": "Memory that finds and fixes its own errors. Common in servers, rare in home PCs." }
+    ] },
+    { "id": "controller", "title": "Memory controller", "only": ["all"], "fields": [
+      { "id": "ram.cr", "label": "Command rate", "from": ["pc"], "what": "How many ticks the board waits after picking a chip: 1T is quicker, 2T is steadier." },
+      { "id": "ram.gear", "label": "Gear", "from": ["pc"], "what": "Whether the memory controller runs at the memory's own clock (gear 1) or a half or quarter of it." },
+      { "id": "ram.uncore", "label": "Controller and fabric clock", "from": ["pc"], "what": "The clock of the part of the processor that talks to memory (uncore on Intel, UCLK and FCLK on AMD)." },
+      { "id": "ram.live", "label": "Live timings", "from": ["pc"], "what": "The waits the board really set, which can differ from the stick's own list." }
+    ] },
+    { "id": "stick", "title": "Stick", "only": ["stick", "soldered"], "fields": [
+      { "id": "ram.part", "label": "Part number", "from": ["pc"] },
+      { "id": "ram.maker", "label": "Maker", "from": ["pc"] },
+      { "id": "ram.size", "label": "Size", "as": "mb", "from": ["pc"] },
+      { "id": "ram.form", "label": "Form", "from": ["pc"], "what": "UDIMM is the usual desktop stick, SO-DIMM the short one for laptops, RDIMM the one for servers." },
+      { "id": "ram.rated", "label": "Made for", "as": "mts", "from": ["pc"], "what": "The fastest speed in the stick's own list, XMP and EXPO included." },
+      { "id": "ram.now", "label": "Runs at", "as": "mts", "from": ["pc"] },
+      { "id": "ram.chipMaker", "label": "Chip maker", "from": ["pc"], "what": "Who made the memory chips on the stick. It says more about how far a stick can be pushed than the brand does." },
+      { "id": "ram.chipRevision", "label": "Chip revision code", "from": ["pc"], "what": "The chip maker's own code for the design. Enthusiasts' names like B-die aren't written on the stick." },
+      { "id": "ram.ranks", "label": "Ranks", "as": "count", "from": ["pc"], "what": "Sets of chips that answer in turn. Two ranks are often a little quicker and harder to run at high speed." },
+      { "id": "ram.made", "label": "Made", "from": ["pc"], "what": "The week the stick was made, from its own chip." },
+      { "id": "ram.xmp", "label": "XMP", "from": ["pc"], "what": "Intel's list of faster speeds, kept on the stick. It works on most AMD boards too, often under another name." },
+      { "id": "ram.expo", "label": "EXPO", "from": ["pc"], "what": "AMD's list of faster speeds for DDR5." },
+      { "id": "ram.pmic", "label": "Power chip (PMIC)", "from": ["pc"], "what": "DDR5 sticks make their own voltages with a chip on the stick." },
+      { "id": "ram.sensor", "label": "Heat sensor", "as": "yesno", "from": ["pc"] },
+      { "id": "ram.serial", "label": "Serial number", "from": ["pc"], "here": "serial" },
+      { "id": "ram.slot", "label": "Slot", "from": ["pc"] }
+    ] },
+    { "id": "profiles", "title": "Every profile and speed", "deep": true, "only": ["stick"], "fields": [
+      { "id": "ram.profiles", "label": "Profiles", "as": "table", "from": ["pc"], "what": "Each faster speed the maker tested, with its timings and voltage." },
+      { "id": "ram.jedecMax", "label": "Fastest standard speed", "as": "mts", "from": ["pc"], "what": "What the stick runs at with no profile on, at the standard voltage." },
+      { "id": "ram.jedec", "label": "Standard speeds", "as": "table", "from": ["pc"], "what": "The speeds any board can run it at, with the timings it asks for at each." },
+      { "id": "ram.cas", "label": "CAS latencies it can do", "as": "list", "from": ["pc"] }
+    ] },
+    { "id": "chips", "title": "Chip layout", "deep": true, "only": ["stick"], "fields": [
+      { "id": "ram.die", "label": "Chip size", "from": ["pc"], "what": "How much one chip holds, in gigabits." },
+      { "id": "ram.dies", "label": "Dies in a package", "as": "count", "from": ["pc"] },
+      { "id": "ram.width", "label": "Chip width", "from": ["pc"], "what": "How many bits each chip hands over at once: x8 is usual, x16 is cheaper and slower." },
+      { "id": "ram.banks", "label": "Bank groups", "from": ["pc"] },
+      { "id": "ram.address", "label": "Rows and columns", "from": ["pc"] },
+      { "id": "ram.stickEcc", "label": "Extra chips for error correction", "as": "yesno", "from": ["pc"] }
+    ] },
+    { "id": "power", "title": "Voltage and build", "deep": true, "only": ["stick"], "fields": [
+      { "id": "ram.nominal", "label": "Standard voltage", "as": "volts", "from": ["pc"] },
+      { "id": "ram.volts", "label": "Voltage the board reports", "as": "volts", "from": ["pc"] },
+      { "id": "ram.range", "label": "Voltage range", "from": ["pc"] },
+      { "id": "ram.spreader", "label": "Heat spreader", "as": "yesno", "from": ["pc"] },
+      { "id": "ram.height", "label": "Height", "from": ["pc"], "what": "Worth checking under a big processor cooler. Makers often leave the plain board's height here, without the heat spreader." },
+      { "id": "ram.thickness", "label": "Thickness", "from": ["pc"] }
+    ] },
+    { "id": "spd", "title": "Label and SPD chip", "deep": true, "only": ["stick"], "fields": [
+      { "id": "ram.kind", "label": "Type", "from": ["pc"] },
+      { "id": "ram.bank", "label": "Channel or bank", "from": ["pc"] },
+      { "id": "ram.peak", "label": "Bandwidth at that speed", "as": "gbps", "from": ["sum"] },
+      { "id": "ram.place", "label": "Factory code", "from": ["pc"], "what": "The maker's own code for where it was made." },
+      { "id": "ram.revision", "label": "Module revision", "from": ["pc"] },
+      { "id": "ram.times", "label": "Shortest times", "as": "table", "from": ["pc"], "what": "The least time the chips need for each step, from which every speed's timings come." },
+      { "id": "ram.spdRevision", "label": "SPD revision", "from": ["pc"] },
+      { "id": "ram.checksum", "label": "Checksum right", "as": "yesno", "from": ["pc"] },
+      { "id": "ram.bus", "label": "Address on the bus", "from": ["pc"] }
+    ] }
+  ]
+}

@@ -158,8 +158,14 @@ export interface StorageScan {
 export type DisplayConnection = "hdmi" | "displayport" | "usb-c" | "dvi" | "vga" | "internal" | "wireless" | "other";
 
 export type HardwareKind = "cpu" | "gpu" | "board" | "memory" | "storage" | "battery" | "psu" | "cooler" | "network" | "other";
-/** throughput is in bytes a second (a drive's read and write rates); current is in amps. Helpers before 0.1.4 send neither. */
-export type SensorType = "temperature" | "load" | "fan" | "clock" | "power" | "voltage" | "data" | "level" | "control" | "throughput" | "current";
+/**
+ * What a sensor measures, and so its unit: temperature °C, load, level and control %, fan rpm, clock MHz, power W, voltage V,
+ * data GB, throughput bytes a second, current A, energy mWh, flow liters an hour, humidity %, noise dBA,
+ * frequency Hz, factor a plain number (a ratio, a count), timespan seconds, conductivity µS/cm. state is in words
+ * (Sensor.text), its value only a number that changes when the words do. Older helpers send only the first eleven.
+ */
+export type SensorType = "temperature" | "load" | "fan" | "clock" | "power" | "voltage" | "data" | "level" | "control" | "throughput" | "current"
+  | "state" | "energy" | "flow" | "humidity" | "noise" | "frequency" | "factor" | "timespan" | "conductivity";
 
 export interface Sensor {
   /** Unique within a PC, e.g. "/amdcpu/0/temperature/2". */
@@ -171,6 +177,8 @@ export interface Sensor {
   value: number | null;
   min?: number | null;
   max?: number | null;
+  /** What it says, for one that answers in words ("Power limit"): what holds the graphics card's speed, or the processor's. */
+  text?: string;
 }
 
 export interface Snapshot {

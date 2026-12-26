@@ -1,0 +1,20 @@
+[
+  {"tool": "GPU-Z", "where": "Advanced tab: PCIe Resizable BAR", "field": "64-Bit Operating System", "facts": ["windows.bits"]},
+  {"tool": "GPU-Z", "where": "Advanced tab: PCIe Resizable BAR", "field": "Windows running in UEFI Mode", "facts": ["windows.bootMode"]},
+  {"tool": "CPU-Z", "where": "Validation page", "field": "Windows Version", "facts": ["windows.edition", "windows.version", "windows.build"]},
+  {"tool": "HWiNFO", "where": "Summary window", "field": "Operating System", "facts": ["windows.edition", "windows.build"]},
+  {"tool": "HWiNFO", "where": "Summary window", "field": "UEFI Boot, Secure Boot and HVCI badges", "facts": ["windows.bootMode", "windows.secureBoot", "windows.hvci"]},
+  {"tool": "HWiNFO", "where": "Main tree: Computer", "field": "Computer Name and brand", "facts": ["windows.computer", "motherboard.system"]},
+  {"tool": "HWiNFO", "where": "Main tree: Computer", "field": "Current user", "facts": ["windows.user"]},
+  {"tool": "HWiNFO", "where": "Main tree: Computer", "field": "Hypervisor-protected Code Integrity (HVCI)", "facts": ["windows.hvci", "windows.vbs"]},
+  {"tool": "HWiNFO", "where": "Main tree: Computer", "field": "Secure Boot support and state", "facts": ["windows.secureBoot"]},
+  {"tool": "HWiNFO", "where": "Main tree: Computer", "field": "VT-d / AMD-Vi support and DMA protection", "facts": ["windows.iommu"]},
+  {"tool": "HWiNFO", "where": "Main tree: Computer", "field": "ACPI version", "facts": ["windows.acpi"]},
+  {"tool": "HWiNFO", "where": "Sensors: Windows hardware errors", "field": "Total Errors (WHEA)", "facts": ["windows.whea"]},
+  {"tool": "HWiNFO", "where": "Sensors: Windows hardware errors", "field": "CPU cache, bus and memory errors (WHEA by type)", "facts": ["windows.wheaList"]},
+  {"tool": "HWiNFO", "where": "Sensors: Windows hardware errors", "field": "PCI/PCIe bus errors (and which device)", "facts": ["windows.wheaList"]},
+  {"tool": "AIDA64", "where": "Computer and Windows pages", "field": "Uptime and last boot", "facts": ["windows.uptime"]},
+  {"tool": "AIDA64", "where": "Computer and Windows pages", "field": "Windows install date, build and update channel", "facts": ["windows.installed", "windows.build", "windows.channel"]},
+  {"tool": "AIDA64", "where": "Computer and Windows pages", "field": "DirectX version, .NET and OpenGL files installed", "facts": ["windows.directx", "windows.dotnet", "windows.opengl"]},
+  {"tool": "AIDA64", "where": "Computer and Windows pages", "field": "Startup programs", "page": "Tune, under its startup apps"}
+]

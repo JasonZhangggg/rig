@@ -55,12 +55,12 @@ async function apply(where: ReturnType<typeof within>) {
 describe("drivers on the Devices tab", () => {
   it("lists each device's driver in a line, and opens its versions and Roll back beside it", async () => {
     await openDevices();
-    expect(drivers().getAllByRole("listitem").map((li) => li.textContent)).toEqual(["NVIDIA GeForce RTX 4070 SUPER565.90", "Intel Ethernet Controller I225-V2.1.4.3", "Intel Wireless Bluetooth23.60.5.1", "Realtek USB Audio6.3.9600.2355"]);
+    expect(drivers().getAllByRole("listitem").map((li) => li.textContent)).toEqual(["NVIDIA GeForce RTX 4070 SUPER565.90", "Realtek Gaming 2.5GbE Family Controller10.72.603.2025", "Intel Wireless Bluetooth23.60.5.1", "Realtek USB Audio6.3.9600.2355"]);
     expect(drivers().getByText("4 versions, 2.8 GB")).toBeTruthy();
-    fireEvent.click(drivers().getByText("Intel Ethernet Controller I225-V"));
-    const sheet = within(await screen.findByRole("dialog", { name: "Intel Ethernet Controller I225-V" }));
-    expect(line(sheet)).toEqual(["1.1.4.43 Older, kept by Windows", "2.1.4.3 In use"]);
-    expect(sheet.getByRole("button", { name: "Roll back to 1.1.4.43…" })).toBeTruthy();
+    fireEvent.click(drivers().getByText("Realtek Gaming 2.5GbE Family Controller"));
+    const sheet = within(await screen.findByRole("dialog", { name: "Realtek Gaming 2.5GbE Family Controller" }));
+    expect(line(sheet)).toEqual(["10.68.815.2023 Older, kept by Windows", "10.72.603.2025 In use"]);
+    expect(sheet.getByRole("button", { name: "Roll back to 10.68.815.2023…" })).toBeTruthy();
     expect(sheet.getByText("Rig only uses drivers Windows already has. It never downloads one.")).toBeTruthy();
   }, 20_000);
 
@@ -116,7 +116,7 @@ describe("drivers on the Devices tab", () => {
     const items = within(panel.getByRole("list", { name: "Old versions" })).getAllByRole("listitem");
     // Newest first per driver: the version a roll back goes to stays unticked and says why.
     expect(items.map((li) => [li.querySelector("b")!.textContent, (li.querySelector("input") as HTMLInputElement).checked])).toEqual([
-      ["560.94", false], ["556.12", true], ["23.40.0.2", false], ["1.1.4.43", false],
+      ["560.94", false], ["556.12", true], ["23.40.0.2", false], ["10.68.815.2023", false],
     ]);
     expect(within(items[0]).getByText("Kept, so Roll back still works")).toBeTruthy();
     expect(panel.getByText("Frees 1.4 GB")).toBeTruthy();
@@ -161,7 +161,7 @@ describe("the graphics card's page", () => {
     location.hash = "pc/gpu";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("tab", { name: "Specs" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Driver" }, { timeout: 4000 }));
     const g = await gpu();
     expect(line(g)).toEqual(["556.12 Older, kept by Windows", "560.94 Older, kept by Windows", "565.90 In use"]);
     expect(g.getByRole("button", { name: "Roll back to 560.94…" })).toBeTruthy();
@@ -174,7 +174,7 @@ describe("the graphics card's page", () => {
     location.hash = "pc/gpu";
     render(<RigApp client={client} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("tab", { name: "Specs" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Driver" }, { timeout: 4000 }));
   }
 
   it("shows the laptop's NVIDIA driver, not its built-in Radeon's", async () => {
