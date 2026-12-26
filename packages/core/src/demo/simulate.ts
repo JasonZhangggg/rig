@@ -311,6 +311,25 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
     extra("memory", "Total Memory", "data", "Page File Used", totalGb * 0.04 + load * 0.6);
     extra("memory", "Total Memory", "data", "Page File Total", pageGb);
     extra("memory", "Total Memory", "load", "Page File", ((totalGb * 0.04 + load * 0.6) / pageGb) * 100);
+    // Task Manager's own counts, as Windows gives them (helper PerfSensors.cs).
+    const procs = Math.round((laptop ? 214 : 236) + load * 14 + wobble(t, 60_000, 4)), upS = (t % (6 * 86_400_000)) / 1000;
+    extra("cpu", inv.cpu.name, "factor", "Processes", procs);
+    extra("cpu", inv.cpu.name, "factor", "Threads", Math.round(procs * 14.6 + load * 260 + wobble(t, 9000, 30)));
+    extra("cpu", inv.cpu.name, "factor", "Handles", Math.round(procs * 455 + load * 9000 + wobble(t, 17_000, 900)));
+    extra("cpu", inv.cpu.name, "load", "Kernel Time", pct(1.4 + cpu * 7 + wobble(t, 3100, 0.6)));
+    extra("cpu", inv.cpu.name, "timespan", "Up Time", Math.round(upS));
+    const freeGb = Math.max(0, totalGb - usedGb);
+    extra("memory", "Total Memory", "data", "Cached", freeGb * 0.62);
+    extra("memory", "Total Memory", "data", "Modified", 0.08 + load * 0.3);
+    extra("memory", "Total Memory", "data", "Compressed", usedGb * (laptop ? 0.05 : 0.02));
+    extra("memory", "Total Memory", "data", "Paged Pool", 0.52 + load * 0.1);
+    extra("memory", "Total Memory", "data", "Non-paged Pool", 0.61 + load * 0.08);
+    extra("memory", "Total Memory", "data", "Hardware Reserved", laptop ? 0.71 : 0.09);
+    if (disk) {
+      const slow = disk.media === "hdd" ? 9 : 0.3;
+      extra("storage", disk.model, "factor", "Response Time (ms)", slow * (1 + load * 1.6) + Math.abs(wobble(t, 1700, slow * 0.4)), undefined, store);
+      extra("storage", disk.model, "factor", "Queue Length", Math.max(0, load * 0.7 + wobble(t, 1700, 0.08)), undefined, store);
+    }
     // What the connected network adapter moves: a page or a song now and then, a download in a burst.
     const line = demoLine(inv.machine.id);
     if (line) {
@@ -320,6 +339,7 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
       extra("network", line.name, "data", "Data Downloaded", line.got);
       extra("network", line.name, "data", "Data Uploaded", line.sent);
       if (line.signal !== undefined) extra("network", line.name, "level", "Signal", Math.round(line.signal + wobble(t, 9000, 2)));
+      extra("network", line.name, "factor", "Errors", 0);
     }
     // DDR5 sticks have a thermometer each. Soldered memory has none.
     // Numbered by the stick's place on the bus: a pair in the second and fourth slots is 1 and 3.

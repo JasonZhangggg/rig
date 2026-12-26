@@ -6,6 +6,8 @@
   {"id": "ssd.activity.write", "label": "Write activity", "type": "load", "match": "^Write Activity$", "what": "How much of the time it was writing.", "without": "Windows doesn't count it for this drive"},
   {"id": "ssd.read", "label": "Read rate", "type": "throughput", "match": "^Read Rate$", "what": "What it reads now.", "without": "Windows doesn't count it for this drive"},
   {"id": "ssd.write", "label": "Write rate", "type": "throughput", "match": "^Write Rate$", "what": "What it writes now.", "without": "Windows doesn't count it for this drive"},
+  {"id": "ssd.response", "label": "Average response time (ms)", "type": "factor", "match": "^Response Time \\(ms\\)$", "what": "How long it took to answer, on average. An SSD stays under a few ms, a hard drive under about 20.", "without": "Windows doesn't count it for this drive"},
+  {"id": "ssd.queueNow", "label": "Queue length", "type": "factor", "match": "^Queue Length$", "what": "How many requests wait on it at once, on average. Over 2 for long, it's holding the PC up.", "without": "Windows doesn't count it for this drive"},
   {"id": "ssd.space", "label": "Used space", "type": "load", "match": "^Used Space$", "what": "How full it is, over all its drive letters.", "without": "It has no drive letter Windows can read"},
   {"id": "ssd.space.free", "label": "Free space", "type": "data", "match": "^Free Space$"},
   {"id": "ssd.space.total", "label": "Size", "type": "data", "match": "^Total Space$"},

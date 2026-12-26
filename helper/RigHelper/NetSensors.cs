@@ -52,15 +52,15 @@ sealed class NetSensors : IDisposable
         var was = a.Last;
         a.Last = (got, sent, now);
         double secs = was is { } w ? Stopwatch.GetElapsedTime(w.When, now).TotalSeconds : 0;
-        return Of(was?.In, was?.Out, got, sent, secs, a.Wifi ? wifi.Percent(a.At.Id) : null);
+        return Of(was?.In, was?.Out, got, sent, secs, a.Wifi ? wifi.Percent(a.At.Id) : null, s.IncomingPacketsWithErrors + s.OutgoingPacketsWithErrors);
     }
 
     /// From what was counted before and now, and the seconds between. A count that went back is an adapter that started over.
-    static IEnumerable<Extra> Of(long? inBefore, long? outBefore, long got, long sent, double secs, double? signal)
+    static IEnumerable<Extra> Of(long? inBefore, long? outBefore, long got, long sent, double secs, double? signal, long errors = 0)
     {
         double? Rate(long? before, long now) => before is long b && secs > 0 && now >= b ? (now - b) / secs : null;
         const double GB = 1L << 30;
-        return [new("throughput", "Download Speed", Rate(inBefore, got)), new("throughput", "Upload Speed", Rate(outBefore, sent)), new("data", "Data Downloaded", got / GB), new("data", "Data Uploaded", sent / GB), new("level", "Signal", signal)];
+        return [new("throughput", "Download Speed", Rate(inBefore, got)), new("throughput", "Upload Speed", Rate(outBefore, sent)), new("data", "Data Downloaded", got / GB), new("data", "Data Uploaded", sent / GB), new("level", "Signal", signal), new("factor", "Errors", errors)];
     }
 
     /// Windows' id of the device behind a connection. Programs' own adapters (VPNs, virtual switches) have one that isn't on a bus, or none.
@@ -75,8 +75,8 @@ sealed class NetSensors : IDisposable
 
     public static IEnumerable<string> SelfChecks()
     {
-        if (Of(null, null, 1L << 30, 0, 0, null).ToList() is not [{ Value: null }, { Value: null }, { Value: 1 }, { Value: 0 }, { Value: null }]) yield return "a network adapter's first reading gave a speed";
-        if (Of(1000, 500, 5000, 500, 2, 70).ToList() is not [{ Value: 2000 }, { Value: 0 }, _, _, { Value: 70 }]) yield return "a network adapter's speed reads wrong";
+        if (Of(null, null, 1L << 30, 0, 0, null).ToList() is not [{ Value: null }, { Value: null }, { Value: 1 }, { Value: 0 }, { Value: null }, { Value: 0 }]) yield return "a network adapter's first reading gave a speed";
+        if (Of(1000, 500, 5000, 500, 2, 70, 3).ToList() is not [{ Value: 2000 }, { Value: 0 }, _, _, { Value: 70 }, { Value: 3 }]) yield return "a network adapter's speed reads wrong";
         if (Of(5000, 5000, 10, 10, 2, null).First().Value != null) yield return "a network adapter that started over gave a speed";
         if (!IsOwn(@"PCI\VEN_8086&DEV_15BC") || !IsOwn(@"USB\VID_0BDA&PID_8153") || IsOwn(@"ROOT\NET\0000") || IsOwn(@"SWD\MSRRAS\MS_NDISWANIP") || IsOwn(null)) yield return "the PC's own network adapters are told apart wrong";
         if (WifiSignal.Percent(-60) != 80 || WifiSignal.Percent(-120) != 0 || WifiSignal.Percent(-30) != 100 || WifiSignal.Percent(0) != null) yield return "Wi-Fi's strength reads wrong";

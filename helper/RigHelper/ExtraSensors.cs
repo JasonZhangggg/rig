@@ -1,7 +1,7 @@
 // The live readings LibreHardwareMonitor doesn't have, added after its own by the app's helper (Sensors.cs): a graphics
 // card's power rails, what holds its speed back, its decoder and its link (GpuSensors.cs), an Intel processor's limits and
-// effective clocks, any processor's clock as Windows counts it, Windows' page file, and what the network adapters move
-// (NetSensors.cs). The background recorder doesn't load this. Only reads, and nothing here is asked
+// effective clocks, any processor's clock as Windows counts it, Windows' page file, the figures of Task Manager's Performance
+// page (PerfSensors.cs), and what the network adapters move (NetSensors.cs). The background recorder doesn't load this. Only reads, and nothing here is asked
 // of a graphics chip that Windows says is powered down.
 
 using System.Net.NetworkInformation;
@@ -24,6 +24,7 @@ public sealed class ExtraSensors : IDisposable
     CpuClock? clock;
     bool cpuTried;
     readonly NetSensors net = new();
+    readonly PerfSensors perf = new();
 
     /// One part's extra sensors. A sensor seen once stays in the list, with no value when it gives none, so the page's rows
     /// don't come and go.
@@ -62,13 +63,15 @@ public sealed class ExtraSensors : IDisposable
         long began = System.Diagnostics.Stopwatch.GetTimestamp();
         var all = hardware.ToList();
         foreach (var gone in units.Keys.Where(k => !all.Contains(k)).ToList()) units.Remove(gone);
+        try { perf.Collect(); } catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
         foreach (var h in all)
         {
             try
             {
                 if (GpuPlace.Is(h)) UnitOf(h, "gpu").Add(list, asleep.Contains(h) || Beside(h, all, asleep) ? [] : GpuSensors.Read(h, list));
-                else if (h.HardwareType == HardwareType.Cpu) UnitOf(h, "cpu").Add(list, Cpu(h, list));
-                else if (h.HardwareType == HardwareType.Memory && h.Name == "Total Memory") UnitOf(h, "memory").Add(list, PageFile.Read());
+                else if (h.HardwareType == HardwareType.Cpu) UnitOf(h, "cpu").Add(list, Cpu(h, list).Concat(h == all.First(x => x.HardwareType == HardwareType.Cpu) ? perf.Cpu() : []));
+                else if (h.HardwareType == HardwareType.Memory && h.Name == "Total Memory") UnitOf(h, "memory").Add(list, PageFile.Read().Concat(perf.Memory()));
+                else if (h.HardwareType == HardwareType.Storage && DiskList.LhmNumber(h.Identifier.ToString()) is int n) UnitOf(h, "storage").Add(list, perf.DriveOf(n, speeds: !HasSpeeds(h, list)));
             }
             // One part that can't be asked leaves the others and LibreHardwareMonitor's own readings as they are.
             catch (Exception e) when (e is RigException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { }
@@ -77,6 +80,9 @@ public sealed class ExtraSensors : IDisposable
         catch (Exception e) when (e is NetworkInformationException or IOException or UnauthorizedAccessException or InvalidOperationException) { }
         LastMs = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
     }
+
+    /// Whether LibreHardwareMonitor has the drive's own speeds.
+    static bool HasSpeeds(IHardware h, List<SensorDto> list) => h.Identifier.ToString() + "/" is var own && list.Any(s => s.Type == "throughput" && s.Id.StartsWith(own, StringComparison.Ordinal) && !s.Id.Contains("/rig/", StringComparison.Ordinal));
 
     /// Starting a maker's library asks every chip of that maker, so an awake one isn't asked while its sibling rests.
     static bool Beside(IHardware h, List<IHardware> all, IReadOnlySet<IHardware> asleep) => all.Any(x => x != h && x.HardwareType == h.HardwareType && asleep.Contains(x));
@@ -95,7 +101,7 @@ public sealed class ExtraSensors : IDisposable
         return (clock?.Read(IntelLimits.Names(list, clock.Cores)) ?? []).Concat(cpu?.Read(list) ?? []);
     }
 
-    public void Dispose() { cpu?.Dispose(); clock?.Dispose(); net.Dispose(); GpuSensors.Forget(); }
+    public void Dispose() { cpu?.Dispose(); clock?.Dispose(); net.Dispose(); perf.Dispose(); GpuSensors.Forget(); }
 
     public static IEnumerable<string> SelfChecks()
     {
@@ -116,6 +122,7 @@ public sealed class ExtraSensors : IDisposable
         foreach (var p in CpuClock.SelfChecks()) yield return p;
         foreach (var p in PageFile.SelfChecks()) yield return p;
         foreach (var p in NetSensors.SelfChecks()) yield return p;
+        foreach (var p in PerfSensors.SelfChecks()) yield return p;
         foreach (var p in GpuSensors.SelfChecks()) yield return p;
     }
 

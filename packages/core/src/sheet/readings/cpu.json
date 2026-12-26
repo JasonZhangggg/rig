@@ -41,5 +41,10 @@
   {"id": "cpu.limits", "label": "What holds it back", "type": "state", "match": "^CPU Limit Reasons$", "what": "Why the processor isn't going faster right now. A power limit under full load is normal; a temperature limit isn't.", "without": "Needs admin rights and the sensor driver, or this processor doesn't report it", "on": [{"sort": "amd", "without": "AMD publishes no safe way for an app to read it. Its limits and how close each is are above, where the processor gives them"}]},
   {"id": "cpu.limits.cores", "label": "Cores held back", "type": "factor", "match": "^Cores Held Back$", "what": "How many cores say something limits them now.", "only": ["intel"]},
   {"id": "cpu.limits.hot", "label": "Cores too hot", "type": "state", "match": "^Cores Too Hot$", "what": "The cores slowing themselves down for heat now.", "without": "Needs admin rights and the sensor driver, or this processor doesn't report it", "only": ["intel"]},
-  {"id": "cpu.gfx", "label": "Built-in graphics", "type": "load", "match": "^GFX$", "only": ["amd"]}
+  {"id": "cpu.gfx", "label": "Built-in graphics", "type": "load", "match": "^GFX$", "only": ["amd"]},
+  {"id": "cpu.processes", "label": "Processes", "type": "factor", "match": "^Processes$", "what": "Programs running now, Windows' own included.", "without": "Rig on this PC is older than this reading"},
+  {"id": "cpu.threadsNow", "label": "Threads running", "type": "factor", "match": "^Threads$", "what": "The lines of work all programs have open. Most of them wait.", "without": "Rig on this PC is older than this reading"},
+  {"id": "cpu.handles", "label": "Handles", "type": "factor", "match": "^Handles$", "what": "Files, windows and other things programs hold open. A number that only climbs for days is a program that doesn't let go.", "without": "Rig on this PC is older than this reading"},
+  {"id": "cpu.load.kernel", "label": "Kernel time", "type": "load", "match": "^Kernel Time$", "what": "The share Windows and its drivers take for themselves. High with nothing open often means a driver.", "without": "Rig on this PC is older than this reading"},
+  {"id": "cpu.uptime", "label": "Up time", "type": "timespan", "match": "^Up Time$", "what": "Since Windows last started. With fast startup on, shutting down doesn't set it back, and a restart does.", "without": "Rig on this PC is older than this reading"}
 ]
