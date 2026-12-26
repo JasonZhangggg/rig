@@ -275,7 +275,7 @@ export function CaughtTodo({ caught, info }: { caught: Caught; info: RecordingIn
         )}
         {heat ? recordRow("Record your next game", `${info.minutes} minutes, to check it stays in your normal range`) : recordRow("Record the next time you play", `${info.minutes} minutes. Rig keeps the same readings`)}
         {!heat && !info.background && (
-          <Row name="Ask Rig about it" title="Ask Rig about it" meta="It reads this recording and the event log"
+          <Row name="Ask about it" title="Ask about it" meta="It reads this recording and the event log"
             action={<button type="button" className="btn ghost sm" disabled={data.answering} onClick={() => ask(`Look at the recording "${info.reason}". What could have caused ${caught.what}?`, { about: [askAbout.recording(info.id, info.reason)] })}>Ask</button>} />
         )}
       </Rows>

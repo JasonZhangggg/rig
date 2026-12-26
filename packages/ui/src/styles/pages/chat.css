@@ -86,11 +86,7 @@
 /* A starter pressed: the greeting and the other questions fade before the conversation takes the page (Chat.tsx). */
 .chat-page.is-leaving :is(.chat-hello, .chat-start) { opacity: 0; transition: opacity 120ms var(--ease-out); }
 .starter:disabled { opacity: .55; cursor: default; }
-.starter-ico { flex: none; width: 20px; height: 20px; display: grid; place-items: center; color: var(--text-3); }
-.starter-ico svg { width: 18px; height: 18px; }
-.starter-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.starter-txt b { font-size: var(--fs); font-weight: 500; line-height: 1.35; }
-.starter-txt span { color: var(--text-3); font-size: var(--fs); line-height: 1.4; }
+.starter b { font-weight: 500; }
 .starter::after { content: "›"; margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: var(--fs); line-height: 1.2; }
 
 /* ---------- Thread ---------- */
@@ -261,14 +257,12 @@
 .thread > .msg.you.is-new { transform-origin: bottom right; animation-name: msg-in-you; }
 .msg.is-new .body > :is(.proposal, .step-cards, .settle) { animation: msg-in 260ms var(--ease-out) 60ms backwards; }
 .msg.is-new .step-card { animation: card-swap 140ms var(--ease-out); }
-.msg.is-new :is(.step-card, .proposal) .chip.ok::before { animation: chip-pop 320ms var(--ease-out); }
 /* The tick beside "Rig read it back" draws itself once, as the card turns Applied. */
 .msg.is-new .cc-check path { stroke-dasharray: 16; animation: tick-draw 260ms var(--ease-out) 80ms backwards; }
 @keyframes tick-draw { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
 @keyframes msg-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes msg-in-you { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 @keyframes card-swap { from { opacity: 0; } }
-@keyframes chip-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
 /* While a card eases to its new height, what's past that height is hidden, but not its shadow. */
 .settle.is-settling { overflow: clip; overflow-clip-margin: 24px; }
 /* As Rig writes, each word fades in where it lands, out of a slight blur: no rise, since it's read as it comes, and no
@@ -280,7 +274,7 @@
 .chat-send svg { animation: card-swap 120ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) {
   .thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle) { animation-name: card-swap; }
-  .msg.is-new :is(.step-card, .proposal) .chip.ok::before, .msg.is-new .cc-check path { animation: none; }
+  .msg.is-new .cc-check path { animation: none; }
   .msg.claude .body .word { animation-name: card-swap; filter: none; }
 }
 
@@ -469,9 +463,9 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .plan-mode { display: inline-flex; justify-self: start; gap: 2px; padding: 2px; border-radius: var(--r-btn); background: var(--well); }
 .plan-mode button { padding: 4px 10px; border: 0; border-radius: calc(var(--r-btn) - 2px); background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs); cursor: pointer; }
 .plan-mode button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
-.plan-note { position: relative; margin: 0; padding-left: 16px; font-size: var(--fs); line-height: 1.45; color: var(--text-2); }
-.plan-note::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
-.plan-note.is-ok::before { background: var(--good-mark); }
+.plan-note.is-warn { padding-left: 16px; }
+.plan-note { position: relative; margin: 0; font-size: var(--fs); line-height: 1.45; color: var(--text-2); }
+.plan-note.is-warn::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
 .plan-note.is-warn::before { background: var(--look); }
 .plan-track { display: grid; gap: 0; margin: 2px 0 0; padding: 0; list-style: none; }
 .plan-step { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 0 0 14px; }

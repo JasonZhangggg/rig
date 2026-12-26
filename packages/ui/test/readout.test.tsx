@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { homeWithout } from "./home";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DemoClient } from "@rig/core/demo";
 import type { PC } from "@rig/core";
@@ -24,7 +25,7 @@ class Calm extends DemoClient {
 }
 
 describe("Home's head", { timeout: 20_000 }, () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); homeWithout("todo"); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   it("greets, says how the PC is doing under it, and offers Ask, Customize and then What's wrong? at the right edge", async () => {
@@ -42,7 +43,14 @@ describe("Home's head", { timeout: 20_000 }, () => {
     expect(h1.closest("header")!.querySelector(".f-verdict")!.textContent).toBe("Atlas needs a look. Windows crashed twice in two weeks. One more thing needs a look.");
   });
 
-  // On a Home someone arranged, Things to look at can sit below the first screen, or be hidden.
+  it("leaves what needs a look to Things to look at while that's on Home", async () => {
+    localStorage.clear();
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText("Things to look at");
+    expect(document.querySelector(".f-verdict")).toBeNull();
+  });
+
+  // On a Home someone arranged, Things to look at can be hidden.
   it("opens everything that needs a look from the line at the top, wherever Things to look at is", async () => {
     render(<RigApp client={new DemoClient()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });

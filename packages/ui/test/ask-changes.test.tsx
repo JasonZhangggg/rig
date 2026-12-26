@@ -170,7 +170,7 @@ describe("Ask, read aloud", { timeout: 20000 }, () => {
     await screen.findByText(/Things to look at/i);
     await go("chat");
     fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
-    expect(await screen.findByText(/Rig can be wrong, so check what it says\. Nothing changes without your yes\./)).toBeTruthy();
+    expect(await screen.findByText(/Rig can be wrong, so check what it says\./)).toBeTruthy();
   });
 });
 

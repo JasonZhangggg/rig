@@ -17,7 +17,7 @@ async function openFromSearch(client = new DemoClient(), word = "PC") {
   await screen.findByText(/Things to look at/i);
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
   await screen.findByRole("textbox", { name: "Search" });
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Is it my ${word} or my internet\\? Checks \\w+'s connection, your router and the internet`) }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Is it my ${word} or my internet\\?`) }));
   return screen.getByRole("dialog");
 }
 

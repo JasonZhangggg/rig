@@ -203,7 +203,7 @@ function words(opens: PlayFrom, count: number, name: string, recorded: boolean) 
       note: week ? `After ${sixPm()}` : `After ${sixPm()}, last ${count} days`,
       empty: recorded
         ? `Nothing ran on ${name} after ${sixPm()} ${week ? "this week" : "these days"}.`
-        : `Rig is still learning this week. Evenings you play or leave ${name} working show up here.`,
+        : "No readings yet",
     };
   }
   return {
@@ -211,7 +211,7 @@ function words(opens: PlayFrom, count: number, name: string, recorded: boolean) 
     note: week ? "This week" : `Last ${count} days`,
     empty: recorded
       ? `Nothing ran on ${name} ${week ? "this week" : "these days"}.`
-      : `Rig is still learning this week. When you play or leave ${name} working, it shows up here.`,
+      : "No readings yet",
   };
 }
 

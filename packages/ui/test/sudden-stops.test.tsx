@@ -84,9 +84,9 @@ describe("Sudden shutdowns", () => {
     fireEvent.click(card.getByRole("button", { name: "Close" }));
     await act(async () => { location.hash = "events"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     // The count says four; the row stays, with what it was.
-    expect(await screen.findByText("Unexpected shutdown. The power went out.", {}, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByText("The power went out.", {}, { timeout: 5000 })).toBeTruthy();
     expect(within(screen.getByRole("group", { name: "Show only" })).getByRole("button", { name: /^Unexpected shutdowns/ }).textContent).toBe("Unexpected shutdowns4");
-    fireEvent.click(within(screen.getByRole("list", { name: "What Rig found" })).getAllByRole("button", { name: "See what to do" })[0]);
+    fireEvent.click(within(screen.getByRole("list", { name: "What Rig found" })).getAllByRole("button", { name: /See what to do$/ })[0]);
     expect(await screen.findByRole("dialog", { name: "The PC turned off without shutting down 4 times" })).toBeTruthy();
   }, 30_000);
 });

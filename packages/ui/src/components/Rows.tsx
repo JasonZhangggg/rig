@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from "react";
 import { useKept } from "../nav";
+import { menuOn, RowMenu, type MenuEntry } from "./Menu";
 
 /** Set around a row that arrived while its list was on screen, like a new entry in the live log, so it shows as new for a moment. */
 export const FreshCtx = createContext(false);
@@ -45,13 +46,15 @@ export interface RowProps {
   pick?: { pressed: boolean; onPick: () => void };
   /** The rest about it is in the side sheet: the whole line is the button that opens it. */
   onOpen?: () => void;
+  /** What a right click on it lists. */
+  menu?: () => readonly MenuEntry[];
   /** It just arrived in a list that's on screen. */
   fresh?: boolean;
   /** A source in Ask pointed here: it comes into view lit up, with its Details open. */
   cited?: boolean;
 }
 
-export function Row({ time, at, mark, markLabel, title, tag, meta, figure, action, details, card, name, pick, onOpen, fresh: freshProp, cited }: RowProps) {
+export function Row({ time, at, mark, markLabel, title, tag, meta, figure, action, details, card, name, pick, onOpen, menu, fresh: freshProp, cited }: RowProps) {
   const [open, setOpen] = useKept(`row.${name}.${at ?? ""}`, !!cited && details != null);
   const fresh = useContext(FreshCtx) || freshProp || cited;
   const id = useId();
@@ -68,16 +71,18 @@ export function Row({ time, at, mark, markLabel, title, tag, meta, figure, actio
     </>
   );
   return (
-    <li ref={ref} className={`row${mark ? markClass[mark] : ""}${time != null ? " has-time" : ""}${open ? " open" : ""}${fresh ? " row-new" : ""}`}>
+    <li ref={ref} {...(menu && menuOn(name, menu))} className={`row${onOpen || pick ? " row-whole" : ""}${mark ? markClass[mark] : ""}${time != null ? " has-time" : ""}${open ? " open" : ""}${fresh ? " row-new" : ""}`}>
       {mark && markLabel && <span className="sr-only">{markLabel}</span>}
-      {onOpen ? <button type="button" className="row-main row-pick" aria-haspopup="dialog" onClick={onOpen}>{main}<svg className="dv-more" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg></button>
+      {onOpen ? <button type="button" className="row-main row-pick row-opener" aria-haspopup="dialog" onClick={onOpen}>{main}</button>
         : pick
-        ? <button type="button" className="row-main row-pick" aria-pressed={pick.pressed} onClick={pick.onPick}>{main}</button>
+        ? <button type="button" className="row-main row-pick row-opener" aria-pressed={pick.pressed} onClick={pick.onPick}>{main}</button>
         : <div className="row-main">{main}</div>}
-      {(details != null || action) && (
+      {(details != null || action || menu || onOpen) && (
         <div className="row-acts">
           {details != null && <button type="button" className="btn ghost sm" aria-expanded={open} aria-controls={id} aria-label={`Details: ${name}`} onClick={() => setOpen(!open)}>{open ? "Hide" : "Details"}</button>}
           {action}
+          {menu && <RowMenu label={name} items={menu} />}
+          {onOpen && <svg className="dv-more" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>}
         </div>
       )}
       {details != null && <div id={id} className="row-more" hidden={!open}>{details}</div>}

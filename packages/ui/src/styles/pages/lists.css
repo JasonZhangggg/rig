@@ -8,7 +8,6 @@
 /* ---------- Changes ----------
    What waits for the person first, then what was done, newest first. */
 .ch-main { min-width: 0; display: flex; flex-direction: column; gap: 26px; }
-.ch-is-empty .ch-main { flex: 1; }
 .ch-all { margin: 12px 20px 0; }
 .ch-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0 0; }
 .ch-keep p { flex-basis: 100%; margin: 0; }
@@ -23,30 +22,8 @@
 
 /* Empty: what will show up here, a picture of one, then the way to the first fix.
    Alone on the page it sits in the middle of the space under the title; under waiting fixes it follows them. */
-.page.ch-is-empty { min-height: calc(100dvh / var(--z) - 50px); margin-bottom: -60px; }
-.ch-is-empty .ch-empty { flex: 1; justify-content: center; padding: 0 0 calc(12vh / var(--z)); }
-.ch-empty { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 36px 0 8px; text-align: center; }
-.ch-empty-text { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 54ch; }
-.ch-empty-text h2 { font: var(--t-title); font-size: var(--fs-mid); letter-spacing: -.01em; }
-.ch-empty-text p { text-wrap: balance; line-height: 1.55; }
-.ch-fake { pointer-events: none; gap: 6px; }
-.ch-fake svg { color: var(--text-2); }
 
 /* One example change, as it will look */
-.ch-sample { position: relative; width: min(460px, 100%); margin: 16px 0 6px; text-align: left; }
-.ch-sample-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-paper); }
-.ch-sample-back { position: absolute; inset: 0; transform: translateY(-16px) scale(.92); transform-origin: top center; background: var(--surface-2); box-shadow: none; }
-.ch-sample-top { display: flex; align-items: center; justify-content: space-between; color: var(--text-3); font-size: var(--fs); }
-.ch-sample-tag { color: var(--text-2); font: var(--t-cap); }
-.ch-sample-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.ch-sample-row > div { display: flex; flex-direction: column; gap: 2px; }
-.ch-sample-row b { font-weight: 500; }
-.ch-sample-row span { color: var(--text-3); font-size: var(--fs); }
-.ch-sample-diff { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs); }
-.ch-sample-diff > span:first-child { flex: 1; color: var(--text-2); }
-.ch-sample-diff s { color: var(--text-3); text-decoration-color: color-mix(in srgb, var(--text-3) 60%, transparent); }
-.ch-sample-diff i { color: var(--text-3); font-style: normal; }
-.ch-sample-diff b { font-weight: 500; }
 
 /* ---------- Upgrade meters (My PC) ---------- */
 .up-row-room { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: var(--fs); }
@@ -65,8 +42,6 @@
 .bar i { display: block; height: 100%; border-radius: inherit; background: var(--expected); }
 
 @container page (max-width: 549px) {
-  .page.ch-is-empty { min-height: 0; margin-bottom: 0; }
-  .ch-is-empty .ch-empty, .ch-empty { padding: 28px 0 8px; }
   .game { grid-template-columns: 1fr; }
 }
 

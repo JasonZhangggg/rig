@@ -7,13 +7,11 @@
 import { memo, useRef, useState, type ReactNode } from "react";
 import { backupView, pausedUntil, recoveryRows, safetyRows, SAFETY_LABEL, updatesHead, type RecoveryRow, type SafetyRow, type SafetyTopic, type SafetyView } from "@rig/core";
 import { askAbout } from "../../askAbout";
-import { Icon } from "../../components/common";
 import { DetailSheet, useDetail } from "../../components/DetailSheet";
 import { Loading } from "../../components/Loading";
 import { ReadFailed, readValue, useHoldBack } from "../../reads";
 import { useActions, useAppSelector, useStillPC } from "../../state";
 import { RecoveryRestart, useRestartSet } from "../chat/FirmwareRestart";
-import { askPath } from "../chat/starters";
 import { ago } from "../games/words";
 import { useHere } from "../logs/Recorder";
 import { Backups } from "./Backups";
@@ -76,7 +74,7 @@ export const SafetyTab = memo(function SafetyTab() {
       </section>
       <section aria-labelledby={hold ? undefined : "safety-all-h"} className="safety-all" data-wait={hold || undefined}>
         {!hold && <>
-        <h2 id="safety-all-h" className="mt-h">Everything Rig checks</h2>
+        <h2 id="safety-all-h" className="mt-h">Every check</h2>
         <ul className="safety-tiles" aria-labelledby="safety-all-h">
           {tiles.map((t) => (
             <li key={t.topic}>
@@ -88,8 +86,8 @@ export const SafetyTab = memo(function SafetyTab() {
           ))}
         </ul>
         <div className="safety-foot">
-          <button type="button" className="btn sm safety-ask" onClick={() => ask(`Is ${pc.name} safe and up to date? Look at its Windows updates, virus protection, firewall, backup, restore points and drive encryption.`, { fresh: true })}><Icon d={askPath} />Ask Rig about these</button>
-          <p className="faint">{!pc.security ? `Rig reads these with the rest of ${pc.name}'s settings, from the Rig app on it.` : checkup.state === "off" ? `What starts by itself, browser extensions and more show in the Rig app on ${pc.name}.` : "Rig only reads these. Any change asks you first."}</p>
+          <button type="button" className="btn sm safety-ask" onClick={() => ask(`Is ${pc.name} safe and up to date? Look at its Windows updates, virus protection, firewall, backup, restore points and drive encryption.`, { fresh: true })}>Ask about these</button>
+          {(!pc.security || checkup.state === "off") && <p className="faint">{`${pc.security ? "More checks show" : "These show"} in the Rig app on ${pc.name}.`}</p>}
         </div>
         </>}
       </section>
@@ -149,7 +147,7 @@ function Sheet({ topic, view, checkup, onClose }: { topic: SafetyTopic; view: Sa
   };
   return (
     <DetailSheet title={label} line={line} onClose={onClose}
-      actions={<button type="button" className="btn sm safety-ask" onClick={() => question(row?.ask ?? QUESTION[topic]!(pc.name))}><Icon d={askPath} />Ask Rig about this</button>}>
+      actions={<button type="button" className="btn sm safety-ask" onClick={() => question(row?.ask ?? QUESTION[topic]!(pc.name))}>Ask Rig about this</button>}>
       {body()}
     </DetailSheet>
   );

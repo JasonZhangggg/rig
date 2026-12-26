@@ -103,11 +103,8 @@ describe("a widget's options", () => {
     expect(health.getAllByRole("button", { name: /^(Ring|Number)$/ })).toHaveLength(2);
   });
 
-  // At 1024 wide the hint wrapped to a second line and the bar covered the first row's Hide and Options buttons.
-  it("are named in a customize hint short enough for one line beside the bar's buttons", async () => {
+  it("has no words beside the bar's buttons but what's happening", async () => {
     const bar = await customize();
-    const hint = bar.getByText("Customizing Home").nextElementSibling!.textContent!;
-    expect(hint.length).toBeLessThanOrEqual(40);
-    expect(hint).toMatch(/drag/i);
+    expect(bar.getByText("Customizing Home").parentElement!.textContent).toBe("Customizing Home");
   });
 });

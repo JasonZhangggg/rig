@@ -3,6 +3,7 @@
 // with a dot only when it needs a look. The look is Safety's (styles/pages/security.css) and rows here are list.css.
 
 import type { ReactNode } from "react";
+import { menuOn, RowMenu, type MenuEntry } from "./Menu";
 
 const Chevron = () => <svg className="lr-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
@@ -36,6 +37,8 @@ export interface PageRowProps {
   goes?: boolean;
   /** One button of its own beside it, like Undo. */
   action?: ReactNode;
+  /** What a right click on it lists: its name, and its items. */
+  menu?: [name: string, items: () => readonly MenuEntry[]];
   /** The line may take as many lines as it needs. */
   wrap?: boolean;
   /** After the title, for the one thing that's out of the ordinary. */
@@ -44,7 +47,7 @@ export interface PageRowProps {
   fresh?: boolean;
 }
 
-export function PageRow({ title, line, end, quiet, look, onOpen, goes, action, wrap, tag, fresh }: PageRowProps) {
+export function PageRow({ title, line, end, quiet, look, onOpen, goes, action, menu, wrap, tag, fresh }: PageRowProps) {
   const words = (
     <>
       <span className="lr-what">
@@ -52,14 +55,14 @@ export function PageRow({ title, line, end, quiet, look, onOpen, goes, action, w
         {line != null && line !== "" && <span className={wrap ? undefined : "lr-cut"}>{line}</span>}
       </span>
       {end != null && <span className={quiet ? "lr-end is-quiet" : "lr-end"}>{end}</span>}
-      {/* With a button of its own beside it, the button takes the chevron's place. */}
-      {onOpen && !action && <Chevron />}
     </>
   );
   return (
-    <li className={fresh ? "row-new" : undefined}>
-      {onOpen ? <button type="button" className="lr-row" aria-haspopup={goes ? undefined : "dialog"} onClick={onOpen}>{words}</button> : <div className="lr-row">{words}</div>}
+    <li className={[onOpen && "row-whole", fresh && "row-new"].filter(Boolean).join(" ") || undefined} {...(menu && menuOn(...menu))}>
+      {onOpen ? <button type="button" className="lr-row row-opener" aria-haspopup={goes ? undefined : "dialog"} onClick={onOpen}>{words}</button> : <div className="lr-row">{words}</div>}
       {action && <span className="lr-act">{action}</span>}
+      {menu && <RowMenu label={menu[0]} items={menu[1]} />}
+      {onOpen && <Chevron />}
     </li>
   );
 }

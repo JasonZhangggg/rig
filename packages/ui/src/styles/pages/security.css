@@ -158,9 +158,8 @@
 .wu-going { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: var(--fs); }
 .wu-note { margin: 12px 0 0; font-size: var(--fs); }
 .wu-done { display: grid; gap: 6px; margin: 0 0 14px; }
-.wu-done-ok, .wu-done-no { position: relative; padding-left: 14px; font-size: var(--fs); }
-.wu-done-ok::before, .wu-done-no::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--good-mark); }
-.wu-done-no::before { background: var(--red); }
+.wu-done-ok, .wu-done-no { position: relative; font-size: var(--fs); } .wu-done-no { padding-left: 14px; }
+.wu-done-no::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
 
 /* Restore points: the space they use against their limit, then each one, newest first. Roll back opens its steps under it. */
 .rp-line { margin: 0; font-size: var(--fs); }
@@ -184,11 +183,8 @@
 .rp-panel { display: grid; gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
 .rp-panel:focus { outline: none; }
 .rp-facts { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: var(--fs); }
-.rp-fact { position: relative; padding-left: 16px; }
-.rp-fact::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--h-gray); }
-.rp-fact.is-warn::before { background: var(--look); }
-.rp-fact.is-ok::before { background: var(--good-mark); }
-.rp-fact.is-info::before { background: var(--accent); }
+.rp-fact { position: relative; } .rp-fact.is-warn { padding-left: 16px; }
+.rp-fact.is-warn::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--look); }
 .rp-panel .btn { justify-self: start; }
 .rp-more { margin-top: 4px; font-size: var(--fs); }
 .rp-note { margin: 8px 0 0; font-size: var(--fs); }

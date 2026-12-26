@@ -81,7 +81,7 @@ function Finding({ id, back, onClose }: { id: string; back: ReactNode; onClose: 
   if (stops) return <Stops issue={found} back={back} onClose={onClose} />;
   const steps = stepsFor(found, { kind: pc.kind, board: pc.board, parts });
   return (
-    <DetailSheet title={inUnit(found.title)} line={<Line issue={found} />} onClose={onClose}
+    <DetailSheet title={inUnit(found.title)} line={found.at ? `Last on ${shortDay(found.at)}` : undefined} onClose={onClose}
       actions={<Actions ask={found.ask ?? `${found.title}. ${found.body} What should I do?`} about={[askAbout.finding(found)]} onClose={onClose} onDone={found.severity === "ok" ? undefined : () => { markDone(found); onClose(); }} />}>
       {back}
       <div className="fd">
@@ -93,11 +93,6 @@ function Finding({ id, back, onClose }: { id: string; back: ReactNode; onClose: 
   );
 }
 
-const Line = ({ issue }: { issue: Pick<Issue, "severity" | "at"> }) => {
-  const look = issue.severity === "warn" || issue.severity === "bad";
-  return <span className={look ? "fd-line is-look" : "fd-line"}>{look ? "Needs a look" : "Worth knowing"}{issue.at ? `, last on ${shortDay(issue.at)}` : ""}</span>;
-};
-
 /** The sheet's foot: asking Rig, for someone who wants to talk it through, and marking it done. */
 function Actions({ ask: q, about, onClose, onDone }: { ask: string; about?: AskContext[]; onClose: () => void; onDone?: () => void }) {
   const { ask } = useActions();
@@ -106,7 +101,7 @@ function Actions({ ask: q, about, onClose, onDone }: { ask: string; about?: AskC
   return (
     <>
       {onDone && <button type="button" className="btn ghost" onClick={onDone}>Mark done</button>}
-      <button type="button" className="btn" disabled={answering} onClick={() => { onClose(); ask(inUnit(q), { fresh: true, about }); }}>Ask Rig about it</button>
+      <button type="button" className="btn" disabled={answering} onClick={() => { onClose(); ask(inUnit(q), { fresh: true, about }); }}>Ask about it</button>
     </>
   );
 }
@@ -125,7 +120,7 @@ function Steps({ steps, why, title = "What to do" }: { steps: IssueStep[]; why: 
   const main = steps.find((s) => s.open)?.id;
   return (
     <section className="fd-steps" aria-labelledby="fd-steps-h">
-      <h3 id="fd-steps-h">{title}{steps.length > 1 && <span>, in this order</span>}</h3>
+      <h3 id="fd-steps-h">{title}</h3>
       <ol>{shown.map((s) => <Step key={s.id} s={s} why={why} main={s.id === main} />)}</ol>
       {shown.length < steps.length && <button type="button" className="f-link" onClick={() => setMore(true)}>{steps.length - shown.length} more to try</button>}
     </section>
@@ -199,7 +194,7 @@ function Stops({ issue, back, onClose }: { issue?: Issue; back: ReactNode; onClo
           <section className="fd-why">
             <button type="button" className="f-link" aria-expanded={saying || !view} aria-controls="fd-why" onClick={() => setSaying(!saying)} disabled={!view}>{n === 1 ? "Do you know what it was?" : "Do you know what any of them were?"}</button>
             <Fold id="fd-why" open={saying || !view}>
-              <p className="muted">Rig leaves the ones you explain out of the count.</p>
+              <p className="muted">The ones you explain aren't counted.</p>
               <ul>
                 {every.map((e) => <Explain key={writtenAt(e)} e={e} onSay={(why) => client.explainStop!(pcId, writtenAt(e), why).then(again)} />)}
               </ul>
@@ -232,12 +227,12 @@ function Watching() {
   const rec = useRecorder();
   const { toast } = useActions();
   const word = useMachineWord();
-  const off = rec && rec.status.service !== "running";
+  if (!rec || rec.status.service === "running") return null;
   return (
     <section className="fd-saw" aria-labelledby="fd-next-h">
       <h3 id="fd-next-h">If it happens again</h3>
-      <p className="fd-says">{off ? `Rig's background log is off, so it couldn't say what the ${word} was doing just before.` : "Rig is keeping readings all the time, so it can say how warm and busy it was just before."}</p>
-      {off && <button type="button" className="btn sm" disabled={rec.busy} onClick={() => void rec.turnOn().catch(() => toast("Couldn't turn on the background log. Try again, and choose Yes if Windows asks for permission."))}>{rec.busy ? "Waiting…" : "Turn on the background log"}</button>}
+      <p className="fd-says">{`The background log is off, so Rig can't say what the ${word} was doing just before.`}</p>
+      <button type="button" className="btn sm" disabled={rec.busy} onClick={() => void rec.turnOn().catch(() => toast("Couldn't turn on the background log. Try again, and choose Yes if Windows asks for permission."))}>{rec.busy ? "Waiting…" : "Turn on the background log"}</button>
     </section>
   );
 }

@@ -187,7 +187,7 @@ export const KINDS: Record<Kind, KindMeta> = {
     options: [{ key: "list", label: "Show each drive", type: "toggle", value: true }],
   },
   live: {
-    title: "Right now", blurb: "Live temperatures, memory and space at a glance.",
+    title: "Right now", blurb: "Temperatures, memory and space now.",
     sizes: { s: [3, 3], m: [4, 3], wide: [8, 2], full: [12, 2] }, size: "wide", min: [3, 2], max: [12, 4],
     styles: [["tiles", "Figures"], ["meters", "Meters"], ["list", "List"]], tone: "light", frame: "open", hidden: true,
     options: [

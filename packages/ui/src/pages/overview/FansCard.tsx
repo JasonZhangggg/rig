@@ -254,7 +254,7 @@ export function FansCard({ unread, fans, trend: full, style = "dots", days = 4, 
   // While history loads the chart's room is kept, so the page doesn't grow under the reader when it arrives.
   const loading = !full && !rings && !compact;
   const note = rings ? (last ? "Each fan's speed at the last reading" : "Each fan's speed now") : trend?.scale != null && !compact ? `Fastest fan every six hours, ${covered(trend)}` : undefined;
-  const empty = <EmptyNote ghost={!!fans?.length}>{fans?.length ? "Rig is still learning how fast the fans run. Their week shows up here soon." : `This ${word} doesn't report fan speeds, so there's nothing to show here.`}</EmptyNote>;
+  const empty = <EmptyNote>{fans?.length ? "No readings yet" : `This ${word} doesn't report fan speeds`}</EmptyNote>;
   return (
     <section className={`f-pane bl-fans${compact ? " compact" : ""}`} aria-busy={(loading && !unread) || undefined}>
       <CardHead title="Fans" note={note} />

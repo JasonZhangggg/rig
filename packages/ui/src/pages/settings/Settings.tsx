@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { usePhone } from "../../components/Sidebar";
-import { useActions, useMachineWord, useUI } from "../../state";
-import { openSection, introOf, sectionAnchor, settingsSections, type SettingsSectionDef } from "./sections";
+import { useActions, useUI } from "../../state";
+import { openSection, sectionAnchor, settingsSections, type SettingsSectionDef } from "./sections";
 
 /** The sections this app shows, in order: the desktop app has App and Updates, the website doesn't. */
 export function useShownSections(): SettingsSectionDef[] {
@@ -22,8 +22,6 @@ export function useOpenSection(): SettingsSectionDef {
  * one section to another isn't a step, so Back leaves Settings in one go.
  */
 export function Settings() {
-  const word = useMachineWord();
-  const ctx = useActions();
   const shown = useShownSections();
   const s = useOpenSection();
   const phone = usePhone();
@@ -33,7 +31,6 @@ export function Settings() {
   const was = useRef(s.id);
   useEffect(() => { if (was.current !== s.id) { was.current = s.id; h.current?.focus({ preventScroll: true }); } }, [s.id]);
   const a = sectionAnchor(s.id);
-  const line = s.lineOnPage === true ? introOf(s, word) : s.lineOnPage?.(ctx);
   return (
     <div className="page set-page">
       {phone && (
@@ -47,7 +44,6 @@ export function Settings() {
       <section key={s.id} className="set-section" id={a} aria-labelledby={`${a}-h`}>
         <div className="page-head"><div>
           <h1 id={`${a}-h`} tabIndex={-1} ref={h}>{s.title}</h1>
-          {line && <p className="sub">{line}</p>}
         </div></div>
         <div className="set-body"><s.Body /></div>
       </section>

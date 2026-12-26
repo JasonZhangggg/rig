@@ -390,9 +390,9 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
 .gm-track li.is-next b { color: var(--text-2); font-weight: 400; }
 .gm-track li span:not(.faint) { color: var(--text-2); }
 .gm-track li .faint { font-size: var(--fs); }
-.gm-check { position: relative; margin: 0; padding-left: 16px; font-size: var(--fs); line-height: 1.45; color: var(--text-2); }
-.gm-check::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
-.gm-check.is-ok::before { background: var(--good-mark); }
+.gm-check.is-bad { padding-left: 16px; }
+.gm-check { position: relative; margin: 0; font-size: var(--fs); line-height: 1.45; color: var(--text-2); }
+.gm-check.is-bad::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
 .gm-check.is-bad::before { background: var(--red); }
 .gm-check b { color: var(--text); font-weight: 500; }
 .gm-alert { margin: 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--look-bg); font-size: var(--fs); line-height: 1.45; }

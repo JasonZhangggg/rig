@@ -82,7 +82,6 @@ function AskRig({ panel, read }: { panel: boolean; read: boolean }) {
         {empty ? (
           <div className="chat-hello">
             <Title>What's going on with {pc.name}?</Title>
-            <p>Ask in your own words. Rig reads {pc.name}'s temperatures, settings and parts, and checks your parts' manuals.</p>
           </div>
         ) : (
           <>
@@ -122,7 +121,7 @@ function AskRig({ panel, read }: { panel: boolean; read: boolean }) {
             {hasPast && <StarterGrid brief starters={starters} onLeave={leave} />}
             <p className="chat-rules">
               <AiWith />
-              Rig can be wrong, so check what it says. Nothing changes without your yes.
+              Rig can be wrong, so check what it says.
               {!client.caps.applyChanges && <> Fixes are made from the Rig app on {pc.name}.</>}
             </p>
             {hasPast ? <RecentChats onAll={openAll} /> : <StarterGrid starters={starters} onLeave={leave} />}
@@ -425,7 +424,7 @@ function Yours({ m, about, files, isNew }: { m: ChatMessage; about: string[]; fi
           <form className="you-edit" onSubmit={(e) => { e.preventDefault(); send(); }}
             onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}>
             <textarea ref={field} className="input" value={draft} rows={Math.min(10, Math.max(2, Math.ceil(draft.length / LINE_CHARS)))} onChange={(e) => setDraft(e.target.value)} aria-label="Your question" />
-            <p className="faint">{made ? "This replaces what came after it in this chat. Changes already made stay made, in Changes." : "This replaces what came after it in this chat."}</p>
+            <p className="faint">{made ? "Replaces what came after it. Changes already made stay." : "Replaces what came after it."}</p>
             <button type="button" className="btn sm ghost" onClick={close}>Cancel</button>
             <button type="submit" className="btn sm primary" disabled={!draft.trim() || answering}>Send</button>
           </form>

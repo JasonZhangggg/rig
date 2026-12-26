@@ -123,10 +123,10 @@ function More({ said, dev, read, can, onOpen }: { /** That it couldn't be read i
 }
 
 const DEV_LINE: Record<DevId, string> = {
-  wsl: "Linux tools and apps inside Windows. Rig installs, updates and removes them, and never runs a command inside.",
-  features: "The same switches as Windows' own Turn Windows features on or off.",
+  wsl: "Linux tools and apps inside Windows",
+  features: "As in Windows' own Turn Windows features on or off",
   path: "Where Windows looks for a program you run by its name.",
-  access: "A drive from an old PC keeps the old Windows' accounts, so yours can't open it. Rig gives your account access, and nobody else.",
+  access: "For a drive from an old PC. Gives your account access, and nobody else.",
 };
 
 function DevSheet({ id, read, can, onClose }: { id: DevId; read: DevSetupRead | null; can: boolean; onClose: () => void }) {
@@ -260,7 +260,7 @@ function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: Ap
         <h2 id="ap-updates-h" className="mt-h">{from.state === "reading" ? "Checking your apps for updates…" : from.state === "failed" ? "Rig couldn't check your apps for updates" : !read ? "App updates" : ready.length ? `${ready.length} app${ready.length === 1 ? "" : "s"} to update` : others ? "Nothing Rig can update" : "Your apps are up to date"}</h2>
         {read && <CheckAgain read={from} onPress={() => { setPicked(null); close(); }} />}
       </div>
-      {(from.state === "reading" || big.length > 0) && <p className="lr-line" role={from.state === "reading" ? "status" : undefined}>{big.length > 0 ? `${big.length === 1 ? "1 is a big jump, so it isn't" : `${big.length} are big jumps, so they aren't`} ticked. The app may look or work differently after.` : "Windows' App Installer is asking each app's maker. It can take a minute."}</p>}
+      {(from.state === "reading" || big.length > 0) && <p className="lr-line" role={from.state === "reading" ? "status" : undefined}>{big.length > 0 ? `${big.length === 1 ? "1 is a big jump, so it isn't" : `${big.length} are big jumps, so they aren't`} ticked: the app may look or work differently after` : "Asking each app's maker. It can take a minute."}</p>}
       {from.state === "reading" && <div className="ap-list ap-room" aria-hidden="true">{Array.from({ length: FIRST }, (_, i) => <i key={i}><span /></i>)}</div>}
       <ReadFailed read={from} what="the app updates" said />
       {from.state === "read" && from.value.kind === "unsupported" && <p className="muted ap-line">Update Rig to see app updates here. Settings, Updates has the newest version.</p>}

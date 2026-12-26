@@ -5,6 +5,8 @@ import { useState, type ReactNode } from "react";
 import type { HelperStep } from "@rig/core";
 import { InlineStep } from "../../components/InlineStep";
 import { OpenButton, OpenCard, useHeld } from "../../components/InPlace";
+import { copy, menuOn, type MenuEntry } from "../../components/Menu";
+import { searchOnline } from "../../components/searchOnline";
 import { Row, Rows } from "../../components/Rows";
 import { useActions } from "../../state";
 import { useHere } from "../logs/Recorder";
@@ -12,7 +14,10 @@ import { useHere } from "../logs/Recorder";
 export const Chevron = () => <svg className="dv-more" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>;
 
 /** One line of a card: a device, its state in a word or two, and a dot only when it needs a look. */
-export interface Line { key: string; name: string; state?: ReactNode; look?: boolean; /** Opens its side sheet. */ onOpen?: () => void; /** Or its own page, by address. */ to?: string }
+export interface Line { key: string; name: string; state?: ReactNode; look?: boolean; /** Windows' id for it, to copy. */ id?: string; /** Opens its side sheet. */ onOpen?: () => void; /** Or its own page, by address. */ to?: string }
+
+/** The Copy items of a device's menu, wherever it's listed. */
+export const copies = (name: string, id?: string): MenuEntry[] => [{ label: "Copy its name", run: () => copy(name) }, !!id && { label: "Copy its hardware ID", run: () => copy(id) }];
 
 /** The most lines a card shows before "Show all". */
 const FULL = 4;
@@ -37,7 +42,7 @@ export function Lines({ label, lines, full = Infinity, onAll }: { label: string;
   return (
     <ul className="dv-lines" aria-label={label}>
       {shown.map((l) => (
-        <li key={l.key}>
+        <li key={l.key} {...menuOn(l.name, () => [{ label: "Its page", run: () => { if (l.to) location.hash = l.to; else l.onOpen?.(); } }, { label: "Look for a driver", run: () => searchOnline(`${l.name} driver`) }, "line", ...copies(l.name, l.id)])}>
           {l.to ? <a className="dv-line" href={`#${l.to}`}>{inside(l)}</a> : <button type="button" className="dv-line" aria-haspopup="dialog" onClick={l.onOpen}>{inside(l)}</button>}
         </li>
       ))}

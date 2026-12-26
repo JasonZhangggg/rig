@@ -153,7 +153,7 @@ describe("Ctrl K finds what people type", () => {
 
   it("shows the keyboard hints only where there's a keyboard and a mouse", async () => {
     const p = await openSearch();
-    const foot = p.getByText("to move").closest(".pal-foot")!;
+    const foot = p.getByText(/^to ask Rig/).closest(".pal-foot")!;
     expect(computed(foot, "display")).toBe("flex");
     expect(computed(foot, "display", { width: 400, coarse: true })).toBe("none");
   });

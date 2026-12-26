@@ -1,5 +1,5 @@
 import { pageZoom } from "../appearance";
-import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useState, type KeyboardEvent, type RefObject } from "react";
 
 /** How many layers are open, so the page stays locked until the last one closes. */
 let locks = 0;
@@ -82,7 +82,7 @@ export function useLeave(ref: RefObject<HTMLElement | null>) {
 
 /**
  * The control a person last clicked or pressed a key on, outside anything inert: what opened a dialog, whether from the
- * page or from the dialog in front (Startup apps opens its review over itself). Its autofocused
+ * page or from the dialog in front (Startup apps opens its review in its own place). Its autofocused
  * button takes focus while it renders, before useModal runs, and a click doesn't focus a button everywhere, so the
  * focused element alone can't say what opened it.
  */
@@ -123,6 +123,9 @@ function inertAllButFront() {
   madeInert.forEach((s) => { s.inert = false; });
   madeInert = [];
   const front = dialogs[dialogs.length - 1];
+  // One dialog shows at a time, never one on another: what's behind the front one is out of sight (`data-behind`,
+  // components.css) and back as it was when that closes. The one that took its place opens on the same dim (`data-over`).
+  for (const d of dialogs) { if (d === front || d.contains(front)) delete d.dataset.behind; else d.dataset.behind = ""; }
   for (let el: HTMLElement | null = front ?? null; el && el !== document.body; el = el.parentElement) {
     for (const s of Array.from(el.parentElement?.children ?? [])) {
       if (s !== el && s instanceof HTMLElement && !s.inert && s.tagName !== "SCRIPT") { s.inert = true; madeInert.push(s); }
@@ -132,9 +135,11 @@ function inertAllButFront() {
 
 /**
  * While a dialog is open, everything outside it is inert, so Tab and a screen reader stay inside it, the page behind
- * holds still, and focus goes back to where it was when it closes.
+ * holds still, and focus goes back to where it was when it closes. Answers whether it took another dialog's place, so
+ * its way out can say Back.
  */
-export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, { instant = false } = {}) {
+export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, { instant = false } = {}): boolean {
+  const [over, setOver] = useState(false);
   useLayoutEffect(() => {
     const box = ref.current;
     if (!open || !box) return;
@@ -159,6 +164,9 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, { in
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     box.addEventListener("keydown", wrap);
+    const took = dialogs.length > 0;
+    setOver(took);
+    if (took) box.dataset.over = "";
     dialogs.push(box);
     inertAllButFront();
     // If what opened it is gone when it closes (a finding that a fix just cleared), focus goes to the first control of the
@@ -189,6 +197,7 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, { in
       });
     };
   }, [ref, open, instant]);
+  return over;
 }
 
 /**

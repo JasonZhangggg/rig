@@ -89,7 +89,7 @@ describe("Share a report", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "reddit" } });
-    fireEvent.click(await screen.findByRole("button", { name: /^Share a report Atlas.s specs, health, crashes and drivers/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Share a report Specs/ }));
     expect(screen.getByRole("dialog", { name: "Share a report" })).toBeTruthy();
   });
 

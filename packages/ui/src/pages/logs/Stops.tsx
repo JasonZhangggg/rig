@@ -4,6 +4,7 @@
 
 import { stopsMatter } from "@rig/core";
 import { openDetail } from "../../components/DetailSheet";
+import { copy } from "../../components/Menu";
 import { OpenRow } from "../../components/OpenRows";
 import { useStops } from "../../components/FindingDetail";
 import { useAppSelector } from "../../state";
@@ -16,9 +17,7 @@ export function useStopsSummary() {
   return view && (view.since.fixed || found || stopsMatter(view, Date.now())) ? { view, id: found ?? "shutdowns" } : null;
 }
 
-export function StopsRow({ stops: { view, id }, main }: { stops: NonNullable<ReturnType<typeof useStopsSummary>>; /** The page's filled button. */ main: boolean }) {
-  return (
-    <OpenRow title={view.title} line={view.since.line} look={!view.since.fixed}
-      action={<button type="button" className={main ? "btn primary sm" : "btn sm"} aria-haspopup="dialog" onClick={() => openDetail(FINDING, id)}>{view.since.fixed ? "See what they were" : "See what to do"}</button>} />
-  );
+export function StopsRow({ stops: { view, id } }: { stops: NonNullable<ReturnType<typeof useStopsSummary>> }) {
+  const says = view.since.fixed ? "See what they were" : "See what to do", open = () => openDetail(FINDING, id);
+  return <OpenRow title={view.title} line={view.since.line} look={!view.since.fixed} says={says} onOpen={open} menu={[view.title, () => [{ label: says, run: open }, "line", { label: "Copy", run: () => copy(`${view.title}\n${view.since.line}`) }]]} />;
 }

@@ -40,15 +40,16 @@ export function useVerdict() {
  * The left of Home's bar: a greeting, and how the PC is doing under it. The quick check and the other actions sit at the
  * bar's right; the score, what needs a look and the readings are the widgets' to show.
  */
-export function HomeTitle() {
+export function HomeTitle({ verdict }: { /** Things to look at isn't on Home, so what it would say is said here. */ verdict: boolean }) {
   const { pc, client, data } = useApp();
   const { lead, rest, look } = useVerdict();
+  // What Things to look at can't say: the PC is off, its readings stopped, or Rig hasn't checked it yet.
+  const says = verdict || !pc.online || !!pausedLabel(pc) || !scored(pc);
   const name = client.kind === "demo" ? null : firstName(data.account?.name);
   return (
     <div className={`f-title${pc.online ? "" : " off"}`}>
       <h1>{name ? `${greeting()}, ${name}` : greeting()}</h1>
-      {/* What needs a look opens from here: on a Home someone arranged, Things to look at can be further down or hidden. */}
-      <p className="f-verdict">{lead}. {look ? <button type="button" className="linkish" aria-haspopup="dialog" onClick={() => openDetail(FINDING, "all")}>{rest}</button> : rest}.</p>
+      {says && <p className="f-verdict">{lead}. {look ? <button type="button" className="linkish" aria-haspopup="dialog" onClick={() => openDetail(FINDING, "all")}>{rest}</button> : rest}.</p>}
     </div>
   );
 }

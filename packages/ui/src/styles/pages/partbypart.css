@@ -9,7 +9,7 @@
 .pbp-head .f-kicker { display: flex; align-items: center; gap: 10px; color: var(--text); font: var(--t-title); }
 /* The readings are live: a small dot that breathes says so, in the color of what's settled. */
 .pbp-live { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font: var(--t-label); }
-.pbp-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); animation: f-live 2.4s ease-in-out infinite; }
+.pbp-live i { display: none; }
 @keyframes f-live { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .pbp-live i { animation: none; } }
 .pbp-says > span { color: var(--text); font: 400 var(--fs)/1.5 var(--font); }

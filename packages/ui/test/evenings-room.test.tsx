@@ -319,7 +319,7 @@ describe("When you played, the whole day as a calendar", () => {
     expect(screen.getByText("Nothing ran on Atlas this week.")).toBeTruthy();
     cleanup();
     render(<WeekCard week={evenings({}, 6)} recorded={false} name="Atlas" />);
-    expect(screen.getByText("Rig is still learning this week. When you play or leave Atlas working, it shows up here.")).toBeTruthy();
+    expect(screen.getByText("No readings yet")).toBeTruthy();
     cleanup();
     render(<WeekCard week={evenings({})} recorded name="Atlas" />);
     expect(screen.getByText("Nothing ran on Atlas after 6 PM this week.")).toBeTruthy();

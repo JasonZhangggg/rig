@@ -56,7 +56,7 @@ export function PermissionsSection() {
         </button>
       </SettingsGroup>
       {never && (
-        <DetailSheet title="Apps Rig never touches" line="In any mode, and even if you ask" onClose={() => setNever(false)}>
+        <DetailSheet title="Apps Rig never touches" onClose={() => setNever(false)}>
           <dl className="perm-never">
             {NEVER_APPS.map((r) => <div key={r.says}><dt>{kindOf(r.says)}</dt><dd>{r.images.join(", ")}</dd></div>)}
           </dl>

@@ -130,7 +130,7 @@ describe("repairs on Safety", () => {
 
   it("shows only for the PC this Rig app runs on", async () => {
     await show("safety", new DemoClient(), "demo-pebble", { thisPC: () => "demo-atlas" });
-    const tiles = within(await screen.findByRole("list", { name: "Everything Rig checks" }));
+    const tiles = within(await screen.findByRole("list", { name: "Every check" }));
     expect(tiles.getByRole("button", { name: /^Windows updates/ })).toBeTruthy();
     expect(tiles.queryByRole("button", { name: /^Repair Windows/ })).toBeNull();
   });

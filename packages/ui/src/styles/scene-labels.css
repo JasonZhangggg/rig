@@ -106,7 +106,7 @@
 .po-tag.is-below { align-items: flex-start; padding-top: 4px; border-top: 2px solid var(--c); }
 .po-tag.is-start { justify-content: flex-start; }
 .po-tag.is-end { justify-content: flex-end; }
-.po-tag.is-side { align-items: center; justify-content: flex-start; padding-left: 8px; border-left: 2px solid var(--c); }
+.po-tag.is-side { align-items: flex-end; justify-content: flex-start; padding-bottom: 4px; border-bottom: 2px solid var(--c); }
 @media (hover: hover) and (pointer: fine) {
   .po-tag:hover { color: var(--paper); }
 }

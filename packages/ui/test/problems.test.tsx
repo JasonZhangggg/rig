@@ -31,8 +31,10 @@ describe("Problems", { timeout: 20_000 }, () => {
     const looks = found().querySelectorAll(".dv-dot").length;
     const crash = within(found()).getByText(/^Windows crashed/).closest<HTMLElement>("li")!;
     expect(crash.textContent).toMatch(/point at .*driver/);
-    within(crash).getByRole("button", { name: "See the driver" });
-    within(crash).getByRole("button", { name: "See what to do" });
+    within(crash).getByRole("button", { name: /See what to do$/ });
+    fireEvent.contextMenu(crash);
+    within(screen.getByRole("menu")).getByRole("menuitem", { name: "See the driver" });
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     expect(looks).toBeGreaterThan(1);
     expect(screen.getByRole("link", { name: /^Problems/ }).textContent).toContain(String(looks));
   });
@@ -41,7 +43,8 @@ describe("Problems", { timeout: 20_000 }, () => {
     await open();
     within(found()).getByText(HOT);
     expect(within(log()).queryByText(HOT)).toBeNull();
-    await act(async () => { fireEvent.click(within(found()).getByRole("button", { name: `Mark done: ${HOT}` })); });
+    await act(async () => { fireEvent.contextMenu(within(found()).getByText(HOT)); });
+    await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Mark done" })); });
     await waitFor(() => expect(within(found()).queryByText(HOT)).toBeNull());
     within(log()).getByText(HOT);
   });

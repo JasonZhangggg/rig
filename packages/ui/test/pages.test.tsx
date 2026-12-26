@@ -45,7 +45,7 @@ describe("Changes", () => {
     expect(screen.queryByRole("group", { name: "Show only" })).toBeNull();
 
     const row = screen.getByText("Turned off NVIDIA Broadcast at startup").closest("li")!;
-    expect(within(row).getByText(new RegExp(`^${dayLabel(new Date(Date.now() - 5 * 864e5).toISOString())}, .* By Rig, after you said yes\\.$`))).toBeTruthy();
+    expect(within(row).getByText(new RegExp(`^${dayLabel(new Date(Date.now() - 5 * 864e5).toISOString())}, .* By Rig\\.$`))).toBeTruthy();
     const change = openRow("Turned off NVIDIA Broadcast at startup");
     expect(change.getByText("Starts with Windows")).toBeTruthy();
     // Turning a startup app off is meant to lighten the PC, so Rig compares the week before with the time since.
@@ -179,12 +179,10 @@ describe("Changes", () => {
     const watch = client.watch.bind(client);
     client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, issues: (pc.issues ?? []).filter((i) => !i.fix?.length) }));
     await show("changes", client);
-    const empty = await screen.findByRole("region", { name: "Every change, with an Undo" });
-    expect(within(empty).getByText(/When you say yes to a fix, it shows up here/)).toBeTruthy();
+    const empty = (await screen.findByText("No changes yet")).closest("section")!;
     expect(screen.queryByRole("group", { name: "Show only" })).toBeNull();
-    // The example change is a picture: nothing in it can be pressed or read out as a real change.
     expect(within(empty).queryByRole("button", { name: "Undo" })).toBeNull();
-    fireEvent.click(within(empty).getByRole("button", { name: "Ask Rig what to fix" }));
+    fireEvent.click(within(empty).getByRole("button", { name: "Ask what to fix" }));
     await waitFor(() => expect(location.hash).toBe("#chat"));
   });
 
@@ -193,8 +191,7 @@ describe("Changes", () => {
     client.changes = async () => [];
     await show("changes", client);
     await screen.findByRole("region", { name: /waiting for you$/ });
-    const empty = screen.getByRole("region", { name: "Every change, with an Undo" });
-    expect(within(empty).getByText(/Once you say yes to a fix above/)).toBeTruthy();
+    const empty = screen.getByText("No changes yet").closest("section")!;
     expect(within(empty).queryByRole("button")).toBeNull();
   });
 
@@ -219,9 +216,8 @@ describe("Upgrades", () => {
     // A free change is one line under the pick, and the pick has the tab's one filled button.
     expect(screen.getByText(/runs at 60 Hz but can do 165 Hz/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Review" }).className).not.toContain("primary");
-    // The list under the pick already shows its kind, so the pick says so in place of a button that would do nothing.
+    // The list under the pick already shows its kind, so there is no button that would do nothing.
     expect(screen.getByRole("heading", { level: 2, name: "Case fans" })).toBeTruthy();
-    expect(screen.getByText("Showing below")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "See parts that fit" })).toBeNull();
     // Another kind open: the pick's one filled button brings its parts back, with the keyboard on their heading.
     fireEvent.click(rail().getByRole("button", { name: /Memory/ }));
@@ -230,7 +226,6 @@ describe("Upgrades", () => {
     fireEvent.click(screen.getByRole("button", { name: "See parts that fit" }));
     const head = screen.getByRole("heading", { level: 2, name: "Case fans" });
     await waitFor(() => expect(document.activeElement).toBe(head));
-    expect(screen.getByText("Showing below")).toBeTruthy();
   });
 
   // The pick was "Add 2 × 8 GB", and the list it pointed at held one other kit, marked "a different kit from yours".
@@ -246,7 +241,7 @@ describe("Upgrades", () => {
   it("checks memory against Atlas: same kit fits, the wrong type is hidden until asked for", async () => {
     await show("upgrades");
     fireEvent.click(await rail().findByRole("button", { name: /Memory/ }));
-    expect(screen.getByText("Atlas has 2 × 16 GB DDR5 at 6000 MT/s. 2 of 4 slots free.")).toBeTruthy();
+    expect(screen.getByText("2 × 16 GB DDR5 at 6000 MT/s. 2 of 4 slots free.")).toBeTruthy();
     expect(screen.getByRole("note").textContent).toMatch(/Demo prices/);
     const kit = row(/Corsair Vengeance 32 GB/);
     expect(within(kit).getByText("Fits")).toBeTruthy();
@@ -526,12 +521,12 @@ describe("My PC", () => {
 
   it("says what will appear when Rig hasn't read a PC's parts yet", async () => {
     const { partsSummary } = await import("../src/pages/PCPage");
-    expect(partsSummary([], "Desk PC")).toBe("Rig hasn't read Desk PC's parts yet. They show up here once the Rig app on Desk PC sends its first reading.");
+    expect(partsSummary([], "Desk PC")).toBe("Rig hasn't read Desk PC's parts yet.");
     const hot = { type: "Graphics card", name: "RTX", warn: true, temp: 90, specs: [], manual: [], modelSource: "generic" as const };
     // What needs a look is counted and named as Home counts it, whatever is found on the parts.
     expect(partsSummary([hot], "Desk PC", ["Drive C: is nearly full", "Graphics card runs hotter than it used to"])).toBe("2 things need a look. Drive C: is nearly full.");
     expect(partsSummary([{ ...hot, warn: false }], "Desk PC", ["Drive C: is nearly full"])).toBe("Drive C: is nearly full.");
     // How warm it runs is on Performance, and nothing is called fine here.
-    expect(partsSummary([hot], "Desk PC")).toBe("Pick a part for its specs, manual and drivers.");
+    expect(partsSummary([hot], "Desk PC")).toBe("");
   });
 });

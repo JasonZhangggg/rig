@@ -61,12 +61,12 @@ describe("Settings", () => {
 
   // Settings had a column of section names, each with a line ("How Rig's AI runs on this device."), beside the
   // settings: three columns with the sidebar. Now each name titles its section, a line under it only where it helps.
-  it("titles each section with its name, a line under it only where the settings don't say it", async () => {
+  it("titles each section with its name, with no line under it", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("settings");
     const appearance = within(await screen.findByRole("region", { name: "Appearance" }));
-    expect(appearance.getByText("Saved on this device.")).toBeTruthy();
+    expect(appearance.queryByText("Saved on this device.")).toBeNull();
     expect(screen.queryByText("How temperatures show on every screen.")).toBeNull();
     await section("Units");
     expect(screen.queryByText("How temperatures show on every screen.")).toBeNull();
@@ -163,7 +163,7 @@ describe("Settings", () => {
     await waitFor(() => expect(within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[0].textContent).toMatch(/\d+°F/));
     expect(screen.getByRole("main").textContent).not.toMatch(/°C/);
     await open("overview");
-    await screen.findByText(/each day, °F, limit \d+°$/);
+    await screen.findByText(/, limit 1\d\d°$/);
 
     unmount();
     render(<RigApp client={new DemoClient()} />);
@@ -174,15 +174,6 @@ describe("Settings", () => {
 
   // The line sat apart from the section's title, pulled up under it with a negative margin, and broke onto a second line
   // for one word. It's the section's own line now, one short sentence, under its title like Appearance's.
-  it("says in the Rig app, under Notifications' title, that these alerts also arrive as Windows notifications", async () => {
-    render(<RigApp client={Object.assign(new DemoClient(), { kind: "desktop" as const })} />);
-    await screen.findByText(/Things to look at/i);
-    await open("settings");
-    const notes = await section("Notifications");
-    const line = within(notes).getByText("Shown on Home, and as Windows notifications while Rig is in the background.");
-    expect(line.previousElementSibling).toBe(within(notes).getByRole("heading", { level: 1, name: "Notifications" }));
-  });
-
   // The live reading in the Units line ticks (79°C, 77°C, 76°C) and rewrapped the words around it at narrow widths.
   it("gives the live temperature in Units figures of one width, so the line holds still as it changes", async () => {
     render(<RigApp client={new DemoClient()} />);
@@ -204,8 +195,6 @@ describe("Settings", () => {
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const section = within(await screen.findByRole("region", { name: "Notifications" }));
     expect(section.getAllByRole("switch")).toHaveLength(9);
-    // The line over the switches says what they are and where they show, in a sentence.
-    expect(section.getByText("Shown on Home, and sent by the Rig app on each PC as Windows notifications.")).toBeTruthy();
     // What sets each one off is a short line on screen under its name, not a tooltip that touch can't reach.
     expect(section.getByText("Less than a tenth of it is free.")).toBeTruthy();
     expect(section.getByText("Processor or graphics card at its limit for 2 minutes.")).toBeTruthy();
@@ -398,7 +387,7 @@ describe("Settings", () => {
     await screen.findByText(/Things to look at/i);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "version" } });
-    fireEvent.click(await screen.findByRole("button", { name: /^About In Settings/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^About Settings/ }));
     await waitFor(() => expect(location.hash).toBe("#settings/about"));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const about = await screen.findByRole("region", { name: "About" });

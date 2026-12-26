@@ -11,16 +11,13 @@
 .lr-row { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 60px; box-sizing: border-box; padding: 10px 14px 10px 20px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
 div.lr-row { padding-right: 20px; }
 button.lr-row { cursor: pointer; }
-button.lr-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 12px; }
-button.lr-row:active { background: var(--sel); }
-@media (hover: hover) and (pointer: fine) { button.lr-row:hover { background: var(--hover); } }
 .lr-what { flex: 1; display: grid; gap: 1px; min-width: 0; }
 .lr-what b { font-size: var(--fs); font-weight: 600; overflow-wrap: anywhere; }
 .lr-what > span { color: var(--text-2); font-size: var(--fs); }
 .lr-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lr-end { flex: none; max-width: 45%; font-size: var(--fs); font-variant-numeric: tabular-nums; text-align: right; }
 .lr-end.is-quiet { color: var(--text-3); }
-.lr-chev { flex: none; width: 18px; height: 18px; color: var(--text-3); }
+.lr-chev { flex: none; width: 14px; height: 14px; margin-right: 16px; color: var(--text-3); opacity: .55; }
 .lr-act { flex: none; padding-right: 14px; }
 .lr-act .btn:not(.primary) { border-color: transparent; background: transparent; box-shadow: none; }
 @media (hover: hover) and (pointer: fine) { .lr-act .btn:not(.primary, :disabled):hover { background: var(--sel); } }

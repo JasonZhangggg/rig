@@ -78,7 +78,7 @@ describe("Sources open their place in Rig", { timeout: 25000 }, () => {
     await follow();
     // Of the two driver resets, the one the answer cited lights up, with its sheet open.
     const sheet = within(await screen.findByRole("dialog", { name: "The graphics driver stopped and recovered" }));
-    expect(sheet.getByText(/Logged by Display at .* as event 4101/)).toBeTruthy();
+    expect(sheet.getByText(/Display, event 4101,/)).toBeTruthy();
     expect(document.querySelectorAll(".row-new")).toHaveLength(1);
   });
 

@@ -262,7 +262,7 @@ describe("A finding's question", () => {
     location.hash = "overview";
     await screen.findByText("Things to look at");
     fireEvent.click(list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
-    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     const mine = await waitFor(() => {
       const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);
@@ -287,7 +287,7 @@ describe("Asking about an event in Logs", () => {
 
     location.hash = "events";
     fireEvent.click((await screen.findAllByText("Discord.exe crashed"))[0].closest("button")!);
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     const mine = await waitFor(() => {
       const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);

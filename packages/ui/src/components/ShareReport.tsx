@@ -5,7 +5,7 @@
 // `ui.shareReport`. The report itself is built in packages/core/src/shareReport.ts.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HIDE_KINDS, REPORT_SECTIONS, reportFileName, shareReport, type Change, type DriversRead, type HideKind, type PCEvent, type ReportSection } from "@rig/core";
-import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
+import { useActions, useAppSelector, useUI } from "../state";
 import { useModal } from "./modal";
 import { CopyButton } from "./Copy";
 
@@ -31,7 +31,6 @@ function OpenShareReport() {
   const { client, set, toast } = useActions();
   const pc = useAppSelector((c) => c.pc);
   const account = useAppSelector((c) => c.data.account);
-  const word = useMachineWord();
   const [read, setRead] = useState<Read | null>(null);
   const [include, setInclude] = useState<ReportSection[]>(REPORT_SECTIONS.map((s) => s.id));
   const [hide, setHide] = useState<HideKind[]>(HIDE_KINDS.map((k) => k.id));
@@ -66,9 +65,8 @@ function OpenShareReport() {
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="sheet share-report" role="dialog" aria-modal="true" aria-labelledby="sr-h" aria-describedby="sr-p" aria-busy={!report}>
         <div className="sheet-head">
-          <span className="label">{pc.name}</span>
           <h2 id="sr-h" className="plain-h">Share a report</h2>
-          <p id="sr-p" className="muted">For a forum post, Reddit or a friend: your {word}'s specs, health, crashes and drivers in one piece of text. Personal details stay out.</p>
+          <p id="sr-p" className="muted">Specs, health, crashes and drivers as text, for a forum or a friend.</p>
         </div>
         <div className="sr-body">
           <div className="sr-pick">
@@ -99,7 +97,7 @@ function OpenShareReport() {
                   </label>
                 );
               })}
-              <p className="faint sr-note">Untick one to share it, like a serial number for a warranty claim.</p>
+              <p className="faint sr-note">Untick one to share it.</p>
             </fieldset>
           </div>
           <div className="sr-preview-wrap">

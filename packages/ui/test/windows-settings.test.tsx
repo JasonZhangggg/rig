@@ -317,7 +317,7 @@ describe("Windows settings", () => {
   it("lists the Store apps that come with Windows, offers Remove only for one that's installed, and removes it only once approved", async () => {
     fast();
     const client = await show(new DemoClient(), "demo-atlas", "windows/apps");
-    expect(screen.getByText(/^Remove one you don't use\. Undo installs a fresh copy from the Store/)).toBeTruthy();
+    expect(screen.getByText(/^Undo installs a fresh copy/)).toBeTruthy();
     await waitFor(() => expect(rowOf("Microsoft Clipchamp").getByText("Installed")).toBeTruthy());
     expect(rowOf("Microsoft Copilot").getByText("Not installed")).toBeTruthy();
     expect(rowOf("Microsoft Copilot").queryByRole("button")).toBeNull();

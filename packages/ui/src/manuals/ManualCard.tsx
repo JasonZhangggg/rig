@@ -122,8 +122,8 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
       line = `Rig couldn't find this manual on ${maker}'s site.`;
       // Some makers' sites turn automatic readers away, older models above all. The person's browser still gets in.
       aside = <p className="mn-note">{inRig
-        ? `Some makers' sites block automatic lookups. Find it on ${maker}'s page for this model, and Rig keeps the PDF you open there.`
-        : `Some makers' sites block automatic lookups. You can download it from ${maker}'s support page for this model and add it here.`}</p>;
+        ? `Find it on ${maker}'s site, and Rig keeps the PDF you open there.`
+        : `Download it from ${maker}'s support page and add it here.`}</p>;
     }
     else if (job.ai && block) aside = <AiNeeded block={block} what="find this manual" ask={`Use Rig to find the manual for my ${target.maker} ${target.model}.`} />;
     else aside = <p className="callout warn">{job.message}</p>;
@@ -160,7 +160,7 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
     }
   } else {
     const canFind = !!client.findManual;
-    line = target.askModel ? `Rig needs the card's exact model to find its manual.` : `Rig hasn't looked for this one yet.`;
+    line = target.askModel ? "Needs the card's exact model" : "Not looked for yet";
     actions = (
       <>
         {canFind && <button type="button" className={compact ? "btn primary sm" : "btn ghost sm"} onClick={() => (target.askModel ? setForm("exact") : find(target))}>Find manual</button>}

@@ -63,7 +63,7 @@ describe("the Devices tab", () => {
   it("opens what's wrong with a device and what to do from its row, and Escape goes back to the row", async () => {
     location.hash = "devices";
     render(<RigApp client={new DemoClient()} />);
-    const row = within((await findings())[3]).getByRole("button");
+    const row = within((await findings())[3]).getAllByRole("button")[0];
     fireEvent.click(row);
     const sheet = within(await screen.findByRole("dialog", { name: "Samsung T7" }));
     expect(sheet.getByText("On a USB 2 port, can do USB 3")).toBeTruthy();
@@ -118,7 +118,7 @@ describe("the Devices tab", () => {
     render(<RigApp client={new DemoClient()} />);
     await findings();
     press("USB and Bluetooth", "Samsung T7");
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Ask about it" }));
     const side = await screen.findByRole("complementary", { name: "Ask" });
     expect(location.hash).toBe("#devices");
     expect((await within(side).findAllByText(/My Samsung T7 runs at USB 2 speed but can do USB 3/)).length).toBeGreaterThan(0);

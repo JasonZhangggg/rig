@@ -5,7 +5,7 @@ export const todoRows = async () => within(await screen.findByRole("list", { nam
 /** A row's title, on that list. */
 export const titleOf = (row: HTMLElement) => row.querySelector("b")?.textContent;
 /** The tile of one thing the tab checks, once the tiles are on screen. */
-export const tile = async (label: string) => within(await screen.findByRole("list", { name: "Everything Rig checks" }, { timeout: 4000 })).getByRole("button", { name: new RegExp(`^${label}`) });
+export const tile = async (label: string) => within(await screen.findByRole("list", { name: "Every check" }, { timeout: 4000 })).getByRole("button", { name: new RegExp(`^${label}`) });
 /** Presses a tile and gives its sheet. */
 export async function openSheet(label: string) {
   fireEvent.click(await tile(label));

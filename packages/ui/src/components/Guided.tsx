@@ -374,7 +374,7 @@ function Tried({ guide, run, head, onBack, onOpen, onClose }: { guide: Guide; ru
     ask(inUnit(guideQuestion(guide, pc.name, run.said, run.rows, tried, skipped)), { fresh: true, about: [askAbout.finding({ id: `guide:${guide.id}`, title: guide.say })] });
   };
   return (
-    <View title={guide.say} onClose={onClose} actions={<><button type="button" className="btn ghost" onClick={() => { dropGuide(pc.id, guide.id); onOpen(guide.id); }}>Start over</button><button type="button" className="btn primary" disabled={answering} onClick={go}>Ask Rig about it</button></>}>
+    <View title={guide.say} onClose={onClose} actions={<><button type="button" className="btn ghost" onClick={() => { dropGuide(pc.id, guide.id); onOpen(guide.id); }}>Start over</button><button type="button" className="btn primary" disabled={answering} onClick={go}>Ask about it</button></>}>
       {onBack && <Back onClick={onBack}>The one before</Back>}
       <div className="gd">
         <section className="gd-cause">

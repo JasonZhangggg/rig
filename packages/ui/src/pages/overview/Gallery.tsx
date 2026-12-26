@@ -229,7 +229,6 @@ export function Gallery({ hidden, render, canDrag, from, onAdd, onClose, onHover
         <div className="dgal-head">
           <div className="dgal-title">
             <h2 id="dgal-title">Add widget</h2>
-            <p>{canDrag ? "Drag a widget to where you want it on Home, or press Add." : "Press Add and the widget goes at the end of Home."}</p>
           </div>
           <button type="button" className="dpop-x" aria-label="Close" onClick={onClose}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
@@ -243,7 +242,7 @@ export function Gallery({ hidden, render, canDrag, from, onAdd, onClose, onHover
         </div>
         <div className="dgal-body" ref={gridFade}>
           {!hidden.length ? (
-            <p className="dnote">Every widget is on Home. Hide one from its options and it waits here.</p>
+            <p className="dnote">Every widget is on Home</p>
           ) : !shown.length ? (
             <p className="dnote">No widget matches “{query.trim()}”.</p>
           ) : shown.map(([title, list]) => (

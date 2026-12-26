@@ -143,7 +143,6 @@ describe("Sleep and wake", () => {
   it("says a PC that sleeps as it should does, with nothing to stop", async () => {
     await openSleep("demo-pebble");
     expect(await screen.findByRole("heading", { level: 2, name: "Sleeps when it should" }, { timeout: 4000 })).toBeTruthy();
-    expect(screen.getByText(/^Nothing is keeping it awake/)).toBeTruthy();
     expect(screen.queryByRole("list", { name: "What wakes it or keeps it awake" })).toBeNull();
     const timers = await sheetFor(/^Wake timers/);
     expect(timers.getByText("None is set now.")).toBeTruthy();

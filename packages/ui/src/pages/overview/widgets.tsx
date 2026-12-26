@@ -1,10 +1,12 @@
+import { askAbout } from "../../askAbout";
+import { copy, menuOn, type MenuEntry } from "../../components/Menu";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coveredIssues, limitName, pausedLabel, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat, spaceText } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm, useTween } from "../../components/common";
 import { lastOnly } from "../../heatWords";
-import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
+import { useActions, useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
 import { useBackedUpElsewhere } from "../safety/useSafety";
 import { alertRows, bySeverity, FINDING, dustIssue, issueAction, issueGo, openFreeSpace, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
@@ -82,6 +84,17 @@ export function useOpenIssue() {
   return (i: Issue) => issueGo(i.ask ? { ...i, ask: inUnit(i.ask) } : i, ctx.pc, ctx);
 }
 
+/** What a right click on a finding lists, on Home and on Problems. */
+export function useIssueMenu() {
+  const { ask } = useActions(), inUnit = useTempText(), openIssue = useOpenIssue(), markDone = useMarkDone();
+  return (i: Issue, line?: string, also?: MenuEntry): MenuEntry[] => [
+    { label: issueAction(i), run: () => openIssue(i) }, also,
+    !!i.ask && { label: "Ask about it", run: () => ask(inUnit(i.ask!), { fresh: true, about: [askAbout.finding(i)] }) },
+    "line", { label: "Mark done", run: () => markDone(i) },
+    { label: "Copy", run: () => copy([inUnit(i.title), line ?? inUnit(i.body)].filter(Boolean).join("\n")) },
+  ];
+}
+
 // ----- Your PC -----
 
 export interface HeroViews { heat: boolean; exploded: boolean; toggleHeat: () => void; toggleExploded: () => void }
@@ -96,9 +109,7 @@ function Eased({ value }: { value: number }) {
   return <>{temp(useEased(value), { mark: "degree" })}</>;
 }
 
-const HeatIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M11.5 11.3V4.5a1.5 1.5 0 0 0-3 0v6.8a3.2 3.2 0 1 0 3 0z" /><path d="M10 13.5v-3" /></svg>;
 export const ExplodeIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M10 2.8 15.5 6 10 9.2 4.5 6z" /><path d="m4.5 10.2 5.5 3.2 5.5-3.2M4.5 14l5.5 3.2 5.5-3.2" strokeLinecap="round" /></svg>;
-const Expand = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5" /></svg>;
 
 /** The parts that get a block over the model, in the order a PC is read. Others with a temperature follow, to four. */
 const BLOCK_PARTS = ["cpu", "gpu", "ram"];
@@ -129,11 +140,11 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
         <div className="f-pc-tools" role="group" aria-label="3D view">
           {on(opts, "views") && (
             <>
-              <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}><HeatIcon />Heat</button>
-              <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}><ExplodeIcon />Exploded</button>
+              <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}>Heat</button>
+              <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}>Exploded</button>
             </>
           )}
-          <a className="f-open" href="#pc" aria-label="Open 3D view"><Expand /><span aria-hidden="true">Open 3D view</span></a>
+          <a className="f-open" href="#pc" aria-label="Open 3D view"><span aria-hidden="true">3D view</span></a>
           {views.heat && <p className="f-heat-key"><i aria-hidden="true" />Green is cool for that part, orange is near where it slows down</p>}
         </div>
         <div className="f-stage">
@@ -148,7 +159,7 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
               return (
                 <button key={id} type="button" className={`f-block${p.warn ? " hot" : ""}`} onClick={() => open(id)}>
                   <span className="f-block-type">{shortType(p.type)}</span>
-                  {shows && <b className="f-block-temp">{p.warn ? <i className="f-blip hot" aria-hidden="true" /> : <i className="f-blip" aria-hidden="true" />}<Eased value={p.temp!} />{p.warn && <Warm />}</b>}
+                  {shows && <b className="f-block-temp">{p.warn && <i className="f-blip hot" aria-hidden="true" />}<Eased value={p.temp!} />{p.warn && <Warm />}</b>}
                   {names && <span className="f-block-name" title={p.name}>{shortModel(p.name)}</span>}
                 </button>
               );
@@ -324,6 +335,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
   const fig = useFigureText();
   const { issues: all, open } = useHomeIssues();
   const markDone = useMarkDone();
+  const issueMenu = useIssueMenu();
   const issues = on(opts, "worth") ? all : open;
   // The row the 3D PC's pin is on. Pointing at a row, or moving to it with Tab, lights its pin too.
   const { pick, setPick } = usePick();
@@ -338,20 +350,19 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
         {on(opts, "count") && open.length > 0 && (
           <span className="f-count">
             <b>{open.length} {open.length === 1 ? "needs" : "need"} a look</b>
-            {issues.length > open.length && <span>{issues.length - open.length} worth knowing</span>}
           </span>
         )}
       </div>
       {issues.length > 0 ? (
         <ul className="f-todo-list" ref={list}>
           {issues.slice(0, fits).map((i) => (
-            <li key={i.id}>
+            <li key={i.id} {...menuOn(inUnit(i.title), () => issueMenu(i))}>
               <button
                 type="button" className={`f-todo-row ${i.severity}`} data-picked={shown === i ? "" : undefined} onClick={() => openIssue(i)}
                 onPointerEnter={(e) => { if (e.pointerType === "mouse" && shown !== i) setPick(pickOf(i)); }} onFocus={() => { if (shown !== i) setPick(pickOf(i)); }}
               >
                 <i className="f-todo-ico"><Status sev={i.severity} /></i>
-                <span><b>{inUnit(i.title)}</b>{style !== "compact" && i.figure && <small className="f-todo-fig">{figureLine(i.figure, fig)}</small>}{style !== "compact" && <small className="f-todo-act">{issueAction(i)}</small>}</span>
+                <span><b>{inUnit(i.title)}</b>{style !== "compact" && i.figure && <small className="f-todo-fig">{figureLine(i.figure, fig)}</small>}<small className="sr-only f-todo-act">{issueAction(i)}</small></span>
               </button>
               <button type="button" className="f-todo-done" aria-label={`Mark done: ${inUnit(i.title)}`} title="Mark done" onClick={(e) => { stayAfterDone(e.currentTarget); markDone(i); }}><Check /></button>
             </li>
@@ -363,7 +374,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
           )}
         </ul>
       ) : (
-        <div className="f-todo-empty"><i className="f-todo-ico"><Status sev="ok" /></i><p>Nothing to look at. Rig keeps watching while you use {pc.name}.</p></div>
+        <div className="f-todo-empty"><i className="f-todo-ico"><Status sev="ok" /></i><p>Nothing to look at</p></div>
       )}
       {on(opts, "foot") && <button type="button" className="f-link f-todo-check" onClick={() => go("safety")}>Check safety<Go /></button>}
       {/* A few questions close the tile, so the next step after reading the list is one press away. */}
@@ -437,7 +448,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
     return (
       <section className="f-store" data-style={style}>
         <div className="pl-head"><div><h2><a className="f-store-open" href="#pc/ssd">Storage</a></h2></div></div>
-        <EmptyNote ghost={false}>Rig hasn't read the drives yet. How full they are shows up here soon.</EmptyNote>
+        <EmptyNote>The drives haven't been read yet</EmptyNote>
       </section>
     );
   }
@@ -535,7 +546,7 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
           {t.node}
         </ul>
       ) : (
-        <EmptyNote ghost={false}>{pc.stats?.length ? "Every reading is switched off. Turn some back on in this widget's options." : `Live readings show up here once ${pc.name} reports them.`}</EmptyNote>
+        <EmptyNote>{pc.stats?.length ? "Every reading is off in this widget's options" : `Live readings show up here once ${pc.name} reports them.`}</EmptyNote>
       )}
     </section>
   );
@@ -572,7 +583,7 @@ export function PartsWidget({ style, opts, box }: WidgetProps) {
           )}
         </ul>
       ) : (
-        <EmptyNote ghost={false}>{found.length ? "Every part is switched off. Turn some back on in this widget's options." : `Rig lists each part here once it has had a look inside ${pc.name}.`}</EmptyNote>
+        <EmptyNote>{found.length ? "Every part is off in this widget's options" : "The parts haven't been read yet"}</EmptyNote>
       )}
     </section>
   );

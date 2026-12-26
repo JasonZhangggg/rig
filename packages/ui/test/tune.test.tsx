@@ -47,7 +47,7 @@ describe("Tune", () => {
 
   it("a kept change shows its measurement, with Undo", async () => {
     await show();
-    const kept = card(/^Kept, and what it gained/);
+    const kept = card(/^Kept/);
     await waitFor(() => expect(kept.getByText(/^Saved about [\d.]+ GB of memory\.$/)).toBeTruthy(), { timeout: 10_000 });
     const widgets = rowOf(kept, "Widgets off");
     expect(within(widgets).getByRole("button", { name: "Undo: Widgets off" })).toBeTruthy();
@@ -62,7 +62,7 @@ describe("Tune", () => {
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
     await show();
-    const widgets = rowOf(card(/^Kept, and what it gained/), "Widgets off");
+    const widgets = rowOf(card(/^Kept/), "Widgets off");
     const meta = await waitFor(() => {
       const m = widgets.querySelector(".lr-what > span [aria-hidden='true']");
       expect(m).toBeTruthy();
@@ -86,7 +86,7 @@ describe("Tune", () => {
       }
     }
     await show(new Heavier());
-    const kept = card(/^Kept, and what it gained/);
+    const kept = card(/^Kept/);
     await waitFor(() => expect(kept.getByText(/^Uses about [\d.]+ GB of memory more\. Undo puts it back\.$/)).toBeTruthy(), { timeout: 10_000 });
     expect(within(rowOf(kept, "Widgets off")).getByRole("img", { name: "Needs a look:" })).toBeTruthy();
     expect(screen.queryByText(/heavier/)).toBeNull();
@@ -96,7 +96,7 @@ describe("Tune", () => {
     await show();
     const trying = card("Worth trying");
     expect(within(rowOf(trying, "Startup apps")).getByText(/^8 of 9 on\. Rig suggests turning \d off$/)).toBeTruthy();
-    expect(within(rowOf(trying, "Stop background apps")).getByText(/^Edge startup boost, Edge running after it's closed, Store apps in the background\./)).toBeTruthy();
+    expect(within(rowOf(trying, "Stop background apps")).getByText(/^Edge startup boost, Edge running after it's closed, Store apps in the background/)).toBeTruthy();
     // Atlas's Windows drive has plenty of room.
     expect(trying.queryByText("Free up space")).toBeNull();
     const checks = card("Checks and power");
@@ -195,7 +195,7 @@ describe("Tune", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: "Stop background apps" })).toBeNull());
     expect(applied).not.toHaveBeenCalled();
     expect(changesOf(client)).toHaveLength(before);
-    expect(within(rowOf(card("Worth trying"), "Stop background apps")).getByText(/^Edge startup boost, Edge running after it's closed, Store apps in the background\./)).toBeTruthy();
+    expect(within(rowOf(card("Worth trying"), "Stop background apps")).getByText(/^Edge startup boost, Edge running after it's closed, Store apps in the background/)).toBeTruthy();
   });
 
   it("offers the background apps set only where Rig can both make and undo the change", async () => {
@@ -240,15 +240,15 @@ describe("Tune", () => {
     fireEvent.click(within(set.getByRole("region", { name: "Store apps in the background" })).getByRole("button", { name: "Not now" }));
     expect(set.queryByRole("region", { name: "Store apps in the background" })).toBeNull();
     expect(set.getByRole("region", { name: "Edge running after it's closed" })).toBeTruthy();
-    await waitFor(() => expect(card(/^Kept, and what it gained/).getByText("Edge startup boost off")).toBeTruthy());
+    await waitFor(() => expect(card(/^Kept/).getByText("Edge startup boost off")).toBeTruthy());
   });
 
   it("undoing a kept change takes it off the list and offers it again", async () => {
     fast();
     const client = await show();
-    const kept = card(/^Kept, and what it gained/);
+    const kept = card(/^Kept/);
     fireEvent.click(await kept.findByRole("button", { name: "Undo: Widgets off" }));
-    await waitFor(() => expect(card(/^Kept, and what it gained/).queryByText("Widgets off")).toBeNull());
+    await waitFor(() => expect(card(/^Kept/).queryByText("Widgets off")).toBeNull());
     expect(changesOf(client).find((c) => c.title === "Widgets off")!.status).toBe("undone");
     expect(within(rowOf(card("Worth trying"), "Stop background apps")).getByText(/Widgets/)).toBeTruthy();
   });
@@ -261,7 +261,7 @@ describe("Tune", () => {
 
   it("reads as a laptop's on the demo laptop, with its one power plan", async () => {
     await show(new DemoClient(), "demo-comet");
-    expect(card(/^Kept, and what it gained/).getByText("Nothing yet")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: /^Kept/ })).toBeNull();
     expect(card("Checks and power").getByText("Is it my laptop or my internet?")).toBeTruthy();
     press(card("Checks and power"), "Power plan");
     expect(sheet("Power plan").getByText("It's the only plan on this laptop")).toBeTruthy();

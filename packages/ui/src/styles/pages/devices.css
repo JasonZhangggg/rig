@@ -15,7 +15,10 @@
 .dv-line, .dv-find { display: flex; align-items: center; width: 100%; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; }
 .dv-line { gap: 8px; min-height: 36px; font-size: var(--fs); }
 button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: none; }
-@media (hover: hover) and (pointer: fine) { button:is(.dv-line, .dv-find):hover, a.dv-line:hover { background: var(--hover); } }
+@media (hover: hover) and (pointer: fine) { button.dv-line:hover, a.dv-line:hover { background: var(--hover); } }
+/* An OpenRow's chevron stands at the row's end, after its button and its menu. */
+.dv-found li > .dv-more { margin-right: 6px; } .dv-card.todo-card .dv-found li > .dv-more { margin-right: 18px; }
+.dv-card:not(.todo-card) .dv-found li.row-whole { border-radius: var(--r-sm); }
 /* A hairline between lines, from the words on, that steps back under the pointer. */
 .dv-lines li + li, .dv-found li + li, .dv-old { position: relative; }
 :is(.dv-lines, .dv-found) li + li::before { content: ""; position: absolute; top: 0; right: 10px; left: 10px; height: 1px; background: var(--hair); }
@@ -32,7 +35,6 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
    and list.css's, with their hairlines out to the card's edges. */
 .dv-card.todo-card { padding: 0; overflow: hidden; }
 .dv-card.todo-card .dv-find { min-height: 60px; padding: 10px 14px 10px 20px; border-radius: 0; }
-.dv-card.todo-card .dv-find:focus-visible { outline-offset: -3px; border-radius: 12px; }
 .dv-card.todo-card .dv-found li + li::before { right: 0; left: 0; }
 .dv-card.todo-card .dv-found li > .btn { margin-right: 16px; }
 .dv-card.todo-card .dv-found li > .btn:not(.primary) { margin-right: calc(16px - var(--hang, 11px)); }
@@ -73,6 +75,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
   .is-wide > .dv-lines li:nth-child(2)::before { content: ""; }
   .dv-found li:has(> .btn) { flex-wrap: wrap; row-gap: 0; padding-bottom: 10px; }
   .dv-found li:has(> .btn) .dv-find { flex-basis: 100%; }
+  .dv-found li:has(> .btn) > .dv-more { margin-left: auto; }
   .dv-found li > .btn { margin-left: 30px; }
   .dv-found li > .btn:not(.primary) { margin-left: calc(30px - var(--hang)); }
   /* With no dot over it, a button starts under the words. */

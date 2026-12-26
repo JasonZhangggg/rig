@@ -5,6 +5,7 @@ import { calcGridItemPosition, transformStrategy } from "react-grid-layout/core"
 import { APPEARANCE_EVENT, reducedMotion } from "../../appearance";
 import { COLS, KINDS, clampCell, compactUp, dragFlow, kindOf, limits, nearestSize, orderOf, resizeFlow, sizeLabel, stepTarget, stickyCell, type Bp, type Cell, type Dir, type Widget } from "./layout";
 import type { TileBox } from "./widgets";
+import { menuOn } from "../../components/Menu";
 
 /** How long a press has to rest before it picks the dashboard up for customizing. */
 const LONG_PRESS = 450;
@@ -108,6 +109,14 @@ const Tile = memo(function Tile({ w, box, title, label, editing, phone, first, l
         aria-label={editing ? label : undefined}
         aria-describedby={editing ? "dash-keys" : undefined}
         onKeyDown={(e) => a().key(e, w)}
+        {...menuOn(title, () => {
+          // The card's own link comes first, as it's where a press on the card is most often headed.
+          const link = body.current?.querySelector<HTMLElement>("a.f-link, a.f-open, button.f-todo-check"), at = body.current!.parentElement!;
+          return [
+            !editing && !!link && { label: link.getAttribute("aria-label") ?? link.textContent!.trim(), run: () => link.click() }, "line",
+            { label: "Options", run: () => a().options(w.id, at) }, !editing && { label: "Move or resize", run: () => a().edit(w.id) }, "line", { label: "Hide", run: () => a().hide(w.id) },
+          ];
+        })}
       >
         <div className="dw-body" ref={body}>
           <Content w={w} {...box} render={render} />

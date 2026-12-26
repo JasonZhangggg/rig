@@ -67,11 +67,9 @@ export type UnreadWeek = Extract<Read<unknown>, { state: "failed" }>;
 /** In a week chart's place until its readings come: its room kept, or why there are none. */
 export const WeekWait = ({ unread }: { unread?: UnreadWeek }) => (unread ? <ReadFailed read={unread} what="this week's history" /> : <div className="pl-wait" aria-hidden="true" />);
 
-/** Faint bars where a chart will be, so a tile still waiting for readings looks finished, not broken. */
-const GHOST = [42, 66, 50, 82, 58, 72, 46];
-export const EmptyNote = ({ children, ghost = true }: { children: ReactNode; ghost?: boolean }) => (
+/** Why a tile has nothing to show. */
+export const EmptyNote = ({ children }: { children: ReactNode }) => (
   <div className="bl-empty">
-    {ghost && <span className="bl-ghost" aria-hidden="true">{GHOST.map((h, k) => <i key={k} style={{ height: `${h}%` }} />)}</span>}
     <p>{children}</p>
   </div>
 );

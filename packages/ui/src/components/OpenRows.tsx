@@ -3,14 +3,20 @@
 
 import type { ReactNode } from "react";
 import { Chevron } from "../pages/devices/parts";
+import { menuOn, RowMenu, type MenuEntry } from "./Menu";
 
-/** One row. With `onOpen` the words are the button that opens its sheet; `action` is a button of its own beside them. */
-export function OpenRow({ title, line, look, bad, state, icon, onOpen, action, card }: {
+/** One row. With `onOpen` the whole row opens it (`row-whole` and `row-opener`, styles/rows.css); `action` is a button of its own on it. */
+export function OpenRow({ title, line, look, bad, state, icon, onOpen, goes, says, menu, action, card }: {
   title: ReactNode; line?: ReactNode;
   /** It needs a look: the row leads with a dot, red when it's a problem now. */
   look?: boolean; bad?: boolean;
   /** Its state in a word or two, at the end. */
-  state?: ReactNode; icon?: ReactNode; onOpen?: () => void; action?: ReactNode;
+  state?: ReactNode; icon?: ReactNode; onOpen?: () => void; /** It goes to a page rather than opening a sheet. */ goes?: boolean;
+  /** What opening it does, for a screen reader, when it's more than "open". */
+  says?: string;
+  /** What a right click on it lists: its name, and its items. */
+  menu?: [name: string, items: () => readonly MenuEntry[]];
+  action?: ReactNode;
   /** What's open under the row: a running test, or a change's card. */
   card?: ReactNode;
 }) {
@@ -20,13 +26,15 @@ export function OpenRow({ title, line, look, bad, state, icon, onOpen, action, c
       {icon}
       <span className="dv-find-text"><b>{title}</b>{line && <span>{line}</span>}</span>
       {state && <span className="dv-state">{state}</span>}
-      {onOpen && <Chevron />}
+      {says && onOpen && <span className="sr-only">{says}</span>}
     </>
   );
   return (
-    <li>
-      {onOpen ? <button type="button" className="dv-find" aria-haspopup="dialog" onClick={onOpen}>{text}</button> : <div className="dv-find">{text}</div>}
+    <li className={onOpen && "row-whole"} {...(menu && menuOn(...menu))}>
+      {onOpen ? <button type="button" className="dv-find row-opener" aria-haspopup={goes ? undefined : "dialog"} onClick={onOpen}>{text}</button> : <div className="dv-find">{text}</div>}
       {action}
+      {menu && <RowMenu label={menu[0]} items={menu[1]} />}
+      {onOpen && <Chevron />}
       {card && <div className="or-card">{card}</div>}
     </li>
   );

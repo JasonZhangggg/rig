@@ -42,7 +42,7 @@ export function CrashCause({ cause, of }: { cause: Cause; of: number }) {
     <div className="cz" role="group" aria-label="Likely cause">
       <p><span className="faint">Likely cause</span><b>{causeLine(cause)}</b></p>
       {facts.map((f) => <p key={f}>{f}</p>)}
-      <p className="faint">From the crash dump Windows kept: {BY_WORDS[cause.by]}.</p>
+      <p className="faint">{BY_WORDS[cause.by].replace(/^./, (c) => c.toUpperCase())}.</p>
       {cause.devices.length > 0 && !cause.windows && (
         <button type="button" className="f-link" onClick={() => openDriver(cause)}>See the driver, and roll it back</button>
       )}
@@ -54,11 +54,10 @@ export function CrashCause({ cause, of }: { cause: Cause; of: number }) {
 export const crashWords = (top: NonNullable<CrashCausesView["top"]>) => `${top.count < top.of ? `${top.count} of ${top.of}` : top.of === 2 ? "Both" : `All ${top.of}`} blue screens point at ${top.what}`;
 
 /** On the card over the log: one driver that several dumps point at. */
-export function CrashRow({ top, main }: { top: NonNullable<CrashCausesView["top"]>; /** The page's filled button. */ main: boolean }) {
-  const openDriver = useOpenDriver();
+export function CrashRow({ top }: { top: NonNullable<CrashCausesView["top"]> }) {
+  const openDriver = useOpenDriver(), open = top.devices.length > 0 ? () => openDriver(top) : undefined;
   return (
-    <OpenRow look title={crashWords(top)}
-      line={top.devices.length > 0 ? "If it changed lately, going back to the one before is a quick way to check." : `The crash dumps name ${top.file}.`}
-      action={top.devices.length > 0 && <button type="button" className={main ? "btn primary sm" : "btn sm"} onClick={() => openDriver(top)}>See the driver</button>} />
+    <OpenRow look title={crashWords(top)} goes says="See the driver" onOpen={open}
+      line={open ? "If it changed lately, going back to the one before is a quick way to check." : `The crash dumps name ${top.file}.`} />
   );
 }
