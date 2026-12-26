@@ -20,6 +20,7 @@ export const tauriLink: HelperLink = {
   events: (sinceMs: number) => call<RawEvent[]>("events", { sinceMs }),
   processes: () => call<ProcessUse[]>("processes", { top: 8 }),
   running: () => call<unknown>("running"),
+  apps: (what, params) => call<unknown>(`apps.${what}`, params ?? null),
   storage: (fresh?: boolean) => call<StorageScan>("storage", { fresh: !!fresh }),
   cleanupSizes: () => call<CleanupSizes>("cleanup.sizes"),
   network: (start: boolean) => call<NetworkCheckState>("network", { start }),

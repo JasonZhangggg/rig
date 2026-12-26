@@ -61,6 +61,7 @@ import { cleanInput, type InputRead } from "./inputSettings";
 import { gameReadyScript, parseGameReady, schedulingOf, type GameReadyRead } from "./gameReady";
 import { sleepWakeView, type SleepWakeView } from "./sleepWake";
 import { cleanRunning, type RunningRead } from "./running";
+import { cleanAppsUsed, cleanLook, cleanServices, cleanUsers, cleanStartup, type AppLook, type AppShow, type AppsUsedRead, type PCService, type PcUser, type StartupEntry } from "./appMore";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestState, type TestRequest, type TestView, type TestsOff } from "./pcTest";
 import { TestRunner } from "./testRun";
@@ -101,6 +102,8 @@ export interface HelperLink {
   processes?(): Promise<ProcessUse[]>;
   /** Every app running now, grouped the way Task Manager groups it, with its windows and whether it responds (Running.cs). Read-only; missing on older helpers. */
   running?(): Promise<unknown>;
+  /** One process looked at closely, Windows' services, what starts with Windows, who is signed in, and what apps used since `from` (appMore.ts). Read-only, but for `show`, which opens a window and changes nothing. Missing on older helpers. */
+  apps?(what: "look" | "services" | "startup" | "users" | "used" | "show", params?: { pid?: number; show?: AppShow; from?: number; to?: number }): Promise<unknown>;
   /**
    * What fills each drive, from the helper's last folder scan; it starts another in the background when that's a day old,
    * or now when `fresh`. Answers at once. Read-only; missing on helpers before 0.1.8.
@@ -454,6 +457,7 @@ export class LocalClient implements RigClient {
     if (!link.step) for (const k of ["driveCare", "screens", "keepScreenChange", "inputSettings", "gameReady"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.step) (this as Partial<Record<"sleepWake", unknown>>).sleepWake = undefined;
     if (!link.running || !link.step) (this as Partial<Record<"runningApps", unknown>>).runningApps = undefined;
+    if (!link.apps || !link.step) for (const k of ["appLook", "services", "startupEntries", "pcUsers", "appsUsed", "showApp"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.step) (this as Partial<Record<"securityCheckup" | "crashCauses", unknown>>).securityCheckup = undefined;
     if (!link.step) (this as Partial<Record<"securityCheckup" | "crashCauses", unknown>>).crashCauses = undefined;
   }
@@ -1156,6 +1160,17 @@ export class LocalClient implements RigClient {
     if (!(await this.isLocal(id)) || !this.link.running) throw new Error("Open Rig on that PC to see what's running there.");
     return cleanRunning(await this.link.running());
   }
+
+  private async appsRead(id: string, what: "look" | "services" | "startup" | "users" | "used" | "show", params?: { pid?: number; show?: AppShow; from?: number; to?: number }): Promise<unknown> {
+    if (!(await this.isLocal(id)) || !this.link.apps) throw new Error("Open Rig on that PC to see what's running there.");
+    return this.link.apps(what, params);
+  }
+  async appLook(id: string, pid: number): Promise<AppLook> { return cleanLook(await this.appsRead(id, "look", { pid }), pid); }
+  async services(id: string): Promise<PCService[]> { return cleanServices(await this.appsRead(id, "services")); }
+  async startupEntries(id: string): Promise<StartupEntry[]> { return cleanStartup(await this.appsRead(id, "startup")); }
+  async pcUsers(id: string): Promise<PcUser[]> { return cleanUsers(await this.appsRead(id, "users")); }
+  async appsUsed(id: string, from: number, to: number): Promise<AppsUsedRead | null> { return cleanAppsUsed(await this.appsRead(id, "used", { from, to })); }
+  async showApp(id: string, show: AppShow, pid?: number): Promise<void> { await this.appsRead(id, "show", { show, pid }); }
 
   /** Windows' event log, plus what the background recorder caught: power events, and anything Windows has since dropped. */
   async events(id: string): Promise<PCEvent[]> {

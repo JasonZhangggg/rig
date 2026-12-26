@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appStep, buildPC, canonicalNative, checkStep, cleanRunning, findApp, groupRunning, leftAloneWhy, memText, nativeRows, rateText, runningKind, shareText, slowOrLoud, stepsTitle,
-  type RunningApp, type Step,
+  appProcessRule, type AppProcessOp, type RunningApp, type Step,
 } from "../src";
 import { DemoClient, fixtures, simulate } from "../src/demo";
 
@@ -19,8 +19,27 @@ describe("ending an app and its priority", () => {
       .toEqual({ name: "appProcess", action: "lower", exe: "steam.exe", also: ["SteamWebHelper.exe"], pids: [2744, 2810] });
   });
 
+  it("carry what to set for a priority or its cores, and nothing else", () => {
+    const at = (raw: Record<string, unknown>) => canonicalNative(op({ exe: "chrome.exe", pids: [100], ...raw }));
+    expect(at({ action: "priority", to: "High", cores: [1] })).toEqual({ name: "appProcess", action: "priority", exe: "chrome.exe", pids: [100], to: "High" });
+    expect(at({ action: "priority", to: "Realtime" })).toBe("to must be High, Above normal, Normal, Below normal or Idle.");
+    expect(at({ action: "cores", cores: [3, 0, 1, 1] })).toMatchObject({ cores: [0, 1, 3] });
+    for (const cores of [[], [-1], [64], ["1"], undefined]) expect(at({ action: "cores", cores })).toBe("cores must list processor cores by number, 0 to 63.");
+    expect(at({ action: "eco", to: "High" })).toEqual({ name: "appProcess", action: "eco", exe: "chrome.exe", pids: [100] });
+    expect(at({ action: "pause", exe: "svchost.exe" })).toMatch(/part of Windows itself/);
+  });
+
+  it("say what they changed, from the helper's line", () => {
+    const said = (raw: Record<string, unknown>, before?: string, after?: string) => appProcessRule.rows!(canonicalNative(op({ exe: "chrome.exe", pids: [100], ...raw })) as AppProcessOp, before, after);
+    expect(said({ action: "priority", to: "High" }, "chrome.exe: priority Normal")).toEqual([["Priority", "Normal", "High"]]);
+    expect(said({ action: "cores", cores: [0, 1, 2, 3, 6] }, "chrome.exe: cores all 8", "chrome.exe: cores 0-3, 6 of 8")).toEqual([["Cores", "all 8", "0-3, 6 of 8"]]);
+    expect(said({ action: "eco" }, "chrome.exe: efficiency off", "chrome.exe: efficiency on")).toEqual([["Efficiency mode", "Off", "On"]]);
+    expect(said({ action: "pause" }, "chrome.exe: running", "chrome.exe: paused")).toEqual([["State", "Running", "Paused"]]);
+    expect(said({ action: "close" }, "chrome.exe: running", "chrome.exe: running")).toEqual([["State", "Running", "Still open. It may be asking you to save"]]);
+  });
+
   it("refuse in plain words what they can't be, and Windows' own processes and Rig itself whatever the action", () => {
-    expect(canonicalNative(op({ action: "kill", exe: "a.exe", pids: [100] }))).toBe("action must be end, restartExplorer, lower or normal.");
+    expect(canonicalNative(op({ action: "kill", exe: "a.exe", pids: [100] }))).toBe("action must be end, restartExplorer, lower, normal, close, priority, cores, eco, ecoOff, pause or resume.");
     for (const exe of ["chrome", "", "..\\a.exe", "C:\\a.exe", 5]) expect(canonicalNative(op({ action: "end", exe, pids: [100] }))).toBe("exe must be the program's file name, like chrome.exe.");
     for (const pids of [[], [4], [0], [1.5], ["100"], null]) expect(canonicalNative(op({ action: "end", exe: "a.exe", pids }))).toMatch(/^pids must/);
     for (const exe of ["csrss.exe", "lsass.exe", "svchost.exe", "dwm.exe", "winlogon.exe", "MsMpEng.exe", "services.exe", "smss.exe", "wininit.exe"]) {

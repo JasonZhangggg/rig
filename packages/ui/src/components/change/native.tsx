@@ -686,6 +686,8 @@ const appProcess: NativePart<AppProcessOp> = {
       case "restartExplorer": return <p className="cc-note" role="status">{line?.running ? "File Explorer is running again: the taskbar and desktop are back." : "File Explorer didn't start again. Press Ctrl+Shift+Esc, choose Run new task, type explorer and press Enter."}</p>;
       case "lower": return <p className="cc-note" role="status">{`${name} runs at Below normal priority now, so your other apps go first. It goes back to normal when it restarts, or with Undo.`}</p>;
       case "normal": return <p className="cc-note" role="status">{`${name} runs at Normal priority again.`}</p>;
+      case "close": return <p className="cc-note" role="status">{line && !line.running ? `${name} is closed.` : `${name} is still open. It may be asking you to save.`}</p>;
+      default: return null;
     }
   },
   button: (op) => (op.action === "end" || op.action === "restartExplorer" ? "none" : undefined),

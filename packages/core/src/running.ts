@@ -12,6 +12,10 @@
 //   restartExplorer  File Explorer can't simply be ended (it is the taskbar and desktop): it is ended and started again.
 //   lower            Windows gives the app the processor after other apps (Below normal). Tier 1: Undo puts it back.
 //   normal           sets a lowered app back to Normal. Tier 1: Undo puts it back.
+//   priority, cores  another priority (never Realtime), or the processor cores it may use. Tier 1: Undo puts it back.
+//   eco, ecoOff      Windows' efficiency mode. Tier 1: Undo puts it back.
+//   pause, resume    stops its threads where they are, and lets them go on. Tier 1: Undo puts it back.
+//   close            asks its windows to close, as their X does, so it can ask to save. Tier 1, with nothing to undo.
 // Windows' own critical processes and Rig itself are refused here, in the helper's check and in its worker.
 
 import type { NativeRule } from "./change";
@@ -20,6 +24,45 @@ import { appName } from "./slowLoud";
 /** Windows' priority classes, in the helper's words. */
 export type Priority = "Idle" | "Below normal" | "Normal" | "Above normal" | "High" | "Realtime";
 export const PRIORITIES: readonly Priority[] = ["Idle", "Below normal", "Normal", "Above normal", "High", "Realtime"];
+
+/** One process, as Task Manager's Details lists it. What Windows didn't give is absent. */
+export interface RunningProc {
+  pid: number;
+  /** The process that started it. */
+  parent?: number;
+  exe: string;
+  /** What its file says it is: "Google Chrome". */
+  name?: string;
+  cpu: number;
+  /** Memory only it uses, as Task Manager counts it. */
+  memMb: number;
+  diskKBps: number;
+  netKBps?: number;
+  gpu?: number;
+  /** The part of the graphics chip it uses most: "3D", "Video decode". */
+  gpuEngine?: string;
+  gpuMemMb?: number;
+  /** Memory Windows has promised it. */
+  commitMb?: number;
+  threads?: number;
+  handles?: number;
+  priority?: Priority;
+  /** Windows' efficiency mode is on for it. */
+  eco?: boolean;
+  suspended?: boolean;
+  /** Runs with admin rights. */
+  admin?: boolean;
+  /** The Windows account it runs as. Shown on this PC only. */
+  user?: string;
+  /** When it started, milliseconds since epoch. */
+  started?: number;
+  /** Processor time since it started, seconds. */
+  cpuS?: number;
+  /** "64-bit", "32-bit", "Arm64". */
+  kind?: string;
+  /** It holds a window of its own. */
+  window?: boolean;
+}
 
 /** One app on the PC right now: its processes grouped the way Task Manager groups them. */
 export interface RunningApp {
@@ -50,6 +93,19 @@ export interface RunningApp {
   priority?: Priority;
   /** Runs as a Windows service, outside the person's sign-in: Rig doesn't end or change it. */
   service?: boolean;
+  /** Its processes one by one, in the order of `pids`. Missing from an older helper. */
+  procs?: RunningProc[];
+  /** Who made it, from the file: "Google LLC". */
+  publisher?: string;
+  /** Its main program's file. Shown on this PC only. */
+  path?: string;
+  netKBps?: number;
+  gpuEngine?: string;
+  gpuMemMb?: number;
+  /** One of its processes is in efficiency mode, paused, or runs with admin rights. */
+  eco?: boolean;
+  suspended?: boolean;
+  admin?: boolean;
 }
 
 export interface RunningRead {
@@ -57,7 +113,7 @@ export interface RunningRead {
   at: number;
   apps: RunningApp[];
   /** The whole PC, from the same read, so the totals match the rows. */
-  totals: { cpu: number; memUsedMb: number; memTotalMb: number; diskKBps: number; gpu?: number; netDownKBps?: number; netUpKBps?: number };
+  totals: { cpu: number; memUsedMb: number; memTotalMb: number; diskKBps: number; gpu?: number; netDownKBps?: number; netUpKBps?: number; threads?: number; handles?: number; /** Milliseconds since Windows started. */ upMs?: number };
   /** Every process on the PC, grouped or not. */
   processes: number;
 }
@@ -98,8 +154,10 @@ export function leftAloneWhy(kind: RunningKind): string | null {
 
 // ----- The op -----
 
-export type AppProcessAction = "end" | "restartExplorer" | "lower" | "normal";
-export const APP_PROCESS_ACTIONS: readonly AppProcessAction[] = ["end", "restartExplorer", "lower", "normal"];
+export type AppProcessAction = "end" | "restartExplorer" | "lower" | "normal" | "close" | "priority" | "cores" | "eco" | "ecoOff" | "pause" | "resume";
+export const APP_PROCESS_ACTIONS: readonly AppProcessAction[] = ["end", "restartExplorer", "lower", "normal", "close", "priority", "cores", "eco", "ecoOff", "pause", "resume"];
+/** What `priority` can set: Realtime is left out, since an app at Realtime can freeze the mouse and Windows itself. */
+export const SETTABLE: readonly Priority[] = ["High", "Above normal", "Normal", "Below normal", "Idle"];
 
 /** One app's processes, ended, restarted or given another priority. */
 export interface AppProcessOp {
@@ -109,8 +167,12 @@ export interface AppProcessOp {
   exe: string;
   /** Other programs grouped under it. */
   also?: string[];
-  /** The processes, as the read listed them, the main one first. */
+  /** The processes, as the read listed them, the main one first. One process on its own, or one and those it started, is the same op with those ids. */
   pids: number[];
+  /** `priority` only: what to set. */
+  to?: Priority;
+  /** `cores` only: the processor cores it may use, by number from 0. Every core is all of them. */
+  cores?: number[];
 }
 
 const EXE = /^[a-z0-9][a-z0-9 ._()+\-]{0,78}\.exe$/i;
@@ -131,8 +193,11 @@ export function appRefusal(action: AppProcessAction, exe: string, also: readonly
   return null;
 }
 
+/** The same words as the helper's check. */
+const ACTION_WORDS = `action must be ${APP_PROCESS_ACTIONS.slice(0, -1).join(", ")} or ${APP_PROCESS_ACTIONS.at(-1)}.`;
+
 function canonical(raw: Record<string, unknown>): AppProcessOp | string {
-  if (typeof raw.action !== "string" || !(APP_PROCESS_ACTIONS as readonly string[]).includes(raw.action)) return "action must be end, restartExplorer, lower or normal.";
+  if (typeof raw.action !== "string" || !(APP_PROCESS_ACTIONS as readonly string[]).includes(raw.action)) return ACTION_WORDS;
   const action = raw.action as AppProcessAction;
   const exe = typeof raw.exe === "string" ? raw.exe.trim() : "";
   if (!EXE.test(exe)) return "exe must be the program's file name, like chrome.exe.";
@@ -154,7 +219,17 @@ function canonical(raw: Record<string, unknown>): AppProcessOp | string {
   if (pids.length > MAX_PIDS) return `pids can list at most ${MAX_PIDS} processes.`;
   const refused = appRefusal(action, exe, also);
   if (refused) return refused;
-  return { name: "appProcess", action, exe, ...(also.length ? { also } : {}), pids };
+  const op: AppProcessOp = { name: "appProcess", action, exe, ...(also.length ? { also } : {}), pids };
+  if (action === "priority") {
+    if (!(SETTABLE as readonly unknown[]).includes(raw.to)) return `to must be ${SETTABLE.slice(0, -1).join(", ")} or ${SETTABLE.at(-1)}.`;
+    op.to = raw.to as Priority;
+  }
+  if (action === "cores") {
+    const cores = Array.isArray(raw.cores) ? [...new Set(raw.cores as unknown[])] : [];
+    if (!cores.length || cores.some((c) => !Number.isInteger(c) || (c as number) < 0 || (c as number) > 63)) return "cores must list processor cores by number, 0 to 63.";
+    op.cores = (cores as number[]).sort((a, b) => a - b);
+  }
+  return op;
 }
 
 /** The words for each action, the same on the card, in the changes log and in Ask. */
@@ -187,49 +262,130 @@ export const APP_PROCESS_WORDS: Record<AppProcessAction, { title: (n: string) =>
     why: "Undo sets it back.",
     undo: "Yes. Undo sets it back.",
   },
+  close: {
+    title: (n) => `Close ${n}`,
+    done: (n) => `Asked ${n} to close`,
+    does: (n) => `Closes ${n}'s windows the way their X does.`,
+    why: "An app with unsaved work asks you about it first.",
+    undo: "No. Start it again from the Start menu.",
+  },
+  priority: {
+    title: (n) => `Change ${n}'s priority`,
+    done: (n) => `Changed ${n}'s priority`,
+    does: (n) => `Tells Windows how soon ${n} gets the processor when other apps want it too.`,
+    why: "Undo sets it back. It goes back by itself when the app restarts.",
+    undo: "Yes. Undo sets it back.",
+  },
+  cores: {
+    title: (n) => `Choose the cores ${n} uses`,
+    done: (n) => `Chose the cores ${n} uses`,
+    does: (n) => `Keeps ${n} on the processor cores you ticked.`,
+    why: "Undo sets it back. It goes back by itself when the app restarts.",
+    undo: "Yes. Undo sets it back.",
+  },
+  eco: {
+    title: (n) => `Turn on efficiency mode for ${n}`,
+    done: (n) => `Turned on efficiency mode for ${n}`,
+    does: (n) => `Runs ${n} last and at lower clocks, so it takes less from your other apps and uses less power.`,
+    why: "It can make the app slow to answer. Undo turns it off again.",
+    undo: "Yes. Undo turns it off again.",
+  },
+  ecoOff: {
+    title: (n) => `Turn off efficiency mode for ${n}`,
+    done: (n) => `Turned off efficiency mode for ${n}`,
+    does: (n) => `Lets ${n} run at full speed again.`,
+    why: "Undo turns it on again.",
+    undo: "Yes. Undo turns it on again.",
+  },
+  pause: {
+    title: (n) => `Pause ${n}`,
+    done: (n) => `Paused ${n}`,
+    does: (n) => `Stops ${n} where it is, without closing it. Its window won't answer until you resume it.`,
+    why: "A game or call that is online can drop while it's paused. Undo resumes it.",
+    undo: "Yes. Undo resumes it.",
+  },
+  resume: {
+    title: (n) => `Resume ${n}`,
+    done: (n) => `Resumed ${n}`,
+    does: (n) => `Lets ${n} carry on from where it was paused.`,
+    why: "Undo pauses it again.",
+    undo: "Yes. Undo pauses it again.",
+  },
 };
 
 // ----- What the helper reads before and after (AppProcess.cs Preview): one line -----
 
-/** "chrome.exe: running", "chrome.exe: not running", "chrome.exe: priority Below normal". */
-export function appLine(line: string | undefined): { running: boolean; priority?: Priority | "Mixed" } | null {
-  const m = /^[^:]+: (running|not running|priority (.+))$/.exec(line?.trim() ?? "");
-  if (!m) return null;
-  if (m[1] === "running") return { running: true };
-  if (m[1] === "not running") return { running: false };
-  const p = m[2] as Priority | "Mixed";
-  return (PRIORITIES as readonly string[]).includes(p) || p === "Mixed" ? { running: true, priority: p } : null;
+/**
+ * "chrome.exe: running", "chrome.exe: not running", or what the action changes: "chrome.exe: priority Below normal",
+ * "chrome.exe: cores 0-7 of 16", "chrome.exe: efficiency on", "chrome.exe: paused".
+ */
+export function appLine(line: string | undefined): { running: boolean; priority?: Priority | "Mixed"; cores?: string; eco?: boolean; paused?: boolean } | null {
+  const m = /^[^:]+: (.+)$/.exec(line?.trim() ?? "")?.[1];
+  if (m === "running") return { running: true, paused: false };
+  if (m === "not running") return { running: false };
+  if (m === "paused") return { running: true, paused: true };
+  if (m === "efficiency on" || m === "efficiency off") return { running: true, eco: m.endsWith("on") };
+  const cores = /^cores ([\d, -]+ of \d+|all \d+)$/.exec(m ?? "")?.[1];
+  if (cores) return { running: true, cores };
+  const p = /^priority (.+)$/.exec(m ?? "")?.[1] as Priority | "Mixed" | undefined;
+  return p && ((PRIORITIES as readonly string[]).includes(p) || p === "Mixed") ? { running: true, priority: p } : null;
 }
 
-const target: Record<"lower" | "normal", Priority> = { lower: "Below normal", normal: "Normal" };
+/** Cores by number, as short as they go: "0-3, 6". */
+export function coreList(cores: readonly number[]): string {
+  const runs: [number, number][] = [];
+  for (const c of [...cores].sort((a, b) => a - b)) { const last = runs.at(-1); if (last && c === last[1] + 1) last[1] = c; else runs.push([c, c]); }
+  return runs.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(", ");
+}
 
+/** What each action changes: the row's name, what it reads from a line, and what it says once done. */
 function rows(op: AppProcessOp, before?: string, after?: string): [string, string, string][] {
   const b = appLine(before), a = appLine(after);
+  const row = (name: string, of: (l: NonNullable<ReturnType<typeof appLine>>) => string | undefined, want: string): [string, string, string][] =>
+    [[name, (b && of(b)) ?? (b && !b.running ? "Not running" : "As it is now"), after === undefined ? want : (a && of(a)) ?? (a && !a.running ? "Not running" : "Not read")]];
   switch (op.action) {
-    case "end": return [["State", b ? (b.running ? "Running" : "Not running") : "As it is now", after === undefined ? "Ended" : a && !a.running ? "Ended" : "Still running"]];
+    case "end": case "close": return [["State", b ? (b.running ? "Running" : "Not running") : "As it is now", after === undefined ? (op.action === "end" ? "Ended" : "Closed") : a && !a.running ? (op.action === "end" ? "Ended" : "Closed") : op.action === "end" ? "Still running" : "Still open. It may be asking you to save"]];
     case "restartExplorer": return [["File Explorer", "Running", after === undefined ? "Started again" : a?.running ? "Started again" : "Not running"]];
-    case "lower": case "normal":
-      return [["Priority", b?.priority ?? (b && !b.running ? "Not running" : "As it is now"), after === undefined ? target[op.action] : a?.priority ?? (a && !a.running ? "Not running" : "Not read")]];
+    case "lower": case "normal": case "priority": return row("Priority", (l) => l.priority, op.action === "lower" ? "Below normal" : op.action === "normal" ? "Normal" : op.to!);
+    case "cores": return row("Cores", (l) => l.cores, coreList(op.cores!));
+    case "eco": case "ecoOff": return row("Efficiency mode", (l) => (l.eco === undefined ? undefined : l.eco ? "On" : "Off"), op.action === "eco" ? "On" : "Off");
+    case "pause": case "resume": return row("State", (l) => (l.paused === undefined ? undefined : l.paused ? "Paused" : "Running"), op.action === "pause" ? "Paused" : "Running");
   }
 }
 
+/** Ending or restarting can lose what's open; everything else goes back with Undo, or asks first as the app's own X does. The helper's check gives the same. */
 export const appProcessRule: NativeRule<AppProcessOp> = {
   canonical,
-  // Ending loses what's unsaved and has no undo; a priority goes back with Undo. The helper's check gives the same.
-  tier: (op) => (op.action === "lower" || op.action === "normal" ? 1 : 2),
-  reasons: (op) => [APP_PROCESS_WORDS[op.action].why],
+  tier: (op) => (op.action === "end" || op.action === "restartExplorer" ? 2 : 1),
+  reasons: (op) => [APP_PROCESS_WORDS[op.action].why, ...(op.action === "priority" && op.to === "High" ? ["At High, it can make your other apps stutter."] : [])],
   title: (op) => APP_PROCESS_WORDS[op.action].done(appTitle(op.exe)),
   rows,
 };
 
 /** The step for one app and action, from a Right now row. */
-export function appStep(app: Pick<RunningApp, "exe" | "also" | "pids">, action: AppProcessAction): { kind: "native"; op: AppProcessOp } {
-  return { kind: "native", op: { name: "appProcess", action, exe: app.exe, ...(app.also?.length ? { also: app.also } : {}), pids: app.pids.slice(0, MAX_PIDS) } };
+export function appStep(app: Pick<RunningApp, "exe" | "also" | "pids">, action: AppProcessAction, set: Pick<AppProcessOp, "to" | "cores"> = {}): { kind: "native"; op: AppProcessOp } {
+  return { kind: "native", op: { name: "appProcess", action, exe: app.exe, ...(app.also?.length ? { also: app.also } : {}), pids: app.pids.slice(0, MAX_PIDS), ...set } };
 }
 
 // ----- The read, as it comes from the helper -----
 
 const num = (v: unknown, max = Infinity) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : 0);
+
+const TEXT = (v: unknown, max = 80) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+const some = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+const words = (v: unknown) => (typeof v === "string" && (PRIORITIES as readonly string[]).includes(v) ? (v as Priority) : undefined);
+/** Leaves out what's missing, so an absent answer stays absent. */
+const only = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== false)) as T;
+
+function cleanProc(x: unknown): RunningProc[] {
+  const p = (x && typeof x === "object" ? x : {}) as Record<string, unknown>, exe = TEXT(p.exe, 90);
+  if (!exe || !Number.isInteger(p.pid) || (p.pid as number) <= 0) return [];
+  return [only<RunningProc>({
+    pid: p.pid as number, parent: some(p.parent), exe, name: TEXT(p.name), cpu: num(p.cpu, 100), memMb: num(p.memMb), diskKBps: num(p.diskKBps), netKBps: some(p.netKBps),
+    gpu: typeof p.gpu === "number" ? num(p.gpu, 100) : undefined, gpuEngine: TEXT(p.gpuEngine, 40), gpuMemMb: some(p.gpuMemMb), commitMb: some(p.commitMb), threads: some(p.threads), handles: some(p.handles),
+    priority: words(p.priority), eco: p.eco === true, suspended: p.suspended === true, admin: p.admin === true, user: TEXT(p.user), started: some(p.started), cpuS: some(p.cpuS), kind: TEXT(p.kind, 12), window: p.window === true,
+  })];
+}
 
 /** The helper's read, kept to what Rig shows: anything malformed is dropped rather than trusted. */
 export function cleanRunning(raw: unknown, now = Date.now()): RunningRead {
@@ -256,6 +412,10 @@ export function cleanRunning(raw: unknown, now = Date.now()): RunningRead {
       ...(a.hung === true ? { hung: true } : {}),
       ...(priority ? { priority } : {}),
       ...(a.service === true ? { service: true } : {}),
+      ...only({
+        procs: Array.isArray(a.procs) ? a.procs.flatMap(cleanProc) : undefined, publisher: TEXT(a.publisher), path: TEXT(a.path, 1000), netKBps: some(a.netKBps),
+        gpuEngine: TEXT(a.gpuEngine, 40), gpuMemMb: some(a.gpuMemMb), eco: a.eco === true, suspended: a.suspended === true, admin: a.admin === true,
+      }),
     });
   }
   const t = (r.totals && typeof r.totals === "object" ? r.totals : {}) as Record<string, unknown>;
@@ -269,6 +429,7 @@ export function cleanRunning(raw: unknown, now = Date.now()): RunningRead {
       ...(typeof t.gpu === "number" ? { gpu: num(t.gpu, 100) } : {}),
       ...(typeof t.netDownKBps === "number" ? { netDownKBps: num(t.netDownKBps) } : {}),
       ...(typeof t.netUpKBps === "number" ? { netUpKBps: num(t.netUpKBps) } : {}),
+      ...only({ threads: some(t.threads), handles: some(t.handles), upMs: some(t.upMs) }),
     },
     processes: typeof r.processes === "number" ? r.processes : apps.reduce((s, a) => s + a.pids.length, 0),
   };

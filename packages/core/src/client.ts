@@ -13,6 +13,7 @@ import type { InputRead } from "./inputSettings";
 import type { GameReadyRead } from "./gameReady";
 import type { SleepWakeView } from "./sleepWake";
 import type { RunningRead } from "./running";
+import type { AppLook, AppShow, AppsUsedRead, PCService, PcUser, StartupEntry } from "./appMore";
 import type { ChangeDrift } from "./drift";
 import type { UpdatesCheck } from "./windowsUpdate";
 import type { ActionCall } from "./actions";
@@ -361,6 +362,18 @@ export interface RigClient {
    * on the website.
    */
   runningApps?(machineId: string): Promise<RunningRead>;
+  /**
+   * Desktop and demo, with runningApps: one process looked at closely, Windows' services, what starts with Windows and what
+   * each cost, who is signed in, and what each app used between two moments as Windows counted it (null where Windows keeps
+   * no record). They only read. `showApp` brings an app's window to the front, shows its file or its properties, or opens
+   * Windows' Run box: it changes nothing. Only for this PC.
+   */
+  appLook?(machineId: string, pid: number): Promise<AppLook>;
+  services?(machineId: string): Promise<PCService[]>;
+  startupEntries?(machineId: string): Promise<StartupEntry[]>;
+  pcUsers?(machineId: string): Promise<PcUser[]>;
+  appsUsed?(machineId: string, from: number, to: number): Promise<AppsUsedRead | null>;
+  showApp?(machineId: string, show: AppShow, pid?: number): Promise<void>;
   /**
    * Desktop and demo: where each screen sits, its resolution and the ones it offers, refresh rate, scale and HDR, for the
    * Devices tab's Screens. Read by the helper's worker as the person; only reads; only for this PC. Missing on the website.

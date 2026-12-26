@@ -1,0 +1,48 @@
+# What a click does
+
+One gesture means one thing everywhere in Rig, and it's what Windows and Task Manager taught people to expect. Every place that shows a thing (a table row, a cell, a chart) follows this map, and `packages/ui/test/clicks.test.tsx` presses each one.
+
+| Gesture | Means |
+| --- | --- |
+| Left click | Open it, or pick it. Never changes the PC. |
+| Double click | The same as a left click. Nothing needs one, and a second click never undoes the first. |
+| Right click, the menu key, Shift+F10, or a long press on a touch screen | Everything you can do with it. |
+| The ⋯ button on the row, shown on hover and focus | The same menu, for anyone who doesn't right click. |
+| Arrow keys in a list | Move from row to row. Enter opens, Delete asks to end it, a letter jumps to a name. |
+| Esc | Close what's open, then clear the search. |
+| Hover | Say what a shape or short word stands for. Nothing is only in a hover. |
+
+A menu lists what people come for first, then ways to look, then Copy, then what can lose work, last and in red. An item that can't be used stays, greyed, with why. An item that changes the PC ends in "…" and opens Rig's usual card, which says what will happen and waits for a yes.
+
+## Performance
+
+| What | Left click | Right click |
+| --- | --- | --- |
+| A place in the list at the side | Go there | Open, Its specs, Record it, Copy what it reads now |
+| An app | Its details, under the row | Switch to, Close, Pause or Resume, Efficiency mode, Priority, Processor cores, See its processes, Open file location, Search online, Properties, Startup setting, Copy, End |
+| One of an app's cells (processor, memory…) | Its details, at that number's own processes | The app's menu |
+| A process | Its details | The app's menu for that one process, and End it and what it started |
+| A column's heading | Sort by it, then the other way round | Sort up, Sort down, Hide it, Choose columns |
+| A service | Its details | Start, Stop, Restart, How it starts, Go to its process, Search online, Copy |
+| A startup app | Its details | Turn on or off, Open file location, Search online, Properties, Copy |
+| A chart | Pin the moment under the pointer, so its numbers stay | What to draw, The apps at that moment, Copy the numbers, Save as a picture, See it over the day |
+| A core | Its own chart | Usage, Clock, Temperature, See every core, Copy |
+| A figure over a chart | Draw it in the chart | Draw it, See it over the day, What it means, Copy |
+| A sensor | Its chart and what it means | Its chart, See it over the day, Record it, Copy, Copy its row |
+| A crash or a game on a chart | What happened | Closer look, Ask about it, Copy |
+
+## My PC
+
+| What | Left click | Right click |
+| --- | --- | --- |
+| A part, in the picture or the list | Its page | Its specs, Its performance, Its manual, Ask about it, Copy its name |
+| A spec | What it means, when there's more to say | Copy the value, Copy name and value, What it means, Search online |
+| A block on a drive | What's in it | See what's in it, Open in File Explorer, Free up space, Copy |
+| A device | Its page | Its page, Look for a driver, Copy its name, Copy its hardware ID |
+
+## Problems
+
+| What | Left click | Right click |
+| --- | --- | --- |
+| Something Rig found | What it is and what to do | See what to do, Ask about it, Hide it, Copy |
+| A crash or an event | What happened | What happened, The readings around it, Ask about it, Search online, Copy |
