@@ -18,7 +18,7 @@ import { useWaitingCount } from "./Waiting";
 // Settings isn't here: it opens from the account menu at the bottom.
 /** What kind of PC it is, to follow its name after a comma: "Atlas, desktop", "Pebble, ASUS laptop". */
 const kindWords = (nickname: string) => (/^[A-Z][a-z]/.test(nickname) ? nickname[0].toLowerCase() + nickname.slice(1) : nickname);
-const groups = (word: string): [string, Route[]][] => [[`Your ${word}`, ["overview", "pc", "logs"]], ["Fix problems", ["chat", "tune", "windows", "changes"]]];
+const groups = (word: string): [string, Route[]][] => [[`Your ${word}`, ["overview", "performance", "pc", "events"]], ["Fix and tune", ["chat", "tune", "windows", "changes"]]];
 
 function useOutside(open: boolean, close: () => void) {
   const box = useRef<HTMLDivElement>(null);
@@ -328,7 +328,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
     </button>
   );
-  // The same count Home shows: alerts that are switched on, then findings they don't already cover, that need a look.
+  // How many Problems lists under Needs a look, as Home counts them: alerts that are switched on, then findings they don't already cover, that need a look.
   const off = useAlertKindsOff();
   const done = useDone(useAppSelector((c) => c.pc.id, Object.is));
   const warn = useAppSelector((c) => {
@@ -351,7 +351,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
   }, [id]);
   const waiting = useWaitingCount();
   const waits = waiting === 1 ? "1 question waiting for you" : `${waiting} questions waiting for you`;
-  const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
+  const count = (r: Route) => r === "events" && warn > 0 ? <em className="fp-count">{warn}</em>
     : r === "changes" && changes > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(unseen))}>{changes}</em>
     : r === "chat" && waiting > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(waits))}>{waiting}</em>
     : r === "chat" && ready ? <em className="fp-ready"><span className="sr-only">Rig answered</span></em> : null;
