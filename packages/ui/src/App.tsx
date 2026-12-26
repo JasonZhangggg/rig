@@ -13,6 +13,7 @@ import { PartsAsk } from "./pages/PartsEditor";
 import { Sidebar } from "./components/Sidebar";
 import { AskPanel } from "./components/AskPanel";
 import { useNoStrayDrops, Waiting } from "./components/Waiting";
+import { Menus } from "./components/Menu";
 import { Palette } from "./components/Palette";
 import { SlowLoudSheet } from "./components/SlowLoud";
 import { CanItRunSheet } from "./components/CanItRun";
@@ -333,6 +334,7 @@ function Root() {
       <SlowLoudSheet />
       <CanItRunSheet />
       <Palette />
+      <Menus />
       <UpdateNotice />
       <SafeModeNotice />
       <WatchOpener />

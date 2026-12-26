@@ -213,6 +213,23 @@
 /* Menu items stay instant (they're often picked from the keyboard), but a press still shows it landed. */
 .sh-menu > :is(button, a):active { background: var(--sel); }
 
+/* What a right click opens (Menu.tsx): the same menu, at the pointer, over any dialog. A tick goes before the words, so the
+   words of every item in a menu with ticks start in one line. */
+.cx-menu { position: fixed; z-index: 1000; right: auto; min-width: 200px; max-height: calc(100vh / var(--z) - 12px); overflow-y: auto; transform-origin: top left; outline: none; }
+.cx-menu > button { min-height: 30px; padding-block: 5px; }
+.cx-menu > button[aria-disabled="true"] { color: var(--text-3); cursor: default; }
+.cx-tick, .cx-go { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cx-tick { margin-left: -3px; }
+.cx-go { margin: 0 -4px 0 auto; color: var(--text-3); }
+.cx-note { margin-left: 18px; color: var(--text-3); }
+.cx-note + .cx-go { margin-left: -4px; }
+/* A row's own way to that menu: there when the row is pointed at or has the keyboard, and always on a touch screen. */
+@media (hover: hover) and (pointer: fine) {
+  .row-menu:not([aria-expanded="true"], :focus-visible) { opacity: 0; }
+  :is(tr, li):is(:hover, :focus-within) .row-menu { opacity: 1; }
+  .cx-menu > button[aria-disabled="true"]:hover { background: transparent; }
+}
+
 /* A three-dots button that opens a short menu. */
 .more { position: relative; flex: none; }
 .more-btn { width: var(--ctl-sm); height: var(--ctl-sm); display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); cursor: pointer; transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out); }
