@@ -242,7 +242,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 }
 .pal-search { display: flex; align-items: center; gap: 12px; height: 56px; flex: none; padding: 0 16px 0 18px; color: var(--text-3); }
 .pal-search > svg { flex: none; }
-.pal-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--fs); }
+.pal-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--fs-lead); }
 .pal-search input::placeholder { color: var(--text-3); }
 /* The kinds are underlined words on the search box's own line, like a page's tabs. */
 .pal-tabs { display: flex; flex: none; gap: 16px; margin: 0; padding: 0 18px; box-shadow: inset 0 -1px 0 var(--line); overflow: auto hidden; scrollbar-width: none; }
@@ -344,7 +344,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .sl-tip { font-size: var(--fs); color: var(--text-2); white-space: nowrap; padding: 0 0 0 7px; }
 .sl-sub { font-size: var(--fs); }
 .sl-checked { list-style: none; margin: -6px 0 0; padding: 0; }
-.sl-checked li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; font-size: var(--fs); }
+.sl-checked li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; font-size: var(--fs-lead); }
 .sl-checked li + li { border-top: 1px solid var(--line); }
 .sl-checked span { color: var(--text-2); }
 .sl-checked b { font-weight: 500; text-align: right; }
@@ -366,7 +366,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .sheet.cr-sheet { max-height: calc(100dvh / var(--z) - clamp(20px, calc(11vh / var(--z)), 120px) - 20px); }
 .cr-form { display: flex; gap: 8px; align-items: center; }
 .cr-form .input { flex: 1; min-width: 0; }
-.cr-sheet .row-fig b { font-size: var(--fs); font-weight: 500; }
+.cr-sheet .row-fig b { font-size: var(--fs-lead); font-weight: 500; }
 .cr-need { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: var(--fs); }
 .cr-need dt { color: var(--text-2); }
 .cr-need dd { margin: 0; }
@@ -671,7 +671,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-glance { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin: 4px 0 14px; }
 .cc-glance > div { min-width: 0; }
 .cc-glance dt { margin-bottom: 3px; font: var(--t-label); color: var(--text-3); }
-.cc-glance dd { margin: 0; font-size: var(--fs); line-height: 1.4; overflow-wrap: break-word; }
+.cc-glance dd { margin: 0; font-size: var(--fs-lead); line-height: 1.4; overflow-wrap: break-word; }
 .cc-glance .cc-plain { gap: 6px; }
 /* Paths break where Claim puts a <wbr>, after a \ / or ›; a name too long for the line still breaks inside. */
 .cc-claim { font: var(--fs)/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: break-word; }
@@ -684,12 +684,12 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-sum { display: grid; gap: 10px; margin: 0 0 4px; }
 .cc-sum > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 4px 14px; align-items: baseline; }
 .cc-sum dt { color: var(--text-3); font: var(--t-label); }
-.cc-sum dd { margin: 0; font-size: var(--fs); line-height: 1.45; overflow-wrap: break-word; }
+.cc-sum dd { margin: 0; font-size: var(--fs-lead); line-height: 1.45; overflow-wrap: break-word; }
 .cc-sum + .callout { margin: 8px 0 0; }
 .cc-tech { margin-top: 12px; border-top: 1px solid var(--line); }
 .cc-tech > summary { min-height: 40px; display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: var(--fs); font-weight: 500; cursor: pointer; list-style: none; }
 .cc-tech > summary::-webkit-details-marker { display: none; }
-.cc-tech > summary::before { content: "›"; width: 12px; color: var(--text-3); font-size: var(--fs); line-height: 1; transition: transform .15s var(--ease-out); }
+.cc-tech > summary::before { content: "›"; width: 12px; color: var(--text-3); font-size: var(--fs-lead); line-height: 1; transition: transform .15s var(--ease-out); }
 .cc-tech[open] > summary::before { transform: rotate(90deg); }
 .cc-tech-body { display: grid; gap: 14px; min-width: 0; padding: 2px 0 12px; }
 .cc-tech-body .cc-folds { margin-top: 0; }
@@ -702,7 +702,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-found { display: grid; gap: 4px; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); }
 .cc-found.ok { background: var(--good-bg); }
 .cc-found.warn { background: var(--look-bg); }
-.cc-found-head { margin: 0; font: var(--t-title); font-size: var(--fs); }
+.cc-found-head { margin: 0; font: var(--t-title); font-size: var(--fs-lead); }
 .cc-found.ok .cc-found-head { color: var(--ok); }
 .cc-found.warn .cc-found-head { color: var(--look-text); }
 .cc-found .cc-steps { font-size: var(--fs); }
@@ -717,7 +717,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-fold:last-child { border-bottom: 0; }
 .cc-fold summary { min-height: 40px; display: flex; align-items: center; gap: 6px; font-size: var(--fs); font-weight: 500; cursor: pointer; list-style: none; }
 .cc-fold summary::-webkit-details-marker { display: none; }
-.cc-fold summary::before { content: "›"; width: 12px; color: var(--text-3); font-size: var(--fs); line-height: 1; transition: transform .15s var(--ease-out); }
+.cc-fold summary::before { content: "›"; width: 12px; color: var(--text-3); font-size: var(--fs-lead); line-height: 1; transition: transform .15s var(--ease-out); }
 .cc-fold[open] > summary::before { transform: rotate(90deg); }
 .cc-script { margin-bottom: 10px; max-height: 320px; }
 /* A setting Rig's own recipe changes, as one line: its name, then Now → After and when it takes effect in grey, the
@@ -726,7 +726,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .step-card.cc-row, .proposal.fix-row { padding: 10px 14px; }
 .cc-row-line { display: flex; align-items: center; gap: 8px 16px; }
 .cc-row-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.cc-row-text h3 { margin: 0; font-size: var(--fs); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.cc-row-text h3 { margin: 0; font-size: var(--fs-lead); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
 .cc-row-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .cc-row-text h3 .chip { margin-left: 8px; font-weight: 400; vertical-align: 1px; }
 .cc-row-does { margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 1.45; text-wrap: pretty; }
@@ -773,7 +773,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-readback-values .cc-before { color: var(--text-3); text-decoration: none; }
 .cc-readback-values .cc-arrow { font-size: var(--fs-mid); }
 /* Words, not a figure: at figure size they'd be cut short, so they read in full at the card's own size. */
-.cc-readback-values.is-words { flex-wrap: wrap; gap: 0 6px; min-width: 0; font: 500 var(--fs)/1.5 var(--font); overflow-wrap: anywhere; }
+.cc-readback-values.is-words { flex-wrap: wrap; gap: 0 6px; min-width: 0; font: 500 var(--fs-lead)/1.5 var(--font); overflow-wrap: anywhere; }
 .cc-readback-values.is-words .cc-arrow { font-size: inherit; }
 .cc-undone { display: grid; gap: 10px; }
 .cc-undone p { margin: 0; }
@@ -809,7 +809,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .nc-dot { display: grid; place-items: center; width: 20px; height: 20px; margin-bottom: 6px; border-radius: 50%; color: var(--nc-on, var(--on-fill)); background: var(--nc-c); }
 .nc-node[data-tone="quiet"] .nc-dot, .nc-node[data-tone="skip"] .nc-dot { color: var(--text-3); background: var(--surface-2, var(--line)); box-shadow: inset 0 0 0 1.5px var(--line); }
 .nc-label { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
-.nc-value { font-weight: 600; font-size: var(--fs); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-value { font-weight: 600; font-size: var(--fs-lead); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-sub { color: var(--text-3); font-size: var(--fs); line-height: 1.3; overflow-wrap: anywhere; }
 .nc-node[data-tone="warn"] :is(.nc-value, .nc-sub) { color: var(--look-text); }
 .nc-node[data-tone="bad"] :is(.nc-value, .nc-sub) { color: var(--red-text); }

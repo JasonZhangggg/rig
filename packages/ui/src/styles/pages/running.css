@@ -19,7 +19,7 @@
 .rn-t thead th:first-child { position: sticky; z-index: 1; left: 0; background: var(--ground); }
 .rn-col { display: grid; justify-items: end; width: 100%; padding: 0 12px 0 0; border: 0; background: none; color: var(--text-2); font: 500 var(--fs)/18px var(--font); white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
 .is-words > .rn-col { justify-items: start; padding: 0 8px; } .rn-t thead th:first-child > .rn-col { padding-left: 24px; }
-.rn-col b { min-height: 20px; color: var(--text); font: 600 var(--fs)/20px var(--font); } .rn-col b.is-look { color: var(--look-text); }
+.rn-col b { min-height: 20px; color: var(--text); font: 600 var(--fs-mid)/24px var(--font); } .rn-col b.is-look { color: var(--look-text); }
 .rn-col small { margin-left: 3px; color: var(--text-2); font: 500 var(--fs) var(--font); }
 .rn-col small.is-tight { margin-left: 0; }
 .rn-col span { display: inline-flex; align-items: center; max-width: 100%; }
@@ -67,7 +67,7 @@ button.rn-chev { cursor: pointer; } .rn-chev svg { width: 16px; height: 16px; fi
 .ax-uses b { color: var(--text); font-weight: 600; } .ax-uses button[aria-pressed="true"] { background: var(--sel); }
 @media (hover: hover) and (pointer: fine) { .ax-uses button:not([aria-pressed="true"]):hover { background: var(--hover); } .ax-list button:hover { background: var(--hover); } }
 .sp.ps-chart.ax-chart { --sp-h: 200px; margin-top: 10px; }
-.ax-part { margin-top: 22px; } .ax-part > h3 { margin: 0 0 4px; font: 600 var(--fs)/20px var(--font); }
+.ax-part { margin-top: 22px; } .ax-part > h3 { margin: 0 0 4px; font: 600 var(--fs-lead)/20px var(--font); }
 .ax-list { display: grid; margin: 0; padding: 0; list-style: none; font-size: var(--fs); font-variant-numeric: tabular-nums; }
 .ax-list li { display: flex; align-items: center; gap: 12px; min-height: 30px; box-shadow: 0 1px 0 var(--hair); } .ax-list li.is-more { box-shadow: none; }
 .ax-list button:not(.f-link) { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 30px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }

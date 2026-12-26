@@ -4,7 +4,7 @@
 .sw-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-height: 24px; margin-bottom: 4px; }
 .sw-top .mt-h { margin: 0; }
 .sw-age { display: inline-flex; align-items: baseline; gap: 10px; font-size: var(--fs); }
-.sw-line { margin: 0; max-width: 100ch; color: var(--text-2); font-size: var(--fs); text-wrap: pretty; }
+.sw-line { margin: 0; max-width: 100ch; color: var(--text-2); font-size: var(--fs-lead); text-wrap: pretty; }
 .sw-line + .dv-card { margin-top: 14px; }
 .sw-grid > .rows-card { padding-block: 14px 6px; }
 .sw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 12px; }

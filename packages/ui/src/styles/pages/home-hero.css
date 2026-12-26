@@ -144,7 +144,7 @@
 @container (min-width: 780px) {
   .dw[data-frame="tile"]:not(.tone-dark) { padding: 22px 24px 20px; }
 }
-.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-2); font: 500 var(--fs)/16px var(--font); letter-spacing: 0; }
+.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text); font: 600 var(--fs-lead)/18px var(--font); letter-spacing: 0; }
 .dw .pl-figure { gap: 6px; }
 .dw .pl-figure b { font: 600 var(--fs-big)/1.2 var(--font); letter-spacing: -.02em; }
 .dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 var(--fs)/1 var(--font); }
@@ -167,7 +167,7 @@
 .f-todo-row { padding: 12px 8px; border-radius: 8px; }
 .f-todo-list > li + li { position: relative; }
 .f-todo-list > li + li::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--hair); }
-.f-todo-row b { font-size: var(--fs); }
+.f-todo-row b { font-size: var(--fs-lead); }
 .f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: var(--fs); line-height: 18px; }
 /* The next step under each item is a step, in ink, not one more grey line of detail. */
 .f-todo-row small.f-todo-act { color: var(--text); font-weight: 500; }
@@ -285,14 +285,14 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
   .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto auto auto 1fr; grid-template-areas: "dial ." "dial head" "dial why" "dial parts" "dial link" "dial ."; column-gap: clamp(24px, 6cqi, 48px); row-gap: 10px; }
   .f-hcard-dial { --d: min(100cqh, 48cqi); }
   .f-hcard-dial circle { stroke-width: 4; }
-  .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 var(--fs)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
+  .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 var(--fs-lead)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
   .f-hcard > .f-link { align-self: start; justify-self: start; margin-block: 4px 0; }
 }
 /* A short wide tile: what the score is missing keeps to three smaller lines, so the way to the readings still shows
    under it. Where even those have no room beside the ring, the ring opens them instead. */
 @container wbox (min-aspect-ratio: 3 / 2) and (max-height: 170px) {
   .dw .f-hcard { grid-template-rows: minmax(0, 1fr) auto auto auto auto minmax(0, 1fr); row-gap: 6px; }
-  .f-hcard-why { max-height: 4.2em; overflow: hidden; font-size: var(--fs); }
+  .f-hcard-why { max-height: 4.2em; overflow: hidden; font-size: var(--fs-lead); }
 }
 @container wbox (min-aspect-ratio: 3 / 2) and (max-height: 170px) and (max-width: 280px) {
   .f-hcard-why { display: none; }
@@ -305,14 +305,14 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
 /* In the phone's list nothing sets the card's height: the ring keeps a size of its own, with why beside it. */
 .dash[data-cols="1"] .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head link" "dial why" "parts parts"; column-gap: 20px; }
 .dash[data-cols="1"] .f-hcard-dial { --d: 136px; place-self: center start; }
-.dash[data-cols="1"] .f-hcard-why { display: block; align-self: center; color: var(--text); font: 500 var(--fs)/1.4 var(--font); text-wrap: pretty; }
+.dash[data-cols="1"] .f-hcard-why { display: block; align-self: center; color: var(--text); font: 500 var(--fs-lead)/1.4 var(--font); text-wrap: pretty; }
 /* Storage as a small square: how much is free and the way to free up space close it, in place of the list of drives. */
 @container wbox (max-width: 200px) {
   .f-store .f-store-list { display: none; }
   .f-store[data-style="bar"] .f-store-free { display: flex; align-items: baseline; gap: 6px; margin-top: auto; }
   .f-store[data-style="bar"] > .f-store-clear { margin-top: -14px; padding-bottom: 0; }
   .f-store[data-style="bar"] .pl-head .f-faint { display: none; }
-  .f-store-free b { color: var(--text); font: 600 var(--fs-big)/1.2 var(--font); letter-spacing: -.02em; }
+  .f-store-free b { color: var(--text); font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
   .f-store-free span { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
 }
 

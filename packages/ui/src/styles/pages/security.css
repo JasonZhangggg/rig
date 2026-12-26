@@ -10,7 +10,7 @@
 .safety-do > li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 60px; box-sizing: border-box; padding: 10px 16px 10px 20px; }
 .safety-do > li + li { border-top: 1px solid var(--hair); }
 .safety-do-what { display: grid; gap: 1px; min-width: 0; }
-.safety-do-what b { font-size: var(--fs); font-weight: 600; overflow-wrap: anywhere; }
+.safety-do-what b { font-size: var(--fs-lead); font-weight: 600; overflow-wrap: anywhere; }
 .safety-do-what span { max-width: 80ch; color: var(--text-2); font-size: var(--fs); }
 [data-bad] > .safety-do-what b { color: var(--red-text); }
 /* The whole row is its button's: the words can be pressed as well. */
@@ -18,16 +18,16 @@
 /* A plain button's words end where the filled one's edge does. */
 .safety-do .btn:not(.primary), .safety-running .btn { margin-right: -11px; }
 .safety-do .btn::after { content: ""; position: absolute; inset: 0; }
-.safety-checking { margin: 0; color: var(--text-3); font-size: var(--fs); }
+.safety-checking { margin: 0; color: var(--text-3); font-size: var(--fs-lead); }
 .safety-running { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 12px 16px 12px 20px; }
-.safety-running > span { display: grid; gap: 2px; font-size: var(--fs); }
+.safety-running > span { display: grid; gap: 2px; font-size: var(--fs-lead); }
 .safety > section > .restart-card { margin-bottom: 12px; }
 .safety-all[data-wait] { min-height: 280px; }
 /* Hairlines drawn by each tile on its right and foot, cut off at the card's edge, so any number of columns works. */
 .safety-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .safety-tiles > li { box-shadow: 1px 0 0 var(--hair), 0 1px 0 var(--hair); }
 .safety-tiles button { display: grid; align-content: center; gap: 2px; width: 100%; height: 100%; min-height: 68px; padding: 10px 12px 10px 20px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.safety-tiles b { font-size: var(--fs); font-weight: 600; }
+.safety-tiles b { font-size: var(--fs-lead); font-weight: 600; }
 .safety-tiles span { color: var(--text-2); font-size: var(--fs); overflow-wrap: anywhere; }
 .safety-tiles button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 12px; }
 .safety-tiles button:active { background: var(--sel); }
@@ -48,17 +48,17 @@
 }
 
 /* What the sheets share: a sentence, a list of rows with hairlines between, pairs of a name and its value. */
-.safety-sub { margin: 24px 0 4px; color: var(--text); font-size: var(--fs); font-weight: 600; }
+.safety-sub { margin: 24px 0 4px; color: var(--text); font-size: var(--fs-lead); font-weight: 600; }
 .sf-dot { display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--look); }
 .sf-dot.is-bad { background: var(--red); }
-.sf-say { margin: 0 0 12px; max-width: 64ch; font-size: var(--fs); }
+.sf-say { margin: 0 0 12px; max-width: 64ch; font-size: var(--fs-lead); }
 .sf-note { margin: 10px 0 0; font-size: var(--fs); }
 .sf-list { display: grid; list-style: none; margin: 0; padding: 0; }
 .sf-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 0; }
 .sf-row + .sf-row, .bk-list > li + li, .sf-pairs > li + li, .sf-facts > div + div { border-top: 1px solid var(--hair); }
 .sf-row > .sf-what { flex: 1; }
 .sf-row.is-tall > .sf-what { flex-basis: 100%; }
-.sf-what { display: grid; gap: 2px; min-width: 0; font-size: var(--fs); }
+.sf-what { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-lead); }
 .sf-what > :not(b) { font-size: var(--fs); }
 .sf-what b { font-weight: 600; overflow-wrap: anywhere; }
 .sf-path { font-family: var(--mono); font-size: var(--fs); overflow-wrap: anywhere; }
@@ -71,7 +71,7 @@
 :is(.sf-row > .btn, .wu-item > .btn, .wu-past > .btn, .rp-item > .btn):not(.primary) { margin-right: -11px; }
 .sf-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: var(--fs); }
 .sf-facts { margin: 0 0 16px; }
-.sf-facts > div, .sf-pairs > li, .bk-list > li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; font-size: var(--fs); }
+.sf-facts > div, .sf-pairs > li, .bk-list > li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; font-size: var(--fs-lead); }
 .sf-facts dd { margin: 0; color: var(--text-2); text-align: right; }
 .sf-pairs { list-style: none; margin: 0; padding: 0; }
 .sf-pairs b { font-weight: 500; overflow-wrap: anywhere; }
@@ -84,7 +84,7 @@
 .bk-list > li[data-state="yes"] > .bk-by { color: var(--good-text); }
 .bk-offer { display: grid; justify-items: start; gap: 2px; padding: 10px 0; font-size: var(--fs); }
 .bk-offer + .bk-offer, .bk-card + .bk-offer { border-top: 1px solid var(--hair); }
-.bk-offer > b { font-size: var(--fs); font-weight: 600; }
+.bk-offer > b { font-size: var(--fs-lead); font-weight: 600; }
 .bk-offer > .btn { margin: 4px 0 0 -11px; }
 .bk-drives { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .bk-drive { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-height: 34px; padding: 7px 14px; border: 0; border-radius: var(--r-btn); background: var(--sel); color: var(--text); font: inherit; font-size: var(--fs); cursor: pointer; }
@@ -100,7 +100,7 @@
    Recent updates. Recent leads with a strip of the last 30 days, a tick for each update and a red dot for each crash,
    with an amber band over the week after an update that came right before trouble; that update's row says so too. */
 .wu-checked { margin: 2px 0 10px; font-size: var(--fs); }
-.wu-say { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: var(--fs); }
+.wu-say { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: var(--fs-lead); }
 .wu-say > span { flex: 1; min-width: 0; }
 .wu-say svg { width: 18px; height: 18px; flex: none; color: var(--look-text); }
 .wu-line { margin: 0; font-size: var(--fs); }
@@ -172,7 +172,7 @@
 .rp-list { display: grid; list-style: none; margin: 0; padding: 0; }
 .rp-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 2px 14px; padding-block: 10px; min-width: 0; }
 .rp-item + .rp-item { border-top: 1px solid var(--hair); }
-.rp-when { font-size: var(--fs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-when { font-size: var(--fs-lead); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rp-main { display: grid; justify-items: start; gap: 2px; min-width: 0; }
 .rp-src { font-size: var(--fs); }
 .rp-back { align-self: start; }
@@ -193,7 +193,7 @@
 .cz { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: var(--fs); }
 .cz > p { color: var(--text-2); }
 .cz > p:first-child { display: grid; gap: 2px; }
-.cz b { color: var(--text); font-size: var(--fs); font-weight: 600; overflow-wrap: anywhere; }
+.cz b { color: var(--text); font-size: var(--fs-lead); font-weight: 600; overflow-wrap: anywhere; }
 .cz .f-link { justify-self: start; margin-top: 4px; }
 /* The driver a dump points at, on the Drivers tab. */
 .drv-dumps { margin: 0 0 6px; font-size: var(--fs); color: var(--text); }

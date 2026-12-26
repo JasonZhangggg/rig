@@ -21,7 +21,7 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
 .fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding: 9px 0 10px; border-bottom: 1px solid var(--line); }
 .fact dt { color: var(--text-2); font-size: var(--fs); }
 .fact dd { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin: 0; text-align: right; }
-.fact .n { font-size: var(--fs); }
+.fact .n { font-size: var(--fs-lead); }
 .fact-note { color: var(--text-3); font-size: var(--fs); text-wrap: pretty; }
 
 /* The entrance: once, when the page opens. The sentence rises a few pixels; the facts follow it in. */

@@ -1,5 +1,5 @@
 /* The processor's page (pages/cpu): the boost it allows by cores in use, then its limits and the rest. The prefix is cpu-. */
-.cpu-boost .ps-table { font-size: var(--fs); }
+.cpu-boost .ps-table { font-size: var(--fs-lead); }
 .cpu-boost .ps-table col:first-child { width: 124px; }
 .cpu-boost .ps-table :is(th, td) { padding: 6px 12px; } .cpu-boost .ps-table :is(th, td):first-child { padding-left: 0; }
 .cpu-boost .ps-table thead th { font-size: var(--fs); }

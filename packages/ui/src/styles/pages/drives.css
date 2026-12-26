@@ -5,7 +5,7 @@
 .st-opts { padding: 0; list-style: none; }
 .st-opts > li + li { box-shadow: inset 0 1px 0 var(--line); }
 
-.st-line { position: relative; display: grid; align-content: center; gap: 4px; width: 100%; flex: 1; min-height: 60px; padding: 10px 40px 10px 20px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs); text-align: left; cursor: pointer; transition: background-color 120ms ease; }
+.st-line { position: relative; display: grid; align-content: center; gap: 4px; width: 100%; flex: 1; min-height: 60px; padding: 10px 40px 10px 20px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-lead); text-align: left; cursor: pointer; transition: background-color 120ms ease; }
 .st-line:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r); }
 @media (hover: hover) and (pointer: fine) { .st-line:hover { background: var(--hover); } .st-line:hover .st-chev { color: var(--text-2); } }
 .st-line:active { background: var(--sel); }
@@ -27,10 +27,10 @@
 /* A sheet's body: sections, each under a small heading, ruled apart by space alone. */
 .st-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; }
 .st-body > [role="tabpanel"][hidden] { display: none; }
-.st-h { margin: 0 0 4px; font: var(--t-section); font-size: var(--fs); }
+.st-h { margin: 0 0 4px; font: var(--t-section); font-size: var(--fs-lead); }
 .st-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .st-figs > .st-h { margin: 0; }
-.st-big { margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.st-big { margin: 0; color: var(--text-2); font-size: var(--fs-lead); line-height: 1.4; font-variant-numeric: tabular-nums; }
 .st-big b, .st-big .n { color: var(--text); font-weight: 600; }
 .st-big b:first-child { font: var(--t-figure); }
 .st-big b.is-gain { color: var(--good-text); }
@@ -38,15 +38,15 @@
 .st-space { display: grid; gap: 12px; }
 .st-facts.facts { border-top: 0; }
 .st-facts .fact:last-child { border-bottom: 0; }
-.st-facts .fact .n { font-size: var(--fs); font-weight: 500; }
+.st-facts .fact .n { font-size: var(--fs-lead); font-weight: 500; }
 .st-end { margin: 0 0 0 calc(-1 * var(--hang)); }
-.st-trouble { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r); background: var(--look-bg); font-size: var(--fs); line-height: 1.45; }
+.st-trouble { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r); background: var(--look-bg); font-size: var(--fs-lead); line-height: 1.45; }
 .st-trouble p { margin: 0; }
 .st-trouble .f-link { margin-left: 4px; }
 .fp-main .st-opts, .st-opts { margin: 0; }
 .st-opts .st-line { padding-inline: 12px 40px; margin-inline: -12px; width: calc(100% + 24px); border-radius: var(--r); }
 .st-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.st-ask p { display: grid; gap: 2px; margin: 0; font-size: var(--fs); }
+.st-ask p { display: grid; gap: 2px; margin: 0; font-size: var(--fs-lead); }
 .st-ask p b { font-weight: 500; }
 .st-ask p span { color: var(--text-3); font-size: var(--fs); }
 
@@ -71,10 +71,10 @@
 .sm-bar { overflow: visible; }
 
 
-.sm-detail { margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 1.45; text-wrap: pretty; }
+.sm-detail { margin: 0; color: var(--text-2); font-size: var(--fs-lead); line-height: 1.45; text-wrap: pretty; }
 .sm-detail.faint { color: var(--text-3); font-size: var(--fs); }
 .sm-fills { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.sm-fills li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: baseline; column-gap: 9px; padding: 4px 0; font-size: var(--fs); }
+.sm-fills li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: baseline; column-gap: 9px; padding: 4px 0; font-size: var(--fs-lead); }
 .sm-fills li > i { width: 10px; height: 10px; border-radius: 3px; translate: 0 1px; }
 .sm-fill-name { font-weight: 500; }
 .sm-fill-gb { color: var(--text-2); font-weight: 500; }
@@ -110,13 +110,13 @@
 /* Clear leftovers. */
 .fs-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 0; font-size: var(--fs); }
 .fs-tip { margin: 2px 0 6px; font-size: var(--fs); line-height: 1.4; }
-.fs-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: var(--fs); line-height: 1.45; }
+.fs-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: var(--fs-lead); line-height: 1.45; }
 .fs-steps li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
-.fs .row-more > p { margin: 0; font-size: var(--fs); line-height: 1.45; }
+.fs .row-more > p { margin: 0; font-size: var(--fs-lead); line-height: 1.45; }
 .fs-look-btn { justify-self: start; min-height: 36px; }
 .fs-look { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
 .fs-card { display: grid; gap: 10px; padding: 4px 0 12px; }
-.fs-card > p { margin: 0; font-size: var(--fs); }
+.fs-card > p { margin: 0; font-size: var(--fs-lead); }
 .fs-on { font-weight: 500; }
 
 /* Moving things: one row per thing that could move: its name and where it is, its size, and its button, with a pick of
@@ -134,7 +134,7 @@
 .mr-free { box-shadow: inset 0 0 0 1px var(--line-strong); }
 .mr-rows { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
 .mr-row + .mr-row { border-top: 1px solid var(--line); }
-.mr-line { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(104px, auto); align-items: center; gap: 4px 8px; min-height: 58px; padding: 9px 0; font-size: var(--fs); }
+.mr-line { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(104px, auto); align-items: center; gap: 4px 8px; min-height: 58px; padding: 9px 0; font-size: var(--fs-lead); }
 .mr-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
 .mr-name b { font-weight: 500; }
 .mr-chip { font-size: var(--fs); }
@@ -156,7 +156,7 @@
 
 /* A copy under way: how far it has come, as a bar and in bytes. */
 .mr-copy { display: grid; gap: 6px; }
-.mr-copy-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: var(--fs); }
+.mr-copy-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: var(--fs-lead); }
 .mr-copy .mr-meter { display: block; height: 10px; background: color-mix(in srgb, var(--data) 10%, transparent); }
 .mr-copy .mr-meter i { display: block; height: 100%; border-radius: var(--r-pill); transition: width .4s var(--ease-out); }
 .mr-copy .mr-meter i.is-waiting { opacity: .35; animation: sm-scan 1.4s ease-in-out infinite alternate; }
@@ -164,7 +164,7 @@
 .mr-copy-note { margin: 0; font-size: var(--fs); }
 
 .mr-steps { display: grid; gap: 8px; }
-.mr-steps > p { margin: 0; font-size: var(--fs); line-height: 1.45; }
+.mr-steps > p { margin: 0; font-size: var(--fs-lead); line-height: 1.45; }
 .mr-steps-head { font-weight: 500; }
 .mr-steps .f-link { justify-self: start; }
 
@@ -203,7 +203,7 @@
 /* What Rig can clear: a tick, what it is, its size, and in red what's lost where it can't come back. */
 .cl-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .cl-tile + .cl-tile { border-top: 1px solid var(--line); }
-.cl-tile label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; padding: 11px 0; font-size: var(--fs); cursor: pointer; }
+.cl-tile label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; padding: 11px 0; font-size: var(--fs-lead); cursor: pointer; }
 .cl-tile input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
 .cl-tile-main { display: grid; gap: 2px; min-width: 0; }
 .cl-tile-main b { font-weight: 500; }
@@ -225,7 +225,7 @@
 .st-tabs { margin: 0; }
 .bg { display: grid; gap: 8px; }
 .bg-drives { display: flex; flex-wrap: wrap; gap: 6px; }
-.bg-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs); }
+.bg-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-lead); }
 .bg-crumbs li { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; }
 .bg-crumbs li + li::before { content: "›"; color: var(--text-3); }
 .bg-crumbs button { min-height: 28px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
@@ -239,11 +239,11 @@
 .bg-row > .cl-bar { grid-column: 1 / -1; }
 .bg-list.has-ticks .bg-row > .cl-bar { grid-column: 2 / -1; }
 .bg-row input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-.bg-name { display: grid; min-width: 0; font-size: var(--fs); }
+.bg-name { display: grid; min-width: 0; font-size: var(--fs-lead); }
 .bg-name button, .bg-name > b { overflow: hidden; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
 .bg-name button { color: var(--accent); cursor: pointer; }
 .bg-meta { color: var(--text-3); font-size: var(--fs); line-height: 1.35; }
-.bg-gb { text-align: right; font-size: var(--fs); font-weight: 500; }
+.bg-gb { text-align: right; font-size: var(--fs-lead); font-weight: 500; }
 .bg-go { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 6px 0 2px; font-size: var(--fs); }
 
 /* Duplicates: each set as the file's name, its size and how many copies, then each copy's folder with Keep on the newest. */

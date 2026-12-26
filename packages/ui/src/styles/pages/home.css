@@ -28,7 +28,7 @@
 /* The bar itself (greeting, verdict and the row of actions) is styled in home-hero.css. */
 .f-head { align-items: flex-start; padding: 36px 0 28px; }
 .page-head.f-head > .f-title { display: grid; justify-items: start; min-width: 0; }
-.f-head h1 { font-size: var(--fs-mid); line-height: 1.2; }
+.f-head h1 { font-size: var(--fs-big); line-height: 1.2; }
 .f-verdict { margin-top: 4px; color: var(--text); font: 400 var(--fs-mid)/1.35 var(--font); letter-spacing: -.012em; }
 .f-verdict .linkish { font: inherit; letter-spacing: inherit; text-align: left; }
 .f-title.off .f-verdict { color: var(--text-2); }
@@ -40,9 +40,9 @@
 }
 @media (max-width: 760px) {
   .f-head { flex-wrap: nowrap; align-items: flex-start; padding: 12px 0 8px; }
-  .f-head h1 { font-size: var(--fs-mid); }
+  .f-head h1 { font-size: var(--fs-big); }
   .page-head.f-head > .f-title { gap: 6px; }
-  .f-verdict { font-size: var(--fs); }
+  .f-verdict { font-size: var(--fs-lead); }
 }
 
 /* ----- Health ----- */
@@ -234,7 +234,7 @@
   .pl-head { flex-wrap: wrap; gap: 6px 8px; }
   .pl-figure { display: flex; align-items: baseline; gap: 6px; text-align: left; }
 }
-.bl-empty { margin: auto; display: grid; justify-items: center; gap: 16px; padding: 12px 0; max-width: 36ch; text-align: center; color: var(--text-2); font-size: var(--fs); font-weight: 500; line-height: 1.5; }
+.bl-empty { margin: auto; display: grid; justify-items: center; gap: 16px; padding: 12px 0; max-width: 36ch; text-align: center; color: var(--text-2); font-size: var(--fs-lead); font-weight: 500; line-height: 1.5; }
 
 .pl-stats { display: flex; gap: 12px 32px; flex-wrap: wrap; }
 .pl-stat { display: grid; gap: 5px; justify-items: start; }
@@ -348,7 +348,7 @@
 /* The day's head: its weekday small and quiet over its date, today's date white in a blue disc. */
 .ev-name { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; overflow: hidden; padding-top: 1px; white-space: nowrap; }
 .ev-wd { max-width: 100%; overflow: hidden; color: var(--text-3); font: var(--t-label); }
-.ev-date { min-width: 28px; height: 28px; display: grid; place-items: center; padding: 0 4px; border-radius: 14px; color: var(--text); font: 600 var(--fs)/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.ev-date { min-width: 28px; height: 28px; display: grid; place-items: center; padding: 0 4px; border-radius: 14px; color: var(--text); font: 600 var(--fs-mid)/1.2 var(--font); font-variant-numeric: tabular-nums; }
 .ev-day.today .ev-wd { color: var(--text); font-weight: 600; }
 .ev-day.today .ev-date { background: var(--game-a); color: var(--game-a-ink); }
 .ev-col { position: relative; min-height: 0; }
@@ -397,7 +397,7 @@
   .ev { --gut: 46px; }
   .ev-wd > span { display: none; }
   .ev-wd::after { content: attr(data-short); }
-  .ev-date { min-width: 26px; height: 26px; font-size: var(--fs); }
+  .ev-date { min-width: 26px; height: 26px; font-size: var(--fs-lead); }
 }
 @container ev (max-width: 480px) {
   .ev-s { left: 2px; right: 2px; border-radius: 5px; }
@@ -492,8 +492,8 @@
 .pl-games { display: flex; flex-direction: column; gap: 10px; margin: auto 0 0; padding: 0; list-style: none; }
 .pl-games > li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .pl-games i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font: 700 var(--fs) var(--font); font-style: normal; }
-.pl-games span { overflow: hidden; color: var(--text); font-size: var(--fs); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
-.pl-games b { color: var(--text-2); font-size: var(--fs); font-weight: 500; font-variant-numeric: tabular-nums; }
+.pl-games span { overflow: hidden; color: var(--text); font-size: var(--fs-lead); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.pl-games b { color: var(--text-2); font-size: var(--fs-lead); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 
 @keyframes pl-rise { from { clip-path: inset(100% 0 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
@@ -531,7 +531,7 @@
 .f-store-ring span { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
 .f-store-num { display: grid; gap: 6px; }
 .f-store-num b { color: var(--text); font: 500 var(--fs-big)/1.2 var(--font); letter-spacing: -.02em; }
-.f-store-num span { color: var(--text-2); font-size: var(--fs); font-weight: 500; }
+.f-store-num span { color: var(--text-2); font-size: var(--fs-lead); font-weight: 500; }
 .f-store-list { min-height: 0; display: grid; align-content: start; gap: 0; margin: 0; padding: 0; list-style: none; }
 .f-store[data-style="number"] .f-store-list { margin-top: auto; }
 /* A roomy tile sets the bar and its figure larger and puts the drives at the bottom, rather than leaving the lower half bare. */
@@ -615,18 +615,18 @@
    Hairline rows like the Changes page: a bold title, one grey line under it, a figure on the right. Color only marks a row
    that needs a look. */
 .f-list, .f-trend { min-height: 0; display: flex; flex-direction: column; gap: 14px; }
-.f-list > .f-link, .f-trend > .f-link, .f-pick-links { flex: none; margin-top: auto; font-size: var(--fs); }
+.f-list > .f-link, .f-trend > .f-link, .f-pick-links { flex: none; margin-top: auto; font-size: var(--fs-lead); }
 .f-rows { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; margin: 0; padding: 0; list-style: none; }
 .f-rows > li { border-top: 1px solid var(--line); }
 .f-rows > .f-more { padding: 6px 0 0; border-top: 0; }
 .f-rows > li > button:not(.f-link) { width: calc(100% + 16px); display: flex; align-items: center; gap: 14px; margin: 0 -8px; padding: 10px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .f-rows-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.f-rows-main > b { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs); font-weight: 500; }
+.f-rows-main > b { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-lead); font-weight: 500; }
 .f-rows-main > b > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .f-rows-main > small { overflow: hidden; color: var(--text-3); font-size: var(--fs); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 /* A log's reason says what Rig watched for and its find says what to do next: each takes a second line rather than lose its end. */
 .dw[data-kind="logs"] .f-rows-main :is(b > span, small) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; text-wrap: pretty; }
-.f-rows > li > button > em { flex: none; color: var(--text-2); font-size: var(--fs); font-weight: 500; font-style: normal; font-variant-numeric: tabular-nums; }
+.f-rows > li > button > em { flex: none; color: var(--text-2); font-size: var(--fs-lead); font-weight: 500; font-style: normal; font-variant-numeric: tabular-nums; }
 /* A row that needs a look leads with the look dot, as Things to look at does. */
 .f-rows .f-dot { --st: var(--look); }
 .f-rows button:is([data-sev="warn"], [data-sev="bad"]) > em { color: var(--warn); }
@@ -638,13 +638,13 @@
 }
 .f-bignum { flex: none; display: grid; gap: 6px; }
 .f-bignum b { color: var(--text); font: 500 var(--fs-big)/1.2 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.f-bignum span { color: var(--text-2); font-size: var(--fs); font-weight: 500; }
+.f-bignum span { color: var(--text-2); font-size: var(--fs-lead); font-weight: 500; }
 .f-pick-main { flex: none; display: grid; gap: 6px; }
 .f-pick-main b { color: var(--text); font: 500 var(--fs-big)/1.2 var(--font); letter-spacing: -.02em; }
-.f-pick-main span { color: var(--text-2); font-size: var(--fs); font-weight: 500; }
+.f-pick-main span { color: var(--text-2); font-size: var(--fs-lead); font-weight: 500; }
 .f-pick-main small { color: var(--text-3); font-size: var(--fs); font-weight: 500; line-height: 1.45; }
 .f-pick-facts { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; }
-.f-pick-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs); font-weight: 500; }
+.f-pick-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-lead); font-weight: 500; }
 .f-pick-facts dt { color: var(--text-2); }
 .f-pick-facts dd { margin: 0; color: var(--text); text-align: right; }
 .f-pick-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
@@ -675,7 +675,7 @@
 .f-trend-end { position: absolute; right: 0; margin-top: 4px; color: var(--text-2); font: var(--t-label); white-space: nowrap; pointer-events: none; }
 .f-trend-end.over { margin-top: 0; translate: 0 calc(-100% - 4px); }
 .f-trend-key span { color: var(--text-2); }
-.f-trend-key b { color: var(--text); font-size: var(--fs); font-variant-numeric: tabular-nums; }
+.f-trend-key b { color: var(--text); font-size: var(--fs-lead); font-variant-numeric: tabular-nums; }
 
 /* ----- Parts ----- */
 .f-parts-list { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; margin: 0 -8px; padding: 0 8px; list-style: none; }
@@ -687,8 +687,8 @@
 .f-parts-list button > i { color: var(--text-2); }
 .f-parts-list button > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .f-parts-list small { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
-.f-parts-list b { overflow: hidden; font-size: var(--fs); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
-.f-parts-list em { color: var(--text); font-size: var(--fs); font-weight: 500; font-style: normal; font-variant-numeric: tabular-nums; }
+.f-parts-list b { overflow: hidden; font-size: var(--fs-lead); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.f-parts-list em { color: var(--text); font-size: var(--fs-lead); font-weight: 500; font-style: normal; font-variant-numeric: tabular-nums; }
 .f-parts-list em.hot { color: var(--warn); }
 .f-parts[data-style="grid"] .f-parts-list { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); column-gap: 20px; }
 .f-parts[data-style="grid"] .f-parts-list > li { border-top: 1px solid var(--line); }
@@ -700,7 +700,7 @@
 @container tile (max-width: 340px) {
   .pl-figure b, .pl-stat b { font-size: var(--fs-big); }
   .pl-stats { gap: 10px 22px; }
-  .pl-head h2 { font-size: var(--fs); }
+  .pl-head h2 { font-size: var(--fs-lead); }
 }
 
 @container home (max-width: 640px) {
@@ -762,7 +762,7 @@
 .dd-run b { min-width: 0; overflow: hidden; color: var(--text); font: 500 var(--fs)/1.3 var(--font); letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }
 .dd-day.bg .dd-run b { color: var(--text-3); font-weight: 400; }
 .dd-none { color: var(--text-3); font: 400 var(--fs)/1.3 var(--font); }
-.dd-hi { min-width: 44px; display: inline-flex; justify-content: flex-end; align-items: center; color: var(--text); font: 600 var(--fs)/1 var(--font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.dd-hi { min-width: 44px; display: inline-flex; justify-content: flex-end; align-items: center; color: var(--text); font: 600 var(--fs-lead)/1 var(--font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .dd-day.hot .dd-hi { color: var(--warn); }
 .dd-hi .warm-mark { margin-left: 2px; }
 .dd-sum { flex: none; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--text-3); font-size: var(--fs); line-height: 1.4; }
@@ -864,7 +864,7 @@
 .pl-fc.grow .pl-fc-dot { animation: pl-fade 200ms ease-out backwards; animation-delay: calc(var(--i) * 30ms + 260ms); }
 @keyframes pl-fc-run { from { transform: scaleX(.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pl-fc.grow :is(.pl-fc-range, .pl-fc-dot) { animation: none; } }
-@container tile (max-width: 420px) { .pl-fc-row { grid-template-columns: 44px 34px minmax(0, 1fr) 34px; column-gap: 8px; } .pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: var(--fs); } }
+@container tile (max-width: 420px) { .pl-fc-row { grid-template-columns: 44px 34px minmax(0, 1fr) 34px; column-gap: 8px; } .pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: var(--fs-lead); } }
 
 /* A small Fans card: a dial, the fastest fan against its own top speed. */
 /* The dial stops growing at 180px, so a big tile keeps its figure in proportion. */
@@ -894,7 +894,7 @@
 .dw[data-frame="tile"] .f-asks { gap: 6px; }
 /* A question that wraps keeps the height its words need, and a short tile drops the last ones. */
 .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, 48px); align-content: start; gap: 0; margin: 0; }
-.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button { padding: 6px 0; border-radius: 0; font-size: var(--fs); font-weight: 500; }
+.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button { padding: 6px 0; border-radius: 0; font-size: var(--fs-lead); font-weight: 500; }
 .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button + button { border-top: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) {
   .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button:hover { background: transparent; color: var(--data-mark); }
@@ -1019,7 +1019,7 @@
 /* Its part, with a dot in its status color; the title; the reading it's about; what to do and the stepper. */
 .f-issue-part { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-2); font: 500 var(--fs)/16px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .f-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--st); }
-.f-issue-title { color: var(--text); font: 600 var(--fs)/1.3 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
+.f-issue-title { color: var(--text); font: 600 var(--fs-lead)/1.3 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
 .f-issue-fig { color: var(--text-2); font: 500 var(--fs)/18px var(--font); font-variant-numeric: tabular-nums; text-wrap: pretty; }
 .f-issue-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .f-issue-go { height: 30px; padding: 0 13px; border: 0; border-radius: var(--r-btn); background: var(--accent); color: var(--accent-text); font: 600 var(--fs)/1 var(--font); white-space: nowrap; cursor: pointer; transition: transform 120ms var(--ease-out); }
@@ -1107,7 +1107,7 @@
    grow a little. */
 @container wbox (min-height: 240px) {
   .dw .f-asks[data-style="rows"] .f-asks-list { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, clamp(48px, 16cqh, 72px)); align-content: start; gap: 0; }
-  .dw[data-frame] .f-asks[data-style="rows"] .f-asks-list button { font-size: var(--fs); font-weight: 500; letter-spacing: -.01em; }
+  .dw[data-frame] .f-asks[data-style="rows"] .f-asks-list button { font-size: var(--fs-lead); font-weight: 500; letter-spacing: -.01em; }
   .dw .f-asks[data-style="rows"] .f-asks-list button + button { border-top: 1px solid var(--line); border-radius: 0; }
 }
 
@@ -1123,16 +1123,16 @@
   .f-rows > li > button:not(.f-link) { align-self: stretch; }
   .f-rows > li:not(.f-more):not(:has(~ li:not(.f-more))) { border-bottom: 1px solid var(--line); }
   .f-rows-main { gap: 3px; }
-  .f-rows-main > b, .f-rows > li > button > em { font-size: var(--fs); }
+  .f-rows-main > b, .f-rows > li > button > em { font-size: var(--fs-lead); }
   .f-rows-main > small:not(.f-rows-more) { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .f-rows-main > .f-rows-more { display: -webkit-box; color: var(--text-2); white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .f-list > .f-link, .f-pick-links { font-size: var(--fs); }
+  .f-list > .f-link, .f-pick-links { font-size: var(--fs-lead); }
 }
 
 /* Next upgrade: Rig's pick grows, and a tall tile lists the other ideas under it. */
 .f-pick-rest { display: none; }
 @container wbox (min-height: 300px) {
-  .f-pick-facts > div { padding-block: 10px; font-size: var(--fs); }
+  .f-pick-facts > div { padding-block: 10px; font-size: var(--fs-lead); }
 }
 @container wbox (min-height: 440px) {
   .f-pick-rest { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
@@ -1168,7 +1168,7 @@
   .f-parts-list { grid-auto-rows: minmax(min-content, clamp(56px, 22cqh, 128px)); }
   .f-parts-list > li:not(.f-more) { display: flex; }
   .f-parts-list > li > button { align-self: stretch; }
-  .f-parts-list b, .f-parts-list em { font-size: var(--fs); }
+  .f-parts-list b, .f-parts-list em { font-size: var(--fs-lead); }
   .f-parts-list button > i { width: clamp(34px, 6cqh, 44px); height: clamp(34px, 6cqh, 44px); }
 }
 
@@ -1194,14 +1194,14 @@
 
 /* Things to look at across a wide tile: its words a little larger. */
 @container wbox (min-width: 700px) {
-  .f-todo-row small { font-size: var(--fs); line-height: 20px; }
+  .f-todo-row small { font-size: var(--fs-lead); line-height: 20px; }
 }
 
 /* Evenings in a big tile: the days and the words in the blocks a little larger. */
 @container wbox (min-width: 900px) and (min-height: 480px) {
-  .evd-day { font-size: var(--fs); }
+  .evd-day { font-size: var(--fs-lead); }
   .ev { --head: 68px; }
-  .ev-date { min-width: 32px; height: 32px; border-radius: 16px; font-size: var(--fs); }
+  .ev-date { min-width: 32px; height: 32px; border-radius: 16px; font-size: var(--fs-mid); }
 }
 
 /* ----- Open widgets -----

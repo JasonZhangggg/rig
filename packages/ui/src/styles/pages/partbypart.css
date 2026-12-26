@@ -12,9 +12,9 @@
 .pbp-live i { display: none; }
 @keyframes f-live { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .pbp-live i { animation: none; } }
-.pbp-says > span { color: var(--text); font: 400 var(--fs)/1.5 var(--font); }
-.pbp-head h2 { display: inline; color: var(--text); font: 400 var(--fs)/1.5 var(--font); }
-.pbp-head p { display: inline; color: var(--text-3); font: 400 var(--fs)/1.5 var(--font); }
+.pbp-says > span { color: var(--text); font: 400 var(--fs-lead)/1.5 var(--font); }
+.pbp-head h2 { display: inline; color: var(--text); font: 400 var(--fs-lead)/1.5 var(--font); }
+.pbp-head p { display: inline; color: var(--text-3); font: 400 var(--fs-lead)/1.5 var(--font); }
 .pbp-head .look { color: var(--text-3); }
 .pbp-head .f-link { flex: none; padding-block: 0; }
 
@@ -88,7 +88,7 @@
   .pbp-week { grid-area: track; }
   .pbp-state { grid-area: state; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; font-size: var(--fs); }
   .pbp-state > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .pbp-head h2, .pbp-head p { font-size: var(--fs); }
+  .pbp-head h2, .pbp-head p { font-size: var(--fs-lead); }
   .pbp-says { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   .pbp-name b { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
   .pbp-name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }

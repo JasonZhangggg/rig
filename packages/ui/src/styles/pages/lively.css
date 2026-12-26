@@ -46,7 +46,7 @@
 .lv-figs dl > div:first-child b { font: 600 var(--fs-big)/1.2 var(--font); letter-spacing: -.015em; }
 .lv-figs dd small { margin-left: 3px; color: var(--text-3); font: 500 var(--fs)/1 var(--font); letter-spacing: 0; }
 /* What it was sold as, struck through before what it's set to. */
-:is(.lv-figs, .ps-table) s { color: var(--text-3); font-weight: 400; text-decoration-thickness: 1px; } .lv-figs dd b > s { font-size: var(--fs); letter-spacing: 0; }
+:is(.lv-figs, .ps-table) s { color: var(--text-3); font-weight: 400; text-decoration-thickness: 1px; } .lv-figs dd b > s { letter-spacing: 0; }
 .lv-figs dd span { color: var(--text-3); font-size: var(--fs); line-height: 16px; }
 /* With nothing under it a figure keeps that line's room, so all of them stand on one. */
 .lv-figs dl:has(dd > span) dd:not(:has(> span)) { padding-bottom: 16px; }

@@ -55,7 +55,7 @@
 /* A badge's letter is drawn, not written, so the button's visible words are exactly its name for voice control. */
 [data-letter]::before { content: attr(data-letter); }
 .fp-brand-txt { display: grid; min-width: 0; }
-.fp-brand-txt b { font: 600 var(--fs)/17px var(--font); letter-spacing: -.01em; }
+.fp-brand-txt b { font: 600 var(--fs-lead)/20px var(--font); letter-spacing: -.01em; }
 .fp-brand-txt small { font: 400 var(--fs)/16px var(--font); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fp-collapse { width: 28px; height: 28px; flex: none; border-radius: var(--r-sm); border: 0; background: transparent; color: var(--text-3); display: grid; place-items: center; cursor: pointer; }
 .fp-collapse svg { width: 16px; height: 16px; }
@@ -178,7 +178,7 @@
   :root { --top-bar: 53px; }
   .fp-top { position: sticky; top: 0; z-index: 20; box-sizing: border-box; min-height: var(--top-bar); display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; background: var(--ground); border-bottom: 1px solid var(--line); }
   .fp-top .fp-brand-txt { flex: 1; }
-  .fp-top .fp-brand-txt b { font-size: var(--fs); line-height: 18px; }
+  .fp-top .fp-brand-txt b { font-size: var(--fs-lead); line-height: 18px; }
   /* The page is the whole screen: no inset, no frame, no cap. */
   .fp-main { --stick: var(--top-bar); padding: 0 16px 40px; }
   .fp-side { display: none; background: var(--ground); }
@@ -194,10 +194,10 @@
   .fp-search kbd { display: none; }
   .fp-collapse { display: none; }
   .fp-close { display: grid; }
-  .fp-item { height: 44px; gap: 12px; border-radius: 12px; font-size: var(--fs); }
+  .fp-item { height: 44px; gap: 12px; border-radius: 12px; font-size: var(--fs-lead); }
   .fp-search { height: 44px; }
   .fp-item svg { width: 18px; height: 18px; }
-  .fp-me { height: 48px; font-size: var(--fs); }
+  .fp-me { height: 48px; font-size: var(--fs-lead); }
   .fp-me span { width: 28px; height: 28px; font-size: var(--fs); }
 }
 

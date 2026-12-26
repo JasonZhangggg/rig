@@ -86,7 +86,7 @@
 .ai-check.wait .ai-check-mark { opacity: .5; }
 .ai-check.done .ai-check-mark { border-color: transparent; color: var(--accent-text); }
 .ai-check-text { display: grid; gap: 8px; min-width: 0; padding-top: 1px; }
-.ai-check-text > b { font-size: var(--fs); font-weight: 600; line-height: 20px; }
+.ai-check-text > b { font-size: var(--fs-lead); font-weight: 600; line-height: 20px; }
 .ai-check.done .ai-check-text > b { font-weight: 500; color: var(--text-2); }
 .ai-check-text > .ai-hint { margin-top: -6px; }
 .ai-check-text > .ai-row + .ai-hint { margin-top: 2px; }
@@ -105,7 +105,7 @@
 
 /* The API key: only its last four characters once it's kept. */
 .ai-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 32px; }
-.ai-key-text { font-size: var(--fs); font-weight: 500; }
+.ai-key-text { font-size: var(--fs-lead); font-weight: 500; }
 .ai-key-text code,
 .ai-key-field .input,
 .copy-line code,
@@ -118,7 +118,7 @@
 .ai-key-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ai-key-field { position: relative; display: flex; flex: 1 1 240px; min-width: 0; }
 .ai-key-field .input { flex: 1; min-width: 0; height: 40px; padding-right: 100px; font-size: var(--fs); }
-.ai-key-field .input::placeholder { font-family: var(--font); font-size: var(--fs); }
+.ai-key-field .input::placeholder { font-family: var(--font); font-size: var(--fs-lead); }
 .ai-key-form > .btn { height: 40px; }
 .ai-show { position: absolute; top: 6px; right: 6px; color: var(--text-2); }
 
@@ -129,7 +129,7 @@
 .copy-line pre { flex: 1; min-width: 0; margin: 0; overflow-x: auto; color: var(--text); font-size: var(--fs); font-weight: 500; line-height: 1.5; white-space: pre; }
 .copy-line pre { max-height: 180px; }
 /* A sentence to say, not code. */
-.copy-line.words code { font-family: var(--font); font-size: var(--fs); font-weight: 400; white-space: normal; }
+.copy-line.words code { font-family: var(--font); font-size: var(--fs-lead); font-weight: 400; white-space: normal; }
 .copy-btn { flex: none; }
 .copy-btn[data-said="copied"] { color: var(--ok); }
 
@@ -159,7 +159,7 @@
 .ac-try { font-weight: 400; }
 .lr-rows > li.ac-item { display: grid; gap: 10px; min-height: 52px; align-content: center; box-sizing: border-box; padding: 12px 20px; transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
 @starting-style { .lr-rows > li.ac-item { opacity: 0; transform: translateY(4px); } }
-.ac-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; font-size: var(--fs); }
+.ac-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; font-size: var(--fs-lead); }
 .ac-time { color: var(--text-3); font-size: var(--fs); white-space: nowrap; }
 /* A change or test Claude proposed sits in the row: the row is the card. */
 .ac-inner .proposal { max-width: 760px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
@@ -205,7 +205,7 @@
 .ai-head { display: grid; gap: 6px; }
 .ai-step { margin: 0; color: var(--text-3); font: 500 var(--fs)/16px var(--font); letter-spacing: .01em; }
 .ai-head h2 { font: 600 var(--fs-mid)/1.25 var(--font); letter-spacing: -.015em; }
-.ai-head .muted { margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 1.5; }
+.ai-head .muted { margin: 0; color: var(--text-2); font-size: var(--fs-lead); line-height: 1.5; }
 .ai-foot { display: flex; align-items: center; gap: 8px; }
 .ai-foot-gap { flex: 1; }
 /* The sheet is glass and its body scrolls inside it, so the foot shows the same glass, not a band of its own. */

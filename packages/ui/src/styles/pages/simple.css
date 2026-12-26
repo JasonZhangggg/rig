@@ -10,21 +10,21 @@
 
 .sp { --sp-h: 330px; --sp-wash: color-mix(in srgb, var(--hi) 11%, var(--ground)); --sp-axis: color-mix(in srgb, var(--text) 42%, var(--ground)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 4px; font-variant-numeric: tabular-nums; }
 .sp s { color: var(--text-3); font-weight: 400; text-decoration-thickness: 1px; }
-.sp-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .sp-h h2 { margin: 0; font: 600 var(--fs)/20px var(--font); } .sp-h > .sp-switch { margin-left: auto; } .sp-h:has(> .sp-switch) { align-items: center; } .sp-h > span { color: var(--text-3); font-size: var(--fs); line-height: 20px; }
+.sp-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .sp-h h2 { margin: 0; font: 600 var(--fs-lead)/20px var(--font); } .sp-h > .sp-switch { margin-left: auto; } .sp-h:has(> .sp-switch) { align-items: center; } .sp-h > span { color: var(--text-3); font-size: var(--fs); line-height: 20px; }
 .sp-stats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 16px; margin: 0 0 0 auto; font-size: var(--fs); line-height: 20px; } .sp-stats > div { display: flex; gap: 5px; } .sp-stats dt { color: var(--text-3); } .sp-stats dd { margin: 0; font-weight: 600; }
 .sp-menu { position: relative; }
-.sp-menu h2 button { display: inline-flex; align-items: center; gap: 4px; height: 32px; margin: -6px 0; padding: 0 8px 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: 600 var(--fs)/20px var(--font); white-space: nowrap; cursor: pointer; }
+.sp-menu h2 button { display: inline-flex; align-items: center; gap: 4px; height: 32px; margin: -6px 0; padding: 0 8px 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: 600 var(--fs-lead)/20px var(--font); white-space: nowrap; cursor: pointer; }
 .sp-menu h2 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .sp-menu .sh-menu { max-height: min(420px, calc(60vh / var(--z))); overflow-y: auto; } .sp-menu [aria-checked="true"] { font-weight: 600; }
-.sp-h output { margin-left: auto; font-size: var(--fs); line-height: 20px; font-weight: 600; white-space: nowrap; } .sp-h output small { margin-left: 4px; color: var(--text-3); font-size: var(--fs); font-weight: 400; }
+.sp-h output { margin-left: auto; font-size: var(--fs-lead); line-height: 20px; font-weight: 600; white-space: nowrap; } .sp-h output small { margin-left: 4px; color: var(--text-3); font-size: var(--fs); font-weight: 400; }
 
 /* ---------- The figures ---------- */
 .sp-figs dl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 12px; margin: 0; }
-.sp-figs dl > div { display: grid; grid-template-rows: 18px 26px minmax(18px, auto); min-width: 0; }
+.sp-figs dl > div { display: grid; grid-template-rows: 18px 34px minmax(18px, auto); min-width: 0; }
 .sp-figs dt { color: var(--text-3); font: var(--t-label); }
 .sp-figs dd { margin: 0; white-space: nowrap; }
-.sp-figs dd > b { font: 600 var(--fs-big)/24px var(--font); letter-spacing: -.01em; } .sp-figs dd > small { margin-left: 3px; color: var(--text-2); font-size: var(--fs); font-weight: 500; }
-.sp-figs dd > s { font: 500 var(--fs-big)/24px var(--font); }
+.sp-figs dd > b { font: 600 var(--fs-big)/32px var(--font); letter-spacing: -.01em; } .sp-figs dd > small { margin-left: 3px; color: var(--text-2); font-size: var(--fs-lead); font-weight: 500; }
+.sp-figs dd > s { font: 500 var(--fs-mid)/24px var(--font); }
 .sp-figs dd.is-look > b { color: var(--look-text); }
 .sp-figs dd.sp-under { color: var(--text-3); font-size: var(--fs); line-height: 16px; white-space: normal; } .sp-figs dd.sp-under > s { font: inherit; }
 
@@ -46,7 +46,7 @@
 .sp-end { position: absolute; left: 14px; right: 0; transform: translateY(-50%); color: var(--text-3); font-size: var(--fs); line-height: 18px; white-space: nowrap; } .sp-end b { margin-right: 2px; color: var(--text-2); font-weight: 600; }
 .sp-end.is-now, .sp-end.is-now b { color: var(--hi-wash-ink); font-size: var(--fs); }
 .sp-gap { position: absolute; left: 14px; right: 0; min-height: 0; } .sp-gap::before { content: ""; position: absolute; left: 3px; top: 13px; bottom: 13px; border-left: 1px solid var(--sp-axis); }
-.sp-gap > span { position: absolute; left: 14px; right: 0; top: 50%; transform: translateY(-50%); display: grid; color: var(--text-2); font-size: var(--fs); line-height: 18px; } .sp-gap b { color: var(--text); font-size: var(--fs); font-weight: 600; }
+.sp-gap > span { position: absolute; left: 14px; right: 0; top: 50%; transform: translateY(-50%); display: grid; color: var(--text-2); font-size: var(--fs); line-height: 18px; } .sp-gap b { color: var(--text); font-size: var(--fs-lead); font-weight: 600; }
 .sp-gap.is-tight { visibility: hidden; }
 .sp-x { grid-column: 2; } .sp-x span { position: absolute; top: 8px; transform: translateX(-50%); color: var(--text-3); font-size: var(--fs); line-height: 16px; white-space: nowrap; } .sp-x span:first-child { transform: none; } .sp-x i { font-style: normal; }
 .sp-x span::before { content: ""; position: absolute; left: 50%; top: -8px; height: 5px; border-left: 1px solid var(--sp-axis); } .sp-x span:first-child::before { left: 0; }
@@ -57,7 +57,7 @@
 .sp-table .ps-table { --hair: var(--line); }
 .sp-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; align-items: start; }
 .sp-lists dl { margin: 0; border-top: 1px solid var(--line); }
-.sp-lists dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: var(--fs); line-height: 20px; }
+.sp-lists dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-lead); line-height: 20px; }
 .sp-lists dt { flex: none; color: var(--text-2); } .sp-lists dd { min-width: 0; margin: 0; font-weight: 600; text-align: right; overflow-wrap: break-word; } .sp-lists dd.is-look { color: var(--look-text); }
 
 @container page (max-width: 820px) { .sp-figs dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

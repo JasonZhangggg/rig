@@ -111,7 +111,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
   .dv-sheet .row-acts:has(> .btn:not(.primary):last-child) { margin-right: calc(-1 * var(--hang)); }
 }
 .dv-act { display: grid; gap: 6px; }
-.dv-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: var(--fs); line-height: 1.45; }
+.dv-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: var(--fs-lead); line-height: 1.45; }
 .dv-steps li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
 
 /* Drivers: the version each device's driver is at, in a big figure with its date and maker, and every version Windows
@@ -124,11 +124,11 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
 .drv-now { display: grid; gap: 2px; }
 .drv-now p { margin: 0; }
 .drv-ver { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.drv-num { font-size: var(--fs-big); font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.drv-num { font-size: var(--fs-mid); font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .drv-since { font-size: var(--fs); }
 .drv-label { font-size: var(--fs); }
 .drv-how { display: grid; gap: 8px; max-width: 72ch; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
-.drv-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: var(--fs); line-height: 1.45; }
+.drv-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: var(--fs-lead); line-height: 1.45; }
 .drv-steps .f-link { min-height: 0; padding: 0; font: inherit; font-weight: 600; }
 .drv-steps li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .drv-alert { display: grid; justify-items: start; gap: 4px; padding-block: 4px; }
@@ -142,7 +142,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
 .drv-dot { position: absolute; top: 2px; left: calc(50% - 6px); width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--text-3); background: var(--surface); }
 .drv-mark.is-now .drv-dot { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 3px var(--foam); }
 .drv-mark.is-newer .drv-dot { border-style: dashed; }
-.drv-mark-ver { font-size: var(--fs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.drv-mark-ver { font-size: var(--fs-lead); font-weight: 600; font-variant-numeric: tabular-nums; }
 .drv-mark-state { color: var(--text-3); }
 .drv-mark.is-now .drv-mark-state { color: var(--accent); font-weight: 600; }
 .drv-use { font-size: var(--fs); }
@@ -155,7 +155,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
 .drv-pick { display: grid; gap: 2px; list-style: none; margin: 0; padding: 0; }
 .drv-pick li { display: grid; gap: 0; padding-block: 4px; }
 .drv-pick li + li { border-top: 1px solid var(--hair); }
-.drv-pick label { display: flex; align-items: center; gap: 10px; font-size: var(--fs); }
+.drv-pick label { display: flex; align-items: center; gap: 10px; font-size: var(--fs-lead); }
 .drv-pick-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .drv-pick-size { font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
 .drv-pick-note { padding-left: 26px; font-size: var(--fs); }

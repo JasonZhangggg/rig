@@ -31,11 +31,11 @@ describe("stylesheet", () => {
     const sizes = [], tokens = join(stylesDir, "tokens.css");
     for (const file of cssFiles(stylesDir)) {
       postcss.parse(readFileSync(file, "utf8")).walkDecls(/^(?:font|font-size|--t-.+)$/, (d) => {
-        if (!/^(?:inherit$|(?:italic |normal |[\d]+ |var\(--w-n\) )*var\(--(?:fs|fs-mid|fs-big|t-[a-z-]+)\)(?:\/|$| !important| var\())/.test(d.value)) sizes.push(`${file.slice(stylesDir.length)}: ${d.parent.selector} { ${d.prop}: ${d.value} }`);
+        if (!/^(?:inherit$|(?:italic |normal |semi-condensed |[\d]+ |var\(--w-n\) )*var\(--(?:fs|fs-lead|fs-mid|fs-big|t-[a-z-]+)\)(?:\/|$| !important| var\())/.test(d.value)) sizes.push(`${file.slice(stylesDir.length)}: ${d.parent.selector} { ${d.prop}: ${d.value} }`);
       });
     }
     expect(sizes).toEqual([]);
-    expect(readFileSync(tokens, "utf8").match(/--fs(?:-\w+)?: \d+px/g)).toEqual(["--fs: 13px", "--fs-mid: 18px", "--fs-big: 24px"]);
+    expect(readFileSync(tokens, "utf8").match(/--fs(?:-\w+)?: \d+px/g)).toEqual(["--fs: 13px", "--fs-lead: 15px", "--fs-mid: 18px", "--fs-big: 28px"]);
   });
 
   it("styles only classes that appear in the app's source", () => {

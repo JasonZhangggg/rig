@@ -66,7 +66,7 @@
 .shop-row-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) 88px 16px; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .shop-row-main.is-static { grid-template-columns: 32px minmax(0, 1fr) 88px; cursor: default; }
 .shop-name { display: grid; gap: 1px; min-width: 0; }
-.shop-name b { overflow: hidden; font-size: var(--fs); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.shop-name b { overflow: hidden; font-size: var(--fs-lead); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 /* The grey line: how it fits in color, then what it adds. */
 .shop-meta { display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; font-size: var(--fs); line-height: 16px; }
 .shop-meta .muted { overflow: hidden; color: var(--text-3); white-space: nowrap; text-overflow: ellipsis; }
@@ -80,7 +80,7 @@
 .shop-fitw.no { color: var(--look-text); }
 .shop-fitw.unk { color: var(--text-3); }
 .shop-price { display: grid; justify-items: end; gap: 1px; }
-.shop-price b { font-size: var(--fs); font-weight: 500; font-variant-numeric: tabular-nums; }
+.shop-price b { font-size: var(--fs-lead); font-weight: 500; font-variant-numeric: tabular-nums; }
 .shop-price .faint { font-size: var(--fs); }
 .shop-chev { width: 16px; height: 16px; color: var(--text-3); transition: transform .2s var(--ease-out); }
 .shop-item.is-open .shop-chev { transform: rotate(180deg); }

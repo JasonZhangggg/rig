@@ -95,7 +95,7 @@
 .bu-drive-list { display: grid; margin: 0 -8px; padding: 0; list-style: none; }
 .bu-drive {
   display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 36px; padding: 8px; border: 0; border-radius: var(--r-sm);
-  background: transparent; color: var(--text); font: inherit; font-size: var(--fs); line-height: 1.3; text-align: left; cursor: pointer;
+  background: transparent; color: var(--text); font: inherit; font-size: var(--fs-lead); line-height: 1.3; text-align: left; cursor: pointer;
   transition: background-color 120ms var(--ease-out);
 }
 .bu-drive::before { content: ""; flex: none; align-self: center; width: 10px; height: 8px; border-radius: 2px; background: var(--in-use); }
@@ -144,7 +144,7 @@
 /* The model as a card's head: a quiet label, the name, and Change as a plain text button. */
 .gp-model { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 6px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
 .gp-model-text { display: grid; gap: 2px; min-width: 0; font-size: var(--fs); line-height: 1.4; }
-.gp-model-text b { font-size: var(--fs); font-weight: 500; }
+.gp-model-text b { font-size: var(--fs-lead); font-weight: 500; }
 .ps-card .gp-model { margin: 0; padding: 8px 0 0; border: 0; box-shadow: 0 -1px 0 var(--hair); }
 .gp-model .f-link { flex: none; min-height: 32px; }
 /* "Which card is it?": one row per model with its power plugs. The list scrolls between a fixed title and buttons. */
@@ -156,7 +156,7 @@
   border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; font-size: var(--fs); line-height: 1.4; text-align: left; cursor: pointer;
   transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
 }
-.gp-pick-row b { font-size: var(--fs); font-weight: 500; }
+.gp-pick-row b { font-size: var(--fs-lead); font-weight: 500; }
 .gp-pick-row span { color: var(--text-2); white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .gp-pick-row:hover { background: var(--sel); } }
 /* The picked one: its name in full weight and a check, no box. */
@@ -169,7 +169,7 @@
 
 /* Cables: one row per power cable, numbered in the order to plug them in, its number in the cable's own color on the board. */
 .bc { display: flex; flex-direction: column; gap: 10px; }
-.bc-lead { margin: 0; font-size: var(--fs); }
+.bc-lead { margin: 0; font-size: var(--fs-lead); }
 .bc-list { display: flex; flex-direction: column; margin: 0 -12px; padding: 0; list-style: none; }
 .bc-list li { position: relative; }
 .bc-list li + li::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1px solid var(--line); pointer-events: none; }
@@ -187,7 +187,7 @@
 }
 .bc-txt { display: grid; gap: 3px; min-width: 0; }
 .bc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-.bc-head b { font-size: var(--fs); font-weight: 500; }
+.bc-head b { font-size: var(--fs-lead); font-weight: 500; }
 .bc-head small { color: var(--text-3); font-size: var(--fs); font-weight: 500; letter-spacing: .04em; }
 /* Optional, or the usual spot: a quiet word beside the name, not a badge. */
 .bc-tag { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
@@ -230,7 +230,7 @@
 /* The slot or header picked on the board: a card under its group's cells, with its manual page and a box to ask about it. */
 .bu-slot { flex-basis: 100%; display: grid; gap: 8px; margin-top: 6px; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); }
 .bu-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.bu-slot-head b { font-size: var(--fs); font-weight: 500; }
+.bu-slot-head b { font-size: var(--fs-lead); font-weight: 500; }
 .bu-slot-head small { margin-left: 8px; color: var(--text-3); font-size: var(--fs); font-weight: 500; letter-spacing: .04em; }
 .bu-slot-close { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
 .bu-slot-page { justify-self: start; min-height: 32px; }

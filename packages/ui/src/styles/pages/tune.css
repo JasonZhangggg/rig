@@ -32,8 +32,8 @@
 :root[data-motion="reduce"] .row-wait { animation: none; }
 /* A setting's sheet: what it is, the values, then the card. */
 .ws-setting { display: grid; gap: 14px; }
-.ws-setting > p { margin: 0; color: var(--text-2); font-size: var(--fs); }
-.ws-names { display: grid; gap: 6px; margin: 0 0 14px; padding-left: 18px; font-size: var(--fs); }
+.ws-setting > p { margin: 0; color: var(--text-2); font-size: var(--fs-lead); }
+.ws-names { display: grid; gap: 6px; margin: 0 0 14px; padding-left: 18px; font-size: var(--fs-lead); }
 
 /* A change in its dialog: the head with Close in its corner, the values to pick on one line, then the card, flat on
    the dialog rather than a card on a card. */

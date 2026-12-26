@@ -27,7 +27,7 @@
 .past-rows li { position: relative; display: flex; align-items: center; min-height: 44px; }
 .past-rows li + li::before { content: ""; position: absolute; z-index: 1; top: 0; left: 14px; right: 14px; height: 1px; background: var(--line); }
 .past-open { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; min-height: 44px; padding: 12px 14px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
-.past-open b { overflow: hidden; font-size: var(--fs); font-weight: 400; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.past-open b { overflow: hidden; font-size: var(--fs-lead); font-weight: 400; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .past-open[aria-current="true"] b { font-weight: 500; }
 .past-when { grid-row: 1; grid-column: 2; color: var(--text-3); font-size: var(--fs); line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .past-found { grid-column: 1 / -1; overflow: hidden; color: var(--text-3); font-size: var(--fs); line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
@@ -36,7 +36,7 @@
 .past-acts button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
 .past-acts svg { width: 16px; height: 16px; }
 .past-acts button:disabled { opacity: .4; cursor: default; }
-.past-ask, .past-rename { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; font-size: var(--fs); }
+.past-ask, .past-rename { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; font-size: var(--fs-lead); }
 .past-ask span { margin-right: auto; }
 .past-ask .f-link { padding: 0 6px; }
 .past-rename { padding-left: 6px; }
@@ -66,7 +66,7 @@
 @media (max-height: 720px) { .chat-page.is-empty .chat-main { padding-block: 18px 24px; } .chat-start { gap: 14px; } }
 .chat-hello { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin-bottom: 14px; }
 .chat-hello h1, .chat-hello h2 { font: var(--t-page-sm); letter-spacing: -.02em; text-wrap: balance; }
-.chat-hello p { color: var(--text-2); font-size: var(--fs); line-height: 1.5; text-wrap: balance; }
+.chat-hello p { color: var(--text-2); font-size: var(--fs-lead); line-height: 1.5; text-wrap: balance; }
 .chat-start { display: grid; gap: 22px; }
 
 /* Starter questions: a quiet list under the box, not a wall of cards. */
@@ -87,7 +87,7 @@
 .chat-page.is-leaving :is(.chat-hello, .chat-start) { opacity: 0; transition: opacity 120ms var(--ease-out); }
 .starter:disabled { opacity: .55; cursor: default; }
 .starter b { font-weight: 500; }
-.starter::after { content: "›"; margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: var(--fs); line-height: 1.2; }
+.starter::after { content: "›"; margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: var(--fs-mid); line-height: 1.2; }
 
 /* ---------- Thread ---------- */
 .thread { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 28px 0 24px; }
@@ -561,7 +561,7 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .perm-never { display: grid; margin: 0; }
 .perm-never > div { padding: 12px 0; }
 .perm-never > div + div { border-top: 1px solid var(--hair); }
-.perm-never dt { font-size: var(--fs); font-weight: 600; }
+.perm-never dt { font-size: var(--fs-lead); font-weight: 600; }
 .perm-never dd { margin: 2px 0 0; color: var(--text-2); font-size: var(--fs); overflow-wrap: break-word; }
 .perm-grants > li + li { border-top: 1px solid var(--hair); }
 .perm-mode { cursor: pointer; }
