@@ -25,7 +25,7 @@ const loads = (n: number, at: (i: number) => number) => Array.from({ length: n }
 describe("the sensors table", { timeout: 20000 }, () => {
   it("lets rows off screen wait, and has them right when they come into view", async () => {
     let say: (v: number) => void = () => {};
-    const client = new WithUnits([i79700], [r("temperature", "CPU Package", 11), ...loads(8, () => 11)]), watch = client.watch.bind(client);
+    const client = new WithUnits([i79700], [r("temperature", "CPU Package", 11), r("temperature", "Core Max", 11), ...loads(8, () => 11)]), watch = client.watch.bind(client);
     client.watch = (id, cb) => watch(id, (pc) => { say = (v) => cb({ ...pc, readings: pc.readings?.map((x) => (x.part === "cpu" ? { ...x, value: v } : x)) }); cb(pc); });
     readingsOf("cpu", client);
     await screen.findByRole("region", { name: "Sensors" }, { timeout: 10000 });

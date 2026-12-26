@@ -122,7 +122,8 @@ export function SensorTable({ id, place, title, rows, apart, hot }: {
   const since = traces?.since;
   return (
     <>
-      <div className="ps-bar">
+      {/* With every one of them said above, there's nothing to list. */}
+      {(shown.length > 0 || !!q.trim() || !live.length) && <><div className="ps-bar">
         {title && <h2>{title}</h2>}
         <span className="ps-bar-note">{since ? `Since ${started.has(kept!) ? "you started over" : "Rig opened"}, ${lengthWords(Math.max(0, Date.now() - since))}` : traces ? "Waiting for the first reading" : "Lowest and highest are today's"}</span>
         {kept && <button type="button" className="btn ghost ps-keep" onClick={() => { started.add(kept); kept.reset(); }}>Reset</button>}
@@ -154,7 +155,7 @@ export function SensorTable({ id, place, title, rows, apart, hot }: {
           </table>
         )}
         {!shown.length && <p className="ps-sub ps-st-none">{q.trim() ? `No sensor called "${q.trim()}" here.` : "No sensor reads anything right now."}</p>}
-      </section>
+      </section></>}
       {missing.length > 0 && !q.trim() && <div className="lv-missing"><button type="button" className="btn ghost sm ps-hang" aria-haspopup="dialog" onClick={() => setMore(true)}>{missing.every((r) => r.without === ASLEEP) ? "Asleep" : "Not reported"} ({missing.length})</button></div>}
       {more && (
         <DetailSheet title="Not reported" onClose={() => setMore(false)}>

@@ -41,7 +41,7 @@ async function readings(part: string, change: (pc: PC) => PC = (pc) => pc, pc = 
   client.machines = async () => (await machines()).map(change);
   client.watch = (id, fn) => watch(id, (p) => fn(change(p)));
   readingsOf(part, client);
-  await screen.findByRole("region", { name: "Now" }, { timeout: 10000 });
+  await waitFor(() => expect(document.querySelector(".pf-main .sp-figs, .pf-main .ps-sensors, .pf-none")).toBeTruthy(), { timeout: 10000 });
   return document.querySelector<HTMLElement>("#main")!;
 }
 const card = (name: string) => screen.getByRole("heading", { name }).closest("section")!;

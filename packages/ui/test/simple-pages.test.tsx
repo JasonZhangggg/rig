@@ -71,15 +71,15 @@ describe("Simple and Full", { timeout: 20_000 }, () => {
 
   it("lists each core's sensors once, and opens a full chart of the one pressed", async () => {
     await open("cpu", undefined, null);
-    const cores = within(screen.getByRole("table", { name: "Every core" })).getAllByRole("rowheader").length;
-    const more = screen.getByRole("table", { name: "More of each core" });
-    expect(within(more).getAllByRole("rowheader")).toHaveLength(cores);
+    const cores = screen.getByRole("table", { name: "Every core" }), names = within(cores).getAllByRole("rowheader").map((h) => h.textContent);
+    expect(new Set(names).size).toBe(names.length);
+    expect(within(cores).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(expect.arrayContaining(["Usage%", "ClockGHz", "Multiplier"]));
     const listed = [...document.querySelectorAll(".ps-st [data-sensor]")].map((r) => r.querySelector("button")!.textContent!);
     expect(listed.length).toBeGreaterThan(5);
     expect(listed.filter((n) => /Core #\d/.test(n))).toEqual([]);
     // No line of its own on a row: a sensor's chart is as large as a part's.
     expect(document.querySelector(".ps-st svg")).toBeNull();
-    fireEvent.click(within(more).getAllByRole("button")[0]);
+    fireEvent.click(within(cores).getAllByRole("button")[0]);
     const sheet = await screen.findByRole("dialog");
     within(sheet).getByRole("region", { name: "Last 5 minutes" });
     expect(sheet.textContent).toMatch(/Since Rig openedLowest.+Average.+Highest/);

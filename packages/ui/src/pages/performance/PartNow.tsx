@@ -52,7 +52,7 @@ export function PartNow({ place }: { place: Place }) {
           {OWN.has(place.part) ? <SimplePage id={place.part} part={part} sheet={def!.sheet} unit={unit} units={def!.turns || !sheet.units.length ? [unit] : sheet.units} main={main} /> : <OtherNow place={place} part={part} rows={rows} simple={simple} />}
           {place.id === "cpu" && (simple ? <Cores unit={unit} /> : <EveryCore cores={cores} sensors={rows} />)}
           {!simple && range && <WeekTemps part={{ ...part, temp: part.temp!, limit: (place.id === "cpu" && slowsAt(unit)) || part.limit! }} id={range} />}
-          {!simple && rows.some((r) => r.reading && !apart.has(r.reading.id)) && <SensorTable id={place.part} place={place.id} title="Other sensors" rows={rows} apart={apart} hot={hot} />}
+          {!simple && <SensorTable id={place.part} place={place.id} title="Other sensors" rows={rows} apart={apart} hot={hot} />}
         </ChartCtx.Provider>
       )}
     </>

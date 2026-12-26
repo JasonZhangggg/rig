@@ -1000,4 +1000,4 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 
 /* A page or a list with nothing in it yet: what's missing, and the one thing to press. */
 .empty-page { display: grid; justify-items: start; gap: 12px; padding: 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); color: var(--text-2); }
-.empty-page p { margin: 0; }
+.empty-page p { margin: 0; } .empty-page .btn:not(.primary) { margin-left: -12px; }

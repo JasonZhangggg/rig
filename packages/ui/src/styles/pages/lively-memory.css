@@ -33,7 +33,7 @@
 /* Rows under a table or a list go on with its lines. */
 :is(.ps-table, .ps-has, .stick-table) + .ps-rows, .is-over + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
 .stick-table + .ps-note { margin-top: 16px; }
-.mem-each { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 32px; } .mem-each .ps-doors { grid-template-columns: minmax(0, 1fr); }
+.mem-each { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 32px; } .mem-each .ps-doors { grid-template-columns: minmax(0, 1fr); }
 
 @container page (max-width: 640px) {
   .mem-slots .ps-table .left { padding-left: 0; }

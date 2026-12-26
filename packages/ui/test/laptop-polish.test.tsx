@@ -1,5 +1,5 @@
 // Small things a pass over the demo laptops found: each says on screen what's true of a laptop, once.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
@@ -58,8 +58,8 @@ describe("Laptop polish", { timeout: 25000 }, () => {
     cleanup();
     readingsOf("fans", new DemoClient());
     // One line per fan; the fastest of them is Home's.
-    const table = await screen.findByRole("table", {}, { timeout: 10000 });
-    const fans = [...table.querySelectorAll("td.v")].filter((e) => /RPM/i.test(e.textContent!)).map((e) => Number(e.textContent!.replace(/\D/g, "")));
+    const figs = await waitFor(() => { const all = [...document.querySelectorAll(".pf-main .sp-figs dl > div")].filter((e) => /RPM/i.test(e.textContent!)); expect(all.length).toBeGreaterThan(0); return all; }, { timeout: 10000 });
+    const fans = figs.map((e) => Number(e.querySelector("b, .v")!.textContent!.replace(/\D/g, "")));
     expect(Math.max(...fans)).toBe(Number(home));
   });
 });
