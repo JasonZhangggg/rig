@@ -1,7 +1,9 @@
 # The real thing: helper self-test on Windows, the installer, and the recorder it installs.
 # CI calls it for each QA build. To try a branch on Windows without repeating the Linux
 # checks its pull request already runs:
-#   gh workflow run windows.yml --ref <branch>
+#   gh workflow run windows.yml --ref <branch>                    everything
+#   gh workflow run windows.yml --ref <branch> -f only=helper     the helper self-test, no installer
+#   gh workflow run windows.yml --ref <branch> -f only="act:"     the self-test's checks with those words in their name
 name: Windows
 
 on:
@@ -11,17 +13,50 @@ on:
         description: The QA build's version. Empty when it isn't one.
         value: ${{ jobs.windows.outputs.qa }}
   workflow_dispatch:
+    inputs:
+      only:
+        description: helper for the helper self-test alone, or words from the names of the self-test's checks. Empty for everything.
+        type: string
+        default: ""
 
-# Calls from CI go by CI's own group. A second run by hand on a branch replaces the first.
+# Calls from CI go by CI's own group. A second run by hand of the same checks on a branch replaces the first.
 concurrency:
-  group: windows-${{ github.event_name == 'workflow_dispatch' && github.ref || github.run_id }}
+  group: windows-${{ github.event_name == 'workflow_dispatch' && format('{0} {1}', github.ref, inputs.only) || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # The self-test takes about nine minutes in one go, so its parts run side by side.
+  helper:
+    name: helper self-test (${{ matrix.part }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((inputs.only == '' || inputs.only == 'helper') && '["reads", "reverts", "commands", "screen", "act"]' || format('[{0}]', toJSON(inputs.only))) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - name: Build the helper
+        shell: pwsh
+        run: dotnet publish helper/RigHelper -c Release -o helper-out
+      - name: Self-test
+        shell: pwsh
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          $p = Start-Process helper-out/RigHelper.exe -ArgumentList "--selftest", "selftest.json", "--only", "`"$env:PART`"" -Wait -PassThru
+          Get-Content selftest.json -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Helper self-test failed" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "helper-selftest-${{ strategy.job-index }}", path: selftest.json, if-no-files-found: ignore }
+
   windows:
+    if: inputs.only == ''
     runs-on: windows-latest
     outputs:
       qa: ${{ steps.qa.outputs.version }}
@@ -33,6 +68,7 @@ jobs:
         id: build
         with:
           api-url: ${{ vars.RIG_API_URL }}
+          selftest: "false"
           qa-build: ${{ github.event_name == 'push' && github.run_number || '' }}
           channel: ${{ github.event_name == 'push' && 'qa' || 'stable' }}
           updater-key: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}

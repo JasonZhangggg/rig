@@ -20,6 +20,7 @@ namespace Rig.Helper;
 public static partial class CommandSelfTest
 {
     const string Key = @"Software\RigSelftest", RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    const string SettingUp = "setting up";
     const string UserKey = @"HKCU\Software\RigSelftest", UserPath = @"HKCU:\Software\RigSelftest";
 
     sealed class Context(Commands rig, CommandStore store, Person person, bool elevated, string root)
@@ -35,9 +36,15 @@ public static partial class CommandSelfTest
         public JsonNode Undo(JsonNode applied, bool force = false) => Call("command.undo", new JsonObject { ["id"] = applied["undo"]?["id"]?.ToString(), ["force"] = force });
     }
 
-    /// The summary for the self-test's output, and the problems found, each led by the check's name.
-    public static (JsonObject Summary, List<string> Problems) Run()
+    /// CI's parts, by the start of a check's name. Every check is in exactly one.
+    static string PartOf(string name) => name.StartsWith("screen:", StringComparison.Ordinal) ? "screen"
+        : name.StartsWith("act:", StringComparison.Ordinal) || name.StartsWith("see:", StringComparison.Ordinal) ? "act" : "commands";
+
+    /// The summary for the self-test's output, and the problems found, each led by the check's name. `only` is one of
+    /// the parts above, or words to look for in the checks' names; words no check has are a problem, not a pass.
+    public static (JsonObject Summary, List<string> Problems) Run(string? only = null)
     {
+        bool part = only is "commands" or "screen" or "act";
         var checks = new JsonArray();
         var problems = new List<string>();
         bool elevated = Native.IsAdmin();
@@ -46,6 +53,7 @@ public static partial class CommandSelfTest
         int elevation = 0;
         void Check(string name, Func<IEnumerable<string>> run)
         {
+            if (only != null && name != SettingUp && !(part ? PartOf(name) == only : name.Contains(only, StringComparison.OrdinalIgnoreCase))) return;
             var watch = Stopwatch.StartNew();
             List<string> found;
             try { found = run().ToList(); }
@@ -121,7 +129,7 @@ public static partial class CommandSelfTest
             }
             Check("the daily limit", () => Cap(ctx));
         }
-        catch (Exception e) { Check("setting up", () => [$"{e.GetType().Name}: {e.Message}"]); }
+        catch (Exception e) { Check(SettingUp, () => [$"{e.GetType().Name}: {e.Message}"]); }
         finally
         {
             if (person != null)
@@ -134,6 +142,7 @@ public static partial class CommandSelfTest
             try { Directory.Delete(root + "-winget", recursive: true); } catch { }
             try { string parent = Path.GetDirectoryName(root)!; if (elevated && !Directory.EnumerateFileSystemEntries(parent).Any()) Directory.Delete(parent); } catch { }
         }
+        if (checks.Count == 0) problems.Add($"no check of the command runner has \"{only}\" in its name");
         int passed = checks.Count(c => c?["ok"]?.GetValue<bool>() == true);
         return (new JsonObject { ["passed"] = passed, ["failed"] = checks.Count - passed, ["appElevation"] = elevation, ["worker"] = workerSeen, ["checks"] = checks }, problems);
     }
