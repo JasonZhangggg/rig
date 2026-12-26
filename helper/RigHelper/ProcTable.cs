@@ -249,8 +249,13 @@ static unsafe class ProcTable
     /// Whether Windows holds its speed down for it (efficiency mode). Null when Windows won't say.
     public static bool? Eco(IntPtr h)
     {
-        if (!GetProcessInformation(h, ProcessPowerThrottling, out Throttling t, Marshal.SizeOf<Throttling>())) return null;
-        return (t.Control & t.State & ExecutionSpeed) != 0;
+        return ThrottlingOf(h) is { } t ? (t.Control & t.State & ExecutionSpeed) != 0 : null;
+    }
+
+    public static Throttling? ThrottlingOf(IntPtr h)
+    {
+        var t = new Throttling { Version = 1 };
+        return GetProcessInformation(h, ProcessPowerThrottling, ref t, Marshal.SizeOf<Throttling>()) ? t : null;
     }
 
     /// PROCESS_POWER_THROTTLING_STATE. `Control` picks what's set, and `State` is on or off for each.
@@ -288,7 +293,7 @@ static unsafe class ProcTable
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool ProcessIdToSessionId(uint pid, out uint session);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool QueryFullProcessImageNameW(IntPtr h, uint flags, StringBuilder name, ref int size);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool IsWow64Process2(IntPtr h, out ushort runs, out ushort pc);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetProcessInformation(IntPtr h, int kind, out Throttling info, int size);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetProcessInformation(IntPtr h, int kind, ref Throttling info, int size);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetProcessInformation(IntPtr h, int kind, out Machine info, int size);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr h, uint access, out IntPtr token);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int kind, out int value, int size, out int returned);

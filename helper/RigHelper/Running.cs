@@ -214,6 +214,31 @@ public static class Running
 
     delegate bool EnumProc(IntPtr h, IntPtr l);
 
+    /// Every window a person sees as one of an app's, with the process it belongs to and its title.
+    internal static void EachWindow(Action<IntPtr, int, string> each)
+    {
+        EnumWindows((h, _) =>
+        {
+            if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true;
+            if (((long)GetWindowLongPtrW(h, -20) & 0x80) != 0) return true;
+            if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) return true;
+            var sb = new StringBuilder(256);
+            // InternalGetWindowText never sends the window a message, so a frozen app can't hold the read.
+            if (InternalGetWindowText(h, sb, sb.Capacity) <= 0) return true;
+            GetWindowThreadProcessId(h, out uint owner);
+            int pid = (int)owner;
+            // A Store app's window is drawn by the frame host; its own process owns the window inside.
+            if (Native.ProcessImage(pid) is string img && img.EndsWith("\\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                int inner = 0;
+                EnumChildWindows(h, (c, _) => { GetWindowThreadProcessId(c, out uint cp); if (cp != owner) { inner = (int)cp; return false; } return true; }, IntPtr.Zero);
+                if (inner != 0) pid = inner;
+            }
+            each(h, pid, sb.ToString());
+            return true;
+        }, IntPtr.Zero);
+    }
+
     /// Each process's visible top-level windows by title, and the processes with a window Windows marks as not responding.
     static (Dictionary<int, List<string>>, HashSet<int>) Windows()
     {
@@ -221,28 +246,12 @@ public static class Running
         var hung = new HashSet<int>();
         try
         {
-            EnumWindows((h, _) =>
+            EachWindow((h, pid, title) =>
             {
-                if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true;
-                if (((long)GetWindowLongPtrW(h, -20) & 0x80) != 0) return true;
-                if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) return true;
-                var sb = new StringBuilder(256);
-                // InternalGetWindowText never sends the window a message, so a frozen app can't hold the read.
-                if (InternalGetWindowText(h, sb, sb.Capacity) <= 0) return true;
-                GetWindowThreadProcessId(h, out uint owner);
-                int pid = (int)owner;
-                // A Store app's window is drawn by the frame host; its own process owns the window inside.
-                if (Native.ProcessImage(pid) is string img && img.EndsWith("\\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    int inner = 0;
-                    EnumChildWindows(h, (c, _) => { GetWindowThreadProcessId(c, out uint cp); if (cp != owner) { inner = (int)cp; return false; } return true; }, IntPtr.Zero);
-                    if (inner != 0) pid = inner;
-                }
                 if (!titles.TryGetValue(pid, out var list)) titles[pid] = list = [];
-                list.Add(sb.ToString());
+                list.Add(title);
                 if (IsHungAppWindow(h)) hung.Add(pid);
-                return true;
-            }, IntPtr.Zero);
+            });
         }
         catch { }
         return (titles, hung);
