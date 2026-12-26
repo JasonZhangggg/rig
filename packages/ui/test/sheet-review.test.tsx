@@ -84,7 +84,7 @@ describe("the graphics card", () => {
   });
   it("gives a resting link one version everywhere", async () => {
     const body = await open("pc/gpu");
-    expect(screen.getByRole("table", { name: /PCIe/ }).textContent).toContain("1.1, now");
+    expect(screen.getByRole("table", { name: /PCIe/ }).textContent).toContain("1.1, in use");
     expect(body.textContent).toContain("x16");
     cleanup();
     const list = await readings("gpu");
@@ -118,7 +118,7 @@ describe("words", () => {
   });
   it("finds a drive's counter by its name, with what it reads and not its raw bytes", () => {
     const drive = sheetOf(jasonDrives[0]), hit = found(entriesOf(drive), "reallocated")[0];
-    expect([hit.label, hit.text]).toEqual(["Reallocated sectors", "0, now 100, worst 100, limit 10"]);
+    expect([hit.label, hit.text]).toEqual(["Reallocated sectors", "0, current 100, worst 100, limit 10"]);
   });
   it("keeps a multiplier's decimals as it passes a whole number, and gives a count none", () => {
     expect([figure(29, "factor", "cpu", false), figure(28.6, "factor", "cpu", false), figure(1412, "factor", "ssd", true)]).toEqual(["29.00", "28.60", "1,412"]);
