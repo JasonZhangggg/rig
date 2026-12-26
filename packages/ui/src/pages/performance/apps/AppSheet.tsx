@@ -1,4 +1,4 @@
-// An app's or one process's details, at the side: what it uses now and over the last minutes, its windows and processes, which
+// An app's or one process's details, in a pop-up: what it uses and over the last minutes, its windows and processes, which
 // file it is and how it was started, who it talks to and the services it runs, and what Rig can do about it. While a card
 // waits for an answer it has the sheet to itself.
 import { useMemo, useState, type ReactNode } from "react";

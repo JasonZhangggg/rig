@@ -1,6 +1,6 @@
 // Performance's Apps, with what Task Manager has: the apps and what each uses this moment, read again every two seconds while
 // it's on screen; every process; Windows' services; what starts with Windows; who is signed in; and, with the time over the
-// page, what each app used before now. One table for all of them (Table.tsx), one sheet at the side for a row's details, and
+// page, what each app used before now. One table for all of them (Table.tsx), one pop-up for a row's details, and
 // everything that changes the PC on Rig's usual card in it. Windows' own processes, services and Rig itself say why Rig
 // leaves them alone. Only in the Rig app on the PC itself.
 import { useEffect, useMemo, useRef, useState } from "react";
