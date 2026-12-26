@@ -1,16 +1,23 @@
 import { pageZoom } from "../appearance";
 import { useLayoutEffect, useState, type KeyboardEvent, type RefObject } from "react";
 
+/** How wide the strip kept for the page's scrollbar is. The body ends at it; the window's own sizes don't tell. */
+function stripWidth() {
+  const page = document.body.getBoundingClientRect();
+  return page.width ? Math.max(0, Math.round((window.innerWidth - page.right) / pageZoom())) : 0;
+}
+
 /** How many layers are open, so the page stays locked until the last one closes. */
 let locks = 0;
 /**
  * Holds the page still under a layer: the wheel, a swipe or PageDown over the scrim no longer scroll the page behind,
  * which stays where it was. The page's scrollbar gutter is kept (base.css), so nothing shifts sideways; `data-locked`
- * dims that gutter with the scrim, which stops short of it.
+ * dims that gutter with the scrim, which stops short of it. `--strip`
+ * is how wide it is, for a layer that reaches the window's edge.
  */
 export function lockPage(): () => void {
   const root = document.documentElement;
-  if (locks++ === 0) { root.style.overflow = "hidden"; root.style.overscrollBehavior = "none"; root.dataset.locked = ""; }
+  if (locks++ === 0) { root.style.setProperty("--strip", `${stripWidth()}px`); root.style.overflow = "hidden"; root.style.overscrollBehavior = "none"; root.dataset.locked = ""; }
   let done = false;
   return () => {
     if (done) return;

@@ -1,6 +1,6 @@
 /* ---------- Devices tab ----------
    What needs a look in one card, then a small card for each kind of device, three across, and the drivers under them.
-   Each line is a button that opens its side sheet. A dot only on what needs a look; the state is words at the end. */
+   Each line is a button that opens its pop-up. A dot only on what needs a look; the state is words at the end. */
 .devices { gap: 20px; }
 .dv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-height: 24px; margin-bottom: 10px; }
 .dv-top:last-child { margin-bottom: 0; }
@@ -95,7 +95,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
   .dv-card.todo-card .dv-found:has(.dv-dot) li > .btn:not(.primary) { margin-left: calc(36px - var(--hang, 11px)); }
 }
 
-/* A side sheet's parts: what's wrong, what to try, and the things to do, each with its card under it. */
+/* A pop-up's parts: what's wrong, what to try, and the things to do, each with its card under it. */
 .dv-sheet { display: grid; gap: 20px; }
 .dv-sheet > *, .dv-about { min-width: 0; }
 .dv-sheet p { margin: 0; }

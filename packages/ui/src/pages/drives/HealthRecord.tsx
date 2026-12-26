@@ -17,12 +17,12 @@ export function useHealthRecord(unit: UnitFacts): Counters | null {
   }, [unit]);
 }
 
-/** The whole table in the side sheet, on the counter it was opened from. */
+/** The whole table in the pop-up, on the counter it was opened from. */
 export function HealthSheet({ record, name, at, onClose }: { record: Counters; name: string; at?: string; onClose: () => void }) {
   const [raw, setRaw] = useState(false), ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (at) ref.current?.querySelector(`[data-counter="${at}"]`)?.scrollIntoView?.({ block: "center" }); }, [at]);
   return (
-    <DetailSheet title="Health table" line={`${record.rows.length} counters, ${name}`} onClose={onClose}
+    <DetailSheet title="Health table" line={`${record.rows.length} counters, ${name}`} wide={record.kind === "sata"} onClose={onClose}
       actions={record.rows.some((r) => r.raw) && <button type="button" className="hr-raw" aria-pressed={raw} onClick={() => setRaw(!raw)}>Raw values</button>}>
       <div ref={ref} className="hr-in"><HealthRecord record={record} raw={raw} at={at} facts="ssd.table" /></div>
     </DetailSheet>

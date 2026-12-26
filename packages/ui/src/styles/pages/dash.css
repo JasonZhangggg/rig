@@ -173,7 +173,7 @@
 .dash.editing .dw { cursor: grab; }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) .dash.editing .dg > .dw {
-    animation: f-enter 260ms var(--ease-out) calc(var(--n, 0) * 40ms + 40ms) both, var(--jig-on, dw-jiggle) var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite, var(--fresh, none) 1.5s var(--ease-out) backwards;
+    animation: f-enter 260ms var(--ease-out) calc(var(--n, 0) * 40ms + 40ms) both, var(--jig-on, dw-jiggle) var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite, var(--fresh, none) 1.5s var(--ease-out);
   }
   /* The 3D view stays still, so its scene isn't redrawn at every angle: its dashed edge wiggles for it. */
   :root:not([data-motion="reduce"]) .dash.editing .dg[data-heavy]:not(.react-draggable-dragging, .resizing, [data-lift]) > .dw:not(:focus-visible)::after { animation: dw-jiggle var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite; }

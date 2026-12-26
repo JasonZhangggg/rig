@@ -1,4 +1,4 @@
-// One link on the board in full, in the side sheet: what runs now, what the slot and the part can do, and the way to the
+// One link on the board in full, in the pop-up: what runs now, what the slot and the part can do, and the way to the
 // part's own page or its slot on the 3D board.
 import { linkRate } from "@rig/core";
 import { DetailSheet } from "../../components/DetailSheet";

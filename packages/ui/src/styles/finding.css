@@ -1,4 +1,4 @@
-/* What to do about something Rig found, in the side sheet (components/FindingDetail.tsx): what it means, the steps in
+/* What to do about something Rig found, in the pop-up (components/FindingDetail.tsx): what it means, the steps in
    order, what Rig saw. Hairlines between things, no boxes. */
 .fd { display: grid; gap: 24px; }
 .fd h3 { margin: 0 0 4px; font: var(--t-title); font-size: var(--fs-lead); }

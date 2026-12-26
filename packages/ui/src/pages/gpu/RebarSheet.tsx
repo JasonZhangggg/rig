@@ -1,4 +1,4 @@
-// Resizable BAR: how much of the card's memory the processor reaches at once, and in the side sheet the steps
+// Resizable BAR: how much of the card's memory the processor reaches at once, and in the pop-up the steps
 // that are left, each a short line with its how on a press, then what's right already and the sizes the card opens now.
 // When a step is in BIOS setup, Rig's restart into it is offered there.
 import type { RebarAdvice } from "@rig/core";

@@ -1,4 +1,4 @@
-// One device's side sheet on the Devices tab: what's wrong with it and what to do, then Restart, Reinstall and, for a
+// One device's pop-up on the Devices tab: what's wrong with it and what to do, then Restart, Reinstall and, for a
 // paired Bluetooth device, Forget, each on Rig's usual card (packages/core/src/deviceActions.ts).
 
 import { bluetoothAddress, DEVICE_ACTION_WORDS, deviceActionCommand, deviceActions, findingAction, FORGET_WORDS, problemWhy, type Device, type DeviceAction, type DeviceFinding } from "@rig/core";

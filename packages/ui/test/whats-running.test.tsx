@@ -24,7 +24,7 @@ const appsList = async () => within(await screen.findByRole("treegrid", { name: 
 /** The names of the rows under a heading, in order. */
 const names = (group = "Apps") => [...screen.getByRole("rowgroup", { name: group }).querySelectorAll(".rn-name b")].map((b) => b.textContent);
 const row = (name: string) => screen.getByText(name, { selector: ".rn-name b" }).closest("tr")!;
-/** The row's details, at the side. */
+/** The row's details, in the pop-up. */
 const details = async (name: string) => { fireEvent.click(row(name)); return within(await screen.findByRole("dialog", { name })); };
 
 async function apply(where: ReturnType<typeof within>, label = "Apply") {

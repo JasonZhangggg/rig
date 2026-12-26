@@ -1,4 +1,4 @@
-// A printer's side sheet on the Devices tab: what it says of itself, what to try when it's offline or stopped, and what
+// A printer's pop-up on the Devices tab: what it says of itself, what to try when it's offline or stopped, and what
 // Rig can do (printers.ts): Clear stuck jobs (amber, no undo), Make default (green, Undo), Print a test page (green,
 // nothing to undo) and Remove (red), each on Rig's usual card.
 

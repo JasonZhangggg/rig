@@ -15,7 +15,7 @@ import { valuesIn } from "./facts";
 const LONG = 44;
 /** Up to this many a value fits a line of any panel, so it's kept on one. */
 const SHORT = 24;
-/** A list longer than this opens in the side sheet. */
+/** A list longer than this opens in the pop-up. */
 const MANY = 8;
 const SAID_MS = 1400;
 

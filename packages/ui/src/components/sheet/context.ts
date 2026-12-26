@@ -13,7 +13,7 @@ export interface UnitSheet {
 export interface SheetPage extends UnitSheet {
   /** The part's sensors now. */
   readings: readonly Reading[];
-  /** Opens one of the unit's deep groups, or one fact's long table, in the side sheet. */
+  /** Opens one of the unit's deep groups, or one fact's long table, in the pop-up. */
   open: (id: string) => void;
   openIn: (unitId: string, id: string) => void;
 }

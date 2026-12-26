@@ -1,4 +1,4 @@
-// The rows every page is built from: one white card, a line for each thing, and the rest a press away in the side sheet
+// The rows every page is built from: one white card, a line for each thing, and the rest a press away in the pop-up
 // (DetailSheet.tsx). A dot only on what needs a look. The styles are the Devices tab's (styles/pages/devices.css).
 
 import type { ReactNode } from "react";
