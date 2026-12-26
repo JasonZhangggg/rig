@@ -216,7 +216,7 @@ describe("while a page reads, and after a read failed", () => {
   it("isn't live while it can't read what's running", async () => {
     await open("running", (c) => c.failing.add("runningApps"));
     expect(await screen.findByText(/^Rig couldn't read what's running\./)).toBeTruthy();
-    expect(screen.queryByText("Live, every 2 seconds")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Apps" })).toBeNull();
   }, 20_000);
 
   it("counts the check-up in the Safety tab's title, and calls nothing done before it has checked", async () => {
