@@ -83,7 +83,7 @@ describe("Fans", () => {
 
   it("shows the fastest fan now, and not the slowest, whose speed changes every reading", () => {
     const c = render(<FansCard fans={twoFans} trend={fanTrend()} style="bars" />).container;
-    expect(within(c).getByText("Fan 2, fastest now")).toBeTruthy();
+    expect(within(c).getByText("Fan 2, the fastest")).toBeTruthy();
     expect(within(c).queryByText(/slowest now/)).toBeNull();
   });
 });

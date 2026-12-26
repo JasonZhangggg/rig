@@ -78,11 +78,11 @@ describe("Home charts", () => {
     const fans = screen.getByRole("heading", { name: "Fans" }).closest("section")!;
     await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
     expect(within(fans).getByText(/^Fastest fan every six hours, last 4 days$/)).toBeTruthy();
-    expect(within(fans).getByText(/, fastest now$/)).toBeTruthy();
+    expect(within(fans).getByText(/, the fastest$/)).toBeTruthy();
     expect(within(fans).getByText(/^[\d,]+ rpm$/)).toBeTruthy();
     // The columns say when they are, so nobody counts six-hour steps: day names where each day starts, and Now at the end.
     const axis = fans.querySelector(".pl-axis")!;
-    expect(axis.lastElementChild!.textContent).toBe("Now");
+    expect(axis.lastElementChild!.textContent).toBe("Today");
     expect(axis.children.length).toBeGreaterThanOrEqual(3);
     const evenings = screen.getByRole("heading", { name: "When you played" }).closest("section")!;
     await waitFor(() => expect(evenings.querySelectorAll(".ev-s").length).toBeGreaterThan(0));
@@ -123,7 +123,7 @@ describe("Home charts", () => {
     const { container } = render(<FansCard fans={fans as never} trend={null} compact />);
     expect(screen.getByText("900")).toBeTruthy();
     // Windows doesn't give a fan's rated top speed, so it isn't claimed: the share is of the fastest seen.
-    expect(screen.getByText(/^Fan 2, fastest now/).textContent).toMatch(/, 75% of the fastest Rig has seen$/);
+    expect(screen.getByText(/^Fan 2, the fastest/).textContent).toMatch(/, 75% of the fastest Rig has seen$/);
     expect(container.textContent).not.toMatch(/top speed/i);
     expect(screen.queryByText(/Fan 1/)).toBeNull();
   });
@@ -141,7 +141,7 @@ describe("Home hero in 3D", () => {
   it("names each main part's model once and shows its temperature beside it, opening in My PC", async () => {
     render(<RigApp client={new DemoClient()} />);
     const hero = (await screen.findByRole("link", { name: "Open 3D view" })).closest("section")!;
-    const reads = within(within(hero).getByRole("group", { name: "Parts and their temperatures now" })).getAllByRole("button");
+    const reads = within(within(hero).getByRole("group", { name: "Parts and their temperatures" })).getAllByRole("button");
     // Each block is what the part is, its temperature now and its short name. Memory's is its sticks' own.
     expect(reads.map((b) => b.querySelector(".f-block-type")!.textContent)).toEqual(["Processor", "Graphics card", "Memory", "Motherboard"]);
     expect(reads.filter((b) => /^\d+°$/.test(b.querySelector(".f-block-temp")?.textContent ?? "")).length).toBe(4);
@@ -180,7 +180,7 @@ describe("Home hero in 3D", () => {
     const hero = readFileSync(join(__dirname, "../src/styles/pages/home-hero.css"), "utf8");
     const left = (sel: RegExp) => Number(hero.match(new RegExp(`${sel.source}[^{]*\\{[^}]*--fit-inset: [\\d.]+px [\\d.]+px [\\d.]+px ([\\d.]+)px`))![1]);
     expect(left(/\.f-pc\.is-exploded:not\(\.no-side\) \.stage-slot/)).toBeGreaterThan(left(/^\.f-pc \.stage-slot|\n\.f-pc \.stage-slot/));
-    fireEvent.click(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getByRole("button", { name: /^Processor/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Parts and their temperatures" })).getByRole("button", { name: /^Processor/ }));
     expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
     expect(last("setHeat")).toBe(false);
     expect(last("setExploded")).toBe(false);

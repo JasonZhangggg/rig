@@ -46,9 +46,9 @@ describe("a screen's page", { timeout: 20_000 }, () => {
     await open();
     const cable = screen.getByRole("region", { name: "The cable" }), rows = within(cable).getAllByRole("row");
     expect(cable.textContent).toContain("5.8 of 25.9 Gb/s used");
-    expect(rows[0].textContent).toBe("Fits, Gb/s60 Hz, in use now120 Hz144 Hz165 Hz");
-    expect(rows[0].querySelector(".now")!.textContent).toBe("60 Hz, in use now");
-    expect(cable.querySelector("tr.now")!.textContent).toBe("1440p, 8-bit, in use nowYes 5.8Yes 11.9Yes 14.5Yes 16.8");
+    expect(rows[0].textContent).toBe("Fits, Gb/s60 Hz, in use120 Hz144 Hz165 Hz");
+    expect(rows[0].querySelector(".now")!.textContent).toBe("60 Hz, in use");
+    expect(cable.querySelector("tr.now")!.textContent).toBe("1440p, 8-bit, in useYes 5.8Yes 11.9Yes 14.5Yes 16.8");
     expect(rows.at(-1)!.textContent).toBe("4K, 10-bitYes 16No 32.9No 40No 46.3");
   });
   it("keeps its tests closed until they're asked for, then runs one at a time", async () => {
@@ -56,7 +56,7 @@ describe("a screen's page", { timeout: 20_000 }, () => {
     expect(document.querySelector(".mon-face")).toBeNull();
     start();
     expect(tests()).toEqual(["Motion", "Dead pixels", "Shades", "Black and white"]);
-    expect(face()).toMatch(/165 Hz at its best4 px a step60 Hz now12 px a step/);
+    expect(face()).toMatch(/165 Hz at its best4 px a step60 Hz in use12 px a step/);
     show("Dead pixels");
     fireEvent.click(screen.getByRole("button", { name: "Red. Press for the next color" }));
     expect(screen.getByRole("button", { name: "Green. Press for the next color" })).toBeTruthy();

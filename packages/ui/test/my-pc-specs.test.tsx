@@ -89,20 +89,20 @@ describe("the mark for what applies right now", { timeout: 30_000 }, () => {
   it("follows the cores that are busy, one reading late, with no figure beside it", async () => {
     const client = new Told([i79700], busy(8));
     await open("pc/cpu", client);
-    await waitFor(() => expect(marked(BOOST)).toEqual(["8, busy now"]));
+    await waitFor(() => expect(marked(BOOST)).toEqual(["8, busy"]));
     client.say(busy(2));
-    expect(marked(BOOST)).toEqual(["8, busy now"]);
+    expect(marked(BOOST)).toEqual(["8, busy"]);
     client.say(busy(2));
-    expect(marked(BOOST)).toEqual(["2, busy now"]);
+    expect(marked(BOOST)).toEqual(["2, busy"]);
     expect(within(table(BOOST)).queryByText(/3\.83/)).toBeNull();
     // Said once, in a word.
-    expect([...document.querySelectorAll(".ps-now")].map((x) => x.textContent)).toEqual(["Now"]);
+    expect([...document.querySelectorAll(".ps-now")].map((x) => x.textContent)).toEqual(["2 cores busy"]);
   });
   it("doesn't jump between neighbours each second, and marks nothing once readings stop", async () => {
     const client = new Told([i79700], busy(4));
     await open("pc/cpu", client);
-    await waitFor(() => expect(marked(BOOST)).toEqual(["4, busy now"]));
-    for (const n of [5, 4, 5, 4, 5, 4]) { client.say(busy(n)); expect(marked(BOOST)).toEqual(["4, busy now"]); }
+    await waitFor(() => expect(marked(BOOST)).toEqual(["4, busy"]));
+    for (const n of [5, 4, 5, 4, 5, 4]) { client.say(busy(n)); expect(marked(BOOST)).toEqual(["4, busy"]); }
     client.say(busy(4), { pausedSince: new Date().toISOString() } as Partial<PC>);
     expect(marked(BOOST)).toEqual([]);
     expect(document.querySelector(".ps-now")).toBeNull();
@@ -116,32 +116,32 @@ describe("the mark for what applies right now", { timeout: 30_000 }, () => {
   });
   it("says which limit holds the processor back", async () => {
     await open("pc/cpu", new Told([i79700], [...busy(8).filter((x) => x.type !== "power"), r("power", "CPU Package", 64.6), r("state", "CPU Limit Reasons", 1, "cpu", "Power limit")]));
-    await waitFor(() => expect(marked("Limits")).toEqual(["Long (PL1), 28 s, holds it back now"]));
+    await waitFor(() => expect(marked("Limits")).toEqual(["Long (PL1), 28 s, holding it back"]));
   });
   it("marks the card's performance level and the PCIe version it runs at", async () => {
     const card = { ...rtx3070, facts: { ...rtx3070.facts, "gpu.clock.states": { cols: ["Level", "GPU", "Memory data clock"], rows: [["P0", "210 to 2100 MHz", "7001 MHz"], ["P2", "210 to 2100 MHz", "6801 MHz"], ["P8", "210 to 2100 MHz", "405 MHz"]] } } };
     const at = (level: string, link: string) => [r("temperature", "GPU Core", 61 + (tick++ % 7), "gpu"), r("load", "GPU Core", 40, "gpu"), r("state", "Performance State", 0, "gpu", level), r("state", "PCIe Link", 0, "gpu", link)];
     const client = new Told([card], at("P0", "x16 3.0"));
     await open("pc/gpu", client);
-    await waitFor(() => expect(marked(/^Performance levels/)).toEqual(["P0, now"]));
-    expect(marked(/^What PCIe moves/)).toEqual(["3.0, now"]);
+    await waitFor(() => expect(marked(/^Performance levels/)).toEqual(["P0, in use"]));
+    expect(marked(/^What PCIe moves/)).toEqual(["3.0, in use"]);
     client.say(at("P8", "x16 1.1")); client.say(at("P8", "x16 1.1"));
-    expect(marked(/^Performance levels/)).toEqual(["P8, now"]);
-    expect(marked(/^What PCIe moves/)).toEqual(["1.1, now"]);
+    expect(marked(/^Performance levels/)).toEqual(["P8, in use"]);
+    expect(marked(/^What PCIe moves/)).toEqual(["1.1, in use"]);
   });
   it("says which of the card's limits holds it back, and nothing while none does", async () => {
     const at = (why: string) => [r("temperature", "GPU Core", 61 + (tick++ % 7), "gpu"), r("load", "GPU Core", 99, "gpu"), r("state", "PerfCap Reason", 1, "gpu", why)];
     const client = new Told([rtx3070], at("Power limit"));
     await open("pc/gpu", client);
     const limit = () => [...document.querySelectorAll<HTMLElement>(".lv-figs dl > div, .lv-figs > *")].find((x) => /^Power limit/.test(x.textContent!))!.textContent;
-    await waitFor(() => expect(limit()).toMatch(/holds it back now$/));
+    await waitFor(() => expect(limit()).toMatch(/holding it back$/));
     client.say(at("None")); client.say(at("None"));
     await waitFor(() => expect(limit()).not.toMatch(/holds it back/));
   });
   it("marks the memory's profile in use, and none for a speed the sticks don't list", async () => {
     await open("pc/ram", new DemoClient(), "demo-atlas");
     await waitFor(() => expect(table("Timings")).toBeTruthy());
-    expect(marked("Timings")).toEqual(["EXPO 1, in use now"]);
+    expect(marked("Timings")).toEqual(["EXPO 1, in use"]);
     cleanup();
     await open("pc/ram", new WithUnits(jasonRam.map((u) => (u.facts["ram.speed"] ? { ...u, facts: { ...u.facts, "ram.speed": 2800 } } : u))));
     await waitFor(() => expect(table("Timings")).toBeTruthy());

@@ -74,7 +74,7 @@ describe("One fan number", () => {
       const card = await waitFor(() => { const c = document.querySelector(".bl-fans .pl-stat b, .bl-fans b"); expect(c).toBeTruthy(); return c!; });
       const home = Number(card.textContent!.replace(/[^\d]/g, ""));
       location.hash = "logs";
-      fireEvent.click(await screen.findByRole("radio", { name: "Now" }, { timeout: 5000 }));
+      fireEvent.click(await screen.findByRole("radio", { name: "1 min" }, { timeout: 5000 }));
       const row = await waitFor(() => {
         const r = [...document.querySelectorAll<HTMLElement>(".pbp-row, tr, li")].find((e) => /^Fans/.test(e.textContent ?? "") && /rpm/.test(e.textContent ?? ""));
         expect(r).toBeTruthy();

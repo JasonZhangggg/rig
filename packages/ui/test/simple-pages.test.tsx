@@ -58,7 +58,7 @@ describe("Simple and Full", { timeout: 20_000 }, () => {
     fireEvent.click(screen.getByRole("radio", { name: "Simple" }));
     await waitFor(() => expect(screen.queryByRole("searchbox", { name: "Find a sensor" })).toBeNull());
     // Simple still has each core, side by side.
-    screen.getByRole("table", { name: /^Cores now|^P-cores now/i });
+    screen.getByRole("table", { name: /^Cores|^P-cores/i });
     for (const part of ["gpu", "ram", "motherboard", "fans", "ssd"]) {
       await go(`performance/${part}`);
       expect(at("Simple"), part).toBe("true");
@@ -81,7 +81,7 @@ describe("Simple and Full", { timeout: 20_000 }, () => {
     expect(document.querySelector(".ps-st svg")).toBeNull();
     fireEvent.click(within(cores).getAllByRole("button")[0]);
     const sheet = await screen.findByRole("dialog");
-    within(sheet).getByRole("region", { name: "Last 5 minutes" });
+    within(sheet).getByRole("region", { name: "Last minute" });
     expect(sheet.textContent).toMatch(/Since Rig openedLowest.+Average.+Highest/);
   });
 
@@ -89,7 +89,7 @@ describe("Simple and Full", { timeout: 20_000 }, () => {
     await open("cpu", undefined, null);
     fireEvent.click(screen.getByRole("radio", { name: "Day" }));
     expect(screen.queryByRole("radio", { name: "Simple" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Now" }));
+    fireEvent.click(screen.getByRole("radio", { name: "1 min" }));
     expect(screen.getByRole("radio", { name: "Simple" })).toBeTruthy();
   });
 
@@ -107,8 +107,8 @@ describe("The simple processor page", { timeout: 20_000 }, () => {
   it("holds its clock against what it allows with the cores busy now, and says what holds it back", async () => {
     await open("cpu", new Kept([i79700], working()));
     expect(figures()).toEqual({ Clock: "3.83GHz | of 4.30 GHz (43x) allowed", Usage: "68%", Temperature: "63°C | limit 100°C", Power: "65W | limit 65 W", "Held back by": "Power limit" });
-    const chart = screen.getByRole("region", { name: "Clock, last 5 minutes" });
-    expect([...chart.querySelectorAll(".sp-end, .sp-gap")].map(words)).toEqual(["0.47lost to power limit", "3.83 now", "4.70 with 1 core busy", "4.30 with 8 cores busy"]);
+    const chart = screen.getByRole("region", { name: "Clock, last minute" });
+    expect([...chart.querySelectorAll(".sp-end, .sp-gap")].map(words)).toEqual(["0.47lost to power limit", "3.83 GHz", "4.70 with 1 core busy", "4.30 with 8 cores busy"]);
     expect(chart.querySelector(".sp-held")!.textContent).toBe("Held at the 65 W power limit");
   });
 
@@ -119,7 +119,7 @@ describe("The simple processor page", { timeout: 20_000 }, () => {
 
   it("draws its clock as a line", async () => {
     await open("cpu", new Kept([i79700], working()));
-    expect(document.querySelector(".sp-line, .sp-chart path.line")!.getAttribute("d")).toMatch(/^M[\d.]+ [\d.]+L/);
+    expect(document.querySelector(".sp-line, .sp-chart path.line")!.getAttribute("d")).toMatch(/^M-?[\d.]+ [\d.]+L/);
   });
 
   it("says nothing of what holds it back where the processor's word is one Rig doesn't know", async () => {
@@ -139,22 +139,22 @@ describe("The simple processor page", { timeout: 20_000 }, () => {
 
   it("holds no average clock against one kind of core's limits, and says nothing it can't tell", async () => {
     await open("cpu", new Kept([i713700k], [r("clock", "CPU Clock", 4100), r("load", "CPU Total", 70)]));
-    expect([...document.querySelectorAll(".sp-end")].map(words)).toEqual(["4.10 now"]);
+    expect([...document.querySelectorAll(".sp-end")].map(words)).toEqual(["4.10 GHz"]);
     cleanup();
     await open("cpu", new Kept([r5600x], [r("temperature", "CPU Package", 55), r("load", "CPU Total", 20)]));
     expect(figures()).not.toHaveProperty("Held back by");
-    expect(screen.getByRole("region", { name: "Temperature, last 5 minutes" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Temperature, last minute" })).toBeTruthy();
     expect(document.querySelector("#main")!.textContent).not.toMatch(/NaN|undefined/);
   });
 
   it("says what it read at a moment, with the arrow keys as with the pointer", async () => {
     await open("cpu", new Kept([i79700], working()));
     const plot = screen.getByRole("slider", { name: "Clock at a moment" });
-    expect(plot.getAttribute("aria-valuetext")).toBe("3.83 GHz, now");
+    expect(plot.getAttribute("aria-valuetext")).toBe("3.83 GHz, 0 s ago");
     fireEvent.keyDown(plot, { key: "Home" });
-    expect(plot.getAttribute("aria-valuetext")).toBe("3.75 GHz, 4 min 58 s ago");
+    expect(plot.getAttribute("aria-valuetext")).toBe("3.75 GHz, 1 min ago");
     fireEvent.blur(plot);
-    expect(plot.getAttribute("aria-valuetext")).toBe("3.83 GHz, now");
+    expect(plot.getAttribute("aria-valuetext")).toBe("3.83 GHz, 0 s ago");
   });
 });
 
@@ -209,10 +209,19 @@ describe("The other simple pages", { timeout: 20_000 }, () => {
 });
 
 describe("the large chart's scale", () => {
-  it("steps in round figures from under the lowest", () => {
-    expect(roundTicks(3.65, 4.76)).toEqual([3.5, 4, 4.5]);
-    expect(roundTicks(45, 96, 6)).toEqual([40, 50, 60, 70, 80, 90]);
-    expect(roundTicks(5, 5)).toHaveLength(1);
+  it("goes from 0 to a round figure, and stays there while the reading moves under it", () => {
+    expect(scaleTo(4.7)).toEqual({ from: 0, to: 5, ticks: [0, 1, 2, 3, 4, 5] });
+    expect(scaleTo(220)).toEqual({ from: 0, to: 250, ticks: [0, 50, 100, 150, 200, 250] });
+    expect(scaleTo(93)).toEqual(scaleTo(100));
+    expect(scaleTo(0).to).toBeGreaterThan(0);
+  });
+  it("stands round a voltage, which never comes near 0", () => {
+    const s = scaleAround(11.9, 12.1);
+    expect(s.from).toBeGreaterThan(10);
+    expect(s.from).toBeLessThan(11.9);
+    expect(s.to).toBeGreaterThan(12.1);
+    expect(s.ticks.length).toBeGreaterThan(2);
+    expect(scaleAround(11.95, 12.05)).toEqual(s);
   });
   it("keeps names apart and inside it", () => {
     expect(spread([100, 105, 300], 330, 20)).toEqual([100, 120, 300]);

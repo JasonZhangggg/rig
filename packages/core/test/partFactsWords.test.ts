@@ -26,7 +26,7 @@ describe("a laptop battery", () => {
   it("gives its size when new beside what it holds now, so the two agree with the share", () => {
     const inv = structuredClone(fixtures.pebble.inv);
     inv.battery = { ...inv.battery!, designWh: 74.6, fullWh: 66.8 };
-    expect(buildPC(inv, null, null).parts?.battery?.specs).toContainEqual(["Capacity now", "66.8 Wh of 74.6 Wh (90%)"]);
+    expect(buildPC(inv, null, null).parts?.battery?.specs).toContainEqual(["Capacity", "66.8 Wh of 74.6 Wh (90%)"]);
   });
 });
 

@@ -208,7 +208,7 @@ describe("The whole PC now", () => {
     await start();
     await open("logs");
     const readings = await screen.findByRole("region", { name: "Readings" });
-    pick("Now");
+    pick("5 min");
     const chart = await within(readings).findByRole("img", { name: "Temperatures" });
     const lane = chart.closest(".ln")!;
     // Wait for a line, then read where it starts and where the times sit.

@@ -256,7 +256,7 @@ describe("Games", () => {
     fireEvent.blur(row);
     expect(document.querySelector(".tip")).toBeNull();
     fireEvent.click(row);
-    const bars = await screen.findByRole("img", { name: /^Frame rate now \d+ fps, tuned \d+ fps$/ });
+    const bars = await screen.findByRole("img", { name: /^Frame rate \d+ fps, tuned \d+ fps$/ });
     expect(bars.getAttribute("tabindex")).toBe("0");
     fireEvent.focus(bars);
     expect([...document.querySelectorAll(".tip")].map((c) => c.textContent).some((c) => /^What tuning changesAverage\+\d+ fpsWorst moments\+\d+ fps$/.test(c!))).toBe(true);

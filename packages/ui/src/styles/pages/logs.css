@@ -221,6 +221,7 @@
 }
 .ln-sw { display: inline-block; width: 12px; height: 3px; border-radius: 2px; background: var(--c, var(--line-strong)); flex: none; }
 .ln-svg, .ln-axis { display: block; overflow: visible; }
+.ln-wash { fill: color-mix(in srgb, var(--hi) 11%, transparent); }
 .ln-line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .ln-line.c-grey, .ln-line.c-brass, .ln-line.c-faint { stroke-width: 1.5; }
 .ln-over-line { fill: none; stroke: var(--look); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }

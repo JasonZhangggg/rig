@@ -57,7 +57,7 @@ describe("Readings that stopped", () => {
   it("Performance doesn't call them live", async () => {
     location.hash = "#logs";
     render(<RigApp client={new Paused()} />);
-    fireEvent.click(await screen.findByRole("radio", { name: "Now" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "1 min" }));
     await waitFor(() => expect(words()).toContain(said), { timeout: 5000 });
     expect(words()).not.toMatch(/Live, (a reading every|waiting for)/);
   });

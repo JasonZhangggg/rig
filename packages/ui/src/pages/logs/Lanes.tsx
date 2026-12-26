@@ -507,8 +507,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
           ? told.reduce((b, p) => (Math.abs(y(valOf(p)) - pt.y) < Math.abs(y(valOf(b)) - pt.y) ? p : b))
           : told[0];
         const reads = at && over === li && told.length > 0;
-        // With sensor rows, they read the moment beside or under the chart, so no card covers the lines.
-        const card: TipContent | null = reads && !rows ? {
+        const card: TipContent | null = reads ? {
           title: whenAt(at.t),
           rows: told.map((p) => ({ name: p.name, value: reading(temp, lane.type, at.v[p.i]), color: hue[p.cls], on: p === near })),
         } : null;
@@ -556,6 +555,8 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             {shown.map((m) => <line key={m.t} x1={x(m.t)} x2={x(m.t)} y1={0} y2={h} className={`ln-mark${m.look ? " look" : ""}`} />)}
             <g clipPath={live ? `url(#${clip}-${li})` : drawIn ? `url(#${clip}-in-${li})` : undefined}>
               <g className="ln-move" data-was={sc.was}>
+                {/* One line is tinted down to the bottom, as every chart of one line is. Several aren't: the tints would lie over each other. */}
+                {paths.length === 1 && tint(paths[0].d, h).map((d) => <path key={d} d={d} className="ln-wash" />)}
                 {[...paths].reverse().map((p) => <path key={p.i} d={p.d} className={`ln-line ${p.cls}${focus(paths) ? (picked(p.i) ? " on" : " dim") : ""}`} />)}
                 {/* The one hue for trouble: the stretch of any line over the part's limit, in terracotta. */}
                 {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && (
@@ -584,7 +585,6 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             ))}
           </LaneSvg>
           {rows && axisAt(`a${li}`, mine)}
-          {rows && reads && <span className="sr-only" role="status">{whenAt(at.t)}: {told.map((p) => `${p.name} ${reading(temp, lane.type, at.v[p.i])}`).join(", ")}</span>}
           {rows && <SensorRows lane={lane} drawn={paths} fams={fams} rows={rows} sc={sc} at={mine ? at : null} near={reads ? near?.i : undefined} when={whenAt} live={live} compact={compact} pinned={pinned} onPin={pin} onHover={setHover}
             isOpen={(k) => open.has(`${lane.title}|${k}`)} onOpen={(g) => {
               toggle(`${lane.title}|${g.key}`);
@@ -600,6 +600,9 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
     </div>
   );
 }
+
+/** The space under a line, a shape for each stretch of it with no gap. */
+const tint = (d: string, h: number) => d.split("M").flatMap((run) => { const at = run.match(/-?[\d.]+/g); return at && at.length > 2 ? [`M${run}L${at[at.length - 2]} ${h}L${at[0]} ${h}Z`] : []; });
 
 /** Sensors of one kind that differ only by a number, like a core each: listed as one row until opened. */
 interface Family { key: string; label: string; members: LaneSeries[] }

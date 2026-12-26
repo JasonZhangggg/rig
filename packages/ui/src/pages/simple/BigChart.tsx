@@ -66,8 +66,10 @@ export function BigChart({ title: name, menu, unit, points, now, nowWords, say, 
   const lines = runs.filter((r) => r.length > 1), path = (r: { t: number; v: number }[]) => r.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join("");
 
   const places = spread([y(last), ...levels.map((l) => y(l.at))], H, LABEL);
-  const seen = known.filter((p) => p.t >= end - span && p.t <= end - ahead() + 500), near = picked && ("t" in picked ? picked.t : end - ahead() - (1 - picked.x) * span);
-  const at = near === null || !seen.length ? null : seen.reduce((best, p) => (Math.abs(p.t - near) < Math.abs(best.t - near) ? p : best));
+  const seen = known.filter((p) => p.t >= end - span && p.t <= end - ahead() + 500), reading = (m: Moment | null) => {
+    const t = m && ("t" in m ? m.t : end - ahead() - (1 - m.x) * span);
+    return t === null || !seen.length ? null : seen.reduce((best, p) => (Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best));
+  }, at = reading(picked);
   const over = (e: { clientX: number }): Moment | null => { const r = plot.current!.getBoundingClientRect(); return r.width ? { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) } : null; };
   const point = (e: PointerEvent) => setPicked(over(e));
   const key = (e: KeyboardEvent) => {
@@ -91,7 +93,7 @@ export function BigChart({ title: name, menu, unit, points, now, nowWords, say, 
         <div className="sp-y" aria-hidden="true">{ticks.map((t) => <span key={t} style={{ top: high(y(t)) }}>{tick(t)}</span>)}</div>
         <div ref={plot} className="sp-plot" role="slider" tabIndex={0} aria-label={`${title} at a moment`} aria-valuemin={seen.length ? -Math.round((end - seen[0].t) / 1000) : 0} aria-valuemax={0} aria-valuenow={-Math.round((end - moment.t) / 1000)} aria-valuetext={`${fig(moment.v)}, ${agoWords(end - moment.t)}`}
           onPointerDown={(e) => { if (e.pointerType !== "mouse") point(e); }} onPointerMove={(e) => { if (!pinned && (e.buttons || e.pointerType === "mouse")) point(e); }} onPointerLeave={leave} onBlur={leave} onKeyDown={key}
-          onClick={() => { if (pinned) { unpin(); return; } if (at) { setPicked({ t: at.t }); setPinned(true); } }}>
+          onClick={(e) => { const it = pinned ? null : reading(over(e)); if (it) { setPicked({ t: it.t }); setPinned(true); } else unpin(); }}>
           <svg viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" aria-hidden="true">
             {ticks.map((t) => <path key={t} className={t === lo ? "axis" : "grid"} d={`M0 ${y(t)}H1000`} />)}
           </svg>

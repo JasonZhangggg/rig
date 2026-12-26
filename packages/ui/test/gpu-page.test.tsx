@@ -46,7 +46,7 @@ const cells = (row: RegExp) => within(within(screen.getByRole("table", { name: "
 describe("what it leads with", { timeout: 20_000 }, () => {
   it("is what the card is and which limit holds it now, with no live figure", async () => {
     await open(rtx3070, [...GAME, r("temperature", "GPU Hot Spot", 83), r("data", "GPU Memory Used", 6.7)]);
-    expect(figures()).toEqual(["Memory: 8 GB8,192 MB", "Shaders: 5,888", "Boost clock: 1725 MHz", "Power limit: 220 Wholds it back now", "Memory bus: 256 bit"]);
+    expect(figures()).toEqual(["Memory: 8 GB8,192 MB", "Shaders: 5,888", "Boost clock: 1725 MHz", "Power limit: 220 Wholding it back", "Memory bus: 256 bit"]);
     expect(document.querySelector(".part-body")!.textContent).not.toMatch(/70°C|83°C hot|1890|216|1,860/);
     expect(document.querySelector(".part-status > p")).toBeNull();
   });

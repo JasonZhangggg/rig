@@ -56,8 +56,8 @@ describe("Performance's list", { timeout: 30_000 }, () => {
     expect(screen.queryByRole("group", { name: /^Which network/ })).toBeNull();
     expect(screen.getByRole("link", { name: "See its specs" }).getAttribute("href")).toBe("#devices/network/realtek-gaming-2-5gbe-family-controller");
     expect(screen.getByRole("region", { name: "Now" }).textContent).toMatch(/^Download[\d.]+[MK]B\/s[\d.]+ Mb\/sUpload.+Downloaded17.2GB/);
-    screen.getByRole("region", { name: "Download, last 5 minutes" });
-    expect(time()).toBe("Now");
+    screen.getByRole("region", { name: "Download, last minute" });
+    expect(time()).toBe("1 min");
     expect((screen.getByRole("radio", { name: "Week" }) as HTMLButtonElement).title).toBe("Rig keeps no record of the network");
     // The week is still picked for the parts that have one.
     await press("Processor");
@@ -86,7 +86,7 @@ describe("Performance's list", { timeout: 30_000 }, () => {
     expect(names()).toContain("Whole laptop");
     expect(names()).toContain("Battery");
     expect(names()).not.toContain("Graphics card");
-    await press("Battery"); pick("Now");
+    await press("Battery"); pick("1 min");
     expect(screen.getByRole("region", { name: "Now" }).textContent).toMatch(/Charge\d+%/);
   });
 
@@ -156,7 +156,7 @@ describe("Performance of a second graphics chip", { timeout: 30_000 }, () => {
 describe("Performance's time", { timeout: 30_000 }, () => {
   it("stays as picked from one part to the next, and is what it was on Back", async () => {
     await open("performance/cpu");
-    expect(time()).toBe("Now");
+    expect(time()).toBe("1 min");
     pick("Week");
     await press("Memory");
     expect(time()).toBe("Week");
@@ -198,7 +198,7 @@ describe("Performance's time", { timeout: 30_000 }, () => {
     // The demo's log has no drive in it, so its day comes from the history.
     expect((await screen.findByRole("region", { name: "Over this time" }, { timeout: 8000 })).textContent).toMatch(/Highest\d+/);
     await back();
-    expect([location.hash, time()]).toEqual([drive, "Now"]);
+    expect([location.hash, time()]).toEqual([drive, "1 min"]);
   });
 
   it("shades the games on a part's charts, and opens a day from the week's table", async () => {

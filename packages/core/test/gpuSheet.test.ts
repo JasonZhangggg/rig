@@ -56,7 +56,7 @@ describe("other makers' chips", () => {
   });
   it("says a resting laptop chip is asleep, and still gives what is published", () => {
     const seen = page(rtx4060Laptop);
-    expect(seen).toMatchObject({ bios: "Asleep now", "limit.power": "Asleep now", code: "AD107", shaders: "3,072", l2: "32 MB" });
+    expect(seen).toMatchObject({ bios: "Asleep", "limit.power": "Asleep", code: "AD107", shaders: "3,072", l2: "32 MB" });
     expect(limitOf(rtx4060Laptop, "gpu.shaders")).toBe(3072);
   });
   it("never leaves a row without a value or a reason", () => {

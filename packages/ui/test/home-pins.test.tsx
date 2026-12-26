@@ -19,7 +19,7 @@ describe("Home's pins", () => {
   it("names each part beside the PC in short, on one line, with the full name kept for hover", async () => {
     render(<RigApp client={new DemoClient()} />);
     await home();
-    const list = within(screen.getByRole("group", { name: "Parts and their temperatures now" }));
+    const list = within(screen.getByRole("group", { name: "Parts and their temperatures" }));
     expect(list.getByText("RTX 4070 Super").getAttribute("title")).toBe("NVIDIA GeForce RTX 4070 SUPER");
     expect(list.getByText("Ryzen 7 7800X3D")).toBeTruthy();
     expect(list.getByText("B650 Tomahawk")).toBeTruthy();

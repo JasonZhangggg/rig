@@ -107,7 +107,7 @@ describe("Home's charts and the keyboard", () => {
     await screen.findAllByText(/ran hot this week/);
     const row = screen.getByRole("button", { name: /^Graphics card/ });
     row.focus();
-    await waitFor(() => expect(card()).toMatch(/^Graphics cardNow\d+°Usual\d+–\d+°Highest this week\d+°/));
+    await waitFor(() => expect(card()).toMatch(/^Graphics cardCurrent\d+°Usual\d+–\d+°Highest this week\d+°/));
     row.blur();
     await waitFor(() => expect(card()).toBeNull());
   });

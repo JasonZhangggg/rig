@@ -30,7 +30,7 @@ describe("what Ask knows of the parts", () => {
   });
   it("has the memory's speed and timings, and reads the rest of a stick when asked", async () => {
     const ctx = await context(demoUnits("atlas")), ram = block(ctx).partFacts.filter((u) => u.part === "ram");
-    expect(ram[0].facts.Memory).toMatchObject({ "Speed now": "6000 MT/s", "Timings of that profile": "30-38-38-96 (likely)" });
+    expect(ram[0].facts.Memory).toMatchObject({ Speed: "6000 MT/s", "Timings of that profile": "30-38-38-96 (likely)" });
     const more = ram.find((u) => u.more)!.more!;
     const got = await read(ctx, { part: "ram", group: more[0] });
     expect(got.isError).toBeFalsy();

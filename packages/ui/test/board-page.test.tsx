@@ -55,7 +55,7 @@ describe("a board Rig knows", { timeout: 20_000 }, () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "See it" }));
     const sheet = await screen.findByRole("dialog", { name: "990 PRO 2 TB" });
-    expect(text(sheet)).toMatch(/On 2 of 4 lanes.*M2_2 is free, and runs at x4 4\.0.*Link nowx2 4\.0.*Slot at mostx4 4\.0/);
+    expect(text(sheet)).toMatch(/On 2 of 4 lanes.*M2_2 is free, and runs at x4 4\.0.*Linkx2 4\.0.*Slot at mostx4 4\.0/);
     cleanup();
     await open();
     fireEvent.click(screen.getByRole("button", { name: "PCI_E1" }));

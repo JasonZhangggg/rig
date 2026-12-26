@@ -51,7 +51,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       cleanup();
       readingsOf("ssd", new DemoClient());
       // Windows' drive is first, and its own temperature is one of its figures.
-      const figs = await screen.findByRole("region", { name: "Now" }, { timeout: 10000 }), now = /Temperature(\d+)/.exec(figs.textContent!)![1];
+      const figs = await screen.findByRole("region", { name: "1 min" }, { timeout: 10000 }), now = /Temperature(\d+)/.exec(figs.textContent!)![1];
       // A reading can move a degree between the two looks; the hottest sensor and the drive's own differ by several.
       expect(Math.abs(degrees(now) - home)).toBeLessThanOrEqual(1);
     });
@@ -142,7 +142,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       expect((await screen.findByText(word, { selector: ".part-kind" }, { timeout: 10000 })).textContent).toBe(word);
       // Performance: the list and the part's row over the readings.
       await go("logs");
-      fireEvent.click(await screen.findByRole("radio", { name: "Now" }));
+      fireEvent.click(await screen.findByRole("radio", { name: "1 min" }));
       const names = await waitFor(() => {
         const found = [...document.querySelectorAll(".pbp-name b")].map((b) => b.textContent);
         expect(found).toContain("Processor");

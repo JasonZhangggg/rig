@@ -38,7 +38,7 @@ describe("on a PC with an idle Optane module", () => {
     expect(first.closest("tr")!.textContent).not.toMatch(/slower than it could/i);
     expect(screen.getByRole("heading", { level: 2, name: "Seagate FireCuda 520 1 TB" })).toBeTruthy();
     const link = screen.getByRole("heading", { name: "Interface" }).closest("section")!;
-    expect(link.textContent).toMatch(/Link nowPCIe 3\.0 x4.*Slot at mostx4 3\.0/);
+    expect(link.textContent).toMatch(/LinkPCIe 3\.0 x4.*Slot at mostx4 3\.0/);
     expect(screen.queryByRole("list", { name: "Worth a look" })).toBeNull();
   });
 });

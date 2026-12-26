@@ -358,15 +358,15 @@ describe("Logs", () => {
     await act(() => new Promise((r) => setTimeout(r, 4500)));
     await open("logs");
     const readings = screen.getByRole("region", { name: "Readings" });
-    pick("Now");
+    pick("5 min");
     const temps = await within(readings).findByRole("img", { name: "Temperatures" }, { timeout: 500 });
     within(readings).getByRole("heading", { name: "Last 5 minutes" });
     // What's on screen is not a recording, so it carries no record light.
     expect(within(readings).queryByText("Live")).toBeNull();
     within(readings).getByText(/^Live, a reading every 1 s$/);
     // Now, then the stretches back to the month.
-    expect(within(screen.getByRole("radiogroup", { name: "When" })).getAllByRole("radio").map((b) => b.textContent)).toEqual(["Now", "Hour", "Last night", "Day", "Week", "Month"]);
-    const liveSwitch = time("Now");
+    expect(within(screen.getByRole("radiogroup", { name: "When" })).getAllByRole("radio").map((b) => b.textContent)).toEqual(["1 min", "5 min", "Hour", "Last night", "Day", "Week", "Month"]);
+    const liveSwitch = time("5 min");
     expect(liveSwitch.getAttribute("aria-checked")).toBe("true");
     // Rig has only been open a few seconds, so an hour of readings starts partway, and says when.
     pick("Hour");
@@ -858,7 +858,7 @@ describe("Logs", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("reads the pointer's moment in the sensor rows, with no card over the chart, and names what each row's bar means", () => {
+  it("reads the pointer's moment in the sensor rows and in a card beside the pointer, and names what each row's bar means", () => {
     const t0 = Date.now() - 60_000;
     const points = Array.from({ length: 30 }, (_, k) => ({ t: t0 + k * 2000, v: [50 + (k % 4), 60] }));
     const lanes = [{ title: "Temperatures", type: "temperature" as const, series: [{ i: 0, cls: "c-ink", name: "Processor" }, { i: 1, cls: "c-brass", name: "Graphics card" }] }];
@@ -871,13 +871,13 @@ describe("Logs", () => {
     const chart = screen.getByRole("img", { name: "Temperatures" });
     const table = within(chart.closest(".ln-lane")!.querySelector("table")!);
     fireEvent.pointerMove(chart, { clientX: 42 + 425, clientY: 8 });
-    // The rows beside the chart already say every reading at that moment, so no card covers the lines.
-    expect(document.querySelector(".tip")).toBeNull();
+    // The card says it where the pointer is, so nobody has to look away for it, and the rows say every other sensor too.
+    expect(document.querySelector(".tip")!.textContent).toMatch(/Processor5\d°CGraphics card60°C$/);
     expect(table.getAllByRole("columnheader")[1].textContent).toMatch(/^\d+:\d\d:\d\d [AP]M$/);
     // The row for the line the dot is on stands out, and a screen reader hears the moment.
     expect(table.getByRole("rowheader", { name: "Graphics card" }).closest("tr")!.classList.contains("near")).toBe(true);
     expect(table.getByRole("rowheader", { name: "Processor" }).closest("tr")!.classList.contains("near")).toBe(false);
-    expect(screen.getByRole("status").textContent).toMatch(/^\d+:\d\d:\d\d [AP]M: Processor 5\d°C, Graphics card 60°C$/);
+    expect(screen.getByRole("status").textContent).toMatch(/^\d+:\d\d:\d\d [AP]MProcessor5\d°CGraphics card60°C$/);
     fireEvent.pointerLeave(chart.closest(".ln")!);
     expect(screen.queryByRole("status")).toBeNull();
     // The bars by each row are lowest to highest on the chart's own scale, with its two ends named, and a dot for now.
@@ -896,9 +896,9 @@ describe("Logs", () => {
     render(<Chart />);
     const chart = screen.getByRole("img", { name: "Temperatures" });
     fireEvent.pointerDown(chart, { clientX: 42 + 425, clientY: 8, pointerType: "touch" });
-    expect(screen.getByRole("status").textContent).toMatch(/Processor 5\d°C$/);
+    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
     fireEvent.pointerLeave(chart.closest(".ln")!, { pointerType: "touch" });
-    expect(screen.getByRole("status").textContent).toMatch(/Processor 5\d°C$/);
+    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
     fireEvent.pointerDown(document.body, { pointerType: "touch" });
     expect(screen.queryByRole("status")).toBeNull();
   });
@@ -1063,7 +1063,7 @@ describe("Logs", () => {
     expect(within(parts).queryByText("Past its limit")).toBeNull();
     expect(rows[0].querySelector(".pbp-week")!.textContent).toBe("");
     fireEvent.focus(rows[0]);
-    expect(document.querySelector(".tip")!.textContent).toMatch(/^ProcessorNow5\d°CLowest to highest55°C to 81°CSlows down at95°C$/);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/^ProcessorCurrent5\d°CLowest to highest55°C to 81°CSlows down at95°C$/);
     fireEvent.blur(rows[0]);
     expect(document.querySelector(".tip")).toBeNull();
     // A screen reader still hears the stretch and the limit with the row.
@@ -1110,7 +1110,7 @@ describe("Logs", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("logs");
-    pick("Now");
+    pick("5 min");
     const parts = await screen.findByRole("region", { name: "Parts" }, { timeout: 10000 });
     const row = (name: string) => within(within(parts).getAllByRole("button").find((b) => b.querySelector("b")?.textContent === name)!);
     // Each row names its part and nothing under it: no line on what the part does.

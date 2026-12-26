@@ -94,7 +94,7 @@ describe("hover cards on Home", () => {
 
   it("puts a live temperature against where the part slows down", async () => {
     const text = await hover([{ kind: "live", style: "meters" }], ".f-live-list > li", (els) => els.find((e) => e.textContent?.startsWith("CPU"))!);
-    expect(text).toMatch(/^CPUNow\d+°Slows down at\d+°\d+% busy$/);
+    expect(text).toMatch(/^CPUCurrent\d+°Slows down at\d+°\d+% busy$/);
   });
 
   it("reads a part's track: its reading now and its usual first, then its highest this week, when that was, and where it slows down", async () => {

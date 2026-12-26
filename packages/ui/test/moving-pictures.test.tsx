@@ -67,7 +67,7 @@ describe("the arrows", () => {
     see(true);
     const a = made.slice(-3), steps = a.map((x) => Number(/\d+/.exec(x.options.easing as string)![0]) / ((x.options.duration as number) / 1000));
     steps.forEach((s, i) => expect(Math.abs(s - RATES[i])).toBeLessThan(1));
-    expect(screen.getByText("165 Hz").parentElement!.textContent).toBe("165 Hz now4 px a step");
+    expect(screen.getByText("165 Hz").parentElement!.textContent).toBe("165 Hz in use4 px a step");
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(running()).toBe(0);
     fireEvent.click(screen.getByRole("button", { name: "Play" }));

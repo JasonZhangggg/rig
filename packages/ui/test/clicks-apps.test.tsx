@@ -367,7 +367,7 @@ describe("before now", () => {
     fireEvent.click(key("past:chrome.exe"));
     // What it uses now is Now's.
     await dialog("Google Chrome");
-    expect(screen.getByRole("radio", { name: "Now" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: "Live" }).getAttribute("aria-checked")).toBe("true");
   }, 20_000);
   it("says in a line that Windows keeps no such record here", async () => {
     const client = new DemoClient();

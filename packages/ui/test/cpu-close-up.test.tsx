@@ -38,17 +38,17 @@ describe("The processor's page", { timeout: 20000 }, () => {
     const page = await openPart(RigApp, "cpu", new WithUnits([i79700], working(8)));
     expect(figures()).toEqual(["Cores: 88 threads", "Base clock: 3.00GHzlooked up", "Boost clock: 4.70GHz1 core busy", "Base power: 65Wlooked up", "Socket: LGA 1151looked up"]);
     expect(cells("Boost by cores in use, GHz", /^Allowed/)).toEqual(["4.70", "4.60", "4.50", "4.50", "4.30", "4.30", "4.30", "4.30"]);
-    expect(marked()).toEqual(["8", "4.30", "43x"]);
+    expect(marked()).toEqual(["8, busy", "4.30", "43x"]);
     const cards = [...page.querySelectorAll(".lv-figs, .ps-card")];
     expect(cards.slice(0, 3).map((c) => c.querySelector("h2")?.textContent ?? "figures")).toEqual(["figures", "Boost by cores in use", "Limits"]);
   });
 
   it("marks the column of the cores in use, and one at least at rest", async () => {
     await openPart(RigApp, "cpu", new WithUnits([i79700], working(3)));
-    expect(marked()).toEqual(["3", "4.50", "45x"]);
+    expect(marked()).toEqual(["3, busy", "4.50", "45x"]);
     cleanup();
     await openPart(RigApp, "cpu", new WithUnits([i79700], working(0)));
-    expect(marked()[0]).toBe("1");
+    expect(marked()[0]).toBe("1, busy");
   });
 
   it("takes the most it may reach from this PC's own steps, and calls the maker's figure rated", async () => {

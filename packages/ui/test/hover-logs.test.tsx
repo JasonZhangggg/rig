@@ -90,11 +90,11 @@ describe("hover cards over the whole PC", () => {
   it("reads a part's track: now, its stretch, its usual and where it slows down", async () => {
     await start();
     await open("logs");
-    fireEvent.click(await screen.findByRole("radio", { name: "Now" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "1 min" }));
     const parts = await screen.findByRole("region", { name: "Parts" });
     const row = within(parts).getAllByRole("button").find((b) => b.textContent!.startsWith("Graphics card"))!;
     mouse(row.querySelector(".pbp-track")!);
-    expect(text()).toMatch(/^Graphics cardNow\d+°CLowest to highest\d+°C( to \d+°C)?Its usual while you play\d+°C to \d+°CMade for up to\d+°C$/);
+    expect(text()).toMatch(/^Graphics cardCurrent\d+°CLowest to highest\d+°C( to \d+°C)?Its usual while you play\d+°C to \d+°CMade for up to\d+°C$/);
     leave(row.querySelector(".pbp-track")!);
     expect(card()).toBeNull();
   });
@@ -105,7 +105,7 @@ describe("hover cards over the whole PC", () => {
     try {
       await start();
       await open("logs");
-      fireEvent.click(await screen.findByRole("radio", { name: "Now" }));
+      fireEvent.click(await screen.findByRole("radio", { name: "1 min" }));
       const parts = await screen.findByRole("region", { name: "Parts" });
       fireEvent.click(within(parts).getAllByRole("button").find((b) => b.textContent!.startsWith("Graphics card"))!);
       const table = await screen.findByRole("table", { name: /Temperatures, every sensor$/ });
