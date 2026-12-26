@@ -36,15 +36,14 @@ describe("Setting up a new drive", () => {
     await openStorage();
     const { group, box } = await newDrive();
     const row = within(box);
-    // Its model with its size, then how it connects and where it sits, like every drive.
-    expect(row.getByRole("heading", { name: "Samsung 990 EVO Plus 1 TB" })).toBeTruthy();
-    expect(within(group).getByText("Not set up yet")).toBeTruthy();
-    expect(within(group).getByText("M.2 NVMe SSD, slot M2_2 · 932 GB. It has no drive letter yet, so File Explorer doesn't show it.")).toBeTruthy();
+    expect(group.textContent).toMatch(/^932 GBSamsung 990 EVO PlusNot set up yet/);
+    // How it connects and why File Explorer doesn't show it are on its card.
+    fireEvent.pointerEnter(group, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")!.textContent).toMatch(/Samsung 990 EVO Plus 1 TB.*M\.2 NVMe SSD, slot M2_2.*File Explorer doesn't show it/);
     const go = within(group).getByRole("button", { name: "Set up this drive…" });
     expect(go.className).toBe("btn primary sm");
-    // Nothing on it yet, so there's no bar and no sheet to open.
+    // Nothing on it yet, so there's no sheet to open.
     expect(row.getAllByRole("button")).toHaveLength(1);
-    expect(box.querySelector(".st-bar")).toBeNull();
     // The page's line counts only drives that are set up, and names the new one.
     expect(await screen.findByText(/, a new drive to set up$/)).toBeTruthy();
   }, 20_000);
@@ -119,7 +118,7 @@ describe("Setting up a new drive", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("group", { name: /new drive, not set up yet/ })).toBeNull());
     const line = (await linesOf("Drives")).find((b) => /990 EVO Plus/.test(b.textContent!))!;
-    expect(line.textContent).toMatch(/^E: Samsung 990 EVO Plus 1 TB.*Games · M\.2 NVMe SSD.*931 GB free/);
+    expect(line.textContent).toMatch(/^931 GB freeE: 990 EVO Plus/);
     expect(screen.queryByText(/a new drive to set up/)).toBeNull();
   }, 20_000);
 
@@ -144,7 +143,7 @@ describe("Setting up a new drive", () => {
     (client as { previewStep?: unknown }).previewStep = undefined;
     await openStorage(client);
     const { group } = await newDrive();
-    expect(within(group).getByText("Set it up in the Rig app on Atlas.")).toBeTruthy();
+    expect(within(group).getByText("Set it up in the Rig app on Atlas")).toBeTruthy();
     expect(within(group).queryByRole("button", { name: "Set up this drive…" })).toBeNull();
   }, 20_000);
 });

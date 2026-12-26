@@ -6,7 +6,7 @@ import { goBack, keptTab, replaceHash, startNav } from "./nav";
 import { openDetail } from "./components/DetailSheet";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { APP_OPENED, planActions, type PlanAct } from "./planActions";
-import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
+import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, isExtra, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "running", "manuals", "safety", "devices", "sleep", "apps", "test", "web", "signin", "settings"];
 
@@ -255,7 +255,8 @@ export function withLive(prev: LivePoint[], pc: PC): LivePoint[] {
   const t = pc.seenAt ? Date.parse(pc.seenAt) : Date.now();
   if (!Number.isFinite(t) || (prev.length && prev[prev.length - 1].t >= t)) return prev;
   const vals: Record<string, number> = {};
-  for (const r of pc.readings ?? []) if (r.value != null) vals[r.id] = r.value;
+  // Only the ones the live charts draw: an hour of the rest would be kept for nothing.
+  for (const r of pc.readings ?? []) if (r.value != null && !isExtra(r)) vals[r.id] = r.value;
   const from = t - LIVE_KEEP_MS;
   const keep = prev.length && prev[0].t < from ? prev.filter((p) => p.t >= from) : prev;
   return [...keep, { ...livePoint(pc, t), vals }];
@@ -459,7 +460,7 @@ let lastStill: StillPC | null = null;
 export function stillOf(pc: PC): StillPC {
   const hit = stillCache.get(pc);
   if (hit) return hit;
-  const { health: _h, seenAt: _s, lastSync: _l, online: _o, stats: _st, breakdown: _b, fans: _f, alerts: _a, readings: _r, drives: _d, battery: _bt, parts, ...rest } = pc;
+  const { health: _h, seenAt: _s, lastSync: _l, online: _o, stats: _st, breakdown: _b, fans: _f, alerts: _a, readings: _r, otherReadings: _or, drives: _d, battery: _bt, parts, ...rest } = pc;
   const still: StillPC = { ...rest };
   if (parts) {
     still.parts = {};

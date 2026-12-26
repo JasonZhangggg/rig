@@ -1,0 +1,123 @@
+# code;maker;architecture;nm;process;die mm2;transistors in millions;pages
+# Two pages that give different figures are named in the README.
+GF108;nvidia;Fermi;40;TSMC 40 nm;116;585;GeForce_600_series
+GF106;nvidia;Fermi;40;;;;GeForce_600_series
+GF114;nvidia;Fermi;40;TSMC 40 nm;332;1950;GeForce_600_series
+GF116;nvidia;Fermi;40;TSMC 40 nm;238;1170;GeForce_600_series
+GF117;nvidia;Fermi;28;;;585;GeForce_700_series
+GF119;nvidia;Fermi;40;TSMC 40 nm;79;292;GeForce_600_series
+GK104;nvidia;Kepler;28;TSMC 28 nm;294;3540;Transistor_count Kepler_(microarchitecture)
+GK106;nvidia;Kepler;28;TSMC 28 nm;221;2540;Transistor_count Kepler_(microarchitecture)
+GK107;nvidia;Kepler;28;TSMC 28 nm;118;1270;Transistor_count Kepler_(microarchitecture)
+GK110;nvidia;Kepler;28;TSMC 28 nm;561;7080;Transistor_count Kepler_(microarchitecture)
+GK208;nvidia;Kepler;28;TSMC 28 nm;79;1020;Transistor_count GeForce_600_series
+GM107;nvidia;Maxwell;28;TSMC 28 nm;148;1870;Transistor_count
+GM108;nvidia;Maxwell;28;TSMC 28 nm;;;GeForce_800M_series
+GM200;nvidia;Maxwell 2.0;28;TSMC 28 nm;601;8000;Transistor_count GeForce_900_series
+GM204;nvidia;Maxwell 2.0;28;TSMC 28 nm;398;5200;Transistor_count GeForce_900_series
+GM206;nvidia;Maxwell 2.0;28;TSMC 28 nm;228;2940;Transistor_count GeForce_900_series
+GP100;nvidia;Pascal;16;TSMC 16FF+;610;15300;Pascal_(microarchitecture)
+GP102;nvidia;Pascal;16;TSMC 16 nm;471;11800;Transistor_count
+GP104;nvidia;Pascal;16;TSMC 16 nm;314;7200;Transistor_count GeForce_10_series
+GP106;nvidia;Pascal;16;TSMC 16 nm;200;4400;Transistor_count GeForce_10_series
+GP107;nvidia;Pascal;14;Samsung 14 nm;132;3300;Transistor_count GeForce_10_series
+GP108;nvidia;Pascal;14;Samsung 14 nm;74;1800;GeForce_10_series
+GV100;nvidia;Volta;12;TSMC 12 nm;815;21100;Transistor_count
+TU102;nvidia;Turing;12;TSMC 12 nm;754;18600;Turing_(microarchitecture)
+TU104;nvidia;Turing;12;TSMC 12 nm;545;13600;Turing_(microarchitecture)
+TU106;nvidia;Turing;12;TSMC 12 nm;445;10800;Turing_(microarchitecture)
+TU116;nvidia;Turing;12;TSMC 12 nm;284;6600;Turing_(microarchitecture)
+TU117;nvidia;Turing;12;TSMC 12 nm;200;4700;Turing_(microarchitecture)
+GA100;nvidia;Ampere;7;TSMC 7 nm;826;54200;Transistor_count
+GA102;nvidia;Ampere;8;Samsung 8N;628.4;28300;GeForce_30_series
+GA103;nvidia;Ampere;8;Samsung 8N;496;22000;GeForce_30_series
+GA104;nvidia;Ampere;8;Samsung 8N;392.5;17400;GeForce_30_series
+GA106;nvidia;Ampere;8;Samsung 8N;276;12000;Transistor_count
+GA107;nvidia;Ampere;8;Samsung 8N;200;8700;GeForce_30_series
+AD102;nvidia;Ada Lovelace;5;TSMC 4N;609;76300;Ada_Lovelace_(microarchitecture)
+AD103;nvidia;Ada Lovelace;5;TSMC 4N;379;45900;Ada_Lovelace_(microarchitecture)
+AD104;nvidia;Ada Lovelace;5;TSMC 4N;294;35800;Ada_Lovelace_(microarchitecture)
+AD106;nvidia;Ada Lovelace;5;TSMC 4N;188;22900;Ada_Lovelace_(microarchitecture)
+AD107;nvidia;Ada Lovelace;5;TSMC 4N;159;18900;Ada_Lovelace_(microarchitecture)
+GB202;nvidia;Blackwell;5;TSMC 4N;750;92200;Blackwell_(microarchitecture)
+GB203;nvidia;Blackwell;5;TSMC 4N;378;45600;Blackwell_(microarchitecture)
+GB205;nvidia;Blackwell;5;TSMC 4N;263;31100;Blackwell_(microarchitecture)
+GB206;nvidia;Blackwell;5;TSMC 4N;181;21900;Blackwell_(microarchitecture)
+GB207;nvidia;Blackwell;5;TSMC 4N;149;16900;Blackwell_(microarchitecture)
+Cedar;amd;TeraScale 2;40;TSMC 40 nm;59;292;Radeon_HD_7000_series
+Caicos;amd;TeraScale 2;40;TSMC 40 nm;67;370;Radeon_HD_7000_series
+Turks;amd;TeraScale 2;40;TSMC 40 nm;118;716;Radeon_HD_7000_series
+Cape Verde;amd;GCN 1.0;28;TSMC 28 nm;123;1500;Transistor_count Radeon_HD_7000_series
+Pitcairn;amd;GCN 1.0;28;TSMC 28 nm;212;2800;Transistor_count Radeon_HD_7000_series
+Tahiti;amd;GCN 1.0;28;TSMC 28 nm;352;4313;Radeon_HD_7000_series
+Oland;amd;GCN 1.0;28;TSMC 28 nm;90;1040;Transistor_count Radeon_200_series
+Exo;amd;GCN 1.0;28;TSMC 28 nm;56;690;Radeon_500_series
+Bonaire;amd;GCN 2.0;28;TSMC 28 nm;160;2080;Transistor_count Radeon_HD_7000_series
+Hawaii;amd;GCN 2.0;28;TSMC 28 nm;438;6200;Radeon_200_series
+Weston;amd;GCN 3.0;28;TSMC 28 nm;125;1550;Radeon_500_series
+Tonga;amd;GCN 3.0;28;TSMC 28 nm;359;5000;Radeon_200_series Radeon_300_series
+Fiji;amd;GCN 3.0;28;TSMC 28 nm;596;8900;Transistor_count Radeon_300_series
+Polaris 10;amd;GCN 4.0;14;GlobalFoundries 14 nm;232;5700;Transistor_count Radeon_500_series
+Polaris 20;amd;GCN 4.0;14;GlobalFoundries 14 nm;232;5700;Radeon_500_series
+Polaris 30;amd;GCN 4.0;12;GlobalFoundries 12 nm;232;5700;Radeon_500_series
+Polaris 11;amd;GCN 4.0;14;GlobalFoundries 14 nm;123;3000;Transistor_count Radeon_500_series
+Polaris 12;amd;GCN 4.0;14;GlobalFoundries 14 nm;101;2200;Transistor_count Radeon_500_series
+Vega 10;amd;GCN 5.0;14;GlobalFoundries 14 nm;486;12500;Radeon_RX_Vega_series
+Vega 12;amd;GCN 5.0;14;GlobalFoundries 14 nm;;;Radeon_RX_Vega_series
+Vega 20;amd;GCN 5.1;7;TSMC 7 nm;331;13230;Radeon_RX_Vega_series
+Navi 10;amd;RDNA;7;TSMC 7 nm;251;10300;Radeon_RX_5000_series
+Navi 12;amd;RDNA;7;TSMC 7 nm;;;Transistor_count
+Navi 14;amd;RDNA;7;TSMC 7 nm;158;6400;Radeon_RX_5000_series
+Navi 21;amd;RDNA 2;7;TSMC 7 nm;520;26800;Radeon_RX_6000_series
+Navi 22;amd;RDNA 2;7;TSMC 7 nm;335;17200;Radeon_RX_6000_series
+Navi 23;amd;RDNA 2;7;TSMC 7 nm;237;11060;Radeon_RX_6000_series
+Navi 24;amd;RDNA 2;6;TSMC 6 nm;107;5400;Radeon_RX_6000_series
+Navi 31;amd;RDNA 3;5;TSMC 5 nm and 6 nm;529;57700;Radeon_RX_7000_series
+Navi 32;amd;RDNA 3;5;TSMC 5 nm and 6 nm;346;28100;Radeon_RX_7000_series
+Navi 33;amd;RDNA 3;6;TSMC 6 nm;204;13300;Radeon_RX_7000_series
+Navi 44;amd;RDNA 4;4;TSMC N4P;199;29700;Radeon_RX_9000_series
+Navi 48;amd;RDNA 4;4;TSMC N4P;356.5;53900;Radeon_RX_9000_series
+Kaveri;amd;GCN 2.0;28;GlobalFoundries 28 nm;245;2410;AMD_Accelerated_Processing_Unit
+Kabini;amd;GCN 2.0;28;;107;;AMD_Accelerated_Processing_Unit
+Carrizo;amd;GCN 3.0;28;GlobalFoundries 28 nm;250;3100;AMD_Accelerated_Processing_Unit
+Stoney;amd;GCN 3.0;28;GlobalFoundries 28 nm;125;;AMD_Accelerated_Processing_Unit
+Raven Ridge;amd;GCN 5.0;14;GlobalFoundries 14 nm;210;4950;AMD_Accelerated_Processing_Unit
+Picasso;amd;GCN 5.0;12;GlobalFoundries 12 nm;210;;AMD_Accelerated_Processing_Unit
+Renoir;amd;GCN 5.0;7;TSMC 7 nm;156;9800;Transistor_count
+Cezanne;amd;GCN 5.0;7;TSMC 7 nm;180;10700;Transistor_count
+Rembrandt;amd;RDNA 2;6;TSMC 6 nm;208;;RDNA_2
+Mendocino;amd;RDNA 2;6;TSMC 6 nm;100;;RDNA_2
+Raphael;amd;RDNA 2;6;TSMC 6 nm;122;;RDNA_2
+Granite Ridge;amd;RDNA 2;6;TSMC 6 nm;122;;RDNA_2
+Phoenix;amd;RDNA 3;4;TSMC 4 nm;178;;RDNA_3
+Phoenix 2;amd;RDNA 3;4;TSMC 4 nm;;;RDNA_3
+Hawk Point;amd;RDNA 3;4;TSMC 4 nm;178;;RDNA_3
+Strix Point;amd;RDNA 3.5;4;TSMC N4P;232.5;;RDNA_3 Zen_5
+Krackan Point;amd;RDNA 3.5;4;TSMC 4 nm;;;Zen_5
+Strix Halo;amd;RDNA 3.5;;;308;;RDNA_3
+ACM-G10;intel;Xe-HPG;6;TSMC 6 nm;406;21700;Intel_Arc
+ACM-G11;intel;Xe-HPG;6;TSMC 6 nm;157;7200;Intel_Arc
+ACM-G12;intel;Xe-HPG;6;TSMC 6 nm;;;Intel_Arc
+BMG-G21;intel;Xe2-HPG;5;TSMC 5 nm;272;19600;Intel_Arc
+BMG-G31;intel;Xe2-HPG;;;;;Intel_Arc
+DG1;intel;Xe-LP;10;Intel 10 nm SuperFin;;;Intel_Xe
+Skylake;intel;Gen9;14;Intel 14 nm;;;Skylake_(microarchitecture)
+Apollo Lake;intel;Gen9;14;Intel 14 nm;;;Intel_Graphics_Technology
+Kaby Lake;intel;Gen9.5;14;Intel 14 nm+;;;Kaby_Lake
+Coffee Lake;intel;Gen9.5;14;Intel 14 nm++;;;Coffee_Lake
+Whiskey Lake;intel;Gen9.5;14;Intel 14 nm++;;;Whiskey_Lake
+Comet Lake;intel;Gen9.5;14;Intel 14 nm++;;;Comet_Lake
+Gemini Lake;intel;Gen9.5;14;Intel 14 nm;;;Goldmont_Plus
+Ice Lake;intel;Gen11;10;Intel 10 nm+;;;Ice_Lake_(microprocessor)
+Jasper Lake;intel;Gen11;10;Intel 10 nm;;;Tremont_(microarchitecture)
+Elkhart Lake;intel;Gen11;10;Intel 10 nm;;;Tremont_(microarchitecture)
+Tiger Lake;intel;Xe-LP;10;Intel 10 nm SuperFin;;;Tiger_Lake
+Rocket Lake;intel;Xe-LP;14;Intel 14 nm;276;6000;Transistor_count
+Alder Lake;intel;Xe-LP;10;Intel 7;;;Alder_Lake
+Alder Lake-N;intel;Xe-LP;10;Intel 7;;;Gracemont_(microarchitecture)
+Raptor Lake;intel;Xe-LP;10;Intel 7;;;Raptor_Lake
+Meteor Lake;intel;Xe-LPG;5;TSMC 5 nm (graphics tile);44.3;;Meteor_Lake
+Arrow Lake;intel;Xe-LPG;5;TSMC N5P (graphics tile);23;;Arrow_Lake_(microprocessor)
+Lunar Lake;intel;Xe2-LPG;3;TSMC N3B (compute tile);140;;Lunar_Lake
+Panther Lake;intel;Xe3;;;;;Panther_Lake_(microprocessor)
+Wildcat Lake;intel;Xe3;;;;;Panther_Lake_(microprocessor)

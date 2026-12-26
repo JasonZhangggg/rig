@@ -146,7 +146,7 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
       note: n === 0 ? "No NVMe drives."
         : [
           t && extra.length ? `Windows doesn't say which of these ${n} is in ${t === 1 ? "the board's one M.2 slot" : `the board's ${t} M.2 slots`}. Rig's guess is ${[...inSlot.values()].map((d) => d.model).join(" and ")} there, and ${extra.map((d) => d.model).join(" and ")} on an adapter card.`
-            : n > 1 && t > 1 ? "Windows doesn't say which slot each drive is in, so they're shown in the slots boards fill first, the drive Windows runs from in the first." : "",
+            : n > 1 && t > 1 ? "Windows doesn't say which slot each drive is in." : "",
           !t && extra.length ? `${extra.map((d) => d.model).join(" and ")} ${extra.length === 1 ? "is" : "are"} past the board's slots, most likely in an adapter card.` : "",
         ].filter(Boolean).join(" "),
     });
@@ -209,7 +209,7 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
   }
 
   // The drive groups name no position, and the list's own footer already says the drawing is a typical board's.
-  if (typical) for (const g of out) if (g.key !== "m2" && g.key !== "sata") g.note = `${g.note} The slots are a typical board's until Rig reads your board's layout.`.trim();
+  if (typical) for (const g of out) if (g.key !== "m2" && g.key !== "sata") g.note = `${g.note} Slots are a typical board's.`.trim();
   return out;
 }
 

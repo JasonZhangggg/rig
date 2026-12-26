@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { boardChecks, boardHeat, boardUsage, pinNumber, specLines, type BoardCheck, type BoardItem, type BoardShape, type HeatSpot, type PC, type SlotUse } from "@rig/core";
+import { boardChecks, boardHeat, boardUsage, laneMap, pinNumber, specLines, usageWithLanes, type BoardCheck, type BoardItem, type BoardShape, type HeatSpot, type PC, type SlotUse } from "@rig/core";
 import type { BoardHover, BoardScene } from "../../boardScene";
 import { pinGroups } from "../../boardPins";
 import { LATE_MS, sceneIn } from "../../components/sceneIn";
@@ -7,20 +7,28 @@ import { statusOf } from "../../appearance";
 import { heatLevel } from "../../heat";
 import { cpuHotFrom, lastOnly } from "../../heatWords";
 import { tableOf } from "../../themes";
-import { useApp, useAppearance, useTemp } from "../../state";
+import { useApp, useAppSelector, useAppearance, useTemp } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
 import { useManualFacts } from "../../manuals/manualFacts";
+
+/** Where each slot, drive and chip hangs, for the board's pages. Null when nothing says. */
+export function useLanes() {
+  const board = useBoardShape();
+  const units = useAppSelector((c) => c.pc.units, Object.is), drives = useAppSelector((c) => c.pc.drives, Object.is);
+  return useMemo(() => laneMap({ units, drives, board }), [units, drives, board]);
+}
 
 /** Every slot's usage by item id, from the PC's live readings, with the memory slot order from the board's manual. */
 export function useUsage(board: BoardShape) {
   const { pc } = useApp();
   const order = useManualFacts()?.memoryOrder;
+  const lanes = useLanes();
   return useMemo(() => {
     if (!pc.board) return [];
     const rpm: Record<string, number | null> = {};
     for (const r of pc.readings ?? []) if (r.type === "fan") rpm[r.id] = r.value;
-    return boardUsage(board, pc.board, rpm, order);
-  }, [board, pc.board, pc.readings, order]);
+    return usageWithLanes(boardUsage(board, pc.board, rpm, order), lanes);
+  }, [board, pc.board, pc.readings, order, lanes]);
 }
 
 /** Where the board runs warm now, from its own sensors: socket, power delivery, chipset. */

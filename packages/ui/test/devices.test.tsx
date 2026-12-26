@@ -25,9 +25,10 @@ describe("the Devices tab", () => {
     render(<RigApp client={new DemoClient()} />);
     expect(await screen.findByRole("heading", { level: 2, name: "4 things need a look" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Devices" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Screens", "Speakers and headphones", "Microphones", "Printers", "Mouse, keyboard, controller", "USB and Bluetooth", "Drivers"]);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Screens", "Speakers and headphones", "Microphones", "Network", "Printers", "Mouse, keyboard, controller", "USB and Bluetooth", "Drivers"]);
     expect(lines("Screens")).toEqual(["LG 27GP850: 60 of 165 Hz", "Dell P2422H: 60 Hz"]);
     expect(lines("Speakers and headphones")).toEqual(["Speakers (Realtek USB Audio): In use", "Headphones (WH-1000XM5)"]);
+    expect(lines("Network")).toEqual(["Realtek Gaming 2.5GbE Family Controller: 2.5 Gb/s", "AMD RZ616 Wi-Fi 6E 160MHz: Not connected"]);
     expect(lines("Printers")).toEqual(["HP OfficeJet Pro 9015e: Offline", "Canon PIXMA TS6420: Ready", "Microsoft Print to PDF: To a file"]);
     expect(lines("Mouse, keyboard, controller")).toEqual(["Logitech G502 X LIGHTSPEED", "Keychron K8 Pro", "8BitDo Ultimate 2C: Not working"]);
     // The PC's own Bluetooth radio comes after what's connected.

@@ -18,8 +18,8 @@ describe("the BIOS tab's spot on the board", () => {
   });
 
   it("says a newer BIOS is likely out once it's a year old or more", () => {
-    expect(biosSpot(tomahawk, "Dec 2025", now).age).toBe("It's from December 2025, over a year ago. Board makers keep adding fixes and support for newer processors, so a newer one is likely out.");
-    expect(biosSpot(tomahawk, "Mar 4, 2023", now).age).toMatch(/^It's from March 2023, over 3 years ago\./);
+    expect(biosSpot(tomahawk, "Dec 2025", now).age).toBe("From December 2025, over a year ago. A newer one is likely out.");
+    expect(biosSpot(tomahawk, "Mar 4, 2023", now).age).toMatch(/^From March 2023, over 3 years ago\./);
   });
 
   it("knows where the Tomahawk's Flash BIOS button is and how to reset its settings, without guessing JBAT1's place", () => {
@@ -31,6 +31,6 @@ describe("the BIOS tab's spot on the board", () => {
   });
 
   it("has no controls for a board Rig has no record of", () => {
-    expect(biosSpot(typical, "Dec 2020", now)).toEqual({ age: expect.stringMatching(/^It's from December 2020, over 6 years ago/) });
+    expect(biosSpot(typical, "Dec 2020", now)).toEqual({ age: expect.stringMatching(/^From December 2020, over 6 years ago/) });
   });
 });

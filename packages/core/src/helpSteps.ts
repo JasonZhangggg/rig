@@ -18,14 +18,14 @@ function shelf(pc: StepPC) {
   const laptop = pc.kind === "laptop", word = machineWord(pc.kind);
   const limit = pc.parts?.gpu?.powerLimit;
   // The card's own page has its driver, with Roll back.
-  const card = !!pc.parts?.gpu, cardDriver = link("See the graphics driver", "pc", { part: "gpu", tab: "specs", detail: "driver" });
+  const card = !!pc.parts?.gpu, cardDriver = link("See the graphics driver", "pc", { part: "gpu", tab: "drivers", detail: "driver" });
   const speeds = (pc.board?.memory ?? []).map((m) => m.mts).filter((v): v is number => !!v);
   return {
     laptop, word,
     /** The memory runs above the standard speed for its kind, as with XMP or EXPO on. */
     fast: speeds.length > 0 && Math.min(...speeds) > (Math.min(...speeds) >= 4000 ? 5600 : 3200),
     backUp: step("backup", "Back up what matters now", "Before anything else, so a copy is safe whatever happens to the drive.", link("See your backup", "safety", { detail: "backup" })),
-    memoryTest: step("memory", "Test the memory", `Windows' own test takes about 20 minutes and restarts the ${word}.`, link("Open the memory test", "pc", { part: "ram", tab: "live" })),
+    memoryTest: step("memory", "Test the memory", `Windows' own test takes about 20 minutes and restarts the ${word}.`, link("Open the memory test", "pc", { part: "ram", tab: "test" })),
     loadTest: (detail: string) => step("load", "Try it under load", detail, link("Open the load test", "test")),
     driver: step("driver", "Go back to the driver before", "It takes a few minutes. If the trouble stops, the newer driver was the cause.", card ? cardDriver : link("See the drivers", "devices", { detail: "drivers" })),
     freshDriver: step("driver", "Put the graphics driver in fresh", "Get the newest one from the card maker's page and pick its clean install. If a new one just went in, go back to the one before instead.", card ? cardDriver : link("See the drivers", "devices", { detail: "drivers" })),
@@ -77,7 +77,7 @@ export function stepsFor(i: StepIssue, pc: StepPC): IssueStep[] {
   if (is("driver-resets")) return [i.hint?.change === "driver" ? s.driver : i.hint?.change === "update" ? s.update : s.freshDriver, s.stock, step("heat", "Check how warm it gets", "A card near its limit can stop like this too.", link("See the graphics card", "pc", { part: "gpu", tab: "live" })), s.loadTest("It shows whether the driver still stops with the card working hard.")];
   if (is("whea-fatal")) return [s.stock, s.memoryTest, ...(s.fast ? [s.slower] : []), s.bios, s.loadTest("A few minutes of full load shows whether it comes back. Save your work first.")];
   if (is("whea-corrected")) return [s.bios, s.stock, ...(laptop ? [] : [step("seat", "Seat the graphics card again", "With the power off and unplugged, take it out and push it back in until it clicks. Skip a riser cable if there is one.")])];
-  if (is("mem-test-failed")) return [...(s.fast ? [s.slower] : []), step("again", "Run the test again", "To see whether that was enough.", link("Open the memory test", "pc", { part: "ram", tab: "live" })), ...(laptop ? [] : [step("stick", "Test one stick at a time", "Take the others out. The one that fails alone is the bad one, and most memory is covered for life.")]), s.replace("memory")];
+  if (is("mem-test-failed")) return [...(s.fast ? [s.slower] : []), step("again", "Run the test again", "To see whether that was enough.", link("Open the memory test", "pc", { part: "ram", tab: "test" })), ...(laptop ? [] : [step("stick", "Test one stick at a time", "Take the others out. The one that fails alone is the bad one, and most memory is covered for life.")]), s.replace("memory")];
 
   // Drives.
   if (like(/^disk-(errors|sectors|failing|smart)/)) return [s.backUp, step("drive", "Check the drive's health", "Its own counters say whether it's getting worse.", link("See your drives", "pc", { part: "ssd", tab: "drives" })), ...(laptop ? [] : [step("cable", "Check its cable", "On a SATA drive, a loose or worn cable does this too. Push it in at both ends or swap it.")]), s.replace("drive")];

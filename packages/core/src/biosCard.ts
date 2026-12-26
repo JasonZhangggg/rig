@@ -95,7 +95,7 @@ export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: Firm
   const sticks = (board?.memory ?? []).map((m) => ({ speedMhz: m.mts, partNumber: m.partNumber }));
   if (sticks.some((m) => m.speedMhz)) {
     const name = `Memory speed (${profile})`;
-    const why = `${profile} runs memory at the speed it's made for. Off, it runs at a slower standard speed.`;
+    const why = `Off, memory runs at a slower standard speed.`;
     const find = amd(cpu) ? ["EXPO", "DOCP", "XMP"] : ["X.M.P.", "XMP", "EXPO"];
     const gap = speedGap(sticks);
     const rated = Math.max(0, ...sticks.map((m) => ratedSpeed(m.partNumber) ?? 0));
@@ -133,7 +133,7 @@ export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: Firm
     key: "tpm", name: "Security chip (TPM)", state: fw.tpm === "none" ? "off" : fw.tpm,
     value: fw.tpm === "none" ? "Off: Windows sees none" : words(fw.tpm),
     tile: { value: fw.tpm === "none" ? "None" : words(fw.tpm), label: "TPM" },
-    why: `Windows 11 needs it. BitLocker and Windows Hello keep their keys in it. On this board it's ${chip}.`,
+    why: `Windows 11, BitLocker and Hello need it. Here: ${chip}.`,
     find: amd(cpu) ? ["fTPM", "Trusted Computing", "TPM"] : ["Security Device Support", "Trusted Computing", "PTT", "TPM"],
     ...(fw.tpm === "off" || fw.tpm === "none" ? { action: "Show me how" as const, ask: `The security chip (TPM) is off on my PC. How do I turn on ${chip} in my BIOS?` } : {}),
   });

@@ -37,6 +37,8 @@ export function formatTemp(celsius: number | null | undefined, unit: TempUnit, o
   return `${plus}${text}${mark === "none" ? "" : mark === "degree" ? "°" : tempMark(unit)}`;
 }
 
+/** "65 to 91°C": the first end carries no mark of its own. */
+const range = /(-?\d+(?:\.\d+)?) to (?=-?\d+(?:\.\d+)?\s?°C\b)/g;
 const absolute = /(-?\d+(?:\.\d+)?)\s?°C\b/g;
 const difference = /(\d+(?:\.\d+)?)°(?![CF])/g;
 
@@ -48,6 +50,7 @@ const difference = /(\d+(?:\.\d+)?)°(?![CF])/g;
 export function tempsInText(text: string, unit: TempUnit): string {
   if (unit === "c") return text;
   return text
+    .replace(range, (_m, n: string) => `${formatTemp(Number(n), unit, { mark: "none" })} to `)
     .replace(absolute, (_m, n: string) => formatTemp(Number(n), unit))
     .replace(difference, (_m, n: string) => formatTemp(Number(n), unit, { delta: true, mark: "degree" }));
 }

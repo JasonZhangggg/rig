@@ -4,6 +4,8 @@
 import type { FillKind, Inventory, StorageScan } from "../telemetry";
 import type { CleanupRead, SpotKind } from "../freeSpace";
 import { weekFor } from "./schedule";
+import { factOf, type UnitFacts } from "../sheet";
+import type { DrivePace } from "../driveLife";
 import { KNOWN_FOLDERS, type KnownFolder, type KnownFolderSize, type Launcher } from "../moveFolders";
 
 type Fill = [FillKind, number, ([string, number] | [string, number, Launcher])[]?];
@@ -136,4 +138,12 @@ export function demoCleanup(inv: Inventory, now: number, storageSense: boolean):
     played: [...recent.map((name, i) => ({ name, lastPlayed: now - (i + 1) * 2 * day })), ...longAgo[kind].map(([name, days]) => ({ name, lastPlayed: now - days * day }))],
     historyFrom: now - 90 * day,
   };
+}
+
+/** The last month of each drive's counters, as if Rig had watched them: its whole life's pace, on eight hours a day. */
+export function demoPace(units: readonly UnitFacts[]): Record<string, DrivePace> {
+  return Object.fromEntries(units.flatMap((u) => {
+    const bytes = factOf(u, "ssd.written"), hours = factOf(u, "ssd.hours");
+    return u.part === "ssd" && typeof bytes === "number" && typeof hours === "number" && hours > 0 ? [[u.id, { days: 30, gbADay: (bytes / 1e9 / hours) * 8, hoursADay: 8 }]] : [];
+  }));
 }

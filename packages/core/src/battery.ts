@@ -156,12 +156,14 @@ const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0
 const startOfHour = (t: number) => { const d = new Date(t); d.setMinutes(0, 0, 0); return d.getTime(); };
 const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0]);
 
+/** Today's time on battery: where the charge went from and to, and the hour it fell fastest, when one clearly stands out. */
+export interface Drain { from: number; to: number; minutes: number; /** It's still on battery. */ ongoing: boolean; fastest?: { when: string; /** The apps busy then, most often first. */ apps: string[] } }
+
 /**
- * Today's time on battery in a sentence or two, from the recorded history: where the charge went from and to, and when it
- * fell fastest and what was busy then, but only the parts the history backs. `live` is the battery now, which gives the
- * latest level while it's still on battery. Null when there's nothing to tell: no time on battery today, or too little.
+ * Today's time on battery from the recorded history, only the parts the history backs. `live` is the battery now, which
+ * gives the latest level while it's still on battery. Null when there's nothing to tell: no time on battery today, or too little.
  */
-export function drainStory(history: readonly HistoryPoint[], now: number, live?: BatteryNow | null): string | null {
+export function drainOf(history: readonly HistoryPoint[], now: number, live?: BatteryNow | null): Drain | null {
   const { run, before } = lastRun(history, now);
   if (run.length < 3) return null;
   const last = run[run.length - 1];
@@ -171,10 +173,9 @@ export function drainStory(history: readonly HistoryPoint[], now: number, live?:
   const from = before?.batt ?? run.find((p) => p.batt != null)?.batt;
   const to = ongoing && live?.level != null ? live.level : [...run].reverse().find((p) => p.batt != null)?.batt;
   if (from == null || to == null || from - to < 5) return null;
-  const startT = run[0].t;
-  const minutes = (endT - startT) / MIN;
+  const minutes = (endT - run[0].t) / MIN;
   if (minutes < 30) return null;
-  const went = `${ongoing ? "Went" : "Earlier today it went"} from ${Math.round(from)}% to ${Math.round(to)}% in ${hoursMinutes(minutes)}${ongoing ? "" : " on battery"}.`;
+  const went: Drain = { from: Math.round(from), to: Math.round(to), minutes, ongoing };
 
   // The clock hour it fell fastest, when at least two hours have enough readings and one clearly drew more than the stretch did.
   const hours = new Map<number, HistoryPoint[]>();
@@ -187,8 +188,15 @@ export function drainStory(history: readonly HistoryPoint[], now: number, live?:
   // The apps busy in at least half of that hour's windows, most often first.
   const seen = new Map<string, number>();
   for (const p of pts) for (const a of new Set((p.apps ?? []).map(appName))) seen.set(a, (seen.get(a) ?? 0) + 1);
-  const busy = [...seen].filter(([, n]) => n * 2 >= pts.length).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([a]) => a);
-  return `${went} The fastest drop was ${hourRange(top)}${busy.length ? `, while ${and(busy)} ${busy.length > 1 ? "were" : "was"} busy` : ""}.`;
+  return { ...went, fastest: { when: hourRange(top), apps: [...seen].filter(([, n]) => n * 2 >= pts.length).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([a]) => a) } };
+}
+
+/** The same in a sentence or two. */
+export function drainStory(history: readonly HistoryPoint[], now: number, live?: BatteryNow | null): string | null {
+  const d = drainOf(history, now, live);
+  if (!d) return null;
+  const went = `${d.ongoing ? "Went" : "Earlier today it went"} from ${d.from}% to ${d.to}% in ${hoursMinutes(d.minutes)}${d.ongoing ? "" : " on battery"}.`, busy = d.fastest?.apps ?? [];
+  return d.fastest ? `${went} The fastest drop was ${d.fastest.when}${busy.length ? `, while ${and(busy)} ${busy.length > 1 ? "were" : "was"} busy` : ""}.` : went;
 }
 
 // ----- Ways to stretch it -----
@@ -267,6 +275,8 @@ export interface BatteryView {
   time?: TimeLeft;
   /** Today on battery, in a sentence or two. */
   story?: string;
+  /** The same as figures. */
+  drain?: Drain;
   /** The last week's sleeps on battery, newest first, with how much each used (sleeps.ts). */
   sleeps?: SleepView[];
   savers: BatterySaver[];
@@ -282,7 +292,7 @@ export function batteryView(inv: Inventory, snap: Snapshot | null, facts: System
   const now = more.now ?? snap?.at ?? Date.now();
   const history = more.history ?? [];
   const time = live ? timeLeft(live, inv.battery?.fullWh, live.state === "discharging" ? recordedDrain(history, now) : null) : null;
-  const story = drainStory(history, now, live);
+  const story = drainStory(history, now, live), drain = drainOf(history, now, live);
   const sleeps = sleepsOf(inv.machine.kind, more.sleep, history, now);
   const charge = chargeLimitView(inv, live, history, now, more.charge);
   return {
@@ -291,6 +301,7 @@ export function batteryView(inv: Inventory, snap: Snapshot | null, facts: System
     ...(live?.watts != null ? { watts: Math.round(live.watts * 10) / 10 } : {}),
     ...(time ? { time } : {}),
     ...(story ? { story } : {}),
+    ...(drain ? { drain } : {}),
     ...(sleeps.length ? { sleeps } : {}),
     savers: batterySavers(inv, facts, more.power, sleeps),
     ...(charge ? { charge } : {}),
