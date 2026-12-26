@@ -44,5 +44,16 @@ A menu lists what people come for first, then ways to look, then Copy, then what
 
 | What | Left click | Right click |
 | --- | --- | --- |
-| Something Rig found | What it is and what to do | See what to do, Ask about it, Hide it, Copy |
+| Something Rig found | What it is and what to do | See what to do, The driver, Ask about it, Mark done, Copy |
 | A crash or an event | What happened | What happened, The readings around it, Ask about it, Search online, Copy |
+
+## Home, Tune and Changes
+
+| What | Left click | Right click |
+| --- | --- | --- |
+| A card on Home | What's in it | Its own link, Options, Move or resize, Hide |
+| Something to look at | What to do | The same as on Problems |
+| A setting to tune | Its detail, under the row | Open, Ask about it, Copy |
+| A change | What it did | What changed, Undo or Redo, Ask about it, Copy |
+
+A row that opens something is one target from edge to edge (`row-whole` and `row-opener` in `styles/rows.css`, drawn by `OpenRow`, `PageRow` and `Row`), and its own buttons stand over that. One dialog shows at a time: a second takes the first one's place, with Back (`useModal`).

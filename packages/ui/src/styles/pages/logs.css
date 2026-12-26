@@ -245,7 +245,7 @@
 /* Live: every reading as it comes in, then the log as it's written. */
 .lv-page { --lg-gap: 24px; }
 .lv-badge { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: var(--fs); font-weight: 500; }
-.pr-found h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; } .pr-found h2 span { font-size: var(--fs); font-weight: 400; } @container page (max-width: 640px) { .pr-found li:has(.pr-acts) { flex-wrap: wrap; } }
+.pr-found h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; } .pr-found h2 span { font-size: var(--fs); font-weight: 400; }
 .lv-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .lv-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .lv-feed .mt-h { margin: 0; }
