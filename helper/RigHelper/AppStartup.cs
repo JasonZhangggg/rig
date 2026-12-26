@@ -231,7 +231,9 @@ public static class AppStartup
 
     static Dictionary<string, (double, double)> Measured(Stream xml)
     {
-        using var r = XmlReader.Create(xml, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+        // Windows writes these in UTF-16, with or without a mark that says so.
+        using var text = new StreamReader(xml, Encoding.Unicode, detectEncodingFromByteOrderMarks: true);
+        using var r = XmlReader.Create(text, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
         var all = new Dictionary<string, (double, double)>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in XDocument.Load(r).Descendants().Where(e => e.Name.LocalName == "Process"))
         {
@@ -250,7 +252,7 @@ public static class AppStartup
             <StartupData><Process Name="C:\Apps\Big\big.exe" PID="4120" StartedInTraceSec="9.1"><StartTime>2026/11/18:08:01:02.1</StartTime><CommandLine><![CDATA["C:\Apps\Big\big.exe" --tray]]></CommandLine><DiskUsage Units="bytes">4194304</DiskUsage><CpuUsage Units="us">420000</CpuUsage></Process>
             <Process Name="C:\Apps\Big\big.exe" PID="4400"><DiskUsage Units="bytes">1048576</DiskUsage><CpuUsage Units="us">80000</CpuUsage></Process></StartupData>
             """;
-        var read = Measured(new MemoryStream(Encoding.UTF8.GetBytes(xml)));
+        var read = Measured(new MemoryStream(Encoding.Unicode.GetBytes(xml)));
         if (read.Count != 1 || read[@"c:\apps\big\BIG.exe"] != (500, 5120)) yield return $"what a startup app cost reads as {string.Join("; ", read)}";
         if (Impact(1001, 0) != "High" || Impact(0, 3073) != "High" || Impact(1000, 100) != "Medium" || Impact(10, 300) != "Medium" || Impact(299, 299) != "Low") yield return "a startup app's impact is off";
         var at = new DateTime(2026, 11, 18, 8, 0, 0, DateTimeKind.Utc);
