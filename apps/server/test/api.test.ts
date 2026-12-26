@@ -147,6 +147,26 @@ describe("PCs", () => {
     expect((await call(`/api/machines/${id}/sync`, { method: "PUT", json: { ...slim, changes: "nope" }, cookie })).status).toBe(400);
   });
 
+  it("keeps the parts' facts an upload left out because they hadn't changed, and asks for them when it has other ones", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("kai@example.com");
+    const s = await syncPayload(), id = s.inventory.machine.id, units = [{ part: "gpu" as const, id: "gpu-1", name: "Card", facts: { "gpu.bios": "94.04" } }];
+    const put = (view: object) => call(`/api/machines/${id}/sync`, { method: "PUT", json: { ...s, view: { ...s.view, ...view } }, cookie });
+    const got = async () => (await (await call(`/api/machines/${id}`, { cookie })).json()) as { units?: unknown; name: string };
+    // Nothing kept yet: the app is asked for all of it.
+    expect((await put({ unitsId: "a" })).status).toBe(409);
+    const first = await put({ units, unitsId: "a" });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ keepsUnits: true });
+    expect((await put({ unitsId: "a", summary: "Later" })).status).toBe(200);
+    expect(await got()).toMatchObject({ units, summary: "Later" });
+    expect((await put({ unitsId: "b" })).status).toBe(409);
+    expect(await got()).toMatchObject({ units });
+    // An app from before these facts, or one whose helper has none, takes them away.
+    expect((await put({})).status).toBe(200);
+    expect((await got()).units).toBeUndefined();
+  });
+
   it("keeps fan speed, game and each part's readings per point, and still takes points from older apps", async () => {
     const { call, signUp } = await setup();
     const cookie = await signUp("kit@example.com");

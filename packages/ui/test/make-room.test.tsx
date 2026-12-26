@@ -38,7 +38,7 @@ describe("Move things to another drive", { timeout: 20_000 }, () => {
   it("lists what can move off Atlas's nearly full C:, biggest first, each with its size and the drive with room", async () => {
     await openStorage();
     const p = await panel();
-    expect(screen.getByRole("heading", { name: "C: is nearly full: 58 GB left" })).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Worth a look" })).getByText("Nearly full, so it slows down")).toBeTruthy();
     expect(lead()).toBe("58 GB free on C:, 1.9 TB on D:");
     await waitFor(() => expect(rowsOf(p)[0]).toBe("Videos · 412 GB"));
     expect(rowsOf(p)).toEqual([
@@ -55,7 +55,6 @@ describe("Move things to another drive", { timeout: 20_000 }, () => {
   it("says nothing is full when the drive has room, and still offers to move things to the roomier one", async () => {
     await openStorage(new DemoClient());
     await waitFor(async () => expect((await linesOf("Ways to make room")).length).toBeGreaterThan(1));
-    expect(screen.getByRole("heading", { name: "Make room" })).toBeTruthy();
     expect(screen.queryByText(/nearly full|getting full/)).toBeNull();
     const p = await panel();
     expect(lead()).toBe("726 GB free on C:, 1.9 TB on D:");
@@ -129,7 +128,7 @@ describe("Move things to another drive", { timeout: 20_000 }, () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     const line = async () => (await linesOf("Ways to make room"))[1].textContent;
     expect(await line()).toMatch(/Working on it…/);
-    await waitFor(async () => expect(await line()).toMatch(/Done\. See how it went/), { timeout: 6000 });
+    await waitFor(async () => expect(await line()).toMatch(/Done, see how it went/), { timeout: 6000 });
     const again = await openSheet(/^Move things to/, "Ways to make room");
     expect(again.getByText(/^Videos now lives on D:/)).toBeTruthy();
     expect(again.getByRole("button", { name: "Undo" })).toBeTruthy();

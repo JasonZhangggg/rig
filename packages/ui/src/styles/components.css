@@ -910,7 +910,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 @container page (min-width: 590px) {
   .lede-block.gm-lede.has-facts { grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: space-between; column-gap: 56px; align-items: start; }
 }
-:is(.part-lede, .gm-lede) .hl { max-width: none; }
+.gm-lede .hl { max-width: none; }
 
 /* Words for something Rig is still doing ("Thinking", a step it's on, "Loading"): a soft light crosses grey text left
    to right in about 1.5s, then rests for a second. The text stays real text. The light is the ink color, so it reads

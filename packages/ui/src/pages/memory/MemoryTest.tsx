@@ -44,7 +44,7 @@ export function MemoryTest() {
       </div>
       <p className="bu-note">
         {set ? "Windows' memory test runs the next time you restart, before Windows starts. It takes 15 to 30 minutes."
-          : chip ? chip.line : "Windows has its own memory test. It runs once at a restart, before Windows starts, and changes nothing."}
+          : chip ? chip.line : "Runs once at a restart. Changes nothing."}
       </p>
       {crashes.length > 0 && (
         <p className="gm-alert" role="note"><b>{crashes.length === 1 ? "A blue screen" : `${crashes.length} blue screens`} in the last month {crashes.length === 1 ? "points" : "point"} at memory</b> ({codes}). A memory test is the first check.</p>

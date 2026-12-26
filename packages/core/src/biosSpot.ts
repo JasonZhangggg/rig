@@ -31,7 +31,7 @@ export function biosSpot(board: BoardShape, date: string | undefined, now = new 
     const m = date!.match(/\b([A-Z][a-z]{2})/)!;
     const year = date!.match(/\d{4}/)![0];
     const years = Math.floor(months / 12);
-    age = `It's from ${LONG[MONTHS.indexOf(m[1])]} ${year}, over ${years === 1 ? "a year" : `${years} years`} ago. Board makers keep adding fixes and support for newer processors, so a newer one is likely out.`;
+    age = `From ${LONG[MONTHS.indexOf(m[1])]} ${year}, over ${years === 1 ? "a year" : `${years} years`} ago. A newer one is likely out.`;
   }
   return { ...(age ? { age } : {}), ...(board.bios?.flash ? { flash: board.bios.flash } : {}), ...(board.bios?.clear ? { clear: board.bios.clear } : {}) };
 }

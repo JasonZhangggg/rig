@@ -77,7 +77,8 @@ async function openBoard(named?: { manufacturer: string; product: string }, twea
   past?.((client as unknown as DemoPCs).pcs["demo-atlas"].changes);
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
-  await screen.findByRole("tab", { name: "Slots" });
+  fireEvent.click(await screen.findByRole("tab", { name: "Slots" }));
+  await waitFor(() => expect(board.calls.length).toBeGreaterThan(0), { timeout: 5000 });
   return client;
 }
 const group = (title: string) => screen.getByRole("heading", { name: title }).closest("li")!;
@@ -103,9 +104,8 @@ describe("The motherboard on My PC", () => {
     expect(screen.queryByRole("button", { name: "Heat" })).toBeNull();
   });
 
-  it("opens on the Slots tab, with each memory stick in its slot", async () => {
+  it("has a Slots tab, with each memory stick in its slot", async () => {
     await openBoard();
-    expect(screen.getByRole("tab", { name: "Slots" }).getAttribute("aria-selected")).toBe("true");
     const memory = group("Memory");
     expect(within(memory).getByText("2 of 4 in use")).toBeTruthy();
     expect(within(memory).getByRole("button", { name: /^Memory slot A2 \(A2\): in use, 16 GB Corsair/ })).toBeTruthy();
@@ -122,7 +122,7 @@ describe("The motherboard on My PC", () => {
     const headers = within(unfold("Front panel, USB, audio and lighting"));
     expect(headers.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["Front USB (JUSB3)", "Audio (JAUD1)", "Lights (JRGB1)", "Power button (JFP1)"]));
     // Where the positions came from, in plain words, not a note about how they were made.
-    expect(screen.getByText(/Positions on the drawing are close, not exact\./)).toBeTruthy();
+    expect(screen.getByText(/Positions are close, not exact\./)).toBeTruthy();
     expect(screen.queryByText(/Placed by hand|traced/)).toBeNull();
   });
 
@@ -140,7 +140,7 @@ describe("The motherboard on My PC", () => {
     await openBoard();
     const m2 = group("M.2 drives");
     const row = within(m2).getByRole("button", { name: /^Samsung 990 PRO/ });
-    expect([...row.children].map((c) => c.textContent)).toEqual(["Samsung 990 PRO", "2 TB", "M2_1"]);
+    expect([...row.children].map((c) => c.textContent)).toEqual(["Samsung 990 PRO", "2 TB", "x2 4.0 of x4 4.0", "M2_1"]);
     // Nothing under the row says it again: the slot's name shows once, the drive's once, and there's no fold with a note.
     expect(m2.textContent!.match(/M2_1/g)).toHaveLength(1);
     expect(m2.textContent!.match(/Samsung 990 PRO/g)).toHaveLength(1);
@@ -184,7 +184,7 @@ describe("The motherboard on My PC", () => {
     const m2 = group("M.2 drives");
     // A typical board's slot count isn't this board's, so only what's in use is counted.
     expect(within(m2).getByText("1 in use")).toBeTruthy();
-    expect([...within(m2).getByRole("button", { name: /^NVMe SSD/ }).children].map((c) => c.textContent)).toEqual(["NVMe SSD", "960 GB", "M2_1"]);
+    expect([...within(m2).getByRole("button", { name: /^NVMe SSD/ }).children].map((c) => c.textContent)).toEqual(["NVMe SSD", "960 GB", "x2 4.0 of x4 4.0", "M2_1"]);
     expect(within(m2).queryByText(/NVMe drive\./)).toBeNull();
     // Rig has no SATA ports on record for this board, so the row has nothing to light: it reads, it doesn't click.
     const sata = group("SATA ports");
@@ -331,7 +331,7 @@ describe("The motherboard on My PC", () => {
     expect(within(plan).getAllByRole("button").map((b) => b.textContent)).toEqual(["Memory", "SSD", "Graphics card"]);
     // Calm until asked: no outline, one quiet line.
     expect(board.calls.filter(([n]) => n === "setPlan").at(-1)?.[1] ?? null).toBeNull();
-    expect(document.querySelector(".bu-plan-says")?.textContent).toBe("Pick a part to see its slot on the board.");
+    expect(document.querySelector(".bu-plan-says")?.textContent).toBe("Pick a part to see its slot.");
 
     fireEvent.click(within(plan).getByRole("button", { name: "SSD" }));
     expect(within(plan).getByRole("button", { name: "SSD" }).getAttribute("aria-pressed")).toBe("true");
@@ -448,7 +448,7 @@ describe("The motherboard on My PC", () => {
     await openBoard(undefined, (inv) => { inv.board.biosDate = "Nov 2024"; });
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     const spot = (await screen.findByRole("heading", { name: "On the board" })).closest<HTMLElement>(".bios-spot")!;
-    expect(spot.querySelector(".bios-age")!.textContent).toMatch(/^It's from November 2024, over 2 years ago\. .*a newer one is likely out\.$/);
+    expect(spot.querySelector(".bios-age")!.textContent).toMatch(/^From November 2024, over 2 years ago\. A newer one is likely out\.$/);
     const rows = [...spot.querySelectorAll("li")].map((li) => li.querySelector("b")!.textContent);
     expect(rows).toEqual(["Flash BIOS button", "Reset BIOS settings (JBAT1 jumper)"]);
     // Rig doesn't know where JBAT1 sits on its drawing, so it points to the manual rather than guess.
@@ -560,7 +560,7 @@ describe("The motherboard on My PC", () => {
     vi.spyOn(client, "firmware").mockResolvedValue({ secureBoot: "on", tpm: "on", virtualization: "on", bootMode: "UEFI", memorySpeed: 6000, driveEncryption: "off" });
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     const card = await screen.findByRole("region", { name: "BIOS settings" });
-    await within(card).findByText("Rig only reads these. It never changes BIOS settings or installs BIOS updates by itself.", undefined, { timeout: 4000 });
+    await within(card).findByText("Rig reads these and never changes them.", undefined, { timeout: 4000 });
     expect(within(card).queryByRole("button", { name: /^Show me how/ })).toBeNull();
     expect(card.querySelector(".dv-dot")).toBeNull();
     expect(screen.getByRole("button", { name: "Restart into BIOS…" }).className).toBe("btn primary sm");
@@ -686,7 +686,7 @@ describe("Header names that show on the board", () => {
     await screen.findByRole("list", { name: "Parts" });
     board.calls = [];
     fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
-    await screen.findByRole("tab", { name: "Slots" });
+    fireEvent.click(await screen.findByRole("tab", { name: "Slots" }));
     await waitFor(() => expect(board.calls.some(([n]) => n === "setUsage")).toBe(true));
     expect(lastHighlight()).toBeUndefined();
     expect(document.querySelector(".bu-slot")).toBeNull();

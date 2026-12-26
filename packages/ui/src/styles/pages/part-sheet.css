@@ -1,0 +1,247 @@
+/* A part's sheet (components/sheet): every fact of a part in cards that each draw their one idea. The prefix is ps-.
+   Its places, tools and figures are in lively.css. */
+
+/* ---------- Cards, and the columns they stand in ---------- */
+.ps-stacks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ps-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.ps-card { min-width: 0; margin: 0; padding: 14px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); --surface-2: var(--card-well); }
+.ps-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 20px; margin: 0 0 6px; }
+.ps-h :is(h2, h3) { margin: 0; font: var(--t-title); font-weight: 600; line-height: 20px; }
+.ps-h > span:not(.chip, .ps-state) { color: var(--text-3); font-size: 12px; line-height: 20px; text-align: right; }
+.ps-h > .chip { flex: none; }
+.ps-sub { margin: 0 0 8px; color: var(--text-2); font-size: 13px; line-height: 1.45; text-wrap: pretty; }
+.ps-note { margin: 6px 0; color: var(--text-3); font-size: 12px; line-height: 1.45; text-wrap: pretty; }
+.ps-note:last-child { margin-bottom: 0; }
+.ps-unit-h { margin: 8px 0 0; font: var(--t-section); }
+
+/* ---------- A row: a fact and its value ----------
+   28px, the value in ink at the right. The button lies over the row, so the whole of it lights up and is pressed. */
+.ps-rows { display: grid; margin: 0; }
+.ps-row { position: relative; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); align-items: baseline; gap: 12px; min-height: 28px; padding: 4px 0; font-size: 13px; line-height: 20px; }
+.ps-rows > .ps-row + .ps-row { box-shadow: 0 -1px 0 var(--hair); }
+.ps-row dt { color: var(--text-2); }
+.ps-row dd { position: relative; min-width: 0; margin: 0; color: var(--text); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ps-row small, .ps-table small, .ps-has small { color: var(--text-3); font-size: 12px; font-weight: 400; }
+.ps-row.is-none dd { color: var(--text-3); font-weight: 400; }
+.ps-row.is-look dd { color: var(--look-text); }
+.ps-row.is-long { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.ps-row.is-long dd { text-align: left; }
+.ps-press { position: absolute; inset: 0 -8px; border: 0; border-radius: var(--r-sm); background: none; cursor: copy; }
+.ps-press[aria-haspopup] { cursor: pointer; }
+.ps-press:active { background: var(--hover); }
+.ps-open, .ps-show { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); }
+.ps-open svg { width: 12px; height: 12px; }
+.ps-show { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+/* The value steps aside for "Copied" in its own place, so nothing moves. */
+.ps-row[data-said] dd { color: transparent; } .ps-row[data-said] dd small { color: transparent; }
+.ps-said { position: absolute; right: 0; top: 0; color: var(--text-2); font-weight: 500; white-space: nowrap; }
+.ps-row.is-long .ps-said { right: auto; left: 0; }
+
+[data-fact].is-found { animation: ps-found 1.6s var(--ease-out); }
+@keyframes ps-found { 0%, 60% { background: var(--hi-wash); } }
+
+/* A quiet line that leads to more. */
+.ps-more { display: flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--text-3); font: 400 12px/20px var(--font); text-align: left; cursor: pointer; }
+
+/* ---------- The bar over a sheet: find, copy, picture ---------- */
+.ps-body { display: grid; gap: 16px; min-width: 0; }
+.ps-bar { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+.ps-find { position: relative; flex: 0 1 280px; margin-right: auto; }
+.ps-find .input { width: 100%; padding-left: 32px; border-color: transparent; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
+.ps-find > svg { position: absolute; z-index: 1; left: 10px; top: 50%; width: 16px; height: 16px; translate: 0 -50%; color: var(--text-3); pointer-events: none; }
+.ps-find.is-in-sheet { display: block; margin: 0 0 8px; } .ps-find.is-in-sheet .input { background: var(--surface-2); }
+.ps-bar .btn svg { width: 14px; height: 14px; }
+.ps-bar .btn:last-child { margin-right: calc(-1 * var(--hang)); }
+.ps-bar-note { margin-right: 4px; color: var(--text-3); font-size: 13px; }
+.ps-where { margin: 14px 0 2px; color: var(--text-3); font: var(--t-cap); }
+.ps-find mark, .detail mark { border-radius: 3px; background: var(--hi-wash); color: inherit; }
+.ps-strip-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.ps-strip-note p { margin: 0; }
+
+/* ---------- Unit counts ---------- */
+.ps-counts { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0 10px; padding: 0; list-style: none; }
+.ps-counts li { display: grid; gap: 1px; }
+.ps-counts .ph-line { width: 28px; }
+.ps-counts b { font: 600 semi-condensed 20px/1.1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ps-counts span { color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; }
+
+/* A chip's blocks: one mark each, hollow for the ones that are off. A big chip's stand in two rows. */
+.ps-cells { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; margin: 0 0 4px; }
+.ps-cells i { height: 8px; border-radius: 1px; background: var(--data); }
+.ps-cells.is-two i { height: 6px; }
+.ps-cells i.off { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ps-note.is-look { color: var(--look-text); }
+.ps-state { color: var(--text); font-size: 13px; line-height: 20px; font-weight: 500; }
+.ps-hang { margin-left: calc(-1 * var(--hang)); }
+
+/* ---------- A value on its scale: the heat line's own marks ----------
+   The track is all it can be, the dark tick what it's set to, the blue dot now. */
+.ps-line { position: relative; height: 4px; margin: 10px 0; border-radius: var(--r-pill); background: var(--s-track); }
+.ps-fill { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.ps-fill i { position: absolute; inset: 0; background: var(--hi); border-radius: inherit; transition: transform .8s var(--ease-out); }
+.ps-line > u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-2); }
+.ps-line > b { position: absolute; inset: 0; pointer-events: none; transition: transform .8s var(--ease-out); }
+.ps-line > b i { position: absolute; left: 0; top: 50%; box-sizing: border-box; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2.5px solid var(--surface); border-radius: 50%; background: var(--now); }
+.ps-line.is-look > b i, .ps-line.is-look .ps-fill i { background: var(--look); }
+.ps-ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; color: var(--text-3); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.ps-ends b { color: var(--text-2); font-weight: 500; }
+.ps-ends + .ps-rows { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .ps-fill i, .ps-line > b, .ps-meter i { transition: none; } }
+
+/* ---------- A small table: clocks, caches, timings ---------- */
+.ps-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ps-table col:first-child { width: 34%; }
+.ps-table :is(th, td) { padding: 4px 0 4px 12px; text-align: right; font-weight: 500; white-space: nowrap; }
+.ps-table thead th { color: var(--text-3); font-size: 12px; }
+.ps-table tbody :is(th, td) { box-shadow: 0 -1px 0 var(--hair); }
+.ps-table :is(th, td):first-child { padding-left: 0; text-align: left; }
+.ps-table tbody th { color: var(--text-2); font-weight: 400; }
+.ps-table + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
+.ps-table .quiet { color: var(--text-3); font-weight: 400; }
+.ps-table .left { text-align: left; }
+.ps-table td.now { font-weight: 600; }
+.ps-table th.now::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--now); transform: translateY(-1px); }
+.ps-table :is(tr.is-look, .look) { color: var(--look-text); }
+
+/* ---------- Rates against the best of them ---------- */
+.ps-link { display: grid; gap: 6px; margin: 4px 0 6px; padding: 0; list-style: none; }
+.ps-link li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 58px 66px; align-items: center; gap: 10px; font-size: 13px; line-height: 20px; }
+.ps-link li > span:first-child { color: var(--text-2); }
+.ps-link b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ps-link small { color: var(--text-3); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ps-meter { display: block; height: 6px; border-radius: 3px; background: var(--s-track); overflow: hidden; }
+.ps-meter i { display: block; height: 100%; border-radius: 3px; background: var(--data-quiet); transition: transform .8s var(--ease-out); }
+.ps-meter i.now { background: var(--hi); } .ps-meter i.look { background: var(--look); }
+
+/* ---------- What something needs: what's left is numbered, what's right is ticked and quiet ---------- */
+.ps-check { display: grid; margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
+.ps-check li { color: var(--text-2); } .ps-check li.is-todo { color: var(--text); font-weight: 500; }
+.ps-check li > :is(div, button) { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 8px; width: 100%; min-height: 28px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.ps-check li > button { cursor: pointer; } .ps-check li > button::before { content: ""; position: absolute; inset: 0 -8px; border-radius: var(--r-sm); pointer-events: none; }
+.ps-check svg { width: 14px; height: 14px; margin: 3px 2px 0; color: var(--text-3); }
+.ps-check .ps-down { transition: transform .18s var(--ease-out); } .ps-check [aria-expanded="true"] .ps-down { transform: rotate(180deg); }
+.ps-step { width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: var(--text); color: var(--ground); font: 600 11px/18px var(--font); text-align: center; }
+.ps-check em { display: block; color: var(--look-text); font-style: normal; font-size: 12px; line-height: 16px; }
+.ps-check p { margin: 0 0 8px 26px; color: var(--text-2); font-weight: 400; line-height: 1.45; text-wrap: pretty; } .ps-check p[hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) { .ps-check li > button:hover::before { background: var(--hover); } }
+@media (prefers-reduced-motion: reduce) { .ps-check .ps-down { transition: none; } }
+
+/* ---------- What it can do: yes ticked, no dashed ---------- */
+.ps-has { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(124px, 100%), 1fr)); gap: 0 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
+.ps-has li { display: flex; align-items: flex-start; gap: 6px; padding: 4px 0; }
+.ps-has svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--text-2); }
+.ps-has li.no, .ps-has li.no svg { color: var(--text-3); }
+
+/* ---------- Doors: a deep group on one line, opened in the side sheet ---------- */
+.ps-doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; margin: 0 -8px; }
+.ps-door { display: grid; grid-template-columns: minmax(0, 1fr) auto 14px; align-items: center; gap: 12px; min-height: 36px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 13px/20px var(--font); text-align: left; cursor: pointer; }
+.ps-door:disabled { cursor: default; }
+.ps-door b { font-weight: 500; }
+.ps-door span { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ps-door svg { width: 14px; height: 14px; color: var(--text-3); }
+
+/* ---------- In the side sheet: lists and tables whole ---------- */
+.ps-big { margin-top: 20px; }
+.ps-big h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 4px; font: var(--t-title); font-weight: 600; }
+.ps-big h3 span { color: var(--text-3); font-size: 12px; font-weight: 400; }
+.ps-data { overflow-x: auto; }
+.ps-data table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ps-data :is(th, td) { padding: 4px 12px 4px 0; text-align: left; vertical-align: top; }
+.ps-data th { color: var(--text-3); font-size: 12px; font-weight: 500; }
+.ps-data td { box-shadow: 0 -1px 0 var(--hair); overflow-wrap: anywhere; }
+.ps-data td:first-child { color: var(--text-2); }
+.ps-data :is(th, td):last-child { padding-right: 0; }
+.ps-list { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; columns: 2 200px; column-gap: 24px; }
+
+/* ---------- Several units: which one the page is about ---------- */
+.ps-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
+.ps-kind .part-kind { margin: 0; }
+.ps-units { display: inline-flex; gap: 2px; }
+/* It comes with the first read, and the name under it stays where it was. */
+.ps-kind :is(.ps-units, .ps-units-menu) { margin-block: -4px; }
+.ps-units button { height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 12px var(--font); cursor: pointer; }
+.ps-units button[aria-pressed="true"] { background: var(--sel); color: var(--text); }
+.ps-units-menu { height: 24px; border: 0; border-radius: var(--r-sm); background: var(--sel); color: var(--text); font: 500 12px var(--font); }
+
+@media (hover: hover) and (pointer: fine) {
+  .ps-press:hover { background: var(--hover); }
+  .ps-more:hover { color: var(--text); }
+  .ps-door:hover:not(:disabled) { background: var(--hover); }
+  .ps-units button:hover { color: var(--text); }
+}
+
+/* ---------- Narrower: two columns with the third's cards in pairs under them, then one ---------- */
+@container page (max-width: 789px) {
+  .ps-stacks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ps-stacks > .ps-stack:nth-child(3) { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+/* A stack whose cards all had nothing to show (Wi-Fi with no network) leaves its place to the other two. */
+.ps-stack:empty { display: none; }
+@container page (min-width: 561px) {
+  .ps-stacks:has(> .ps-stack:empty) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ps-stacks:has(> .ps-stack:empty) > .ps-stack:nth-child(3) { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+}
+/* An odd one out in the third takes its row, its facts in two columns, rather than leave a hole beside it. */
+@media (min-width: 761px) {
+  @container page (min-width: 561px) and (max-width: 789px) {
+    .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) > .ps-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+    .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) > .ps-rows > .ps-row:nth-child(2) { box-shadow: none; }
+  }
+}
+@container page (max-width: 560px) {
+  .ps-stacks, .ps-stacks > .ps-stack:nth-child(3), .ps-doors { grid-template-columns: minmax(0, 1fr); }
+  .ps-card { padding: 12px 16px; }
+  .ps-table tbody th { white-space: normal; }
+}
+@media (max-width: 760px) {
+  .ps-stacks, .ps-stacks > .ps-stack:nth-child(3) { grid-template-columns: minmax(0, 1fr); }
+  .ps-stacks > .ps-stack:nth-child(n) { grid-column: 1 / -1; }
+  /* A finger's height for what's pressed for more than copying a value. */
+  .ps-door, .ps-more { min-height: 44px; }
+  .ps-units button { height: 32px; }
+}
+
+/* ---------- Sensors: each reading with its lowest, average, highest and last five minutes ---------- */
+.ps-sensors { padding: 0; overflow: clip; }
+.ps-st { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ps-st col { width: 11%; } .ps-st col:first-child { width: auto; } .ps-st col.now { width: 15%; } .ps-st col.trace { width: 27%; }
+.ps-st :is(th, td) { padding: 4px 0; font-weight: 400; text-align: right; white-space: nowrap; }
+.ps-st :is(th, td):first-child { padding-left: 20px; text-align: left; }
+.ps-st :is(th, td):last-child { padding-right: 20px; }
+.ps-st thead th { position: sticky; top: 0; z-index: 2; height: 40px; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); color: var(--text-3); font-size: 12px; font-weight: 500; }
+.ps-st thead th:nth-child(2) { padding-right: 32px; }
+.ps-st tbody tr:not(.g) { position: relative; }
+.ps-st tbody tr:not(.g) > * { box-shadow: inset 0 -1px 0 var(--hair); color: var(--text-2); }
+.ps-st td.v { color: var(--text); font-weight: 600; }
+.ps-st.is-last td.v { color: var(--text-3); }
+.ps-st td.v.is-look { color: var(--look-text); }
+.ps-st td.v.is-words { text-align: left; padding-left: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.ps-st td small { display: inline-block; width: 28px; margin-left: 4px; color: var(--text-3); font-size: 12px; font-weight: 400; text-align: left; }
+.ps-st tr.g th { height: 32px; padding-top: 10px; color: var(--text-3); font-size: 12px; font-weight: 500; text-align: left; }
+/* The name is the button, and its press covers the whole row. */
+.ps-st-row { max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.ps-st-row::after { content: ""; position: absolute; inset: 0; }
+.ps-st-nar { display: none; }
+.ps-st-none { padding: 16px 20px; margin: 0; }
+.ps-spark { display: block; width: 100%; height: 20px; }
+.ps-spark.is-tall { height: 120px; margin: 8px 0 0; }
+.ps-spark path { fill: none; stroke: var(--data-quiet); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.ps-spark .a { fill: var(--data-soft); stroke: none; }
+.ps-spark-td { padding-left: 24px !important; }
+.ps-strip { display: flex; gap: 1px; height: 8px; border-radius: 2px; overflow: hidden; }
+.ps-strip i { flex: 1; background: var(--s-track); } .ps-strip i.on { background: var(--data-quiet); } .ps-strip i.hot { background: var(--look); }
+.ps-figs { display: flex; gap: 32px; margin: 16px 0; }
+.ps-figs dt { color: var(--text-3); font-size: 12px; } .ps-figs dd { margin: 0; font: 600 semi-condensed 20px/24px var(--font); font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { .ps-st tbody tr:not(.g):hover > * { background: var(--hover); } }
+/* On a phone a sensor is its name and now, the rest in a line under the name. */
+@container page (max-width: 560px) {
+  .ps-st, .ps-st tbody { display: block; } .ps-st :is(colgroup, thead) { display: none; }
+  .ps-st tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .ps-st tbody tr:not(.g) > * { box-shadow: none; } .ps-st tbody tr:not(.g) { min-height: 44px; align-items: center; box-shadow: inset 0 -1px 0 var(--hair); }
+  .ps-st td:not(.v) { display: none; }
+  .ps-st :is(th, td):first-child { padding-left: 16px; } .ps-st td.v { padding-right: 16px; }
+  .ps-st td.v.is-words { max-width: 55cqw; white-space: normal; text-align: right; }
+  .ps-st-nar { display: block; overflow: hidden; color: var(--text-3); font-size: 12px; line-height: 16px; text-overflow: ellipsis; }
+  .ps-bar-note { display: none; }
+}

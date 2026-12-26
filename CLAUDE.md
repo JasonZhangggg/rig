@@ -18,7 +18,9 @@ cd apps/desktop/src-tauri; cargo test   # Rust store and helper protocol
 dotnet build helper/RigHelper           # the helper
 ```
 
-Before saying a change works, run the tests for the packages it touches and `pnpm typecheck`. For anything the person sees on Windows, run `pnpm desktop` and check the real window, and read the log.
+Before saying a change works, run `pnpm typecheck` and the tests for the packages it touches. The screens (`packages/ui`) are the exception: run the test files for what you changed, like `pnpm --filter @rig/ui exec vitest run test/logs.test.tsx test/chat.test.tsx`, and leave the whole suite to CI, which runs it on every pull request. It keeps four cores busy for six to eight minutes, and several at once on one machine make each other's tests time out. The change works once the pull request's `check` is green, so read that before saying so.
+
+For anything the person sees on Windows, run `pnpm desktop` and check the real window, and read the log.
 
 ## Debugging the app
 
@@ -45,4 +47,4 @@ Before saying a change works, run the tests for the packages it touches and `pnp
 - Change the version only with `pnpm version:set X`, so every file agrees.
 - Words on screen are plain and short, say what happened and what to do next, and never blame the person.
 - Tests check what someone using Rig would see, not internals. A bug fix comes with a test that fails without it.
-- CI runs `check` on every pull request and every push to `main`. The Windows job runs in every release, or by hand: `gh workflow run ci.yml --ref <branch>`.
+- CI runs `check` on every pull request and every push to `main`. The Windows build and its tests run in every release and QA build, or by hand on a branch, without the Linux checks its pull request already runs: `gh workflow run windows.yml --ref <branch>`.

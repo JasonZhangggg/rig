@@ -1,4 +1,4 @@
-// An Intel Optane Memory module on Storage: one quiet line, and in its sheet what it means here, what speeding a drive up
+// An Intel Optane Memory module on Storage: quiet among the drives, and in its sheet what it means here, what speeding a drive up
 // needs against what Rig read, and its options, each opening the steps in Ask.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,11 +33,11 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => cleanup());
 
 describe("Optane on Storage", () => {
-  it("is one quiet line on the page, and says in its sheet what it means here, its options and what it would need", async () => {
+  it("is quiet among the drives, and says in its sheet what it means here, its options and what it would need", async () => {
     await openStorage(new DemoClient({ optane: true }));
     expect(await driveNames()).toEqual(["C: Seagate FireCuda 520 1 TB", "D: Crucial MX500 500 GB", "Intel Optane Memory M10 16 GB"]);
     const line = (await linesOf("Drives"))[2];
-    expect(line.textContent).toBe("Intel Optane Memory M10 16 GBNot in useA speed-up module. You can leave it.");
+    expect(line.textContent).toMatch(/^13 GBOptane Memory M10Not in use/);
     // Leaving it is fine, so nothing about it asks for a look.
     expect(line.querySelector(".is-look, .is-bad")).toBeNull();
     const c = await openSheet("Optane");

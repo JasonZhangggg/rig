@@ -74,8 +74,8 @@ describe("what the tab says", () => {
   const atlas = sleepWakeView(demoSleepWake("demo-atlas", [], { ac: 1, dc: 1 }, now), now);
 
   it("leads with the nights a desktop woke on its own, and what woke it most", () => {
-    expect(topNightWaker(atlas)).toEqual({ name: "Intel Ethernet Controller I225-V", kind: "network", times: 6 });
-    expect(sleepHeadline(atlas)).toEqual({ tone: "look", head: "Woke up 9 times at night this week", line: "Mostly Intel Ethernet Controller I225-V (6 times). Nobody was using it, so it's power and wear for nothing." });
+    expect(topNightWaker(atlas)).toEqual({ name: "Realtek Gaming 2.5GbE", kind: "network", times: 6 });
+    expect(sleepHeadline(atlas)).toEqual({ tone: "look", head: "Woke up 9 times at night this week", line: "Mostly Realtek Gaming 2.5GbE (6 times). Nobody was using it, so it's power and wear for nothing." });
     expect(atlas.awake.map((a) => a.name)).toEqual(["Realtek High Definition Audio", "PlayHubLauncher.exe"]);
     expect(atlas.timers).toMatchObject([{ name: "PlayHub Nightly Update", kind: "task" }]);
     expect(atlas.timerSetting).toEqual({ ac: "on", dc: "on" });
@@ -88,7 +88,7 @@ describe("what the tab says", () => {
 
   it("drops a device stopped from waking it, and an app Windows ignores, from the next read", () => {
     const changes = [
-      { status: "applied", applied: [{ step: { kind: "native", op: { name: "wake", device: "Intel(R) Ethernet Controller I225-V", allow: false } } }] },
+      { status: "applied", applied: [{ step: { kind: "native", op: { name: "wake", device: "Realtek Gaming 2.5GbE Family Controller", allow: false } } }] },
       { status: "applied", applied: [{ step: { kind: "native", op: { name: "wake", app: "PlayHubLauncher.exe", allow: false } } }] },
     ] as never;
     const after = sleepWakeView(demoSleepWake("demo-atlas", changes, { ac: 1, dc: 1 }, now), now);

@@ -22,7 +22,7 @@ export default defineConfig({
   plugins: [fileUrls],
   define: { __RIG_VERSION__: JSON.stringify(version) },
   test: {
-    environment: "jsdom", css: false, setupFiles: ["./test/setup.ts"],
+    environment: "jsdom", css: false, setupFiles: ["./test/setup.ts"], globalSetup: ["./test/turn.mjs"],
     poolOptions: { forks: { execArgv: nodeStorage }, threads: { execArgv: nodeStorage } },
   },
 });

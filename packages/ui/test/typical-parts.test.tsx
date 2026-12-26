@@ -44,8 +44,8 @@ describe("typical parts in the 3D view", { timeout: 20000 }, () => {
     const stage = await openPC("demo-atlas", new NoCooler());
     expect(within(stage).queryByText(NOTE)).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /^Processor/ }, { timeout: 10000 }));
-    const part = await screen.findByRole("region", { name: "3D view" }, { timeout: 10000 });
-    expect(within(part).queryByText(NOTE)).toBeNull();
+    await screen.findByRole("tab", { name: "Specs" }, { timeout: 10000 });
+    expect(screen.queryByText(NOTE)).toBeNull();
   });
 
   it("puts no note over the 3D view on the overview", async () => {
