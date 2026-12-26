@@ -13,6 +13,7 @@ export * from "./networkChain";
 export * from "./shareReport";
 export * from "./running";
 export * from "./appMore";
+export * from "./appTable";
 export * from "./driveName";
 export * from "./optane";
 export * from "./smart";

@@ -13,7 +13,9 @@ import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, 
 import { demoDriverCard, demoDrivers } from "./drivers";
 import { demoUnits } from "./units";
 import { TraceKeeper, TRACE_MS } from "../sensorTrace";
-import { demoAppLine, demoRunning } from "./running";
+import { demoAppAfter, demoAppLine, demoCores, demoRunning } from "./running";
+import { demoAppsUsed, demoLook, demoServiceCard, demoServices, demoStartup, demoUsers } from "./appsMore";
+import type { AppLook, AppShow, AppsUsedRead, PCService, PcUser, StartupEntry } from "../appMore";
 import { APP_PROCESS_WORDS, appTitle, type RunningRead } from "../running";
 import type { DriversReply } from "../drivers";
 import type { UpdateList, UpdatesCheck, WindowsUpdateOp } from "../windowsUpdate";
@@ -451,6 +453,23 @@ export class DemoClient implements RigClient {
     await sleep(120 * DemoClient.pace);
     return this.runningNow(p);
   }
+
+  private appsPc(id: string): DemoPC {
+    const p = this.pcs[id];
+    if (!p) throw new Error("Open Rig on that PC to see what's running there.");
+    return p;
+  }
+  async appLook(id: string, pid: number): Promise<AppLook> {
+    const p = this.appsPc(id);
+    await sleep(200 * DemoClient.pace);
+    return demoLook(this.runningNow(p), demoServices(p.changes), pid, p.inv.cpu.threads, demoCores(p.changes, pid));
+  }
+  async services(id: string): Promise<PCService[]> { const p = this.appsPc(id); await sleep(200 * DemoClient.pace); return demoServices(p.changes); }
+  async startupEntries(id: string): Promise<StartupEntry[]> { const p = this.appsPc(id); await sleep(250 * DemoClient.pace); return demoStartup(p.facts.startupApps, this.runningNow(p), Date.now()); }
+  async pcUsers(id: string): Promise<PcUser[]> { return demoUsers(this.runningNow(this.appsPc(id))); }
+  async appsUsed(id: string, from: number, to: number): Promise<AppsUsedRead | null> { this.appsPc(id); await sleep(300 * DemoClient.pace); return demoAppsUsed(Date.now(), from, to); }
+  /** There's no Windows here to show it in. */
+  async showApp(id: string, _show: AppShow, _pid?: number): Promise<void> { this.appsPc(id); }
 
   private emit(id: string) { this.listeners.get(id)?.forEach((cb) => cb(this.view(id))); }
 
@@ -1230,13 +1249,15 @@ export class DemoClient implements RigClient {
     // An app's card is made from what runs on the demo PC now: its state before, and what Apply leaves.
     if (op?.name === "appProcess" && p) {
       const read = this.runningNow(p);
-      const line = demoAppLine(read, op);
-      const exe = op.exe.toLowerCase();
-      const after = op.action === "end" ? `${exe}: not running` : op.action === "restartExplorer" ? line : `${exe}: priority ${op.action === "lower" ? "Below normal" : "Normal"}`;
+      const cores = p.inv.cpu.threads, line = demoAppLine(read, op, cores, demoCores(p.changes, op.pids[0]));
+      const exe = op.exe.toLowerCase(), after = demoAppAfter(op, line, cores);
       const card = rememberDemoCard({ key: `appProcess:${op.action}:${exe}:${Date.now()}`, ask: "", asks: /(?!)/, says: "", title: APP_PROCESS_WORDS[op.action].title(appTitle(op.exe)), op, read: line, values: [], after });
       await sleep(300 * DemoClient.pace);
       return demoPreview(card, tainted);
     }
+    // A service's card is made from what it reads now.
+    const service = p && step.kind === "command" ? demoServiceCard(step.cmd, p.changes, Date.now() % 1e9) : null;
+    if (service) { await sleep(300 * DemoClient.pace); return demoPreview(rememberDemoCard(service), tainted); }
     // A driver op's card is made from what the demo PC reads now, so its Now and After match the picture.
     const made = (p && demoTaskCard(step, demoCheckup(p.inv, {}, Date.now()))) ?? (p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op)
       // The Devices tab's steps are made from what the demo PC reads now, so Now and After match the picture.
