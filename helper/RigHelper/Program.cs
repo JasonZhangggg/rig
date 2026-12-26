@@ -134,6 +134,7 @@ public static class Program
             problems.AddRange(AppProcessStep.SelfChecks());
             problems.AddRange(AppServices.SelfChecks());
             problems.AddRange(AppLook.SelfChecks());
+            problems.AddRange(AppStartup.SelfChecks());
             all["apps"] = Running.Note.DeepClone();
             problems.AddRange(DownloadStep.SelfChecks());
             var (installerChecks, installerProblems) = InstallerSelfTest.Run();
@@ -639,6 +640,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "running" => Json.From(Running.Read()),
         "apps.look" => AppLook.Read(Pid(p)),
         "apps.services" => Json.From(AppServices.Read()),
+        "apps.startup" => Json.From(AppStartup.Read(owner)),
         "apps.users" => Json.From(AppLook.Users()),
         "storage" => StorageScan.Read(p?["fresh"] is JsonValue fresh && fresh.TryGetValue(out bool f) && f),
         "cleanup.sizes" => Cleanup.Sizes(owner),
