@@ -276,6 +276,7 @@
 @container page (max-width: 700px) {
   .lv-list .ev-group { grid-template-columns: minmax(0, 1fr); padding-bottom: 6px; }
   .lv-list .rows-day { flex-direction: row; gap: 10px; }
+  .lv-list .row:not(.mark-look) .row-time { padding-left: 0; }
 }
 .lv-since { margin: 8px 0 0; font-size: var(--fs); }
 /* An event's Details, and a recording's Windows events, unfold with a short fade rather than appearing in one frame. */

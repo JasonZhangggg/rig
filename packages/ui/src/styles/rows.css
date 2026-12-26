@@ -74,6 +74,8 @@
   .row-acts:has(> .btn:not(.primary):first-child) { margin-left: calc(-1 * var(--hang)); }
   .row-acts:has(> .btn:not(.primary):last-child) { margin-right: 0; }
   .row.has-time .row-more { padding-left: 0; }
+  /* With only its menu and chevron at the end, a row keeps them there rather than under its words. */
+  .row-whole:not(:has(> .row-acts > .btn)) { grid-template-columns: minmax(0, 1fr) auto; }
 }
 @container page (max-width: 528px) {
   .row-main { flex-wrap: wrap; row-gap: 2px; }
