@@ -152,6 +152,10 @@ static class AppShow
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr h);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHParseDisplayName(string name, IntPtr bind, out IntPtr item, uint ask, out uint said);
     [DllImport("shell32.dll")] static extern int SHOpenFolderAndSelectItems(IntPtr folder, uint count, IntPtr items, uint flags);
+    delegate bool EachWindow(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr l);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, System.Text.StringBuilder text, int size);
     [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr h, uint message, IntPtr w, IntPtr l);
 
     /// For --selftest: the four words and nothing else, never a path from outside, and then each one for real: a window of
@@ -191,6 +195,7 @@ static class AppShow
                 IntPtr opened = IntPtr.Zero;
                 for (int i = 0; i < 40 && opened == IntPtr.Zero && how == "done"; i++) { Thread.Sleep(200); opened = Titles().FirstOrDefault(w => !before.ContainsKey(w.Key) && w.Value.Contains(title, StringComparison.OrdinalIgnoreCase)).Key; }
                 said.Add($"{show}: {how}{(how == "done" && opened == IntPtr.Zero ? ", but no window came" : "")}");
+                Thread.Sleep(200);
                 if (how == "done" && opened == IntPtr.Zero) yield return $"apps.show said it opened {show}, and no window came";
                 if (how != "done" && how != NoShell) yield return $"apps.show didn't open {show}: {how}";
                 if (opened != IntPtr.Zero) PostMessageW(opened, 0x10, 0, 0);
@@ -205,7 +210,13 @@ static class AppShow
     static Dictionary<IntPtr, string> Titles()
     {
         var all = new Dictionary<IntPtr, string>();
-        Running.EachWindow((h, _, title) => all[h] = title);
+        // The properties and the Run box belong to a hidden window, so they aren't among an app's own.
+        EnumWindows((h, _) =>
+        {
+            var title = new System.Text.StringBuilder(256);
+            if (IsWindowVisible(h) && GetWindowTextW(h, title, title.Capacity) > 0) all[h] = title.ToString();
+            return true;
+        }, IntPtr.Zero);
         return all;
     }
 }

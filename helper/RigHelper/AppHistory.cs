@@ -182,7 +182,7 @@ public static class AppHistory
 
     // ----- What's in it -----
 
-    sealed class Sum { public double Front, Back, Read, Write, Down, Up; public string? Path, Package; }
+    sealed class Sum { public double Front, Back, Read, Write, Down, Up; public string? Path, Package, Shown; }
 
     static (long From, long To, List<UsedDto> Apps) Used(string file, string owner, double from, double to)
     {
@@ -200,7 +200,7 @@ public static class AppHistory
         double hz = BaseHz();
         DateTime oldest = DateTime.MaxValue, newest = DateTime.MinValue;
         var by = new Dictionary<string, Sum>(StringComparer.OrdinalIgnoreCase);
-        var keys = new Dictionary<long, (string Key, string? Path, string? Package)?>();
+        var keys = new Dictionary<long, (string Key, string? Path, string? Package, string Shown)?>();
         Sum? At(EsentFile.Row r)
         {
             if (r.Time(0) is not DateTime at) return null;
@@ -209,10 +209,11 @@ public static class AppHistory
             double ms = new DateTimeOffset(at).ToUnixTimeMilliseconds();
             if (ms < from || ms > to || r.Whole(1) is not long id || r.Whole(2) is long who && others.Contains(who)) return null;
             if (!keys.TryGetValue(id, out var key)) keys[id] = key = names.TryGetValue(id, out string? name) ? KeyOf(name) : null;
-            if (key is not var (k, path, package)) return null;
+            if (key is not var (k, path, package, shown)) return null;
             if (!by.TryGetValue(k, out var sum)) by[k] = sum = new();
             sum.Path ??= path;
             sum.Package ??= package;
+            sum.Shown ??= shown;
             return sum;
         }
         db.Rows(AppUse, ["TimeStamp", "AppId", "UserId", "ForegroundCycleTime", "BackgroundCycleTime", "ForegroundBytesRead", "BackgroundBytesRead", "ForegroundBytesWritten", "BackgroundBytesWritten"], r =>
@@ -238,9 +239,11 @@ public static class AppHistory
         {
             var s = e.Value;
             string? path = Local(s.Path);
-            bool there = path != null && File.Exists(path);
             string? exe = e.Key.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? e.Key : null;
-            string name = (there ? ProcTable.File(path!).Description : null) ?? (s.Package != null ? AppStartup.StoreName(s.Package) : null) ?? (exe != null ? Path.GetFileNameWithoutExtension(exe) : e.Key);
+            // Windows' own hosts come by name alone.
+            if (path == null && exe != null && Path.Combine(Environment.SystemDirectory, exe) is var own && File.Exists(own)) path = own;
+            bool there = path != null && File.Exists(path);
+            string name = (there ? ProcTable.File(path!).Description : null) ?? (s.Package != null ? AppStartup.StoreName(s.Package) : null) ?? (s.Shown?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true ? s.Shown[..^4] : s.Shown is { Length: > 0 } called ? char.ToUpperInvariant(called[0]) + called[1..] : e.Key);
             return (s.Front + s.Back + s.Read + s.Write + s.Down + s.Up, App: new UsedDto(e.Key, name, exe, path, Math.Round((s.Front + s.Back) / hz, 1), Math.Round(s.Front / hz, 1), Mb(s.Read), Mb(s.Write), Mb(s.Down), Mb(s.Up)));
         }).Where(a => a.Item1 > 0).Select(a => a.App).OrderByDescending(a => a.CpuS).ThenByDescending(a => a.DownMb + a.UpMb).Take(MaxApps).ToList();
         // Icons for those near the top of any list. `Icon` holds the file until here.
@@ -250,19 +253,22 @@ public static class AppHistory
     }
 
     /// An app in Windows' record, as Rig groups them: by its program's name, or a Store app's family. Windows writes a
-    /// program as its whole path ("\Device\HarddiskVolume3\...\chrome.exe"), a service host with the service
-    /// ("!!svchost.exe!2015/11/22:02:11:10!1a2b!netsvcs [Schedule]"), and a Store app by its package.
-    internal static (string Key, string? Path, string? Package)? KeyOf(string name)
+    /// program as its whole path ("\Device\HarddiskVolume3\...\chrome.exe"), a service host with its services
+    /// ("svchost.exe [netsvcs]", "!!svchost.exe!2015/11/22:02:11:10!1a2b!netsvcs [Schedule]"), and a Store app by its package.
+    internal static (string Key, string? Path, string? Package, string Shown)? KeyOf(string name)
     {
         name = name.Trim();
-        if (name.Length == 0) return null;
-        if (name.StartsWith("!!", StringComparison.Ordinal)) return name[2..].Split('!')[0] is { Length: > 0 } hosted ? (hosted.ToLowerInvariant(), null, null) : null;
-        if (name.Contains('\\')) return name[(name.LastIndexOf('\\') + 1)..] is { Length: > 0 } exe ? (exe.ToLowerInvariant(), name, null) : null;
+        if (Regex.Match(name, @"^(.+\.exe) \[[^\]]*\]$", RegexOptions.IgnoreCase) is { Success: true } host) name = host.Groups[1].Value;
+        if (name.StartsWith("!!", StringComparison.Ordinal)) name = name[2..].Split('!')[0];
+        if (name.Length is 0 or > 1000) return null;
+        if (name.Contains('\\')) return name[(name.LastIndexOf('\\') + 1)..] is { Length: > 0 } exe ? (exe.ToLowerInvariant(), name, null, exe) : null;
         string package = name.Split('!')[0];
         var parts = package.Split('_');
-        if (parts.Length == 5) return ($"{parts[0]}_{parts[4]}".ToLowerInvariant(), null, package);
-        if (parts.Length == 2 && parts[1].Length == 13) return (package.ToLowerInvariant(), null, package);
-        return name.Length <= 200 ? (name.ToLowerInvariant(), null, null) : null;
+        // "Microsoft.WindowsCalculator" says enough when the app itself is gone.
+        string shown = parts[0][(parts[0].LastIndexOf('.') + 1)..];
+        if (parts.Length == 5) return ($"{parts[0]}_{parts[4]}".ToLowerInvariant(), null, package, shown);
+        if (parts.Length == 2 && parts[1].Length == 13) return (package.ToLowerInvariant(), null, package, shown);
+        return name.Length <= 200 ? (name.ToLowerInvariant(), null, null, name) : null;
     }
 
     static string? Sid(byte[] blob) { try { return new SecurityIdentifier(blob, 0).Value; } catch (ArgumentException) { return null; } }
@@ -288,7 +294,7 @@ public static class AppHistory
 
     public static IEnumerable<string> SelfChecks()
     {
-        foreach (var (name, key) in new[] { (@"\Device\HarddiskVolume3\Program Files\Google\Chrome\Application\chrome.exe", "chrome.exe"), ("!!svchost.exe!2015/11/22:02:11:10!1a2b!netsvcs [Schedule]", "svchost.exe"), ("Microsoft.WindowsCalculator_11.2_x64__8wekyb3d8bbwe", "microsoft.windowscalculator_8wekyb3d8bbwe"), ("Microsoft.WindowsStore_8wekyb3d8bbwe!App", "microsoft.windowsstore_8wekyb3d8bbwe"), ("System", "system") })
+        foreach (var (name, key) in new[] { (@"\Device\HarddiskVolume3\Program Files\Google\Chrome\Application\chrome.exe", "chrome.exe"), ("!!svchost.exe!2015/11/22:02:11:10!1a2b!netsvcs [Schedule]", "svchost.exe"), ("Microsoft.WindowsCalculator_11.2_x64__8wekyb3d8bbwe", "microsoft.windowscalculator_8wekyb3d8bbwe"), ("Microsoft.WindowsStore_8wekyb3d8bbwe!App", "microsoft.windowsstore_8wekyb3d8bbwe"), ("svchost.exe [netsvcs]", "svchost.exe"), ("System", "system") })
             if (KeyOf(name)?.Key != key) yield return $"an app in Windows' record, {name}, reads as {KeyOf(name)?.Key}";
         if (KeyOf("") != null || KeyOf("!!") != null) yield return "an app with no name was taken from Windows' record";
         var clock = Stopwatch.StartNew();

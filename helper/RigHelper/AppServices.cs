@@ -20,7 +20,8 @@ public static class AppServices
     {
         IntPtr manager = OpenSCManagerW(null, null, Connect | Enumerate);
         if (manager == IntPtr.Zero) throw new RigException($"Windows didn't let Rig list its services (error {Marshal.GetLastWin32Error()}).");
-        try { return Listed(manager).Select(s => Of(manager, s)).OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase).ToList(); }
+        // Each one's words and file are looked up apart, so several at once.
+        try { return Listed(manager).AsParallel().Select(s => Of(manager, s)).ToList().OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase).ToList(); }
         finally { CloseServiceHandle(manager); }
     }
 
@@ -76,8 +77,13 @@ public static class AppServices
             {
                 (start, command, account) = Asked(h, (b, n) => (QueryServiceConfigW(h, b, n, out uint need), need), b => ((uint)Marshal.ReadInt32(b, 4), Text(b, 16), Text(b, 48)));
                 delayed = start == Automatic && Asked(h, (b, n) => (QueryServiceConfig2W(h, 3, b, n, out uint need), need), b => Marshal.ReadInt32(b) != 0);
-                lock (words)
-                    if (!words.TryGetValue(s.Name, out what)) words[s.Name] = what = Asked(h, (b, n) => (QueryServiceConfig2W(h, 1, b, n, out uint need), need), b => Text(b, 0));
+                bool known;
+                lock (words) known = words.TryGetValue(s.Name, out what);
+                if (!known)
+                {
+                    what = Asked(h, (b, n) => (QueryServiceConfig2W(h, 1, b, n, out uint need), need), b => Text(b, 0));
+                    lock (words) words[s.Name] = what;
+                }
             }
             finally { CloseServiceHandle(h); }
         }
@@ -176,7 +182,8 @@ public static class AppServices
         if (Group(@"C:\Windows\system32\svchost.exe -k LocalSystemNetworkRestricted -p -s x") != "LocalSystemNetworkRestricted" || Group(@"C:\a\svc.exe -k x") != null) yield return "a service's group reads wrong";
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var all = Read();
-        Running.Note["services"] = $"{all.Count}, {all.Count(s => s.State == "Running")} running, {all.Count(s => s.Windows == true)} part of Windows, {all.Count(s => s.Path == null)} with no file, in {clock.ElapsedMilliseconds} ms";
+        Running.Note["services"] = $"{all.Count}, {all.Count(s => s.State == "Running")} running, {all.Count(s => s.Windows == true)} part of Windows, {all.Count(s => s.Path == null)} with no file, in {clock.ElapsedMilliseconds} ms{Again()}";
+        string Again() { clock.Restart(); Read(); return $", then {clock.ElapsedMilliseconds}"; }
         if (all.Count < 80 || all.GroupBy(s => s.Name).Any(g => g.Count() > 1)) yield return $"Windows gave {all.Count} services";
         ServiceDto? One(string name) => all.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (One("EventLog") is not { State: "Running", Start: "Automatic", Pid: > 4, Group: "LocalServiceNetworkRestricted", Account: "LocalService", Windows: true, What: { Length: > 20 }, Path: string dll } || !dll.EndsWith("wevtsvc.dll", StringComparison.OrdinalIgnoreCase)) yield return $"Windows Event Log reads as {One("EventLog")}";

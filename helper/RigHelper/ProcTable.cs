@@ -20,6 +20,8 @@ public sealed record Proc(int Pid, int Parent, string Exe, long Created, long Cp
     public long CommitBytes { get; init; }
     public int Threads { get; init; }
     public int Handles { get; init; }
+    /// Everything it read and wrote, network and pipes with it.
+    public ulong AllBytes { get; init; }
     /// Every one of its threads is held still.
     public bool Suspended { get; init; }
     /// The account it runs as, when the table says.
@@ -41,8 +43,10 @@ static unsafe class ProcTable
     const int StateWaiting = 5, WaitSuspended = 5;
     static int size = 1 << 20;
     /// How long each thread is in the full table: the short form or the long one. Nothing Microsoft writes says which, so the
-    /// first read finds out: only with the right one does each process's account come after its threads. 0 until then.
+    /// first read finds out: each thread names its process. 0 until then.
     static int fullThread;
+    /// Whether an account's place is counted from its process's entry or from what follows the threads, found the same way.
+    static bool? sidFromEntry;
 
     /// Which of Windows' answers the last read came from, for the self-test: 148, 5 or 0 for Toolhelp.
     public static int From { get; private set; }
@@ -75,8 +79,13 @@ static unsafe class ProcTable
     static List<Proc> Parse(byte* at, int length, bool full)
     {
         var list = new List<Proc>(300);
+        bool counted = false;
         byte* end = at + length;
-        if (full && fullThread == 0) fullThread = Accounts(at, end, LongThread) > Accounts(at, end, Thread) ? LongThread : Thread;
+        if (full && fullThread == 0)
+        {
+            fullThread = Threads(at, end, LongThread) >= Threads(at, end, Thread) ? LongThread : Thread;
+            sidFromEntry = Accounts(at, end, true) >= Accounts(at, end, false);
+        }
         while (at + Header <= end)
         {
             uint next = *(uint*)at;
@@ -88,10 +97,9 @@ static unsafe class ProcTable
                 byte* t = at + Header, after = t + (long)threads * thread;
                 bool still = threads > 0 && after <= stop;
                 for (int i = 0; still && i < threads; i++) still = *(int*)(t + i * thread + 0x44) == StateWaiting && *(int*)(t + i * thread + 0x48) == WaitSuspended;
-                ulong disk = 0;
                 bool drives = full && threads >= 0 && after + DiskCounters <= stop;
-                if (drives) disk = *(ulong*)after + *(ulong*)(after + 8);
-                else disk = *(ulong*)(at + 0xE8) + *(ulong*)(at + 0xF0);
+                ulong all = *(ulong*)(at + 0xE8) + *(ulong*)(at + 0xF0), disk = drives ? *(ulong*)after + *(ulong*)(after + 8) : all;
+                counted |= drives && disk > 0;
                 ushort nameBytes = *(ushort*)(at + 0x38);
                 char* name = *(char**)(at + 0x40);
                 string exe = name != null && nameBytes > 0 && (byte*)name >= at && (byte*)name + nameBytes <= end ? new string(name, 0, nameBytes / 2) : pid == 4 ? "System" : $"Process {pid}";
@@ -99,17 +107,18 @@ static unsafe class ProcTable
                 exe = exe[(exe.LastIndexOf('\\') + 1)..];
                 list.Add(new Proc(pid, (int)*(long*)(at + 0x58), exe, *(long*)(at + 0x20), *(long*)(at + 0x28) + *(long*)(at + 0x30), disk, drives, *(long*)(at + 0x08), *(int*)(at + 0x64))
                 {
-                    CommitBytes = *(long*)(at + 0xC8), Threads = threads, Handles = *(int*)(at + 0x60), Suspended = still, Sid = drives ? SidAt(at, after, stop) : null,
+                    CommitBytes = *(long*)(at + 0xC8), Threads = threads, Handles = *(int*)(at + 0x60), Suspended = still, AllBytes = all, Sid = drives ? SidAt(sidFromEntry == true ? at : after, after, stop) : null,
                 });
             }
             if (next == 0) break;
             at = stop;
         }
-        return list;
+        // Windows Server doesn't count what goes to drives unless it's told to, and then every one of these is 0.
+        return counted ? list : list.Select(p => p with { DiskBytes = p.AllBytes, Drives = false }).ToList();
     }
 
-    /// How many processes have an account where it would be with threads this long.
-    static int Accounts(byte* at, byte* end, int thread)
+    /// Goes over the table's entries: where each starts, and where it stops.
+    static int Count(byte* at, byte* end, delegate*<byte*, byte*, int, bool> fits, int with)
     {
         int n = 0;
         while (at + Header <= end)
@@ -117,20 +126,34 @@ static unsafe class ProcTable
             uint next = *(uint*)at;
             byte* stop = next == 0 ? end : at + next;
             if (stop > end || next != 0 && next < Header) break;
-            if (SidAt(at, at + Header + (long)*(uint*)(at + 4) * thread, stop) != null) n++;
+            if (fits(at, stop, with)) n++;
             if (next == 0) break;
             at = stop;
         }
         return n;
     }
 
-    /// The account in the full table: an offset from the process's own entry. Taken only when what's there is a whole SID.
-    static string? SidAt(byte* entry, byte* extension, byte* stop)
+    /// How many processes' second thread names that process, with threads this long.
+    static int Threads(byte* at, byte* end, int thread)
+    {
+        static bool Fits(byte* e, byte* stop, int thread) => *(uint*)(e + 4) > 1 && e + Header + 2 * thread <= stop && *(long*)(e + Header + thread + 0x28) == *(long*)(e + 0x50) && *(long*)(e + 0x50) != 0;
+        return Count(at, end, &Fits, thread);
+    }
+
+    /// How many processes have a whole account, counted from the entry (1) or from what follows its threads (0).
+    static int Accounts(byte* at, byte* end, bool fromEntry)
+    {
+        static bool Fits(byte* e, byte* stop, int from) => e + Header + (long)*(uint*)(e + 4) * fullThread is var after && SidAt(from == 1 ? e : after, after, stop) != null;
+        return Count(at, end, &Fits, fromEntry ? 1 : 0);
+    }
+
+    /// The account in the full table: an offset from `start`. Taken only when what's there is a whole SID.
+    static string? SidAt(byte* start, byte* extension, byte* stop)
     {
         if (extension + SidOffset + 4 > stop) return null;
         uint offset = *(uint*)(extension + SidOffset);
-        byte* sid = entry + offset;
-        if (offset < Header || sid + 8 > stop || sid[0] != 1 || sid[1] is 0 or > 15 || sid + 8 + sid[1] * 4 > stop) return null;
+        byte* sid = start + offset;
+        if (offset < SidOffset + 4 || offset > stop - start || sid + 8 > stop || sid[0] != 1 || sid[1] is 0 or > 15 || sid + 8 + sid[1] * 4 > stop) return null;
         try { return new SecurityIdentifier((IntPtr)sid).Value; } catch (ArgumentException) { return null; }
     }
 
@@ -232,7 +255,7 @@ static unsafe class ProcTable
     /// A program file's own words for what it is and who made it.
     public static (string? Description, string? Company) File(string path)
     {
-        if (files.TryGetValue(path, out var was)) return was;
+        lock (files) if (files.TryGetValue(path, out var was)) return was;
         string? description = null, company = null;
         try
         {
@@ -241,8 +264,11 @@ static unsafe class ProcTable
             if (v.CompanyName?.Trim() is { Length: > 0 and <= 80 } c) company = c;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
-        if (files.Count > 1000) files.Clear();
-        return files[path] = (description, company);
+        lock (files)
+        {
+            if (files.Count > 1000) files.Clear();
+            return files[path] = (description, company);
+        }
     }
 
     /// An account's name without the PC's or domain's in front: "SYSTEM". Asked once for each, since a domain can be slow to answer.
@@ -318,6 +344,33 @@ static unsafe class ProcTable
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr h, uint access, out IntPtr token);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int kind, out int value, int size, out int returned);
 
+    /// This helper's own entry in the full table, for the self-test's record when it can't be made out: where its account is,
+    /// and the bytes that follow its threads.
+    static string Looked()
+    {
+        void* buffer = NativeMemory.Alloc((nuint)size);
+        try
+        {
+            if (NtQuerySystemInformation(Full, buffer, (uint)size, out uint needed) != 0) return "not read again";
+            byte* at = (byte*)buffer, end = at + needed;
+            for (; at + Header <= end; at += *(uint*)at)
+            {
+                if (*(long*)(at + 0x50) == Environment.ProcessId)
+                {
+                    int length = (int)(*(uint*)at == 0 ? end - at : *(uint*)at), after = Header + *(int*)(at + 4) * fullThread;
+                    var me = new SecurityIdentifier(Person.Mine());
+                    var sid = new byte[me.BinaryLength];
+                    me.GetBinaryForm(sid, 0);
+                    var entry = new ReadOnlySpan<byte>(at, length);
+                    return $"{length} bytes, {*(int*)(at + 4)} threads to {after}, account at {entry.IndexOf(sid)}, then {Convert.ToHexString(entry[Math.Min(after, length)..Math.Min(after + 0x50, length)])}, name at {*(long*)(at + 0x40) - (long)at}";
+                }
+                if (*(uint*)at == 0) break;
+            }
+            return "this helper isn't in it";
+        }
+        finally { NativeMemory.Free(buffer); }
+    }
+
     /// For --selftest: the table's figures for this helper against Windows' documented calls for the same.
     public static IEnumerable<string> SelfChecks()
     {
@@ -334,7 +387,8 @@ static unsafe class ProcTable
         using var me = Process.GetCurrentProcess();
         var mine = list.FirstOrDefault(p => p.Pid == me.Id);
         if (before == null || mine == null) { yield return "Windows' process table doesn't hold this helper"; yield break; }
-        Running.Note["table"] = $"{From}, threads of {fullThread} bytes";
+        Running.Note["table"] = $"{From}, threads of {fullThread} bytes, accounts from the {(sidFromEntry == true ? "entry" : "end of the threads")}, {list.Count(p => p.Sid != null)} of {list.Count} with one, drives {(mine.Drives ? "counted" : "not counted")}";
+        if (From == Full && list.Count(p => p.Sid != null) < list.Count / 2) Running.Note["tableEntry"] = Looked();
         if (Native.IsAdmin() && From != Full) yield return $"Windows' full process table couldn't be read with admin rights (it came from {From})";
         if (!mine.Exe.Equals(Path.GetFileName(Environment.ProcessPath), StringComparison.OrdinalIgnoreCase)) yield return $"the process table calls this helper {mine.Exe}";
         if (Math.Abs(mine.Created - me.StartTime.ToFileTimeUtc()) > 10_000) yield return "the process table has this helper starting at another time";
@@ -343,9 +397,10 @@ static unsafe class ProcTable
         if (Math.Abs(mine.CommitBytes - me.PrivateMemorySize64) > 64 << 20) yield return $"the process table gives this helper {mine.CommitBytes >> 20} MB promised, not {me.PrivateMemorySize64 >> 20}";
         if (Math.Abs(mine.Threads - me.Threads.Count) > 15 || Math.Abs(mine.Handles - me.HandleCount) > 400) yield return $"the process table gives this helper {mine.Threads} threads and {mine.Handles} handles, not {me.Threads.Count} and {me.HandleCount}";
         if (mine.Session != me.SessionId || mine.Suspended) yield return "the process table has this helper in another session, or held still";
-        if (mine.Drives && mine.DiskBytes - before.DiskBytes is < 8 << 20 or > 200 << 20) yield return $"the process table says this helper moved {(mine.DiskBytes - before.DiskBytes) >> 20} MB when it wrote 8";
+        if (mine.Drives && mine.DiskBytes - before.DiskBytes is < 8 << 20 or > 200 << 20) yield return $"the process table says this helper moved {(mine.DiskBytes - before.DiskBytes) >> 20} MB to drives when it wrote 8";
+        if (mine.AllBytes - before.AllBytes is < 8 << 20 or > 200 << 20) yield return $"the process table says this helper read and wrote {(mine.AllBytes - before.AllBytes) >> 20} MB when it wrote 8";
         if (mine.Sid != null && mine.Sid != Person.Mine()) yield return "the process table gives this helper another account";
-        if (mine.Drives && mine.Sid == null) yield return "the process table has no account for this helper";
+        if (From == Full && mine.Sid == null) yield return "the process table has no account for this helper";
         // The list anyone gets has the same programs under the same ids.
         var plain = Toolhelp().ToDictionary(p => p.Pid);
         var off = list.Where(p => plain.TryGetValue(p.Pid, out var q) && !q.Exe.Equals(p.Exe, StringComparison.OrdinalIgnoreCase) && q.Exe != "[System Process]").Select(p => $"{p.Exe}/{plain[p.Pid].Exe}").ToList();
