@@ -246,7 +246,7 @@
 /* A sensor's chart in the side panel, whose title says what it reads now. */
 .sp.ps-chart { --sp-h: 250px; --ground: var(--surface); margin-top: 16px; padding: 0; } .ps-chart .sp-in { grid-template-columns: 44px minmax(0, 1fr); } .ps-chart .sp-ends { display: none; }
 .ps-figs { display: flex; gap: 32px; margin: 0 0 16px; }
-.ps-figs dt { color: var(--text-3); font-size: var(--fs); } .ps-figs dd { margin: 0; font: 600 var(--fs-mid)/24px var(--font); font-variant-numeric: tabular-nums; }
+.ps-figs dt { color: var(--text-3); font-size: var(--fs); } .ps-figs dd { margin: 0; font: 600 var(--fs)/24px var(--font); font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) { .ps-st tbody tr:not(.g):hover > * { background: var(--hover); } }
 /* On a phone a sensor is its name and now, the rest in a line under the name. */
 @container page (max-width: 560px) {

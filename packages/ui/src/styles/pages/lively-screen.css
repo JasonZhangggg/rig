@@ -10,7 +10,7 @@
 .mon-face { position: relative; display: grid; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-card); background: var(--obj-0); color: var(--obj-ink); overflow: hidden; } .mon-face > :first-child { min-width: 0; min-height: 0; }
 .mon-face:fullscreen { width: 100%; height: 100%; border: 0; border-radius: 0; aspect-ratio: auto; }
 .face-btn { position: absolute; z-index: 1; right: 14px; top: 12px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: var(--obj-3); color: var(--obj-ink); font: 500 var(--fs)/28px var(--font); cursor: pointer; }
-.face-none { display: grid; place-content: center; gap: 4px; padding: 24px; color: var(--obj-ink-2); font-size: var(--fs); line-height: 22px; text-align: center; } .face-none b { color: var(--obj-ink); font: 600 var(--fs-mid)/24px var(--font); }
+.face-none { display: grid; place-content: center; gap: 4px; padding: 24px; color: var(--obj-ink-2); font-size: var(--fs); line-height: 22px; text-align: center; } .face-none b { color: var(--obj-ink); font: 600 var(--fs)/24px var(--font); }
 
 .face-motion { display: grid; grid-auto-rows: 1fr; overflow: hidden; }
 .face-motion > div { position: relative; display: grid; align-items: center; overflow: hidden; } .face-motion > div + div { box-shadow: 0 -1px 0 var(--obj-line); }

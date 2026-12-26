@@ -5,13 +5,13 @@
    played game. Everything else in it stays grey. The hues and grounds are also set from appearance.ts (the page tone, and the set for color blindness), which
    holds the same values, so these are what shows before the app starts. */
 :root {
-  /* IBM Plex Sans, drawn for engineering: Rig reads like a parts sheet. Its width axis is the one flourish. Titles and
-     big readings are set narrow, like the figures on a spec sheet; everything else is the normal width. */
+  /* IBM Plex Sans, drawn for engineering: Rig reads like a parts sheet. */
   --font: "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Code and commands only. Labels and readings stay in --font. */
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  /* The only three text sizes: everything, then what leads a page (its figures, a dialog's or a section's name), then the page's
-     own name. What stands out does it by weight and color. --fs follows how close the person likes things (appearance.ts). */
+  /* The only three text sizes: everything, figures included, then a thing's name over its page or dialog, then the page's
+     own name. A figure stands out by weight, never by being bigger than what's beside it. --fs follows how close the person
+     likes things (appearance.ts). */
   --fs: 13px; --fs-mid: 18px; --fs-title: 24px;
 
   /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
@@ -153,7 +153,7 @@
   /* A section's heading with no card round it, clearly above the rows under it. */
   --t-section: 600 var(--fs)/1.4 var(--font);
   --t-title: 500 var(--fs)/1.35 var(--font);
-  --t-figure: 600 var(--fs-mid)/1.2 var(--font);
+  --t-figure: 600 var(--fs)/20px var(--font);
   --t-label: 500 var(--fs)/1.3 var(--font);
   /* The weight a number takes inside a sentence. */
   --w-n: 650;

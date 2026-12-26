@@ -61,18 +61,18 @@
 .f-ring .vl { fill: none; stroke: var(--hi); stroke-width: 8; stroke-linecap: round; }
 .f-health[data-level="look"] .f-ring .vl { stroke: var(--look); }
 .f-ring > div { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; }
-.f-ring b { color: var(--text); font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.f-ring b { color: var(--text); font: 600 var(--fs)/1.2 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .f-health[data-level="look"] :is(.f-ring b, .f-hnum b) { color: var(--look-text); }
 .f-ring span { margin-top: 2px; color: var(--text-3); font-weight: 500; }
 .f-hnum { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 8px; min-width: 140px; }
-.f-hnum b { color: var(--text); font: 500 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.f-hnum b { color: var(--text); font: 500 var(--fs)/1.2 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .f-hnum span { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
 .f-hnum i { position: relative; grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
 .f-hnum i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: inherit; background: var(--hi); }
 .f-health[data-level="look"] .f-hnum i::before { background: var(--look); }
 .f-health[data-style="compact"] .f-ring { width: 72px; height: 72px; }
 .f-health[data-style="compact"] .f-ring .tr, .f-health[data-style="compact"] .f-ring .vl { stroke-width: 12; }
-.f-health[data-style="compact"] .f-ring b { font-size: var(--fs-mid); }
+.f-health[data-style="compact"] .f-ring b { font-size: var(--fs); }
 .f-health[data-style="compact"] .f-ring b + span { display: none; }
 .f-health[data-style="compact"] .f-health-main { gap: 18px; }
 .f-health[data-style="compact"] p { -webkit-line-clamp: 2; }
@@ -86,7 +86,7 @@
 .f-hparts > li > small { grid-column: 1 / -1; color: var(--text-3); font-size: var(--fs); font-weight: 500; }
 /* Not scored yet: an empty ring, and the words in its place. */
 .f-health.unscored .f-ring span { max-width: 9ch; margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 1.25; text-align: center; }
-.f-health.unscored .f-hnum b { color: var(--text-3); font-size: var(--fs-mid); }
+.f-health.unscored .f-hnum b { color: var(--text-3); font-size: var(--fs); }
 /* A bigger tile gets a bigger score, and a tall narrow one stacks the score over the words. */
 @container wbox (min-height: 1px) {
   .f-ring { width: clamp(84px, min(40cqi, 74cqh), 220px); height: auto; aspect-ratio: 1; }
@@ -233,7 +233,7 @@
 @container wbox (max-width: 200px) {
   .pl-head { flex-wrap: wrap; gap: 6px 8px; }
   .pl-figure { display: flex; align-items: baseline; gap: 6px; text-align: left; }
-  .pl-figure b { font-size: var(--fs-mid); }
+  .pl-figure b { font-size: var(--fs); }
 }
 .bl-empty { margin: auto; display: grid; justify-items: center; gap: 16px; padding: 12px 0; max-width: 36ch; text-align: center; color: var(--text-2); font-size: var(--fs); font-weight: 500; line-height: 1.5; }
 .bl-ghost { display: flex; align-items: flex-end; gap: 7px; height: 56px; }
@@ -327,7 +327,7 @@
 .pl-ring .tr { fill: none; stroke: var(--s-track); stroke-width: 7; }
 .pl-ring .vl { fill: none; stroke: var(--s-a); stroke-width: 7; stroke-linecap: round; }
 .pl-rings > li.warn .vl { stroke: var(--s-b); }
-.pl-ring b { color: var(--text); font: 500 var(--fs-mid)/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.pl-ring b { color: var(--text); font: 500 var(--fs)/1.2 var(--font); font-variant-numeric: tabular-nums; }
 .pl-ring b small { margin-left: 1px; color: var(--text-2); font-size: var(--fs); }
 
 /* When you played, as a calendar, drawn the way a calendar app draws a week. Each day's column sits under its weekday
@@ -352,7 +352,7 @@
 /* The day's head: its weekday small and quiet over its date, today's date white in a blue disc. */
 .ev-name { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; overflow: hidden; padding-top: 1px; white-space: nowrap; }
 .ev-wd { max-width: 100%; overflow: hidden; color: var(--text-3); font: var(--t-label); letter-spacing: .06em; text-transform: uppercase; }
-.ev-date { min-width: 28px; height: 28px; display: grid; place-items: center; padding: 0 4px; border-radius: 14px; color: var(--text); font: 600 var(--fs-mid)/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.ev-date { min-width: 28px; height: 28px; display: grid; place-items: center; padding: 0 4px; border-radius: 14px; color: var(--text); font: 600 var(--fs)/1.2 var(--font); font-variant-numeric: tabular-nums; }
 .ev-day.today .ev-wd { color: var(--text); font-weight: 600; }
 .ev-day.today .ev-date { background: var(--game-a); color: var(--game-a-ink); }
 .ev-col { position: relative; min-height: 0; }
@@ -534,7 +534,7 @@
 .f-store-ring b { color: var(--text); font: 500 var(--fs)/1.1 var(--font); white-space: nowrap; }
 .f-store-ring span { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
 .f-store-num { display: grid; gap: 6px; }
-.f-store-num b { color: var(--text); font: 500 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
+.f-store-num b { color: var(--text); font: 500 var(--fs)/1.2 var(--font); letter-spacing: -.02em; }
 .f-store-num span { color: var(--text-2); font-size: var(--fs); font-weight: 500; }
 .f-store-list { min-height: 0; display: grid; align-content: start; gap: 0; margin: 0; padding: 0; list-style: none; }
 .f-store[data-style="number"] .f-store-list { margin-top: auto; }
@@ -576,7 +576,7 @@
 /* ----- Right now ----- */
 .f-live-list { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); align-content: end; gap: 16px 20px; margin: 0; padding: 0; list-style: none; }
 .dw:is([data-size="s"], [data-size="m"]) .f-live-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
-.dw:is([data-size="s"], [data-size="m"]) .f-live-list > li > b { font-size: var(--fs-mid); }
+.dw:is([data-size="s"], [data-size="m"]) .f-live-list > li > b { font-size: var(--fs); }
 .dw[data-size="s"] .f-live-list > li > small, .dw[data-size="s"] .f-live .f-faint { display: none; }
 .f-live-list > li { min-width: 0; display: grid; gap: 4px; align-content: end; padding-left: 16px; border-left: 1px solid var(--line); }
 .f-live-list > li > span { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
@@ -588,12 +588,12 @@
 .f-live-list > li.hot .f-meter > i { background: var(--s-b); }
 .f-live[data-style="list"] .f-live-list { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0; }
 .f-live[data-style="list"] .f-live-list > li { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; padding: 10px 0; border-left: 0; border-top: 1px solid var(--line); }
-.f-live[data-style="list"] .f-live-list > li > b { font-size: var(--fs-mid); font-weight: 500; text-align: right; }
+.f-live[data-style="list"] .f-live-list > li > b { font-size: var(--fs); font-weight: 500; text-align: right; }
 .f-live[data-style="list"] .f-live-list > li > small { grid-column: 1 / -1; }
 @container wbox (max-width: 190px) {
   .f-live[data-style] .f-live-list { gap: 10px 10px; }
   .f-live-list > li { padding-left: 10px; }
-  .f-live[data-style]:not([data-style="list"]) .f-live-list > li > b { font-size: var(--fs-mid); }
+  .f-live[data-style]:not([data-style="list"]) .f-live-list > li > b { font-size: var(--fs); }
 }
 /* A short tile puts the readings in one row straight under the title, starting at its left edge, as every other widget
    starts under its title. On a tile the row sits at the foot instead, where the tile's edge holds it. */
@@ -601,7 +601,7 @@
   .f-live { gap: 10px; }
   .f-live[data-style] .f-live-list { align-content: start; grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr)); gap: 10px 16px; }
   .dw[data-frame="tile"] .f-live[data-style] .f-live-list { align-content: end; }
-  .f-live[data-style] .f-live-list > li > b { font-size: var(--fs-mid); font-weight: 500; }
+  .f-live[data-style] .f-live-list > li > b { font-size: var(--fs); font-weight: 500; }
   .f-live .f-meter { margin: 2px 0 0; }
   .f-live[data-style="list"] .f-live-list > li { grid-template-columns: minmax(0, 1fr); padding: 0 0 0 14px; border-top: 0; border-left: 1px solid var(--line); }
   .f-live[data-style="list"] .f-live-list > li > b { text-align: left; }
@@ -641,10 +641,10 @@
   .f-rows > li > button:not(.f-link):hover { background: var(--chip); }
 }
 .f-bignum { flex: none; display: grid; gap: 6px; }
-.f-bignum b { color: var(--text); font: 500 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.f-bignum b { color: var(--text); font: 500 var(--fs)/1.2 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .f-bignum span { color: var(--text-2); font-size: var(--fs); font-weight: 500; }
 .f-pick-main { flex: none; display: grid; gap: 6px; }
-.f-pick-main b { color: var(--text); font: 500 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
+.f-pick-main b { color: var(--text); font: 500 var(--fs)/1.2 var(--font); letter-spacing: -.02em; }
 .f-pick-main span { color: var(--text-2); font-size: var(--fs); font-weight: 500; }
 .f-pick-main small { color: var(--text-3); font-size: var(--fs); font-weight: 500; line-height: 1.45; }
 .f-pick-facts { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; }
@@ -702,7 +702,7 @@
 
 /* Small tiles keep the headline and drop the rest. */
 @container tile (max-width: 340px) {
-  .pl-figure b, .pl-stat b { font-size: var(--fs-mid); }
+  .pl-figure b, .pl-stat b { font-size: var(--fs); }
   .pl-stats { gap: 10px 22px; }
   .pl-head h2 { font-size: var(--fs); }
 }
@@ -712,7 +712,7 @@
   .f-head-tools { flex-wrap: wrap; }
   .pl-caps { gap: 3px; }
   .pl-cap { --cap-h: 50px; font-size: var(--fs); }
-  .pl-figure b { font-size: var(--fs-mid); }
+  .pl-figure b { font-size: var(--fs); }
 }
 
 /* ----- Hover cards: the mark under the pointer keeps its strength while the others step back. ----- */
@@ -886,7 +886,7 @@
 .pl-dial .kn { fill: var(--paper); stroke: var(--data); stroke-width: 2.5; }
 .pl-dial.warn .kn { stroke: var(--look); }
 .pl-dial .pl-stat { grid-row: 1; grid-column: 1; align-self: center; justify-items: center; gap: 2px; }
-.pl-dial .pl-stat b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.pl-dial .pl-stat b { font: 600 var(--fs)/1.2 var(--font); letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
 .pl-dial .pl-stat small { color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
 .pl-dial-says { color: var(--text-2); font-size: var(--fs); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .bl-fans.compact { gap: 6px; }
@@ -1084,7 +1084,7 @@
 .dw[data-kind="health"][data-frame="tile"] .f-health:not(.f-hcard) { justify-content: flex-start; }
 .dw[data-kind="health"][data-frame="tile"] .f-health-main { flex: 1; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 22px; }
 .dw[data-kind="health"][data-frame="tile"] .f-hnum { min-width: 0; }
-.dw[data-kind="health"][data-frame="tile"] .f-hnum b { font-size: var(--fs-mid); }
+.dw[data-kind="health"][data-frame="tile"] .f-hnum b { font-size: var(--fs); }
 .dw[data-kind="health"][data-frame="tile"] .f-health-text { flex: none; gap: 6px; }
 /* In a short tile the score shrinks with the tile and the why keeps to one line, so the link under it still shows. */
 @container wbox (max-height: 239.98px) {
@@ -1156,7 +1156,7 @@
 @container wbox (min-height: 240px) {
   .f-live:not([data-style="list"]) .f-live-list { align-content: stretch; }
   .f-live:not([data-style="list"]) .f-live-list > li { grid-template-rows: auto minmax(0, 1fr) auto auto; align-content: stretch; gap: 6px; }
-  .f-live:not([data-style="list"]) .f-live-list > li > b { align-self: end; font-size: var(--fs-mid); }
+  .f-live:not([data-style="list"]) .f-live-list > li > b { align-self: end; font-size: var(--fs); }
   .f-live:not([data-style="list"]) .f-live-list > li > span { font-size: var(--fs); }
   .f-live:not([data-style="list"]) .f-live-list > li > small { font-size: var(--fs); }
   .f-meter.auto { display: block; }
@@ -1165,7 +1165,7 @@
 
 /* Fans: the live speeds grow with the card; the dots spread over the rest of it (FansCard measures their box). */
 @container wbox (min-height: 300px) {
-  .bl-fans .pl-stat b { font-size: var(--fs-mid); }
+  .bl-fans .pl-stat b { font-size: var(--fs); }
   .bl-fans .pl-stat > span { font-size: var(--fs); }
 }
 
@@ -1211,7 +1211,7 @@
 @container wbox (min-width: 900px) and (min-height: 480px) {
   .evd-day { font-size: var(--fs); }
   .ev { --head: 68px; }
-  .ev-date { min-width: 32px; height: 32px; border-radius: 16px; font-size: var(--fs-mid); }
+  .ev-date { min-width: 32px; height: 32px; border-radius: 16px; font-size: var(--fs); }
 }
 
 /* ----- Open widgets -----
@@ -1237,7 +1237,7 @@
 @container wbox (max-width: 179.98px) {
   .f-live[data-style] .f-live-list { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0; }
   .f-live[data-style] .f-live-list > li { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: none; align-items: baseline; align-content: start; padding: 6px 0; border-left: 0; border-top: 1px solid var(--line); }
-  .f-live[data-style] .f-live-list > li > b { align-self: auto; font-size: var(--fs-mid); font-weight: 500; }
+  .f-live[data-style] .f-live-list > li > b { align-self: auto; font-size: var(--fs); font-weight: 500; }
   .f-live[data-style] .f-live-list > li > :is(.f-meter, small) { display: none; }
 }
 /* The narrowest tiles: the legend and the link under a chart wrap their words rather than run off the edge. */

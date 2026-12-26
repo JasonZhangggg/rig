@@ -42,8 +42,8 @@
 .lv-figs dl > div { display: grid; gap: 2px; }
 .lv-figs dt { color: var(--text-3); font: 500 var(--fs)/16px var(--font); }
 .lv-figs dd { display: grid; margin: 0; font-variant-numeric: tabular-nums; }
-.lv-figs dd b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; white-space: nowrap; }
-.lv-figs dl > div:first-child b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.015em; }
+.lv-figs dd b { font: 600 var(--fs)/1.2 var(--font); letter-spacing: -.02em; white-space: nowrap; }
+.lv-figs dl > div:first-child b { font: 600 var(--fs)/1.2 var(--font); letter-spacing: -.015em; }
 .lv-figs dd small { margin-left: 3px; color: var(--text-3); font: 500 var(--fs)/1 var(--font); letter-spacing: 0; }
 /* What it was sold as, struck through before what it's set to. */
 :is(.lv-figs, .ps-table) s { color: var(--text-3); font-weight: 400; text-decoration-thickness: 1px; } .lv-figs dd b > s { font-size: var(--fs); letter-spacing: 0; }
@@ -52,7 +52,7 @@
 .lv-figs dl:has(dd > span) dd:not(:has(> span)) { padding-bottom: 16px; }
 .lv-figs dd.is-look b { color: var(--look-text); }
 /* Beside a table that leads the page, figures are all of one size. */
-.drv-part .lv-figs dl > div:first-child b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
+.drv-part .lv-figs dl > div:first-child b { font: 600 var(--fs)/1.2 var(--font); letter-spacing: -.02em; }
 
 /* ---------- The rest of the facts, in columns ---------- */
 .lv-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 36px; align-items: start; }

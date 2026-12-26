@@ -151,7 +151,7 @@
 }
 .dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-2); font: 500 var(--fs)/16px var(--font); letter-spacing: 0; }
 .dw .pl-figure { gap: 6px; }
-.dw .pl-figure b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
+.dw .pl-figure b { font: 600 var(--fs)/1.2 var(--font); letter-spacing: -.02em; }
 .dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 var(--fs)/1 var(--font); }
 /* A card's head: its label and its note share one line, and the figure sits under them. The chart starts 20px lower. */
 .dw .pl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0 8px; }
@@ -161,10 +161,10 @@
 /* A figure under the head starts where the other cards' figures do. */
 .dw .f-pane > .pl-head + .pl-stat { margin-top: -4px; }
 @container wbox (min-height: 261px) {
-  .f-list .pl-figure b { font-size: var(--fs-mid); }
+  .f-list .pl-figure b { font-size: var(--fs); }
   .f-list .pl-figure span { font-size: var(--fs); }
 }
-.pl-stat b, .f-live-list > li > b { font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
+.pl-stat b, .f-live-list > li > b { font: 600 var(--fs)/1.2 var(--font); letter-spacing: -.02em; }
 
 /* Health: a thin blue ring and the score in medium. Amber only when the score is poor. */
 
@@ -283,9 +283,9 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { .f-hcard-dial .vl { animation: none; } }
 .f-hcard-ring { display: block; width: 100%; height: 100%; }
 .f-hcard-dial > div, .f-hcard-ring > div { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; }
-.f-hcard-dial b { color: var(--text); font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.f-hcard-dial b { color: var(--text); font: 600 var(--fs)/1.2 var(--font); letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
 .f-hcard-dial span { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
-.f-hcard.unscored .f-hcard-dial b { color: var(--text-3); font-size: var(--fs-mid); }
+.f-hcard.unscored .f-hcard-dial b { color: var(--text-3); font-size: var(--fs); }
 /* Wide: the ring the tile's full height on the left; beside it the name, what the score is missing, and the readings. */
 @container wbox (min-aspect-ratio: 3 / 2) {
   .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto auto auto 1fr; grid-template-areas: "dial ." "dial head" "dial why" "dial parts" "dial link" "dial ."; column-gap: clamp(24px, 6cqi, 48px); row-gap: 10px; }
@@ -318,7 +318,7 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
   .f-store[data-style="bar"] .f-store-free { display: flex; align-items: baseline; gap: 6px; margin-top: auto; }
   .f-store[data-style="bar"] > .f-store-clear { margin-top: -14px; padding-bottom: 0; }
   .f-store[data-style="bar"] .pl-head .f-faint { display: none; }
-  .f-store-free b { color: var(--text); font: 600 var(--fs-mid)/1.2 var(--font); letter-spacing: -.02em; }
+  .f-store-free b { color: var(--text); font: 600 var(--fs)/1.2 var(--font); letter-spacing: -.02em; }
   .f-store-free span { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
 }
 

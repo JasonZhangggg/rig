@@ -89,7 +89,7 @@
 .mv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .mv-pager,
 .mv-zoom { display: flex; align-items: center; gap: 4px; }
-.mv-icon { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: 500 var(--fs-mid) var(--font); cursor: pointer; }
+.mv-icon { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: 500 var(--fs) var(--font); cursor: pointer; }
 .mv-icon svg { width: 18px; height: 18px; }
 .mv-icon:disabled { color: var(--text-3); opacity: .5; cursor: default; }
 .mv-text-btn { height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: 500 var(--fs) var(--font); cursor: pointer; }

@@ -80,7 +80,7 @@
 .pt-facts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 4px 0 0; }
 .pt-facts > div { display: grid; gap: 1px; }
 .pt-facts dt { color: var(--text-3); font: var(--t-label); }
-.pt-facts dd { margin: 0; font-size: var(--fs-mid); font-weight: 600; }
+.pt-facts dd { margin: 0; font-size: var(--fs); font-weight: 600; }
 .pt-facts dd.pt-fact-sub { font-size: var(--fs); font-weight: 400; color: var(--text-3); }
 .pt-facts .is-warn dd:not(.pt-fact-sub) { color: var(--look-text); }
 .pt-sheet .pt-do { margin: 12px 0 0; }

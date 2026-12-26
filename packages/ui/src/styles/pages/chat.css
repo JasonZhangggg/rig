@@ -91,7 +91,7 @@
 .starter-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .starter-txt b { font-size: var(--fs); font-weight: 500; line-height: 1.35; }
 .starter-txt span { color: var(--text-3); font-size: var(--fs); line-height: 1.4; }
-.starter::after { content: "›"; margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: var(--fs-mid); line-height: 1.2; }
+.starter::after { content: "›"; margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: var(--fs); line-height: 1.2; }
 
 /* ---------- Thread ---------- */
 .thread { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 28px 0 24px; }

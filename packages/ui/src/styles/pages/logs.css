@@ -117,8 +117,8 @@
 .rc-figs > div:first-child { grid-column: span 2; grid-row: span 2; }
 .rc-figs dt { margin-bottom: 4px; color: var(--text-2); font-size: var(--fs); }
 .rc-figs dd { margin: 0; color: var(--text-3); font-size: var(--fs); overflow-wrap: break-word; }
-.rc-fig { color: var(--text) !important; font: 600 var(--fs-mid)/1.2 var(--font) !important; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
-.rc-figs > div:first-child .rc-fig { font-size: var(--fs-mid) !important; letter-spacing: -.015em; }
+.rc-fig { color: var(--text) !important; font: 600 var(--fs)/1.2 var(--font) !important; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.rc-figs > div:first-child .rc-fig { font-size: var(--fs) !important; letter-spacing: -.015em; }
 .rc-fig.look { color: var(--look-text) !important; }
 /* A name, like the busiest app, wraps rather than being cut: it is the answer the figure gives. */
 .rc-fig.text { overflow-wrap: break-word; }
@@ -302,7 +302,7 @@
   /* Where the readings came from takes its own line, kept even when there's nothing to say, so the chart doesn't move. */
   .rd-source { flex-basis: 100%; min-height: 18px; margin-left: 0; line-height: 18px; }
   .rc-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .rc-fig.text { font-size: var(--fs-mid) !important; }
+  .rc-fig.text { font-size: var(--fs) !important; }
   .ln-rows th, .ln-rows td { padding: 4px 5px; }
   .ln-rows thead :is(th, td):first-child { width: auto; }
   .ln-rows thead th:is(:nth-child(2), :nth-child(3), :nth-child(4)) { width: 62px; }

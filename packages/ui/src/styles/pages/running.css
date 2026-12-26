@@ -7,7 +7,7 @@
 .rn-cols h2 { margin: 0; font: 600 var(--fs)/20px var(--font); }
 .rn-sorts { grid-column: 2 / -1; display: grid; grid-template-columns: subgrid; }
 .rn-col { display: grid; justify-items: end; padding: 0 14px 0 0; border: 0; background: none; color: var(--text-2); font: 500 var(--fs)/18px var(--font); text-align: right; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
-.rn-col b { color: var(--text); font: 600 var(--fs-mid)/24px var(--font); letter-spacing: -.01em; } .rn-col b.is-look { color: var(--look-text); } .rn-col small { margin-left: 3px; color: var(--text-2); font: 500 var(--fs) var(--font); letter-spacing: 0; }
+.rn-col b { color: var(--text); font: 600 var(--fs)/24px var(--font); letter-spacing: -.01em; } .rn-col b.is-look { color: var(--look-text); } .rn-col small { margin-left: 3px; color: var(--text-2); font: 500 var(--fs) var(--font); letter-spacing: 0; }
 .rn-col span { display: inline-flex; align-items: center; } .rn-col svg { width: 16px; height: 16px; margin-right: -4px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rn-col[aria-pressed="true"] { color: var(--text); font-weight: 600; }
 .rn-state { margin: 8px 0 0; color: var(--text-3); font-size: var(--fs); }

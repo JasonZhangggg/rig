@@ -18,7 +18,7 @@
 .drv-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; color: var(--text-3); font-size: var(--fs); line-height: 20px; }
 .drv-h h3 { margin: 0; color: var(--text); font: 600 var(--fs)/20px var(--font); }
 .drv-line { margin: 0; color: var(--text-2); font-size: var(--fs); line-height: 20px; }
-.drv-short { display: grid; gap: 4px; margin: 0; color: var(--text-3); font-size: var(--fs); line-height: 20px; } .drv-short b { color: var(--text); font: 600 var(--fs-mid)/24px var(--font); letter-spacing: -.02em; }
+.drv-short { display: grid; gap: 4px; margin: 0; color: var(--text-3); font-size: var(--fs); line-height: 20px; } .drv-short b { color: var(--text); font: 600 var(--fs)/24px var(--font); letter-spacing: -.02em; }
 .drv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; margin: 0; padding: 0; list-style: none; }
 .drv-part > .drv-acts { margin-top: 6px; }
 .drv-ways { display: contents; list-style: none; }
@@ -35,7 +35,7 @@
 .smap > * { position: absolute; display: flex; flex-direction: column; align-items: flex-start; padding: 8px 11px; border: 0; background: var(--obj-4); color: var(--obj-ink); font: var(--fs)/18px var(--font); text-align: left; overflow: hidden; }
 .smap > :empty { padding: 0; }
 .smap > :nth-child(1) { background: var(--obj-2); } .smap > :nth-child(2) { background: var(--obj-3); }
-.smap b { font-size: var(--fs); font-weight: 600; white-space: nowrap; } .smap .is-big { font-size: var(--fs-mid); line-height: 24px; letter-spacing: -.01em; }
+.smap b { font-size: var(--fs); font-weight: 600; white-space: nowrap; } .smap .is-big { font-size: var(--fs); line-height: 24px; letter-spacing: -.01em; }
 .smap small { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs); line-height: 16px; opacity: .9; }
 .smap > button { cursor: pointer; } .smap > button[aria-disabled] { cursor: default; }
 .smap > button:focus-visible { outline-offset: -3px; border-radius: var(--r-sm); }

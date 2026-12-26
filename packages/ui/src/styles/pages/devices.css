@@ -121,7 +121,7 @@ button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: non
 .drv-now { display: grid; gap: 2px; }
 .drv-now p { margin: 0; }
 .drv-ver { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.drv-num { font-size: var(--fs-mid); font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.drv-num { font-size: var(--fs); font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .drv-since { font-size: var(--fs); }
 .drv-label { font-size: var(--fs); }
 .drv-how { display: grid; gap: 8px; max-width: 72ch; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
