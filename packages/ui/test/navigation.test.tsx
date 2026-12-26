@@ -83,12 +83,12 @@ describe("navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
     const palette = within(screen.getByRole("dialog", { name: "Search" }));
     fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "temps" } });
-    fireEvent.click(palette.getByRole("button", { name: /^Logs Every sensor/ }));
+    fireEvent.click(palette.getByRole("button", { name: /Every sensor, live or back/ }));
     expect(location.hash).toBe("#logs");
-    expect(await screen.findByRole("heading", { name: "Logs" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Readings" }).getAttribute("aria-current")).toBe("page");
-    // The sidebar marks Logs, the page the view belongs to.
-    expect(screen.getByRole("link", { name: /^Logs/ }).getAttribute("aria-current")).toBe("page");
+    expect(await screen.findByRole("heading", { level: 1, name: "Performance" })).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Performance" })).getByRole("link", { name: /^Whole PC/ }).getAttribute("aria-current")).toBe("page");
+    // The sidebar marks Performance, the page it's on.
+    expect(screen.getByRole("link", { name: "Performance" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("finds Tune from words about speed and noise", async () => {

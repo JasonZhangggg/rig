@@ -39,7 +39,7 @@
 .rn-windows ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .rn-windows li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rn-windows li::before { content: ""; display: inline-block; width: 10px; height: 8px; margin-right: 8px; border: 1.5px solid var(--text-3); border-top-width: 3px; border-radius: 2px; vertical-align: 0; }
-.rn-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rn-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .rn-acts > .btn:not(.primary):first-child { margin-left: -12px; }
 .rn-why { margin: 0; font-size: 13px; }
 .rn-own { display: grid; gap: 6px; }
 .rn-foot { margin: 14px 0 0; font-size: 12px; }

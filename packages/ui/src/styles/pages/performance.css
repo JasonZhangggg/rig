@@ -44,10 +44,12 @@
 
 /* ---------- Over the past ---------- */
 .pf .rd-readings { gap: 18px; } .pf-title .rd-head { min-height: 36px; margin-left: auto; } .pf-title .rd-name { font: 600 15px/20px var(--font); letter-spacing: 0; }
-.switch.pf-all { align-self: flex-end; gap: 10px; margin-bottom: -6px; padding: 0; background: transparent; } .pf-all b { font-size: 13px; }
+.pf-bar { display: flex; align-items: center; gap: 8px 20px; min-height: 36px; } .pf-bar .rd-head { flex: 1; min-width: 0; }
+.switch.pf-all { flex: none; gap: 10px; margin-left: auto; padding: 0; background: transparent; } .pf-all b { font-size: 13px; }
 .pf .ln-band.game { fill: color-mix(in srgb, var(--text) 9%, transparent); } .ln-key-game { width: 12px !important; height: 12px !important; border-radius: 0 !important; background: color-mix(in srgb, var(--text) 12%, transparent); }
 .pf .sp-figs { margin-bottom: 6px; }
 /* The charts and the lists stand on the page itself, as the figures do. */
+.pf .pf-main .trange { --surface-2: var(--well); }
 .pf .pf-main :is(.ln-card, .ps-sensors, .trange) { --bg: var(--ground); --surface: var(--ground); padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .pf .ln-card.switched .ln-bar { justify-content: flex-start; }
 .pf .ps-st :is(th, td):first-child { padding-left: 0; } .pf .ps-st :is(th, td):last-child { padding-right: 0; }

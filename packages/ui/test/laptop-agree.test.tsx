@@ -137,7 +137,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
   }
 
   for (const [pc, word] of [["demo-comet", "Graphics"], ["demo-atlas", "Graphics card"]]) {
-    it(`calls ${pc}'s graphics "${word}" on Home, its own page and Logs`, async () => {
+    it(`calls ${pc}'s graphics "${word}" on Home, its own page and Performance`, async () => {
       await open(pc);
       // Home's part-by-part row.
       const row = await homeRow(/^Graphics/);
@@ -147,9 +147,9 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       const parts = within(await screen.findByRole("list", { name: "Parts" }, { timeout: 10000 }));
       fireEvent.click(parts.getByRole("button", { name: new RegExp(`^${word}( |$)`) }));
       expect((await screen.findByText(word, { selector: ".part-kind" }, { timeout: 10000 })).textContent).toBe(word);
-      // Logs: the part's row over the readings.
+      // Performance: the list and the part's row over the readings.
       await go("logs");
-      fireEvent.click(await screen.findByRole("button", { name: "Now" }));
+      fireEvent.click(await screen.findByRole("radio", { name: "Now" }));
       const names = await waitFor(() => {
         const found = [...document.querySelectorAll(".pbp-name b")].map((b) => b.textContent);
         expect(found).toContain("Processor");

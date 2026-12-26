@@ -13,18 +13,15 @@ export function WholePC({ time, onTime }: { time: Time; onTime: (t: Partial<Time
   const s = useStretch(time, onTime), ask = useAskFans(s), week = time.span === "week", story = week && !time.sensors;
   return (
     <section className="rd-readings" aria-label="Readings">
-      {week && (
-        <button type="button" className="switch pf-all" role="switch" aria-checked={!!time.sensors} onClick={() => onTime({ sensors: !time.sensors })}>
-          <span><b>All sensors</b></span><i />
-        </button>
-      )}
+      {/* One row whichever way the week is shown, so what's under it stays where it is. */}
+      <div className="pf-bar">
+        {!story && <StretchHead of={s} />}
+        {week && <button type="button" className="switch pf-all" role="switch" aria-checked={!!time.sensors} onClick={() => onTime({ sensors: !time.sensors })}><span><b>All sensors</b></span><i /></button>}
+      </div>
       {story ? <WeekStory openDay={s.openDay} /> : (
-        <>
-          <StretchHead of={s} />
-          <StretchBody of={s}>
-            {s.r && <AllSensors tall onAskFans={ask} r={s.r} whole={s.whole} from={s.from} to={s.to} limits={s.limits} bands={s.bands} marks={s.marks} compact={isPhone()} live={s.live} liveSpan={s.liveSpan} week={s.week} stretch={s.key} device={s.device} />}
-          </StretchBody>
-        </>
+        <StretchBody of={s}>
+          {s.r && <AllSensors tall onAskFans={ask} r={s.r} whole={s.whole} from={s.from} to={s.to} limits={s.limits} bands={s.bands} marks={s.marks} compact={isPhone()} live={s.live} liveSpan={s.liveSpan} week={s.week} stretch={s.key} device={s.device} />}
+        </StretchBody>
       )}
     </section>
   );

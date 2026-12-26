@@ -1,4 +1,4 @@
-// Logs, looked at closely: what each view says and where things sit as you move through it.
+// Performance's whole PC, a recording under way and Events, looked at closely: what each view says and where things sit as you move through it.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -18,12 +18,15 @@ async function start(client = new DemoClient()) {
   return client;
 }
 
-/** Readings over a stretch, every sensor. */
+/** Picks how far back, over the page. */
+const pick = (name: string) => fireEvent.click(within(screen.getByRole("radiogroup", { name: "When" })).getByRole("radio", { name }));
+
+/** The whole PC over a stretch, every sensor. */
 async function readingsOver(span: string) {
   await open("logs");
   const readings = await screen.findByRole("region", { name: "Readings" });
   fireEvent.click(within(readings).getByRole("switch", { name: "All sensors" }));
-  fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: span }));
+  pick(span);
   await within(readings).findByRole("img", { name: "Temperatures" });
   return readings;
 }
@@ -35,7 +38,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-describe("Logs, Readings", () => {
+describe("The whole PC over time", () => {
   // Over a month, "Wed 8:50 PM" could be any of four Wednesdays.
   it("says the date of a moment over a month, not only its weekday", async () => {
     await start();
@@ -69,16 +72,11 @@ describe("Logs, Readings", () => {
     for (const el of drawn) expect(el.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  // Changing how far back moved the chart: the week's switch came and went (a row of its own on a phone), where the
-  // readings came from took a line only sometimes, and a day's arrows sat either side of a name that changed length.
+  // Changing how far back moved the chart: the week's switch came and went in a row of its own, where the readings came
+  // from took a line only sometimes, and a day's arrows sat either side of a name that changed length.
   it("keeps the head over the chart in place as you change how far back", async () => {
     await start();
     const readings = await readingsOver("Day");
-    const bar = within(readings).getByRole("group", { name: "How far back" }).parentElement!;
-    // The switch keeps its place, out of sight and out of reach.
-    const hidden = bar.querySelector<HTMLElement>("[role=switch]")!;
-    expect(hidden.getAttribute("aria-hidden")).toBe("true");
-    expect(hidden.tabIndex).toBe(-1);
     expect(within(readings).queryByRole("switch", { name: "All sensors" })).toBeNull();
     // Both arrows come before the day's name, so neither moves as it changes from "Today" to "Wednesday, Nov 18".
     const title = await within(readings).findByRole("heading", { name: "Today" });
@@ -86,10 +84,12 @@ describe("Logs, Readings", () => {
       expect(within(title.parentElement!).getByRole("button", { name: arrow }).compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     // Where the readings came from has its place on a stretch that has nothing to say about it, too.
-    fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Last night" }));
+    pick("Last night");
     expect(within(readings).getByRole("heading", { name: "Last night" }).parentElement!.querySelector(".rd-source")).not.toBeNull();
-    fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Week" }));
-    within(readings).getByRole("switch", { name: "All sensors" });
+    // The week's switch is on that same line.
+    pick("Week");
+    const bar = within(readings).getByRole("switch", { name: "All sensors" }).parentElement!;
+    expect(bar.contains(within(readings).getByRole("heading", { name: "Last 7 days" }))).toBe(true);
   });
 
   // A part's row swapped the page for its charts, and the only way back was the Show menu.
@@ -128,7 +128,7 @@ describe("Logs, Readings", () => {
   it("draws a new stretch's lines in, but not a new chart's", async () => {
     await start();
     const readings = await readingsOver("Day");
-    fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Month" }));
+    pick("Month");
     await waitFor(() => expect(within(readings).getByRole("heading", { name: "Last 30 days" })).toBeTruthy());
     await waitFor(() => expect(within(readings).getByRole("img", { name: "Temperatures" }).querySelector(".ln-reveal")).not.toBeNull());
     fireEvent.click(within(within(readings).getByRole("group", { name: "Chart" })).getByRole("button", { name: "Usage" }));
@@ -138,7 +138,7 @@ describe("Logs, Readings", () => {
   });
 });
 
-describe("Logs, the week", () => {
+describe("The whole PC's week", () => {
   /** Lays the page out `width` wide; jsdom lays nothing out. */
   function wide(width: number) {
     Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => width });
@@ -176,8 +176,8 @@ describe("Logs, the week", () => {
   });
 });
 
-describe("Logs, a recording under way", () => {
-  // The row said "Recording now." over "Recording. A recording you started from Logs." with nothing of how far along
+describe("A recording under way", () => {
+  // The row said "Recording now." over "Recording. A recording you started from Performance." with nothing of how far along
   // it was, and its page was titled by that sentence and kept its readings under an empty "What Rig found".
   it("shows how far along it is, and its readings first", async () => {
     vi.useRealTimers();
@@ -187,7 +187,7 @@ describe("Logs, a recording under way", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "15 minutes" }));
     const list = await screen.findByRole("region", { name: "Recordings" });
     const row = (await within(list).findByText("Recording now.")).closest("li")!;
-    within(row).getByText("Started from Logs. 15 min left.");
+    within(row).getByText("Started from Performance. 15 min left.");
     within(row).getByRole("progressbar", { name: "Recording progress" });
     // Started with the list open, it arrives as new; the ones already there stay as they were.
     expect(row.classList.contains("row-new")).toBe(true);
@@ -201,14 +201,14 @@ describe("Logs, a recording under way", () => {
   }, 15000);
 });
 
-describe("Logs, live", () => {
+describe("The whole PC now", () => {
   // Just after Rig opens, the live chart has a few seconds of readings at its right end, and a time far left of them.
   it("puts no times under the empty part of the chart before the first reading", async () => {
     vi.useRealTimers();
     await start();
     await open("logs");
     const readings = await screen.findByRole("region", { name: "Readings" });
-    fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Now" }));
+    pick("Now");
     const chart = await within(readings).findByRole("img", { name: "Temperatures" });
     const lane = chart.closest(".ln")!;
     // Wait for a line, then read where it starts and where the times sit.
@@ -221,7 +221,7 @@ describe("Logs, live", () => {
   }, 20000);
 });
 
-describe("Logs, Events", () => {
+describe("Events", () => {
   // "Updates as Windows logs" read as half a sentence; a quiet month was one grey line, as easily read as a failure.
   it("says the log is live", async () => {
     await start();

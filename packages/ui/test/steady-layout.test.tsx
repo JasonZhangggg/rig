@@ -163,7 +163,7 @@ describe("Back", () => {
   });
 });
 
-describe("Right now's rows", () => {
+describe("The apps' rows", () => {
   it("open where they were pressed, and are open again on the way back", async () => {
     const scroll = Element.prototype.scrollIntoView = vi.fn();
     await open("running");

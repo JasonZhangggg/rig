@@ -277,7 +277,6 @@ export function cleanRunning(raw: unknown, now = Date.now()): RunningRead {
 // ----- Order and words -----
 
 export type RunningSort = "cpu" | "memory" | "disk" | "gpu";
-export const RUNNING_SORTS: [RunningSort, string][] = [["cpu", "Processor"], ["memory", "Memory"], ["disk", "Drive"], ["gpu", "Graphics"]];
 
 const by: Record<RunningSort, (a: RunningApp) => number> = { cpu: (a) => a.cpu, memory: (a) => a.memMb, disk: (a) => a.diskKBps, gpu: (a) => a.gpu ?? 0 };
 
@@ -300,8 +299,6 @@ export const rateText = (kbps: number) => (kbps >= 1024 ? `${(kbps / 1024).toFix
 /** "64%", "0.4%". */
 export const shareText = (pct: number) => (pct > 0 && pct < 1 ? `${pct.toFixed(1)}%` : `${Math.round(pct)}%`);
 
-/** How loaded a share is, for a bar's colour: amber past 60, red past 85. */
-export const shareTone = (pct: number): "ok" | "warn" | "bad" => (pct >= 85 ? "bad" : pct >= 60 ? "warn" : "ok");
 
 /** The app in a read that a named program belongs to, by its main program or one grouped under it. */
 export function findApp(apps: readonly RunningApp[], exe: string): RunningApp | undefined {

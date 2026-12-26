@@ -196,13 +196,14 @@ describe("Duplicates", () => {
 });
 
 describe("nothing old is called live or fine", () => {
-  it("Right now stops saying Live while nothing answers", async () => {
+  it("Performance says it's reading the apps again while nothing answers", async () => {
     holdClock();
     const client = await open("running");
-    await screen.findByText("Live, every 2 seconds");
+    await screen.findByRole("list", { name: "Apps" });
+    expect(document.querySelector(".rn-state")).toBeNull();
     client.held.add("runningApps");
     await later(14_000);
-    expect(screen.queryByText("Live, every 2 seconds")).toBeNull();
+    expect(document.querySelector(".rn-state")!.textContent).toBe("Reading…");
   }, 30_000);
 
   it("Events doesn't say Live over a log it couldn't read", async () => {

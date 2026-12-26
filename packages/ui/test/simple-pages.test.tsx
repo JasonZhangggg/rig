@@ -45,7 +45,7 @@ async function open(part: string, client: DemoClient = new DemoClient(), view: "
 /** "Clock: 3.83 GHz | of 4.30 GHz (43x) allowed", with what's struck through between ~ marks. */
 const words = (el: Element) => { const c = el.cloneNode(true) as Element; c.querySelectorAll(".sr-only").forEach((x) => x.remove()); c.querySelectorAll("s").forEach((x) => { x.textContent = `~${x.textContent}~`; }); return c.textContent!.replace(/\s+/g, " ").trim(); };
 const figures = () => Object.fromEntries([...document.querySelectorAll(".sp-figs dl > div")].map((d) => [d.querySelector("dt")!.textContent!, [...d.querySelectorAll("dd")].map(words).filter(Boolean).join(" | ")]));
-const rows = () => Object.fromEntries([...document.querySelectorAll(":is(.sp-lists, .sp-strip) dl > div")].map((d) => [d.querySelector("dt")!.textContent!, words(d.querySelector("dd")!)]));
+const rows = () => Object.fromEntries([...document.querySelectorAll(".sp-lists dl > div")].map((d) => [d.querySelector("dt")!.textContent!, words(d.querySelector("dd")!)]));
 const go = (to: string) => act(async () => { location.hash = to; window.dispatchEvent(new HashChangeEvent("hashchange")); });
 
 const at = (name: string) => screen.getByRole("radio", { name }).getAttribute("aria-checked");
