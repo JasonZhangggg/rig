@@ -107,10 +107,10 @@ public static class AppHistory
 
     /// Puts a copy in `file` that can be opened. Each way ends with the same question, whether it's whole, since a copy of a
     /// file in use has changes still waiting in its logs.
-    static bool Whole(string source, string dir, string file, Stopwatch clock)
+    static bool Whole(string source, string dir, string file, Stopwatch clock, bool snapshot = false)
     {
         string from = Path.Combine(source, File0);
-        if (Plain(from, file)) { how = "a plain copy"; Logs(source, dir); }
+        if (!snapshot && Plain(from, file)) { how = "a plain copy"; Logs(source, dir); }
         else
         {
             string said = Tool(clock, "/y", from, "/vss", "/d", file, "/o");
@@ -310,6 +310,15 @@ public static class AppHistory
         if (from <= 1_400_000_000_000 || to < from || to > now + 3_600_000) yield return $"Windows' record runs from {from} to {to}";
         if (apps.Count == 0 || apps.Any(a => Json.Num(a!["cpuS"], -1) < 0 || Json.Num(a["cpuS"], 0) > Math.Max(3600, (to - from) / 1000 + 3600) * Environment.ProcessorCount * 1.5)) yield return "an app used more than there was, or none did";
         if (none?["apps"]?.AsArray().Count != 0 || Json.Num(none["from"], 0) != from) yield return "Windows' record gave apps outside the time asked for";
+        // The way round for a PC whose file Windows holds shut: the same record from a snapshot of the drive reads the same.
+        if (dir != null)
+        {
+            string other = Directory.CreateDirectory(Path.Combine(dir, "snapshot")).FullName, file = Path.Combine(other, File0), said;
+            clock.Restart();
+            try { said = Whole(Path.Combine(Environment.SystemDirectory, Folder), other, file, clock, snapshot: true) ? $"{how}, {Used(file, Person.Mine(), 0, double.MaxValue).Apps.Count} apps" : how; }
+            catch (Exception e) when (e is EsentException or IOException or UnauthorizedAccessException) { said = $"{how}; {e.Message}"; }
+            Running.Note["usedSnapshot"] = $"{said}, in {clock.Elapsed.TotalSeconds:0.0} s";
+        }
         lock (gate) Drop();
         if (Directory.Exists(dir)) yield return "the copy of Windows' record was left behind";
     }
