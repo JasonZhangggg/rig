@@ -32,7 +32,7 @@ export function CpuSheet(props: SheetProps) {
         <Figs />
         <Boost on={on} />
         <Stacks>
-          <Stack><Limits at={at} first={on === undefined} /><Clocks /><InWindows /></Stack>
+          <Stack><Limits at={at} first={on === undefined} listed={part.limit} /><Clocks /><InWindows /></Stack>
           <Stack><Caches /><SheetCard title="Memory and lanes" of={["cpu.memory", "cpu.pcie"]} /></Stack>
           <Stack><Chip soldered={part.soldered} /><Can /></Stack>
         </Stacks>
@@ -107,17 +107,17 @@ function ByKind({ why }: { why?: string }) {
 }
 
 /** What it may use and how hot it may get, with the one that holds it back now marked. */
-function Limits({ at, first }: { at?: string; /** No table over it has a mark. */ first: boolean }) {
+function Limits({ at, first, listed }: { at?: string; /** No table over it has a mark. */ first: boolean; /** The heat limit published for its model, for one that doesn't say its own. */ listed?: number }) {
   const inUnit = useTempText(), tau = useFigure("cpu.tau").text;
   const [pl1, pl2, ppt, tdc, edc, tj] = [useFigure("cpu.pl1"), useFigure("cpu.pl2"), useFigure("cpu.ppt"), useFigure("cpu.tdc"), useFigure("cpu.edc"), useFigure("cpu.tjmax")];
-  const slows = slowsAt(useSheet().unit), lower = slows !== undefined && slows < (tj.num ?? 0) ? { ...tj, text: formatTemp(slows, "c"), said: `from ${inUnit(tj.text!)}` } : tj;
+  const slows = slowsAt(useSheet().unit), lower = slows !== undefined && slows < (tj.num ?? 0) ? { ...tj, text: formatTemp(slows, "c"), said: `from ${inUnit(tj.text!)}` } : tj.text === undefined && listed ? { ...tj, text: formatTemp(listed, "c"), said: "looked up" } : tj;
   const lines = ([
     ["cpu.pl1", tau ? `Long (PL1), ${tau}` : "Long (PL1)", pl1], ["cpu.pl2", "Short (PL2)", pl2], ["cpu.ppt", "Socket (PPT)", ppt],
     ["cpu.tdc", "Long current (TDC)", tdc], ["cpu.edc", "Peak current (EDC)", edc], ["cpu.tjmax", "Heat", lower],
   ] as const).filter(([, , limit]) => limit.text !== undefined);
   const withTau = !!tau && pl1.text !== undefined;
   return (
-    <SheetCard title="Limits" note={at && first ? <NowKey /> : undefined} of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjmax", "cpu.tjOffset", "cpu.pl4", "cpu.powerLock"]} drawn={[...lines.map(([id]) => id), ...(withTau ? ["cpu.tau"] : [])]}>
+    <SheetCard title="Limits" always={lines.length > 0} note={at && first ? <NowKey /> : undefined} of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjmax", "cpu.tjOffset", "cpu.pl4", "cpu.powerLock"]} drawn={[...lines.map(([id]) => id), ...(withTau ? ["cpu.tau"] : [])]}>
       {lines.length > 0 && <MiniTable label="Limits" nowWords="holds it back now" cols={[{ name: "", width: "60%" }, { name: "Limit" }]}
         rows={lines.map(([id, name, limit]) => ({ key: id, now: id === at, cells: [{ text: name, ...(id === "cpu.pl1" && withTau ? { fact: "cpu.tau" } : {}) }, { text: <>{inUnit(limit.text!)}{limit.said && <small> {limit.said}</small>}</>, fact: id }] }))} />}
     </SheetCard>

@@ -213,9 +213,9 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
   });
 
   // A card set to 231 W in place of its own 220 W: nothing in Rig said so.
-  it("says when the card's power limit was changed, beside what it draws", async () => {
+  it("says when the card's power limit was changed, beside what its plugs can give", async () => {
     await openCard("fe", { maxC: 93, slowdownC: 95, powerW: 231, defaultPowerW: 220 });
-    expect(group("Now").textContent).toContain("Power limit 231 W, raised from 220 W. Someone set it higher than the card comes with");
+    expect(group("Power and slot").textContent).toContain("Power limit 231 W, raised from 220 W. Someone set it higher than the card comes with");
   });
 
   it("puts Reset view back to the whole card", async () => {
@@ -223,24 +223,22 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
     expect(card.calls.at(-1)?.[0]).toBe("reset");
   });
-  it("shows the card as it runs now: its temperatures, fans and power, the slot's speed, and spins its fans to match", async () => {
+  it("says what its plugs and slot can give and the slot's speed, and spins its fans as they turn, with no reading in words", async () => {
     await openCard();
-    const now = group("Now");
-    const cells = [...now.querySelectorAll(".bu-cell")].map((c) => c.textContent!.replace(/[\d,]+/g, "N"));
-    expect(cells.slice(0, 3)).toEqual(["Core N°", "Hot spot N°", "Memory N°"]);
-    expect(cells.slice(3)).toEqual([expect.stringMatching(/^Fans (N rpm|off)$/), "Power N W"]);
-    // The power meter and the slot's speed fold under the row, and open with it.
-    const toggle = within(now).getByRole("button", { name: "Now" });
+    const feed = group("Power and slot");
+    expect([...feed.querySelectorAll(".bu-cell")].map((c) => c.textContent!.replace(/[\d,]+/g, "N"))).toEqual(["Plugs and slot N W"]);
+    // The power limit and the slot's speed fold under the row, and open with it.
+    const toggle = within(feed).getByRole("button", { name: "Power and slot" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(within(now).getByText(/^Drawing \d+ W\. Its power plugs and the slot can give \d+ W together\.$/).closest("[hidden]")).toBeNull();
-    expect(within(now).getByText("Slot speed PCIe 4.0 x16.").closest("p")!.textContent).toBe("Slot speed PCIe 4.0 x16. On all 16 lanes, its full speed.");
+    expect(within(feed).getByText("Slot link PCIe 4.0 x16.").closest("p")!.textContent).toMatch(/^Slot link PCIe 4\.0 x16\. On all 16 lanes/);
     // Pointing at the power cell lights the card's power plugs.
-    fireEvent.pointerEnter(within(now).getByRole("button", { name: /^Drawing \d+ W of \d+ W\. Show the power plugs$/ }));
+    fireEvent.pointerEnter(within(feed).getByRole("button", { name: /^Its plugs and slot can give \d+ W\. Show the power plugs$/ }));
     expect(card.calls.at(-1)?.[0]).toBe("hover");
     expect((card.calls.at(-1)?.[1] as string[])[0]).toMatch(/^power-/);
     expect(card.calls.some(([n]) => n === "setFans")).toBe(true);
+    expect(document.querySelector(".part-body")!.textContent).not.toMatch(/Core \d|Hot spot|rpm|Drawing/);
   });
 
   it("names the chip maker's own card from Windows' ids without asking, with the 12-pin plug NVIDIA gave it", async () => {
@@ -259,25 +257,6 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(within(model).queryByText("Windows names it")).toBeNull();
   });
 
-  it("says how fast the card's fans turn, and how hard they're driven", async () => {
-    // Wednesday evening, in the demo's Cyberpunk session, so the card's fans are spinning.
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 10, 25, 20, 0));
-    try {
-      await openCard();
-      fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-      expect(screen.getByText(/^Fans?$/, { selector: ".lv-figs dt" }).parentElement!.textContent).toMatch(/^Fans?[\d,]+rpm\d+% of full speed$/);
-    } finally { vi.useRealTimers(); }
-  });
-
-  it("gives the card's heat in the unit picked", async () => {
-    localStorage.setItem("rig.tempUnit", "f");
-    await openCard();
-    const core = group("Now").querySelector(".bu-cell")!;
-    expect(core.getAttribute("aria-label")).toMatch(/^Core: \d+°F, /);
-    // A graphics card's core in °F runs past 100; the Celsius number would stay under it.
-    expect(Number(/(\d+)°/.exec(core.textContent!)![1])).toBeGreaterThan(100);
-  });
 });
 
 describe("a desktop with only the processor's own graphics", () => {

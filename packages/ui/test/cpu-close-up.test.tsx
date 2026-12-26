@@ -77,6 +77,8 @@ describe("The processor's page", { timeout: 20000 }, () => {
   it("gives AMD's base and boost, and says once why there's no table by cores", async () => {
     await openPart(RigApp, "cpu");
     expect(figures().slice(0, 3)).toEqual(["Cores: 816 threads", "Base clock: 4.20GHzlooked up", "Boost clock: 5.00GHzrated"]);
+    // AMD's chips don't say how hot they may get: it's the model's published limit, said as looked up.
+    expect(cells("Limits", /^Heat/)).toEqual(["89°C looked up"]);
     // One kind of core: the figures have it all, so there's no table of one line.
     expect(screen.queryByRole("table", { name: "Boost by kind of core, GHz" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Not reported \(\d+\)$/ }));

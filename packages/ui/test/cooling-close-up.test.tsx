@@ -30,23 +30,23 @@ async function openFans(pc = "demo-atlas", client: DemoClient = new DemoClient()
   localStorage.setItem("rig.pc", pc);
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Cooling/ }, { timeout: 10000 }));
-  return screen.findByRole("region", { name: /^Fans (now|at the last reading)$/ }, { timeout: 10000 });
+  return screen.findByRole("table", { name: "Fans" }, { timeout: 10000 });
 }
 const tiles = () => within(screen.getByRole("table", { name: "Fans" })).getAllByRole("button");
-/** Its line: the name with what's wrong under it, then the speed. */
-const says = (b: HTMLElement) => { const r = b.closest("tr")!; return `${r.querySelector("th")!.textContent}: ${r.querySelector("td")!.textContent}`; };
-const setTo = (b: HTMLElement) => [...b.closest("tr")!.querySelectorAll<HTMLElement>("td")].find((d) => d.dataset.col === "Set to")?.textContent;
-const line = () => document.querySelector(".part-status")!.textContent;
+/** Its line: the name with what's wrong under it. */
+const says = (b: HTMLElement) => b.closest("tr")!.querySelector("th")!.textContent;
+const line = () => document.querySelector(".part-status")?.textContent ?? "";
 const picked = () => tiles().find((b) => b.getAttribute("aria-pressed") === "true")!;
 
 describe("The fans page", { timeout: 20000 }, () => {
-  it("shows each fan once with its speed, the board's first and the card's after", async () => {
+  it("shows each fan once, the board's first and the card's after", async () => {
     // The demo tower plays Baldur's Gate 3 on Thursday evenings, and the tests' clock is a Thursday.
     const evening = new Date(); evening.setHours(21, 0, 0, 0);
     vi.setSystemTime(evening);
     await openFans();
-    expect(tiles().map(says)).toEqual([...[1, 2, 3, 4].map((n) => expect.stringMatching(new RegExp(`^Fan ${n}: [\\d,]+ rpm$`))), ...[1, 2].map((n) => expect.stringMatching(new RegExp(`^Card's fan ${n}: [\\d,]+ rpm$`)))]);
-    expect(line()).toMatch(/^(All \d|\d of \d) turning/);
+    expect(tiles().map(says)).toEqual(["Fan 1", "Fan 2", "Fan 3", "Fan 4", "Card's fan 1", "Card's fan 2"]);
+    // How fast each turns at the moment is on Performance.
+    expect(line()).toBe("");
     // The first is picked, with what the board doesn't say of it said as that.
     expect(picked()).toBe(tiles()[0]);
     expect(await screen.findByText("Board doesn't say")).toBeTruthy();
@@ -62,22 +62,21 @@ describe("The fans page", { timeout: 20000 }, () => {
     await openFans("demo-atlas", changed(speeds((n) => (n === "Fan #2" ? 0 : undefined))));
     await waitFor(() => expect(line()).toContain("Fan 2 stopped"));
     // It opens on the one that needs a look.
-    expect(says(picked())).toBe("Fan 2Stopped, the others turn: Stopped");
+    expect(says(picked())).toBe("Fan 2Stopped, the others turn");
     fireEvent.click(screen.getByRole("button", { name: "Ask what to check" }));
     expect(await screen.findByText(/^Fan 2 has stopped while my other fans turn\./)).toBeTruthy();
   });
 
-  it("says every fan at rest is a cool PC", async () => {
+  it("says nothing of every fan at rest, which is a cool PC", async () => {
     await openFans("demo-atlas", changed(speeds(() => 0)));
-    expect(line()).toBe("All stopped, as when cool");
+    expect(line()).toBe("");
     expect(screen.getByRole("table", { name: "Fans" }).querySelector(".look, .is-look")).toBeNull();
   });
 
   // A board fan fast while set low isn't following its control: a pump, or a header that gives it full power.
-  it("shows a fan's setting, and says when it ignores it", async () => {
+  it("says when a fan ignores its setting", async () => {
     await openFans("demo-atlas", changed((pc) => { const p = speeds((n) => (n === "Fan #1" ? 2284 : undefined))(pc); return { ...p, readings: [...p.readings!, { id: "fan1-control", part: "fans", name: "Fan #1", type: "control", value: 13 }] }; }));
-    expect(says(tiles()[0])).toBe("Fan 1Ignores its setting: 2,284 rpm");
-    expect(setTo(tiles()[0])).toBe("13%");
+    expect(says(tiles()[0])).toBe("Fan 1Ignores its setting");
     expect(line()).toContain("Fan 1 ignores its setting");
     expect(screen.getByRole("button", { name: "Ask why" })).toBeTruthy();
   });
@@ -89,7 +88,9 @@ describe("A fan against the heat it answers", { timeout: 20000 }, () => {
   it("says its speed at another heat while a key or a drag asks, only as far as it was seen, and goes back", async () => {
     await openFans();
     const at = await plot(), held = () => parseInt(/^[\d,]+/.exec(at.getAttribute("aria-valuetext")!)![0].replace(",", ""));
-    expect(at.getAttribute("aria-valuetext")).toMatch(/^[\d,]+ rpm now$/);
+    const atRest = at.getAttribute("aria-valuetext")!;
+    // What it does over the heat it was seen at, and no speed of the moment.
+    expect(atRest).not.toMatch(/now/);
     const lo = Number(at.getAttribute("aria-valuemin")), hi = Number(at.getAttribute("aria-valuemax"));
     expect(hi - lo).toBeGreaterThan(9);
     for (let i = 0; i < 20; i++) fireEvent.keyDown(at, { key: "PageUp" });
@@ -100,13 +101,13 @@ describe("A fan against the heat it answers", { timeout: 20000 }, () => {
     expect(at.getAttribute("aria-valuetext")).toMatch(new RegExp(`at ${lo}°C$`));
     expect(hot).toBeGreaterThan(held());
     fireEvent.keyDown(at, { key: "Escape" });
-    expect(at.getAttribute("aria-valuetext")).toMatch(/^[\d,]+ rpm now$/);
+    expect(at.getAttribute("aria-valuetext")).toBe(atRest);
     // The pointer: held along the line, and let go.
     vi.spyOn(at, "getBoundingClientRect").mockReturnValue({ left: 0, width: 600, right: 600, top: 0, bottom: 200, height: 200, x: 0, y: 0, toJSON: () => ({}) });
     fireEvent(at, new MouseEvent("pointerdown", { bubbles: true, clientX: 600 }));
     expect(at.getAttribute("aria-valuetext")).toMatch(new RegExp(`at ${hi}°C$`));
     fireEvent(at, new MouseEvent("pointerup", { bubbles: true, clientX: 600 }));
-    expect(at.getAttribute("aria-valuetext")).toMatch(/^[\d,]+ rpm now$/);
+    expect(at.getAttribute("aria-valuetext")).toBe(atRest);
   });
 
   it("follows the fan that's picked", async () => {
@@ -138,7 +139,7 @@ describe("Looking after them", { timeout: 20000 }, () => {
 
   it("keeps the case in 3D on a tab of its own", async () => {
     await openFans();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(expect.arrayContaining(["Specs", "Sensors", "3D view", "Manual"]));
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(expect.arrayContaining(["Specs", "3D view", "Manual"]));
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "3D view" }));
     expect(await screen.findByRole("region", { name: "3D view" })).toBeTruthy();

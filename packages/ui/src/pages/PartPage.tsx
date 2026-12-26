@@ -229,7 +229,7 @@ function PartStatus({ id, part, sheet, main, saysHere }: { id: string; part: Par
   const issue = issues.find((i) => i.part === id && i.severity !== "ok" && !saysHere(i));
   const hot = part.warn && part.temp !== undefined && !lastOnly(pc) ? (part.limit && part.temp >= part.limit ? "At its heat limit" : part.limit ? "Near its heat limit" : "Running warm") : null;
   const todo: HeadLine["todo"] = issue ? { text: inUnit(issue.title), act: issueAction(issue), onAct: () => openIssue(issue), quiet: issue.severity !== "warn" && issue.severity !== "bad" }
-    : hot ? { text: hot, act: "Ask what to do", onAct: () => ask(`My ${part.type.toLowerCase()} is ${hot.toLowerCase()}. What should I do?`, { fresh: true, about: [askAbout.part(id, part, true)] }) }
+    : hot ? { text: hot, act: "Ask what to do", onAct: () => ask(`My ${part.type.toLowerCase()} is at ${inUnit(`${part.temp}°C`)}, ${hot.replace(/^\w/, (c) => c.toLowerCase())}. What should I do?`, { fresh: true, about: [askAbout.part(id, part, true)] }) }
     : own.todo;
   // Near its limit is said beside a finding too, which may be about something else.
   const beside = issue ? hot : null;
