@@ -225,7 +225,7 @@ export interface Data {
   recordings: RecordingInfo[];
   /** Changes made on the on-screen PC that you haven't seen: not made in this window, and since you last opened Changes. */
   unseenChanges: number;
-  /** The on-screen PC's readings as they came in, oldest first, the last ten minutes of them, for the live charts. */
+  /** The on-screen PC's readings as they came in, oldest first, for the live charts: the last hour, thinned past ten minutes. */
   live: LivePoint[];
   /** Changes Claude proposed from the person's own Claude app (MCP), as they stand here, by proposal id. */
   claude: Record<string, Proposal>;
@@ -245,6 +245,8 @@ export type LivePoint = HistoryPoint & { vals: Record<string, number> };
 
 /** How far back the live readings reach: an hour, from the moment Rig opened. */
 export const LIVE_KEEP_MS = 60 * 60_000;
+/** Every reading is kept this long. Past it, one every two seconds is: an hour's chart draws one point every nine. */
+const LIVE_ALL_MS = 10 * 60_000, LIVE_APART_MS = 1_900;
 
 /**
  * The live readings with the PC's newest one added. Kept from the moment the PC is on screen, not from when a page that
@@ -257,9 +259,11 @@ export function withLive(prev: LivePoint[], pc: PC): LivePoint[] {
   const vals: Record<string, number> = {};
   // Only the ones the live charts draw: an hour of the rest would be kept for nothing.
   for (const r of pc.readings ?? []) if (r.value != null && !isExtra(r)) vals[r.id] = r.value;
-  const from = t - LIVE_KEEP_MS;
-  const keep = prev.length && prev[0].t < from ? prev.filter((p) => p.t >= from) : prev;
-  return [...keep, { ...livePoint(pc, t), vals }];
+  const from = t - LIVE_KEEP_MS, all = t - LIVE_ALL_MS;
+  const keep: LivePoint[] = [];
+  for (const p of prev) if (p.t >= from && (p.t >= all || !keep.length || p.t - keep[keep.length - 1].t >= LIVE_APART_MS)) keep.push(p);
+  keep.push({ ...livePoint(pc, t), vals });
+  return keep;
 }
 
 /** The kind of PC this device last showed, so "Reading your laptop…" is right before the first read. */
@@ -400,7 +404,7 @@ const ActionsCtx = createContext<Actions | null>(null);
 const UICtx = createContext<UI | null>(null);
 const StoreCtx = createContext<Store | null>(null);
 
-/** Everything, kept current. A screen that reads it draws again on every reading (every 2 s): use the hooks below where it needn't. */
+/** Everything, kept current. A screen that reads it draws again on every reading (every second): use the hooks below where it needn't. */
 export const useApp = () => useContext(AppCtx)!;
 /** What the screens can do. Never changes while the same PC is on screen, so it doesn't draw a screen again by itself. */
 export const useActions = () => useContext(ActionsCtx)!;

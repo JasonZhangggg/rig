@@ -17,13 +17,13 @@ const LEARN_READINGS = 20;
 const FORGET_MS = 60 * 60_000;
 const LATELY_MS = 5 * 60_000;
 /** The most one reading counts for. While Rig's window is hidden, as in a game, they come up to a minute apart. */
-const MOST_MS = 90_000, FIRST_MS = 2_000;
-/** Two readings in a row this close, in MHz, at the same voltage: the card held that clock rather than passed it. */
-const STEADY_MHZ = 30;
+const MOST_MS = 90_000, FIRST_MS = 1_000;
+/** Readings this close, in MHz, at the same voltage for this long: the card held that clock rather than passed it. A reading may come a moment early. */
+const STEADY_MHZ = 30, HELD_MS = 1_800;
 /** More cards than a PC holds, so a store that went wrong stays small. */
 const CARDS = 4;
 
-/** `ms`: how long it worked there. `mhz`: its usual clock there. `top`: the highest it held for two readings, when it held one. */
+/** `ms`: how long it worked there. `mhz`: its usual clock there. `top`: the highest it held for two seconds, when it held one. */
 export interface VoltStep { mv: number; ms: number; mhz: number; top?: number }
 export interface CardVolts {
   /** The card's name as its sensors carry it. */
@@ -70,13 +70,14 @@ function working(sensors: readonly Sensor[]): Point[] {
 }
 
 export class CardVoltKeeper {
-  private last = new Map<string, { t: number; mv: number; mhz: number }>();
+  /** `held`: since when each card has stayed at this voltage and near this clock, and the lowest clock in that time. */
+  private last = new Map<string, { t: number; mv: number; mhz: number; held: { t: number; mhz: number } }>();
   constructor(public cards: CardVolts[] = []) {}
 
   /** Adds one reading. True when a card was at work in it. */
   add(s: Pick<Snapshot, "at" | "sensors">): boolean {
     const points = working(s.sensors), before = this.last;
-    this.last = new Map(points.map((p) => [p.id, { t: s.at, mv: p.mv, mhz: p.mhz }]));
+    this.last = new Map(points.map((p) => [p.id, { t: s.at, mv: p.mv, mhz: p.mhz, held: { t: s.at, mhz: p.mhz } }]));
     for (const p of points) {
       const was = before.get(p.id), gap = was ? s.at - was.t : 0;
       if (was && gap <= 0) continue;
@@ -88,7 +89,11 @@ export class CardVoltKeeper {
       // An average that leans on the last few minutes there, so a clock from before an undervolt fades.
       step.mhz += ((p.mhz - step.mhz) * ms) / Math.min(step.ms + ms, LATELY_MS);
       step.ms += ms;
-      if (was && was.mv === p.mv && Math.abs(was.mhz - p.mhz) <= STEADY_MHZ && gap <= MOST_MS) step.top = Math.max(step.top ?? 0, Math.min(was.mhz, p.mhz));
+      if (was && was.mv === p.mv && Math.abs(was.mhz - p.mhz) <= STEADY_MHZ && gap <= MOST_MS) {
+        const mhz = Math.min(was.held.mhz, p.mhz);
+        if (s.at - was.held.t >= HELD_MS) step.top = Math.max(step.top ?? 0, mhz);
+        else this.last.get(p.id)!.held = { t: was.held.t, mhz };
+      }
       c.ms += ms;
       c.readings++;
       for (const why of p.held?.split(", ") ?? []) c.held[why] = (c.held[why] ?? 0) + ms;

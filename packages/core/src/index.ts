@@ -26,6 +26,7 @@ export * from "./memoryMaker";
 export * from "./partData";
 export * from "./sheet";
 export * from "./sensorTrace";
+export * from "./aside";
 export * from "./cardVolts";
 export * from "./driveGames";
 export * from "./moveFolders";

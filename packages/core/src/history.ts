@@ -86,11 +86,14 @@ export class HistoryWindow {
   private hadBattery = false;
   private appUse = new Map<string, number>();
   private appReads = 0;
+  private last: number | null = null;
 
   /** `drive`: the shown drive's model and disk number (mainDrive), so history follows the same drive and sensor as the drive's own page. */
   constructor(readonly from: number, private readonly chip?: string, private readonly driveModel?: string, private readonly driveNumber?: number) {}
 
   add(s: Snapshot) {
+    const ms = this.last == null ? null : s.at > this.last ? Math.min(s.at - this.last, MOST_MS) : LEAST_MS;
+    this.last = s.at;
     this.cpu = max(this.cpu, cpuTemp(s)?.value ?? null);
     this.gpu = max(this.gpu, gpuTemp(s, this.chip)?.value ?? null);
     for (const x of s.sensors) {
@@ -101,18 +104,18 @@ export class HistoryWindow {
     }
     this.drive = max(this.drive, mainDriveTemp(s, this.driveModel, this.driveNumber)?.value ?? null);
     this.board = max(this.board, boardTemp(s)?.value ?? null);
-    this.loads.cpuLoad.add(findSensor(s, "cpu", "load", /total/i)?.value);
-    this.loads.gpuLoad.add(gpuLoad(s, this.chip)?.value);
-    this.loads.mem.add(ramSensor(s, "load", /^memory$/i)?.value);
+    this.loads.cpuLoad.add(findSensor(s, "cpu", "load", /total/i)?.value, ms);
+    this.loads.gpuLoad.add(gpuLoad(s, this.chip)?.value, ms);
+    this.loads.mem.add(ramSensor(s, "load", /^memory$/i)?.value, ms);
     // A game makes the window busy only if it holds up as one in point(), so here only the loads count.
     const game = gameOf(s);
     this.busy ||= isBusy(game ? { ...s, game: null } : s, this.chip);
-    if (game) { this.games.push(game); this.gameGpu.add(gpuLoad(s, this.chip)?.value); }
+    if (game) { this.games.push(game); this.gameGpu.add(gpuLoad(s, this.chip)?.value, ms); }
     const b = readBattery(s);
     if (b) {
       this.hadBattery = true;
       if (b.level != null) this.batt = b.level;
-      if (b.state === "discharging") this.drain.add(b.watts);
+      if (b.state === "discharging") this.drain.add(b.watts, ms);
     }
   }
 
@@ -148,12 +151,30 @@ const BUSY_APP = 5;
 /** Windows' own housekeeping, which isn't an app anyone opened. */
 const NOT_APPS = /^(idle|system|system idle process|registry|dwm|csrss|svchost|lsass|services|wininit|smss|audiodg|rig|righelper)(\.exe)?$/i;
 
-/** A running average of the readings that came in, rounded; null when none did. */
+/** The most one reading counts for: they come a second apart while Rig shows, and up to a minute apart while its window is hidden. */
+const MOST_MS = 90_000, LEAST_MS = 1_000;
+
+/**
+ * The average of the readings that came in, each for as long as it stood, rounded; null when none did. So the minute Rig was
+ * on screen, with a reading a second, doesn't outvote the nine it was hidden behind a game.
+ */
 class Mean {
   private sum = 0;
-  private n = 0;
+  private ms = 0;
+  /** The first reading stands as long as the one after it. */
+  private first: number | null = null;
   /** `per` steps: 1 rounds to whole numbers, 10 to tenths. */
   constructor(private per = 1) {}
-  add(v: number | null | undefined) { if (v != null) { this.sum += v; this.n++; } }
-  value() { return this.n ? Math.round((this.sum / this.n) * this.per) / this.per : null; }
+  /** `ms`: since the reading before, or null for the window's first. */
+  add(v: number | null | undefined, ms: number | null) {
+    if (v == null) return;
+    if (ms == null) { this.first = v; return; }
+    if (this.first != null) { this.sum += this.first * ms; this.ms += ms; this.first = null; }
+    this.sum += v * ms;
+    this.ms += ms;
+  }
+  value() {
+    const mean = this.ms ? this.sum / this.ms : this.first;
+    return mean == null ? null : Math.round(mean * this.per) / this.per;
+  }
 }

@@ -18,7 +18,7 @@ import { checkScript, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptySteady, loadLately, READING_GAP_MS, stepSteady, type Steady } from "./steady";
 import { believable } from "./sensors";
-import { TraceKeeper } from "./sensorTrace";
+import { TRACE_GAP_MS, TraceKeeper } from "./sensorTrace";
 import { CardVoltKeeper, cleanCardVolts } from "./cardVolts";
 import { boardTemp, coolestPart, unplugged } from "./boardTemp";
 import { coolerDevice } from "./coolerGuess";
@@ -37,7 +37,7 @@ import { driftChanges, driftIds, driftNotice, type DriftFound } from "./drift";
 import { cardChip, mainDrive, windowsDrive, cpuTemp, gpuTemp, mainDriveTemp } from "./limits";
 import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type Issue, type PC } from "./model";
 import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
-import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
+import { BACKGROUND_DAYS, BackgroundLog, recentReadings, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
 import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec } from "./reads";
 import { WatchKeeper, logTimes, type Watch } from "./watches";
@@ -48,7 +48,7 @@ import { actReply, classifiedReply, helperAction, openReply, refusedClassified, 
 import { oneEach } from "./oneEach";
 import { gameNames, historyFromLog, withLogHistory } from "./logHistory";
 import { checkRequest, cleanEvents, cleanProcesses, isServiceChange, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
-import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
+import { costWords, type Inventory, type Snapshot, type SnapshotCost, type StorageScan, type SystemFacts } from "./telemetry";
 import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import { cleanFolders, type KnownFolderRead } from "./moveFolders";
@@ -86,12 +86,14 @@ import { cimTime } from "./plan";
 /** How long one part of the settings read may take before the page stops waiting for the rest: the helper gives a read 20 seconds. */
 const SETTINGS_PART_MS = 60_000;
 
-/** The elevated Windows helper (or a stand-in), one call at a time. */
+/** The elevated Windows helper (or a stand-in). One call at a time, with the slow reads run aside so the sensors don't wait for them (aside.ts). */
 export interface HelperLink {
   hello(): Promise<{ version: string; elevated: boolean }>;
   inventory(): Promise<Inventory>;
   facts(): Promise<SystemFacts>;
   snapshot(): Promise<Snapshot>;
+  /** What the snapshots since the last call took, for the log. Missing on older helpers. */
+  cost?(): Promise<SnapshotCost>;
   /** Makes one catalog change and returns the call that puts it back, and what reading it back showed. */
   apply(call: ActionCall): Promise<FixApplied>;
   /** What a power setting holds now, for the preview. Missing on older helpers. */
@@ -240,6 +242,10 @@ const QUIET_PARTS_MS = 30 * 60_000;
 const PAUSED_MS = 15_000;
 /** The parts are read again when Rig's window comes to the front and they're older than this, or this long after a read that failed. */
 const PARTS_FRESH_MS = 60_000;
+/** What reading the sensors costs goes in the log once Rig has settled, and then this often. */
+const COST_FIRST_MS = 2 * 60_000, COST_EVERY_MS = 6 * 3600_000;
+/** The background recorder's last five minutes: it answers on its next round, five seconds apart, so it's asked this often, this many times. */
+const RECENT_ASK_MS = 700, RECENT_TRIES = 18;
 /** The cards' voltage table is written down this often while one is at work. */
 const VOLTS_SAVE_MS = 5 * 60_000;
 /** On battery, the busiest apps are read for the history this often. */
@@ -289,6 +295,14 @@ export class LocalClient implements RigClient {
   /** When the last reading came in, by this app's clock, and whether the screens were told that readings stopped. */
   private snapAt = 0;
   private saidPaused = false;
+  /** A beat came while the last reading was still on its way: the next one starts as soon as that's in. */
+  private late = false;
+  /** The slower reads behind a reading are under way. */
+  private choring = false;
+  /** How far apart readings came while Rig showed, for the log. */
+  private beats = { n: 0, ms: 0, most: 0 };
+  private costAt: number | null = null;
+  private earlier = false;
   /** When the last tick ran, to notice the clock being set back. */
   private tickedAt = -Infinity;
   /** The findings about live readings, held from one reading to the next. */
@@ -321,6 +335,7 @@ export class LocalClient implements RigClient {
   private running = false;
   /** Rig's window is minimised or hidden: read less often, and only tell the screens when the alerts change. */
   private quiet = false;
+  private quietAt = Infinity;
   /** The person paused the readings from the icon by the clock (pauseReadings). */
   private held = false;
   /** When the last upload started, on the clock in `now`. */
@@ -429,7 +444,7 @@ export class LocalClient implements RigClient {
 
   constructor(private link: HelperLink, private store: LocalStore, private cloud: CloudClient | null, opts: LocalOptions = {}) {
     this.chatStore = kvChats(store);
-    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts, notifyWatch: opts.notifyWatch ?? opts.notify ?? (() => {}) };
+    this.o = { tickMs: 1000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts, notifyWatch: opts.notifyWatch ?? opts.notify ?? (() => {}) };
     // Computer use needs the helper's step channel; without it the AI isn't offered app windows at all.
     if (link.step) this.computer = new ComputerGate({ helper: this.screen, store });
     else delete (this.aiData as Partial<AiData>).computer;
@@ -488,6 +503,7 @@ export class LocalClient implements RigClient {
     const ready = this.ready = (async () => {
       const began = performance.now();
       this.o.log("info", "start: reading this PC");
+      void this.earlierReadings();
       this.identity = await this.stage("opening Rig's saved data", async () => await this.store.get<Identity>("identity") ?? {});
       this.inv = await this.withSpots(withDriveFacts(await this.stage("reading this PC's parts", () => this.link.inventory())));
       this.partsAt = this.invAt = this.o.now();
@@ -550,9 +566,11 @@ export class LocalClient implements RigClient {
   setQuiet(quiet: boolean) {
     if (quiet === this.quiet) return;
     this.quiet = quiet;
+    const now = this.o.now(), hidden = now - this.quietAt;
+    if (quiet) this.quietAt = now;
     this.schedule();
     // Readings from before the window was hidden aren't shown as paused for the moment the next one takes.
-    if (!quiet) { if (!this.pausedNow()) this.emit(); this.partsIfOld(); void this.tick(); if (this.running) this.syncDue(); }
+    if (!quiet) { if (!this.pausedNow()) this.emit(); this.partsIfOld(); void this.tick(); if (this.running) { this.syncDue(); if (hidden > TRACE_GAP_MS) void this.earlierReadings(); } }
   }
 
   /**
@@ -751,7 +769,13 @@ export class LocalClient implements RigClient {
     const every = this.quiet && !this.recorder.active() ? this.o.quietTickMs : this.o.tickMs;
     if (this.ticker?.every === every) return;
     if (this.ticker) clearInterval(this.ticker.timer);
-    this.ticker = { every, timer: setInterval(() => void this.tick(), every) };
+    this.ticker = { every, timer: setInterval(() => this.beat(), every) };
+  }
+
+  /** The timer's tick. One that finds the last reading still on its way runs right after it, once, so a slow reading costs no more time than it took. */
+  private beat() {
+    if (this.busy) this.late = true;
+    void this.tick();
   }
 
   /** One step of the first read: named for a stalled screen, and timed in the log. */
@@ -769,7 +793,10 @@ export class LocalClient implements RigClient {
     }
   }
 
-  /** One sensor read: updates the live view, today's highs and the history window. */
+  /**
+   * One sensor read: updates the live view, today's highs and the history window. The slower reads that are due come after it,
+   * and the next sensor read doesn't wait for them.
+   */
   async tick() {
     if (this.held) return;
     if (this.busy) {
@@ -778,45 +805,112 @@ export class LocalClient implements RigClient {
       return;
     }
     this.busy = true;
+    const now = this.o.now();
     try {
-      const now = this.o.now();
       if (now < this.tickedAt - 1000) this.clockBack(now);
       this.tickedAt = now;
-      // Settings and parts mostly feed the screens: while hidden they're read now and then for the alerts that need them,
-      // and the first read after showing catches up.
-      if (now - this.factsAt > (this.quiet ? Math.max(QUIET_PARTS_MS, this.o.factsEveryMs) : this.o.factsEveryMs)) { this.facts = await this.link.facts().catch(() => this.facts); this.factsAt = now; await this.readPower(); await this.readCharge(); }
-      if (now - this.invAt > (this.quiet ? Math.max(QUIET_PARTS_MS, this.o.inventoryEveryMs) : this.o.inventoryEveryMs)) await this.readParts();
       this.snap = this.believed(await this.link.snapshot());
+      this.countBeat(this.o.now());
       this.snapAt = this.o.now();
       this.trace.add(this.snap);
       await this.keepVolts(now);
       this.saidPaused = false;
-      await this.followGraphics();
       if (this.lastError) this.o.log("info", "sensors: reading again");
       this.lastError = null;
       if (dayKey(now) !== this.day) { const opened = !this.day; this.day = dayKey(now); this.dayMax = {}; if (opened) { await this.followDrive(now); this.seedDayMax(); } }
       for (const s of this.snap.sensors) if (s.type === "temperature" && s.value != null) this.dayMax[s.id] = Math.max(this.dayMax[s.id] ?? 0, s.value);
       await this.record(now);
       await this.watchAlerts(now);
-      await this.recorder.tick(this.snap);
-      // It only feeds the screens, so it waits while the window is hidden; showing it again catches up.
-      // A recording the log keeps is read back from the log even while the window is hidden, so it finishes on time.
-      if (!this.quiet || this.recorder.active()?.kept === "log") void this.readBackground();
-      // The crash alert and checks read Windows' event log, hidden or not; it's cached, so this reads it at most every few minutes.
-      if (this.link.events && now - this.eventsFailedAt > EVENTS_EVERY_MS) void this.windowsEvents().catch(() => {});
-      if (!this.quiet) void this.readStorage(now).catch(() => {});
-      if (!this.quiet && now - this.unitsAt > this.unitsWait) void this.readUnits(this.unitsWait === UNITS_EVERY_MS);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg !== this.lastError) this.o.log("warn", `sensors: ${msg}`);
       this.lastError = msg;
-      // A recording still ends on time with no reading this tick, so one whose sensors keep failing says it stopped.
-      await this.recorder.tick(null).catch(() => {});
     } finally {
       this.busy = false;
     }
     this.emit();
+    // A recording still ends on time with no reading this tick, so one whose sensors keep failing says it stopped.
+    const read = this.lastError ? null : this.snap;
+    if (this.late) { this.late = false; if (this.ticker) void this.tick(); }
+    await Promise.all([
+      this.recorder.tick(read).catch((e: unknown) => this.o.log("warn", `recording: ${e instanceof Error ? e.message : String(e)}`)),
+      this.chores(now, !!read),
+    ]);
     this.schedule();
+  }
+
+  /** The reads behind a sensor reading that are due: settings, parts, and what only starts here. `ok`: the sensors could be read. */
+  private async chores(now: number, ok: boolean): Promise<void> {
+    if (this.choring) return;
+    this.choring = true;
+    let news = false;
+    try {
+      // They only feed the screens, so they wait while the window is hidden; showing it again catches up.
+      // A recording the log keeps is read back from the log even while the window is hidden, so it finishes on time.
+      if (ok && (!this.quiet || this.recorder.active()?.kept === "log")) void this.readBackground();
+      // The crash alert and checks read Windows' event log, hidden or not; it's cached, so this reads it at most every few minutes.
+      if (ok && this.link.events && now - this.eventsFailedAt > EVENTS_EVERY_MS) void this.windowsEvents().catch(() => {});
+      if (ok && !this.quiet) void this.readStorage(now).catch(() => {});
+      if (ok && !this.quiet && now - this.unitsAt > this.unitsWait) void this.readUnits(this.unitsWait === UNITS_EVERY_MS);
+      // Settings and parts mostly feed the screens: while hidden they're read now and then for the alerts that need them,
+      // and the first read after showing catches up.
+      if (now - this.factsAt > (this.quiet ? Math.max(QUIET_PARTS_MS, this.o.factsEveryMs) : this.o.factsEveryMs)) { this.factsAt = now; this.facts = await this.link.facts().catch(() => this.facts); await this.readPower(); await this.readCharge(); news = true; }
+      if (now - this.invAt > (this.quiet ? Math.max(QUIET_PARTS_MS, this.o.inventoryEveryMs) : this.o.inventoryEveryMs)) news = await this.readParts() || news;
+      if (ok) news = await this.followGraphics() || news;
+      if (ok) await this.batteryApps(now);
+      if (ok) await this.logCost(now);
+      // What the parts and settings say now, on the reading that's already on screen.
+      if (news && this.snap) await this.watchAlerts(this.o.now());
+    } catch (e) {
+      this.o.log("warn", `chores: ${e instanceof Error ? e.message : String(e)}`);
+    } finally { this.choring = false; }
+    if (news) this.emit();
+  }
+
+  private countBeat(now: number) {
+    const gap = now - this.snapAt;
+    if (this.quiet || !this.running || gap <= 0 || gap > PAUSED_MS) return;
+    this.beats = { n: this.beats.n + 1, ms: this.beats.ms + gap, most: Math.max(this.beats.most, gap) };
+  }
+
+  /** How far apart readings come and what they take, in the log a couple of minutes after the start and then every few hours. */
+  private async logCost(now: number) {
+    this.costAt ??= now + COST_FIRST_MS;
+    if (now < this.costAt || !this.link.cost) return;
+    this.costAt = now + COST_EVERY_MS;
+    const { n, ms, most } = this.beats;
+    this.beats = { n: 0, ms: 0, most: 0 };
+    const cost = await this.link.cost().catch(() => null);
+    this.o.log("info", `sensors: ${n ? `a reading every ${(ms / n / 1000).toFixed(2)} s while Rig shows, ${(most / 1000).toFixed(1)} s at most` : "no readings while Rig showed"}${cost ? `; ${costWords(cost)}` : ""}`);
+  }
+
+  /**
+   * The last five minutes as the background recorder held them, put in front of Rig's own readings, so a line is there the
+   * moment a chart opens. Asked for as Rig starts, and when its window comes back after being hidden. Real readings at their
+   * own times, five seconds apart. Without the recorder, the lines start with Rig's first reading.
+   */
+  private async earlierReadings(): Promise<void> {
+    const recent = this.o.recorder?.recent?.bind(this.o.recorder);
+    if (!recent || this.earlier || this.held) return;
+    this.earlier = true;
+    try {
+      if (!(await recent(true))) return;
+      for (let i = 0; i < RECENT_TRIES; i++) {
+        await new Promise((ok) => setTimeout(ok, RECENT_ASK_MS));
+        const got = await recent(false);
+        if (!got) return;
+        if (!got.lines?.length) continue;
+        // The first of Rig's own readings says which of the board's inputs have nothing on them.
+        for (let w = 0; !this.snap && w < 100; w++) await new Promise((ok) => setTimeout(ok, RECENT_ASK_MS));
+        const readings = recentReadings(got.lines).map((s) => believable(s)).map((s) => (this.emptyInputs.size ? { ...s, sensors: s.sensors.filter((x) => !this.emptyInputs.has(x.id)) } : s));
+        this.trace.before(readings);
+        this.o.log("info", `sensors: ${readings.length} earlier readings from the background recorder`);
+        return;
+      }
+      this.o.log("info", "sensors: the background recorder didn't give its last readings");
+    } catch (e) {
+      this.o.log("info", `sensors: no earlier readings: ${e instanceof Error ? e.message : String(e)}`);
+    } finally { this.earlier = false; }
   }
 
   /** Adds the reading to the cards' voltage table, and writes it down every few minutes of work. */
@@ -827,15 +921,16 @@ export class LocalClient implements RigClient {
   }
 
   /** A graphics driver put in or updated while Rig is open: the parts are read again right then, not at their next turn. */
-  private async followGraphics() {
+  private async followGraphics(): Promise<boolean> {
     const now = this.snap?.graphics, was = this.graphics;
-    if (!now || now === was) return;
-    if (!was) { this.graphics = now; return; }
-    if (this.o.now() - this.partsFailedAt < PARTS_FRESH_MS || !(await this.readParts())) return; // Tried again in a minute.
+    if (!now || now === was) return false;
+    if (!was) { this.graphics = now; return false; }
+    if (this.o.now() - this.partsFailedAt < PARTS_FRESH_MS || !(await this.readParts())) return false; // Tried again in a minute.
     this.graphics = now;
     this.factsAt = 0; // Windows Update's list compares its drivers with the one in use now.
     this.o.log("info", "sensors: a graphics driver changed, so the parts were read again");
     void this.readUnits(true);
+    return true;
   }
 
   /**
@@ -856,12 +951,6 @@ export class LocalClient implements RigClient {
     if (!this.window) await this.followDrive(now);
     const w = this.window ??= new HistoryWindow(now, this.chip, this.drive?.model, this.drive?.number);
     if (this.snap) w.add(this.snap);
-    // On battery, what kept the processor busy, so the battery page can say what drained it. One read every couple of minutes.
-    if (w.onBattery && this.link.processes && now - this.appsAt >= APPS_EVERY_MS) {
-      this.appsAt = now;
-      const top = await this.link.processes().catch(() => null);
-      if (top) w.addApps(cleanProcesses(top, undefined, this.chip));
-    }
     if (now - w.from >= this.o.historyEveryMs) {
       const p = w.point();
       this.window = null;
@@ -870,6 +959,15 @@ export class LocalClient implements RigClient {
       const keep = now - USUAL.baselineFrom * 864e5;
       if (this.recent[0]?.t < keep) this.recent = this.recent.filter((x) => x.t >= keep);
     }
+  }
+
+  /** On battery, what kept the processor busy, so the battery page can say what drained it. One read every couple of minutes. */
+  private async batteryApps(now: number) {
+    const w = this.window;
+    if (!w?.onBattery || !this.link.processes || now - this.appsAt < APPS_EVERY_MS) return;
+    this.appsAt = now;
+    const top = await this.link.processes().catch(() => null);
+    if (top) w.addApps(cleanProcesses(top, undefined, this.chip));
   }
 
   /** Moves the alerts on by this reading, and keeps them on disk when one starts or ends so a restart carries on where it left off. */

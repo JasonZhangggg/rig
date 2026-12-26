@@ -616,10 +616,11 @@ describe("LocalClient", () => {
       // Shown again: the screen is brought up to date at once, then follows every reading.
       client.setQuiet(false);
       expect(seen.length).toBe(shown + 2);
-      expect(settingsReads).toBeGreaterThan(0);
       reads = 0;
       await run(10_000);
       expect(reads).toBeGreaterThanOrEqual(5);
+      // The settings and parts are read again too, right behind the first reading.
+      expect(settingsReads).toBeGreaterThan(0);
       stop();
       client.stop();
     } finally {

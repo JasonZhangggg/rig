@@ -3,11 +3,13 @@
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { downloadPlace, isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes, type StepProgress, type HelperTestStart, type HelperTestState, type UpdatesCheck } from "@rig/core";
+import { ASIDE, readAside, downloadPlace, isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, type SnapshotCost, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes, type StepProgress, type HelperTestStart, type HelperTestState, type UpdatesCheck } from "@rig/core";
 
 export const inTauri = "__TAURI_INTERNALS__" in window;
 
-const call = <T>(method: string, params?: unknown) => invoke<T>("helper_call", { method, params: params ?? null });
+const direct = (method: string, params?: unknown) => invoke<unknown>("helper_call", { method, params: params ?? null });
+/** One call to the helper. A slow read runs aside there, so the sensors are read in between (aside.ts). */
+const call = <T>(method: string, params?: unknown) => (ASIDE.has(method) ? readAside<T>(direct, method, params) : direct(method, params) as Promise<T>);
 
 /** The elevated helper, started by the Rust side on first use. */
 export const tauriLink: HelperLink = {
@@ -15,6 +17,7 @@ export const tauriLink: HelperLink = {
   inventory: () => call<Inventory>("inventory"),
   facts: () => call<SystemFacts>("facts"),
   snapshot: () => call<Snapshot>("snapshot"),
+  cost: () => call<SnapshotCost>("sensors.cost"),
   apply: (c: ActionCall) => call<FixApplied>("apply", { call: c }),
   readFix: (c: ActionCall) => call<FixNow>("fix.read", { call: c }),
   events: (sinceMs: number) => call<RawEvent[]>("events", { sinceMs }),
@@ -62,6 +65,7 @@ export const tauriRecorder: RecorderLink = {
   read: (from: number, cursor: RecorderCursor | null) => invoke("recorder_read", { from, cursor }),
   set: (on: boolean) => invoke<void>("recorder_set", { on }),
   record: (req: RecordEdit) => call("recorder.record", req),
+  recent: (ask: boolean) => call<{ off?: true; lines?: unknown[] }>("recorder.recent", { ask }).then((r) => (r.off ? null : r)),
   probes: (req: ProbeEdit) => call<ProbeSpec[]>("recorder.probes", req),
   // The hash is of the script as shown; the helper refuses it if the text it's handed is any different.
   approveAdmin: async (probe: ProbeSpec) => {

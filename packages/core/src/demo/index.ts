@@ -405,7 +405,7 @@ export class DemoClient implements RigClient {
       p.trace = new TraceKeeper();
       const now = Date.now(), at = (t: number) => p.trace!.add(simulate(p.inv, t, { dust: p.dust, full: true }));
       for (let t = now - 6 * 36e5; t < now - TRACE_MS; t += HISTORY_WINDOW_MS / 2) at(t);
-      for (let t = now - TRACE_MS + 2000; t < now; t += 2000) at(t);
+      for (let t = now - TRACE_MS + 1000; t < now; t += 1000) at(t);
     }
     return p.trace;
   }
@@ -889,7 +889,7 @@ export class DemoClient implements RigClient {
     this.timer ??= setInterval(() => this.listeners.forEach((_, k) => {
       this.emit(k);
       void this.pcs[k].recorder.tick(this.snapshot(this.pcs[k], Date.now()));
-    }), 2000);
+    }), 1000);
     return () => {
       set.delete(cb);
       if ([...this.listeners.values()].every((s) => s.size === 0) && this.timer) { clearInterval(this.timer); this.timer = null; }

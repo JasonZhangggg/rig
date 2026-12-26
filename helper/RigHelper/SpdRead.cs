@@ -164,7 +164,7 @@ public static class SpdRead
         if (!Done(Look)) { yield return "reading a memory stick never ended"; yield break; }
         if (Wrong() is { } alone) yield return alone;
         if (bus.Page != 0) yield return "a memory stick was left on its second page, where the next program doesn't expect it";
-        // As the sensors do every two seconds for a stick's temperature: they turn the page back while it's being read.
+        // As the sensors do every second or so for a stick's temperature: they turn the page back while it's being read.
         bool stop = false;
         new Thread(() => { while (!Volatile.Read(ref stop)) bus.i2c_smbus_write_byte_data(0x36, 0, 0xFF); }) { IsBackground = true }.Start();
         bool ended = Done(Look);
