@@ -217,10 +217,11 @@ impl Helper {
 }
 
 /// Whether a call may bring the window it acts in to the front. Windows lets only the program in front do that, or one it
-/// names: Rig is in front while the person presses Allow on a step's card, so it names the helper for that one step.
+/// names: Rig is in front while the person presses Allow on a step's card, or asks to see an app's window, folder or
+/// properties, so it names the helper for that one call.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn brings_forward(method: &str) -> bool {
-    method == "screen.act"
+    method == "screen.act" || method == "apps.show"
 }
 
 /// One line per helper call. Calls run every few seconds, so only slow or failed ones reach the log file;
@@ -621,9 +622,10 @@ mod tests {
     }
 
     #[test]
-    fn only_an_act_brings_its_window_forward() {
+    fn only_an_act_or_a_show_brings_its_window_forward() {
         assert!(brings_forward("screen.act"));
-        for m in ["screen.classify", "screen.shot", "screen.open", "step.apply", "snapshot"] {
+        assert!(brings_forward("apps.show"));
+        for m in ["screen.classify", "screen.shot", "screen.open", "step.apply", "snapshot", "apps.look"] {
             assert!(!brings_forward(m), "{m}");
         }
     }
