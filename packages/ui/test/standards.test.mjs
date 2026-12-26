@@ -68,8 +68,8 @@ describe("the shared look", () => {
   it("keeps a page's title and sentence to sizes that fit a phone, so they don't step down there", () => {
     const tokens = {};
     sheets.find(([f]) => f === "tokens.css")[1].walkDecls((d) => { tokens[d.prop] ??= d.value; });
-    expect(tokens["--t-page"]).toContain("var(--fs-title)");
-    expect(Number.parseInt(tokens["--fs-title"], 10)).toBeLessThan(30);
+    expect(tokens["--t-page"]).toContain("var(--fs-big)");
+    expect(Number.parseInt(tokens["--fs-big"], 10)).toBeLessThan(30);
   });
 
   // A part's 3D view and its table are Home's cards: the view no longer floats on the ground, the table opens with
