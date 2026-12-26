@@ -14,7 +14,7 @@ import type { Time } from "../time";
 import { AppSheet } from "./AppSheet";
 import { exeOf, type Ask, type Here, type Open, type View } from "./menus";
 import { Past } from "./Past";
-import { setPrefs, usePrefs } from "./prefs";
+import { prefs, setPrefs, usePrefs } from "./prefs";
 import { appCols, appLine, procLine, windowLine } from "./rows";
 import { ServicePick, Services, ServiceSheet, useServiceFilter } from "./Services";
 import { ReviewButton, Startup, StartupSheet, useStartup, useSwitches } from "./Startup";
@@ -72,7 +72,7 @@ function Views({ time, onTime }: { time: Time; onTime: (t: Partial<Time>) => voi
 
   const startupOf = (a: Pick<RunningApp, "exe">) => (client.startupEntries ? startup.list?.find((s) => exeOf(s)?.toLowerCase() === a.exe.toLowerCase()) : undefined);
   const here: Here = {
-    open: (what, card) => { setAsk(card ?? null); setOpen(what); },
+    open: (what, card) => { if (time.span !== NOW) onTime({ span: NOW }); setAsk(card ?? null); setOpen(what); },
     go: (to, text) => { setOpen(null); setAsk(null); setView(to); if (text !== undefined) find(text, to); },
     show: client.showApp && full ? (what, pid) => { void client.showApp!(pc.id, what, pid).catch((e: unknown) => toast(e instanceof Error && e.message ? e.message : "Windows didn't open it.")); } : undefined,
     startupOf, services: !!client.services, cores: threads,
@@ -136,7 +136,7 @@ function AppTable({ read, procs, q, here, open, gone, onEscape }: TableOf & { op
   });
   const list = words ? listed.filter((a) => finds(words, rowWords(a))) : [...listed], { apps, background } = groupRunning(list, "cpu"), windows = background.filter((a) => runningKind(a) === "windows");
   const groups: Group[] = flat ? [{ id: "all", lines: lines(list) }] : [{ id: "apps", name: "Apps", lines: lines(apps) }, { id: "background", name: "Background", lines: lines(background.filter((a) => !windows.includes(a))) }, { id: "windows", name: "Windows", lines: lines(windows) }];
-  return <Table label="Apps" name="Name" all={`${read.processes} processes`} sort={sort} onSort={onSort} columns={{ ...columns, shown }} more={() => [{ label: "In groups", on: !flat, run: () => setPrefs({ flat: !flat }) }]} groups={groups} hold={hold.on} onEscape={onEscape} empty="Nothing running is called that." />;
+  return <Table label="Apps" name="Name" all={`${read.processes} processes`} sort={sort} onSort={onSort} columns={{ ...columns, shown }} more={() => [{ label: "In groups", on: !prefs().flat, stay: true, run: () => setPrefs({ flat: !prefs().flat }) }]} groups={groups} hold={hold.on} onEscape={onEscape} empty="Nothing running is called that." />;
 }
 
 function Processes({ read, procs, q, here, open, onEscape }: TableOf & { open: boolean }) {

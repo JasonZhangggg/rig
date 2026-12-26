@@ -664,7 +664,8 @@ const netFix: NativePart<NetFixOp> = {
 
 /** Ending an app, restarting File Explorer, or an app's priority, from Logs' Right now or from Ask. */
 const appProcess: NativePart<AppProcessOp> = {
-  does: (op) => APP_PROCESS_WORDS[op.action].does(appTitle(op.exe)),
+  // One process alone isn't the app and all it runs.
+  does: (op) => { const says = APP_PROCESS_WORDS[op.action].does(appTitle(op.exe)); return op.pids.length === 1 ? says.replace(" and all its processes", "") : says; },
   title: (op) => APP_PROCESS_WORDS[op.action].title(appTitle(op.exe)),
   where: (op, read) => {
     const line = appLine(read);
@@ -705,7 +706,8 @@ function AppWindows({ op }: { op: AppProcessOp }) {
     client.runningApps(pcId).then((r) => live && setApp(findApp(r.apps, op.exe) ?? null), () => live && setApp(null));
     return () => { live = false; };
   }, [client, pcId, op.exe]);
-  if (!app) return null;
+  // One process of an app, without a window of its own: none of them closes.
+  if (!app || (app.procs && !app.procs.some((p) => p.window && op.pids.includes(p.pid)))) return null;
   return (
     <div className="cc-app">
       {app.windows.length > 0 && (

@@ -17,7 +17,7 @@ import { appTrail, kept, procTrail, type Use } from "./useRunning";
 export function Sheet({ title, line, actions, ask, onAsk, onClose, onDone, children }: { title: string; line?: ReactNode; actions?: ReactNode; ask: Ask | null; onAsk: (a: Ask | null) => void; onClose: () => void; onDone: () => void; children: ReactNode }) {
   const off = () => (ask?.quick ? onClose() : onAsk(null));
   return (
-    <DetailSheet title={title} line={ask ? undefined : line} actions={ask ? <button type="button" className="btn" onClick={() => onAsk(null)}>See its details</button> : actions} onClose={onClose}>
+    <DetailSheet title={title} line={line} actions={ask ? <button type="button" className="btn" onClick={() => onAsk(null)}>See its details</button> : actions} onClose={onClose}>
       {ask ? <InlineStep key={ask.title} step={ask.step} title={ask.title} why="Picked in Performance's Apps." own={ask.own} rigBuilt={ask.rigBuilt} onClose={off} onDone={onDone} /> : children}
     </DetailSheet>
   );

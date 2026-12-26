@@ -2,6 +2,7 @@
 // finds a page as it was left and closes a dialog before it leaves; rows don't move away from the pointer or the keyboard.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openSheet } from "./safety-sheet";
 import { DemoClient } from "@rig/core/demo";
 import type { PC, RunningRead } from "@rig/core";
 
@@ -167,17 +168,16 @@ describe("Back", () => {
 });
 
 describe("The apps' rows", () => {
-  it("open where they were pressed, and are open again on the way back", async () => {
+  it("open their details where they were pressed, and are open again on the way back", async () => {
     const scroll = Element.prototype.scrollIntoView = vi.fn();
     await open("running");
-    const main = async () => (await screen.findByText("Discord", { selector: ".rn-name b" }, { timeout: 4000 })).closest("button")!;
-    fireEvent.click(await main());
-    await waitFor(async () => expect((await main()).getAttribute("aria-expanded")).toBe("true"));
+    fireEvent.click((await screen.findByText("Discord", { selector: ".rn-name b" }, { timeout: 4000 })).closest("tr")!);
+    await screen.findByRole("dialog", { name: "Discord" });
     expect(scroll).not.toHaveBeenCalled();
     await go("changes");
     await screen.findByRole("heading", { level: 1, name: "Changes" });
     await back("#running");
-    expect((await main()).getAttribute("aria-expanded")).toBe("true");
+    await screen.findByRole("dialog", { name: "Discord" });
     expect(scroll).not.toHaveBeenCalled();
   });
 
@@ -189,7 +189,7 @@ describe("The apps' rows", () => {
       return { ...r, apps: r.apps.map((a) => ({ ...a, hung: false, cpu: a.name === "Discord" ? (up ? 90 : 80) : a.name === "Spotify" ? (up ? 80 : 90) : 1 })) };
     }
   }
-  const list = () => screen.getByRole("list", { name: "Apps" });
+  const list = () => screen.getByRole("treegrid", { name: "Apps" }), pane = () => list().parentElement!;
   const top = () => [...list().querySelectorAll(".rn-name b")].slice(0, 2).map((b) => b.textContent);
   const reads = async (c: Swapping, n: number) => { const from = c.turn; await waitFor(() => expect(c.turn).toBeGreaterThanOrEqual(from + n), { timeout: 9000 }); await act(async () => {}); };
 
@@ -198,15 +198,15 @@ describe("The apps' rows", () => {
     await open("running", client);
     await screen.findByText("Discord", { selector: ".rn-name b" }, { timeout: 4000 });
     const seen = new Set<string>();
-    fireEvent.pointerEnter(list());
+    fireEvent.pointerEnter(pane());
     const held = top();
     for (let i = 0; i < 3; i++) { await reads(client, 1); seen.add(top().join()); }
     expect([...seen]).toEqual([held.join()]);
-    fireEvent.pointerLeave(list());
+    fireEvent.pointerLeave(pane());
     await waitFor(() => expect(top()).not.toEqual(held), { timeout: 9000 });
     // The keyboard in the list holds it too, but not a button a press left the focus on.
     fireEvent.keyDown(document.body, { key: "Tab" });
-    const row = list().querySelector<HTMLElement>(".rn-main")!;
+    const row = list().querySelector<HTMLElement>("tr[tabindex='0']")!;
     act(() => row.focus());
     const keyed = top();
     for (let i = 0; i < 2; i++) { await reads(client, 1); expect(top()).toEqual(keyed); }
@@ -217,10 +217,9 @@ describe("The apps' rows", () => {
 
 describe("A button that opens a card", () => {
   it("turns into Close, closes on Escape from inside the card, and keeps the keyboard", async () => {
-    await open("running");
-    await screen.findByRole("list", { name: "Apps" }, { timeout: 4000 });
-    fireEvent.click(screen.getByText("HandBrake", { selector: ".rn-name b" }).closest("button")!);
-    const opener = await screen.findByRole("button", { name: "Lower priority…" });
+    await open("safety");
+    await openSheet("Restore points");
+    const opener = await screen.findByRole("button", { name: "Make one now…" });
     opener.focus();
     fireEvent.click(opener);
     expect(opener.textContent).toBe("Close");
@@ -229,10 +228,10 @@ describe("A button that opens a card", () => {
     const no = await within(card).findByRole("button", { name: "Not now" });
     no.focus();
     fireEvent.keyDown(no, { key: "Escape" });
-    expect(opener.textContent).toBe("Lower priority…");
+    expect(opener.textContent).toBe("Make one now…");
     expect(document.activeElement).toBe(opener);
-    // The row stays open: Escape steps back one at a time.
-    expect(screen.getByRole("button", { name: "End this app…" })).toBeTruthy();
+    // What it's in stays open: Escape steps back one at a time.
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });
 

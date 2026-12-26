@@ -8,6 +8,7 @@ import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
 import { Fold } from "./Fold";
 import { Row, Rows } from "./Rows";
 import { useModal } from "./modal";
+import { handOn } from "../nav";
 
 export const STARTUP_QUESTION = "Which of my startup apps can I safely turn off?";
 
@@ -31,7 +32,7 @@ function metaFor(a: StartupAppView, on: boolean, word: string) {
 }
 
 function OpenStartupApps() {
-  const { set, review, ask, client } = useActions();
+  const { set, review, ask, client, go } = useActions();
   const ui = useUI();
   const pc = useAppSelector((c) => ({ name: c.pc.name, apps: c.pc.settings?.startup, boot: c.pc.settings?.boot }));
   const word = useMachineWord();
@@ -73,11 +74,13 @@ function OpenStartupApps() {
   // Focus starts on the dialog itself, so a screen reader reads its heading first and no button looks picked.
   useEffect(() => { sheet.current?.focus({ preventScroll: true }); }, []);
 
-  const go = async () => {
+  const send = async () => {
     if (!calls.length || busy) return;
     setReading(true);
     try { await review(fixSteps(calls), { by: "you", why: "Picked in the startup apps list." }); } finally { setReading(false); }
   };
+  // Performance has the same apps with what each cost, on the PC itself.
+  const costs = () => { close(); handOn("apps.view", "startup"); go("running"); };
   const askRig = () => { close(); ask(STARTUP_QUESTION); };
   const n = calls.length;
 
@@ -128,11 +131,12 @@ function OpenStartupApps() {
         {/* Asking Rig is a quiet link under the list, so the foot keeps to Cancel and Review on one line, even on a phone. */}
         <p className="note faint su-note">
           {!canChange && <>Startup apps are changed from the Rig app on {pc.name}. </>}<button className="linkish su-ask" type="button" onClick={askRig}>Ask Rig about these</button>
+          {canChange && client.startupEntries && <button className="linkish su-ask" type="button" onClick={costs}>What each one costs</button>}
         </p>
         <div className="sheet-foot">
           <button className="btn ghost" type="button" onClick={close}>{canChange && n ? "Cancel" : "Close"}</button>
           {canChange && (
-            <button className="btn primary" type="button" disabled={!n || busy} onClick={() => void go()}>
+            <button className="btn primary" type="button" disabled={!n || busy} onClick={() => void send()}>
               {reading ? "Reading settings…" : n === 0 ? "Review changes" : n === 1 ? "Review 1 change" : `Review ${n} changes`}
             </button>
           )}

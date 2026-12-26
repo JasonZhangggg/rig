@@ -200,7 +200,7 @@ describe("nothing old is called live or fine", () => {
   it("Performance says it's reading the apps again while nothing answers", async () => {
     holdClock();
     const client = await open("running");
-    await screen.findByRole("list", { name: "Apps" });
+    await screen.findByRole("treegrid", { name: "Apps" });
     expect(document.querySelector(".rn-state")).toBeNull();
     client.held.add("runningApps");
     await later(14_000);
