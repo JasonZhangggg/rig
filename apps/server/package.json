@@ -25,7 +25,7 @@
     "@electric-sql/pglite": "^0.5.16",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.23.1",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vite-node": "^2.1.9",
     "vitest": "^2.1.9",
     "wrangler": "^4.163.0"
