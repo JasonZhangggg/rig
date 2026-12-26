@@ -132,6 +132,8 @@ public static class Program
             problems.AddRange(NetFixStep.SelfChecks());
             problems.AddRange(Running.SelfChecks());
             problems.AddRange(AppProcessStep.SelfChecks());
+            problems.AddRange(AppServices.SelfChecks());
+            problems.AddRange(AppLook.SelfChecks());
             all["apps"] = Running.Note.DeepClone();
             problems.AddRange(DownloadStep.SelfChecks());
             var (installerChecks, installerProblems) = InstallerSelfTest.Run();
@@ -622,6 +624,8 @@ public class Handler(Sensors hw, int? appPid = null)
     /// The endpoint a sound test names: a speaker's or microphone's id, checked again where it's used.
     static string Endpoint(JsonNode? p) => p?["endpoint"] is JsonValue v && v.TryGetValue(out string? id) && Audio.FlowOf(id) != null ? id : throw new RigException("That isn't a speaker's or microphone's id.");
 
+    static int Pid(JsonNode? p) => Json.Num(p?["pid"], -1) is > 0 and <= int.MaxValue and var pid && pid == Math.Floor(pid) ? (int)pid : throw new RigException("pid must be a process id.");
+
     public static JsonNode? Hello() => Json.From(new { version = typeof(Handler).Assembly.GetName().Version?.ToString() ?? "0", elevated = Native.IsAdmin(), driver = Sensors.Driver() });
 
     public JsonNode? Handle(string method, JsonNode? p) => method switch
@@ -633,6 +637,9 @@ public class Handler(Sensors hw, int? appPid = null)
         "events" => Json.From(EventLogs.Read((long)Json.Num(p?["sinceMs"], 0), (int)Json.Num(p?["max"], EventLogs.MaxEvents))),
         "processes" => Json.From(Processes.Top((int)Json.Num(p?["top"], 8))),
         "running" => Json.From(Running.Read()),
+        "apps.look" => AppLook.Read(Pid(p)),
+        "apps.services" => Json.From(AppServices.Read()),
+        "apps.users" => Json.From(AppLook.Users()),
         "storage" => StorageScan.Read(p?["fresh"] is JsonValue fresh && fresh.TryGetValue(out bool f) && f),
         "cleanup.sizes" => Cleanup.Sizes(owner),
         "network" => NetworkCheck.Read(p?["start"] is JsonValue start && start.TryGetValue(out bool s) && s),

@@ -94,6 +94,8 @@ public static class Running
                     p.Created > UnixEpochFileTime ? (p.Created - UnixEpochFileTime) / 10_000 : null, Math.Round(p.CpuTicks / 1e7, 1), what.Kind, Yes(windows.ContainsKey(p.Pid)));
             }
 
+            sessions = now.GroupBy(p => p.Session).ToDictionary(g => g.Key, g => new Use(Math.Round(Math.Min(100, g.Sum(Cpu)), 1), Mb(g.Sum(p => p.MemBytes)), g.Count()));
+
             var apps = new List<(AppDto App, double Score)>();
             foreach (var g in groups)
             {
@@ -132,6 +134,20 @@ public static class Running
                 gpu != null ? Math.Round(AppGraphics.Total(gpu.Values)) : null,
                 down, up, now.Sum(p => p.Threads), now.Sum(p => p.Handles), Environment.TickCount64);
             return new ReadDto(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), list, totals, now.Count);
+        }
+    }
+
+    /// What one sign-in's programs use together.
+    public sealed record Use(double Cpu, double MemMb, int Processes);
+    static Dictionary<int, Use> sessions = [];
+
+    /// What each sign-in's programs use, from the last read of the apps, or a new one when that's not from just now.
+    public static Dictionary<int, Use> BySession()
+    {
+        lock (gate)
+        {
+            if (sessions.Count == 0 || Stopwatch.GetElapsedTime(lastAt).TotalSeconds > 5) Read();
+            return sessions;
         }
     }
 
