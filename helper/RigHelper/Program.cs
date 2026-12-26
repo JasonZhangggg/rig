@@ -67,37 +67,67 @@ public static class Program
                 // The Devices tab's read, with the speakers and microphones and the printers, for the record.
                 ("devices", null),
             };
+            var sw0 = Stopwatch.StartNew(); var cms = new JsonObject();
             foreach (var (m, p) in calls)
             {
+                sw0.Restart();
                 try { all[m] = h.Handle(m, p); } catch (Exception e) { all[m] = new JsonObject { ["error"] = e.ToString() }; }
+                cms[m] = sw0.ElapsedMilliseconds;
             }
+            all["callMs"] = cms;
             var problems = SelfChecks(all, weekAgo).ToList();
+            var sw = Stopwatch.StartNew(); var marks = new JsonObject(); void Mark(string n) { if (sw.ElapsedMilliseconds > 1500) marks[n] = sw.ElapsedMilliseconds; sw.Restart(); }
             problems.AddRange(StorageScan.SelfChecks());
+            Mark("75 "+"problems.AddRangeStorageScan.SelfChecks");
             problems.AddRange(Cleanup.SelfChecks());
+            Mark("76 "+"problems.AddRangeCleanup.SelfChecks");
             problems.AddRange(Reads.SelfChecks());
+            Mark("77 "+"problems.AddRangeReads.SelfChecks");
             problems.AddRange(PcKind.SelfChecks());
+            Mark("78 "+"problems.AddRangePcKind.SelfChecks");
             problems.AddRange(DiskList.SelfChecks());
+            Mark("79 "+"problems.AddRangeDiskList.SelfChecks");
             problems.AddRange(StorageMode.SelfChecks());
+            Mark("80 "+"problems.AddRangeStorageMode.SelfChecks");
             problems.AddRange(PciLink.SelfChecks());
+            Mark("81 "+"problems.AddRangePciLink.SelfChecks");
             problems.AddRange(SmBios.SelfChecks());
+            Mark("82 "+"problems.AddRangeSmBios.SelfChecks");
             foreach (var check in new[] { CpuId.SelfChecks(), CpuTopology.SelfChecks(), CpuMitigations.SelfChecks(), CpuPower.SelfChecks(), CpuFacts.SelfChecks(), PciTree.SelfChecks(), UsbTree.SelfChecks(), BoardFacts.SelfChecks(), WindowsFacts.SelfChecks(), ScreenFacts.SelfChecks(), BatteryFacts.SelfChecks(), NetFacts.SelfChecks(), SoundFacts.SelfChecks(), PsuFacts.SelfChecks(), FanFacts.SelfChecks() }) problems.AddRange(check);
+            Mark("83 "+"foreach var check in new  CpuId.SelfChecks CpuTopo");
             problems.AddRange(Spd.SelfChecks());
+            Mark("84 "+"problems.AddRangeSpd.SelfChecks");
             problems.AddRange(SpdRead.SelfChecks());
+            Mark("85 "+"problems.AddRangeSpdRead.SelfChecks");
             problems.AddRange(RamFacts.SelfChecks());
+            Mark("86 "+"problems.AddRangeRamFacts.SelfChecks");
             problems.AddRange(AmdMemory.SelfChecks());
+            Mark("87 "+"problems.AddRangeAmdMemory.SelfChecks");
             problems.AddRange(DriveData.SelfChecks());
+            Mark("88 "+"problems.AddRangeDriveData.SelfChecks");
             problems.AddRange(DriveFacts.SelfChecks());
+            Mark("89 "+"problems.AddRangeDriveFacts.SelfChecks");
             // Every fact the parts' sheets list, read on this PC: each one has a value or says why not.
             try { all["partFacts"] = PartFacts.Now(hw0, null, problems); } catch (Exception e) { all["partFacts"] = new JsonObject { ["error"] = e.ToString() }; }
+            Mark("91 "+"try  allpartFacts  PartFacts.Nowhw0 null problems ");
             var (apiChecks, apiProblems) = GpuApis.SelfTest();
+            Mark("92 "+"var apiChecks apiProblems  GpuApis.SelfTest");
             all["gpuApis"] = apiChecks;
+            Mark("93 "+"allgpuApis  apiChecks");
             problems.AddRange(apiProblems);
+            Mark("94 "+"problems.AddRangeapiProblems");
             problems.AddRange(GpuScheduling.SelfChecks());
+            Mark("95 "+"problems.AddRangeGpuScheduling.SelfChecks");
             problems.AddRange(GpuFacts.SelfChecks());
+            Mark("96 "+"problems.AddRangeGpuFacts.SelfChecks");
             problems.AddRange(Nvml.SelfChecks());
+            Mark("97 "+"problems.AddRangeNvml.SelfChecks");
             problems.AddRange(Smart.SelfChecks());
+            Mark("98 "+"problems.AddRangeSmart.SelfChecks");
             problems.AddRange(Boots.SelfChecks());
+            Mark("99 "+"problems.AddRangeBoots.SelfChecks");
             try { all["boots"] = Json.From(Boots.ReadNow()); } catch (Exception e) { all["boots"] = new JsonObject { ["error"] = e.ToString() }; }
+            Mark("100 "+"try  allboots  Json.FromBoots.ReadNow  catch Excep");
             // Updates, virus protection, the firewall and backup, read in full (a facts request may answer before the first read is done).
             try
             {
@@ -107,65 +137,120 @@ public static class Program
                 if (started.ElapsedMilliseconds > 20_000) problems.Add($"the safety read took {started.ElapsedMilliseconds / 1000} seconds");
             }
             catch (Exception e) { all["security"] = new JsonObject { ["error"] = e.ToString() }; }
+            Mark("109 "+"catch Exception e  allsecurity  new JsonObject  er");
             problems.AddRange(Security.SelfChecks());
+            Mark("110 "+"problems.AddRangeSecurity.SelfChecks");
             problems.AddRange(LogReads.SelfChecks(null));
+            Mark("111 "+"problems.AddRangeLogReads.SelfChecksnull");
             problems.AddRange(ClearTempStep.SelfChecks());
+            Mark("112 "+"problems.AddRangeClearTempStep.SelfChecks");
             problems.AddRange(AppUpdateStep.SelfChecks());
+            Mark("113 "+"problems.AddRangeAppUpdateStep.SelfChecks");
             problems.AddRange(DevSetup.SelfChecks());
+            Mark("114 "+"problems.AddRangeDevSetup.SelfChecks");
             problems.AddRange(FolderAccessStep.SelfChecks());
+            Mark("115 "+"problems.AddRangeFolderAccessStep.SelfChecks");
             problems.AddRange(Space.SelfChecks());
+            Mark("116 "+"problems.AddRangeSpace.SelfChecks");
             problems.AddRange(MoveFolderStep.SelfChecks());
+            Mark("117 "+"problems.AddRangeMoveFolderStep.SelfChecks");
             all["moveFolder"] = MoveFolderStep.WholeNote;
+            Mark("118 "+"allmoveFolder  MoveFolderStep.WholeNote");
             problems.AddRange(WindowsUpdateStep.SelfChecks());
+            Mark("119 "+"problems.AddRangeWindowsUpdateStep.SelfChecks");
             problems.AddRange(Drivers.SelfChecks());
+            Mark("120 "+"problems.AddRangeDrivers.SelfChecks");
             problems.AddRange(DiskSetupStep.SelfChecks());
+            Mark("121 "+"problems.AddRangeDiskSetupStep.SelfChecks");
             problems.AddRange(BootDisk.SelfChecks());
+            Mark("122 "+"problems.AddRangeBootDisk.SelfChecks");
             var (bootChecks, bootProblems) = BootDiskSelfTest.Run();
+            Mark("123 "+"var bootChecks bootProblems  BootDiskSelfTest.Run");
             all["boot"] = bootChecks;
+            Mark("124 "+"allboot  bootChecks");
             problems.AddRange(bootProblems);
+            Mark("125 "+"problems.AddRangebootProblems");
             problems.AddRange(RestorePointStep.SelfChecks());
+            Mark("126 "+"problems.AddRangeRestorePointStep.SelfChecks");
             problems.AddRange(DriveCareStep.SelfChecks());
+            Mark("127 "+"problems.AddRangeDriveCareStep.SelfChecks");
             problems.AddRange(Checkup.SelfChecks());
+            Mark("128 "+"problems.AddRangeCheckup.SelfChecks");
             problems.AddRange(Minidump.SelfChecks());
+            Mark("129 "+"problems.AddRangeMinidump.SelfChecks");
             try { var c = Checkup.Read(null); all["checkup"] = new JsonObject { ["parts"] = new JsonArray(c.Select(kv => (JsonNode)$"{kv.Key}: {(kv.Value is JsonArray a ? a.Count.ToString() : kv.Value is JsonValue ? "read" : "object")}").ToArray()), ["defender"] = c["defender"]?.DeepClone() }; }
             catch (Exception e) { all["checkup"] = new JsonObject { ["error"] = e.ToString() }; }
+            Mark("131 "+"catch Exception e  allcheckup  new JsonObject  err");
             try { all["minidumps"] = Minidump.OnThisPc(problems); } catch (Exception e) { all["minidumps"] = new JsonObject { ["error"] = e.ToString() }; }
+            Mark("132 "+"try  allminidumps  Minidump.OnThisPcproblems  catc");
             problems.AddRange(DisplayStep.SelfChecks());
+            Mark("133 "+"problems.AddRangeDisplayStep.SelfChecks");
             problems.AddRange(ExtraSensors.SelfChecks());
+            Mark("134 "+"problems.AddRangeExtraSensors.SelfChecks");
             problems.AddRange(InputStep.SelfChecks());
+            Mark("135 "+"problems.AddRangeInputStep.SelfChecks");
             problems.AddRange(DirectxStep.SelfChecks());
+            Mark("136 "+"problems.AddRangeDirectxStep.SelfChecks");
             problems.AddRange(Audio.SelfChecks());
+            Mark("137 "+"problems.AddRangeAudio.SelfChecks");
             problems.AddRange(BluetoothForgetStep.SelfChecks());
+            Mark("138 "+"problems.AddRangeBluetoothForgetStep.SelfChecks");
             problems.AddRange(Printers.SelfChecks());
+            Mark("139 "+"problems.AddRangePrinters.SelfChecks");
             problems.AddRange(Power.SelfChecks());
+            Mark("140 "+"problems.AddRangePower.SelfChecks");
             problems.AddRange(Backup.SelfChecks());
+            Mark("141 "+"problems.AddRangeBackup.SelfChecks");
             try { all["power"] = Power.Read(); } catch (Exception e) { all["power"] = new JsonObject { ["error"] = e.ToString() }; }
+            Mark("142 "+"try  allpower  Power.Read  catch Exception e  allp");
             problems.AddRange(NetFixStep.SelfChecks());
+            Mark("143 "+"problems.AddRangeNetFixStep.SelfChecks");
             problems.AddRange(Running.SelfChecks());
+            Mark("144 "+"problems.AddRangeRunning.SelfChecks");
             problems.AddRange(AppProcessStep.SelfChecks());
+            Mark("145 "+"problems.AddRangeAppProcessStep.SelfChecks");
             problems.AddRange(DownloadStep.SelfChecks());
+            Mark("146 "+"problems.AddRangeDownloadStep.SelfChecks");
             var (installerChecks, installerProblems) = InstallerSelfTest.Run();
+            Mark("147 "+"var installerChecks installerProblems  InstallerSe");
             all["installers"] = installerChecks;
+            Mark("148 "+"allinstallers  installerChecks");
             problems.AddRange(installerProblems);
+            Mark("149 "+"problems.AddRangeinstallerProblems");
             // The app asks this over the pipe as it starts, for its notice when Windows is still set to start in Safe Mode.
             try { if (h.Handle("safeMode.state", null) is not JsonObject { } safe || safe["now"] == null) problems.Add("safeMode.state didn't answer over the pipe"); }
             catch (Exception e) { problems.Add($"safeMode.state over the pipe: {e.Message}"); }
+            Mark("152 "+"catch Exception e  problems.AddsafeMode.state over");
             problems.AddRange(NetworkCheck.SelfChecks(all));
+            Mark("153 "+"problems.AddRangeNetworkCheck.SelfChecksall");
             // Test my PC: a small drive test and a few seconds of load, before the checks that count on timing.
             var (testChecks, testProblems) = PcTest.SelfTest();
+            Mark("155 "+"var testChecks testProblems  PcTest.SelfTest");
             all["pcTest"] = testChecks;
+            Mark("156 "+"allpcTest  testChecks");
             problems.AddRange(testProblems);
+            Mark("157 "+"problems.AddRangetestProblems");
             var (gpuChecks, gpuProblems) = Gpu.SelfTest();
+            Mark("158 "+"var gpuChecks gpuProblems  Gpu.SelfTest");
             all["gpu"] = gpuChecks;
+            Mark("159 "+"allgpu  gpuChecks");
             problems.AddRange(gpuProblems);
+            Mark("160 "+"problems.AddRangegpuProblems");
             var (firmwareChecks, firmwareProblems) = FirmwareSelfTest.Run();
+            Mark("161 "+"var firmwareChecks firmwareProblems  FirmwareSelfT");
             all["firmware"] = firmwareChecks;
+            Mark("162 "+"allfirmware  firmwareChecks");
             problems.AddRange(firmwareProblems);
+            Mark("163 "+"problems.AddRangefirmwareProblems");
             // Starting the helper with admin rights and no prompt, through a test task of its own.
             var (taskChecks, taskProblems) = HelperTaskSelfTest.Run();
+            Mark("165 "+"var taskChecks taskProblems  HelperTaskSelfTest.Ru");
             all["helperTask"] = taskChecks;
+            Mark("166 "+"allhelperTask  taskChecks");
             problems.AddRange(taskProblems);
+            Mark("167 "+"problems.AddRangetaskProblems");
             problems.AddRange(hw0.RestChecks());
+            Mark("168 "+"problems.AddRangehw0.RestChecks");
             if (hw0.KeepingHistory() is int keeping and > 0) problems.Add($"{keeping} sensors would keep a day of readings in memory");
             // The background recorder's regular list reuses the graphics share it just read rather than reading Windows' counters again.
             if (all["processes"] is JsonArray)
@@ -175,6 +260,7 @@ public static class Program
                 Processes.Top(5, fresh: false);
                 if (Processes.GpuReads != reads) problems.Add($"the recorder's app list read the graphics counters {Processes.GpuReads - reads} more times within five minutes");
             }
+            Mark("177 "+"");
             // The general command runner last: it runs PowerShell many times, and the checks above count on timing.
             if (only == null)
             {
@@ -184,12 +270,18 @@ public static class Program
                 all["screen"] = new JsonObject { ["bench"] = ScreenSelfTest.Bench.DeepClone() };
                 problems.AddRange(commandProblems);
             }
+            Mark("186 "+"");
             // Protections that come back on by themselves, through a service installed for the test.
             var (revertChecks, revertProblems) = RevertSelfTest.Run();
+            Mark("188 "+"var revertChecks revertProblems  RevertSelfTest.Ru");
             all["reverts"] = revertChecks;
+            Mark("189 "+"allreverts  revertChecks");
             problems.AddRange(revertProblems);
+            Mark("190 "+"problems.AddRangerevertProblems");
             // How long the readings LibreHardwareMonitor doesn't have take, for the record: they come with every reading, two seconds apart.
             all["extraSensors"] = new JsonObject { ["ms"] = Math.Round(hw0.ExtraMs, 2) };
+            Mark("192 "+"allextraSensors  new JsonObject  ms  Math.Roundhw0");
+            all["marks"] = marks;
             // Each sensor's id is worked out once, not with every reading.
             var (r1, r2) = (hw0.Readings(), hw0.Readings());
             if (r1.Count == r2.Count && r1.Zip(r2).Any(x => !ReferenceEquals(x.First.Id, x.Second.Id))) problems.Add("sensor ids are built again with every reading");
