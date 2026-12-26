@@ -31,11 +31,8 @@ import { Chat } from "./pages/Chat";
 import { Changes } from "./pages/Changes";
 import { Tune } from "./pages/Tune";
 import { WindowsSettings } from "./pages/WindowsSettings";
-import { Games } from "./pages/Games";
 import { EventLog } from "./pages/logs/EventLog";
-import { RightNow } from "./pages/logs/RightNow";
-import { Readings } from "./pages/logs/Readings";
-import { RecordingsView } from "./pages/logs/Recordings";
+import { Performance } from "./pages/performance/Performance";
 import { goBack, pageTop, pointerLed, restore, takeBack } from "./nav";
 import { Web } from "./pages/Web";
 import { SignIn } from "./pages/SignIn";
@@ -318,7 +315,7 @@ function Root() {
     if (newRoute || !at || at === document.body) main()?.focus({ preventScroll: true });
   }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const Page = { overview: Overview, pc: PCPage, chat: Chat, changes: Changes, tune: Tune, windows: WindowsSettings, upgrades: PCPage, games: Games, history: Readings, logs: Readings, recorded: RecordingsView, events: EventLog, running: RightNow, performance: RightNow, manuals: PCPage, safety: WindowsSettings, devices: PCPage, sleep: WindowsSettings, apps: WindowsSettings, test: Tune, web: Web, signin: Overview, settings: Settings }[ui.route];
+  const Page = { overview: Overview, pc: PCPage, chat: Chat, changes: Changes, tune: Tune, windows: WindowsSettings, upgrades: PCPage, games: Performance, history: Performance, logs: Performance, recorded: Performance, events: EventLog, running: Performance, performance: Performance, manuals: PCPage, safety: WindowsSettings, devices: PCPage, sleep: WindowsSettings, apps: WindowsSettings, test: Tune, web: Web, signin: Overview, settings: Settings }[ui.route];
   return (
     <>
       <SceneFeed />

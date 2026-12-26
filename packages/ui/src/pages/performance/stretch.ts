@@ -1,17 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, mainDriveSensor, partByPart, recorded, type Range as HistoryRange, type Recorded, type RecordedPoint, type Recording, type RecordingInfo, pausedLabel, weekFrom } from "@rig/core";
-import { ChartNote } from "../../chart";
-import { Icon } from "../../components/common";
-import { ReadFailed, reason, useHistory, useHistoryRead, type Read } from "../../reads";
-import { useActions, useAppSelector, useData, useStillPC, useUI } from "../../state";
+// The readings behind Performance over a stretch of time: the live ones for the last minutes, the background log's days,
+// or the history kept every ten minutes, whichever holds it, with what to say while they load, fail or start late.
+import { useEffect, useMemo, useState } from "react";
+import { asPlayed, HISTORY_WINDOW_MS, historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, mainDriveSensor, partByPart, recorded, pausedLabel, weekFrom, type HistoryPoint, type PartsView, type Range as HistoryRange, type Recorded, type RecordedPoint, type Recording, type RecordingInfo } from "@rig/core";
+import { reason, useHistory, useHistoryRead, type Read } from "../../reads";
+import { useActions, useAppSelector, useData, useStillPC } from "../../state";
 import { lastOnly } from "../../heatWords";
-import { useOpenLog } from "../Logs";
-import { LogsHead } from "./Head";
-import { AllSensors, type Band } from "./Lanes";
-import { WeekStory } from "./Story";
-import { clock, dayName, isPhone } from "./words";
-import { askAbout } from "../../askAbout";
-import { useKept } from "../../nav";
+import type { Band, ChartMark } from "../logs/Lanes";
+import type { Device } from "../logs/PartSummary";
+import { clock, dayName } from "../logs/words";
+import type { Span, Time } from "./time";
 
 const MIN = 60_000, HOUR = 36e5, DAY = 864e5;
 
@@ -24,19 +21,12 @@ function stretchTitle(title: string, from: number, first: number | undefined): s
   const day = dayName(first);
   return day === "Today" ? `Since ${clock(first)}` : day === "Yesterday" ? "Since yesterday" : `Since ${day}`;
 }
-const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+export const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
-/**
- * How far back the chart reaches. Now (the last 5 minutes) and the hour are the live readings, the rest what Rig logged.
- * A stretch is the exact one an answer in Ask cited.
- */
-export type Span = "5m" | "1h" | "night" | "day" | "week" | "month" | "stretch";
-/** The stretches after Now. */
-export const spanWords: [Span, string][] = [["1h", "Hour"], ["night", "Last night"], ["day", "Day"], ["week", "Week"], ["month", "Month"]];
 const spanMs: Record<Exclude<Span, "day" | "week" | "stretch">, number> = { "5m": 5 * MIN, "1h": HOUR, night: 13 * HOUR, month: 30 * DAY };
-const isLive = (s: Span) => s === "5m" || s === "1h";
+export const isLive = (s: Span) => s === "5m" || s === "1h";
 const historyRange = (s: Span, from: number, now: number): HistoryRange =>
-  s === "month" || (s === "stretch" && now - from > 7 * DAY) ? "30d" : s === "week" || s === "night" || (s === "stretch" && now - from > DAY) ? "7d" : "24h";
+  s === "month" || now - from > 7 * DAY ? "30d" : s === "week" || s === "night" || now - from > DAY ? "7d" : "24h";
 
 /** Last night: 6 PM to 7 AM, the one that ended this morning, or the one going on now. */
 export function lastNight(now: number): { from: number; to: number } {
@@ -101,42 +91,48 @@ function useDays(need: RecordingInfo[]): { list: Recording[] | null; failed: Fai
 type Failed = Extract<Read<unknown>, { state: "failed" }>;
 
 /** What one stretch of the chart shows, and where its readings came from. */
-interface Shown { /** The read behind it failed, so it says so and offers to try again rather than "nothing logged". */ failed?: Failed; r: Recorded | null; /** Every reading, not thinned, for each sensor's exact lowest and highest. */ whole?: Recorded | null; from: number; to: number; title: string; source: string; note?: string; live?: boolean; empty?: string; /** `empty` is a wait, not an answer. */ loading?: boolean }
+export interface Shown { /** The read behind it failed, so it says so and offers to try again rather than "nothing logged". */ failed?: Failed; r: Recorded | null; /** Every reading, not thinned, for each sensor's exact lowest and highest. */ whole?: Recorded | null; from: number; to: number; title: string; source: string; note?: string; live?: boolean; empty?: string; /** `empty` is a wait, not an answer. */ loading?: boolean }
 
-/** Every reading on the PC, over whatever stretch you pick: the last few minutes as they come in, back to the last month. */
-function ReadingsView() {
-  const opened = useOpenLog();
-  const ui = useUI();
-  const pc = useStillPC();
-  const full = useAppSelector((c) => c.pc, Object.is);
-  const data = useData("recordings", "live");
-  // A part's "See history" opens on that part over its stretch, and a source in Ask on the stretch it cites; that ask is
-  // taken once.
-  const [at] = useState(ui.logsAt);
-  const cited = at?.span === "stretch" ? at : null;
-  const { set, ask } = useActions();
-  useEffect(() => { if (at) set({ logsAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // Logs opens on the week, told as a story: what stood out, and when. A part's "See history" opens on its sensors.
-  const [span, setSpan] = useKept<Span>("logs.span", at?.span ?? "week");
-  const [pick, setPick] = useKept("logs.day", 0);
-  // The older "#history" address meant the week's sensors, so it still opens on them.
-  const [allSensors, setAllSensors] = useKept("logs.sensors", !!at || ui.route === "history");
-  const story = !allSensors && span === "week";
-  const limits = limitsOf(full);
+/** The times a game was on screen, each a stretch of ten-minute windows. */
+export function gameBands(points: readonly HistoryPoint[], from: number, to: number): Band[] {
+  const out: Band[] = [];
+  for (const p of points) {
+    if (!p.game || p.t + HISTORY_WINDOW_MS <= from || p.t >= to) continue;
+    const last = out[out.length - 1], end = p.t + HISTORY_WINDOW_MS;
+    if (last && p.t - last.to <= HISTORY_WINDOW_MS / 2) last.to = end; else out.push({ from: p.t, to: end, kind: "game" });
+  }
+  return out;
+}
+
+export interface Stretch extends Shown {
+  span: Span;
+  /** The ten-minute history over the stretch, with the games and what was at rest. */
+  points: HistoryPoint[];
+  /** The history itself, when the stretch is drawn from it and a later read of it failed. */
+  older?: Read<unknown>;
+  bands: Band[];
+  marks?: ChartMark[];
+  limits: ReturnType<typeof limitsOf>;
+  week: PartsView | null;
+  device: Device;
+  /** How far back a live chart reaches. */
+  liveSpan?: number;
+  /** Names the stretch, so a new one draws itself in. */
+  key: string;
+  /** The day on screen, when it's one the background log kept, and the ones beside it. */
+  day?: { before?: () => void; after?: () => void };
+  /** The way to a day's own log, or null where there's none. */
+  openDay: (midnight: number) => (() => void) | null;
+}
+
+export function useStretch({ span, day, cited }: Time, onTime: (t: Partial<Time>) => void): Stretch {
+  const pc = useStillPC(), full = useAppSelector((c) => c.pc, Object.is), data = useData("recordings", "live");
+  const limits = limitsOf(full), now = Date.now();
   const days = useMemo(() => data.recordings.filter((r) => r.id.startsWith("bg-d-")).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)), [data.recordings]);
   const logged = !isLive(span) && span !== "month" && days.length > 0;
-  // A day picked on Home opens on that day's log once the logs are in, rather than the newest.
-  const wanted = useRef(at && "day" in at ? at.day : undefined);
-  useEffect(() => {
-    if (wanted.current == null || !days.length) return;
-    const k = days.findIndex((d) => d.startedAt != null && startOfDay(d.startedAt) === startOfDay(wanted.current!));
-    if (k >= 0) setPick(k);
-    wanted.current = undefined;
-  }, [days]);
-  const now = Date.now();
-
-  // The day the arrows picked, or the last stretch of time.
-  const dayInfo = span === "day" && logged ? days[Math.min(pick, days.length - 1)] : undefined;
+  const at = (midnight: number) => days.findIndex((d) => d.startedAt != null && startOfDay(d.startedAt) === midnight);
+  // The day picked, or the newest one there's a log of.
+  const pick = day === undefined ? 0 : Math.max(0, at(day)), dayInfo = span === "day" && logged ? days[pick] : undefined;
   // Last night and a cited stretch have fixed ends; the rest run up to now.
   const fixed = span === "night" ? lastNight(now) : span === "stretch" && cited ? cited : null;
   const from = dayInfo?.startedAt != null ? startOfDay(dayInfo.startedAt) : fixed ? fixed.from : span === "week" ? weekFrom(now) : span === "day" || span === "stretch" ? now - DAY : now - spanMs[span];
@@ -200,61 +196,18 @@ function ReadingsView() {
     };
   }, [span, data.live, full.readings, full.online, full.pausedSince, recs, history, read.range, read.read, checkingDays, from, to, dayInfo, pc.name, pc.kind, logged]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (opened) return opened;
-  const pickSpan = (k: Span) => { setSpan(k); setPick(0); };
-  const marks = span === "stretch" && cited?.at != null ? [{ t: cited.at }] : undefined;
-  const day = dayName(from);
-  const fansWhen = span === "stretch" ? `from ${clock(from)} to ${clock(to)} ${day === "Today" || day === "Yesterday" ? day.toLowerCase() : `on ${day}`}` : shown.title.replace(/^(Last|Since)/, (w) => w.toLowerCase()).replace(/^(?!last|since)/, "on ");
-  // A day on the week's chart opens that day's log, where there is one.
-  const openDay = (day: number) => {
-    const k = days.findIndex((d) => d.startedAt != null && startOfDay(d.startedAt) === day);
-    return k < 0 ? null : () => { setSpan("day"); setPick(k); };
-  };
-  const looks = isLive(span) ? [] : looksIn(data.recordings, from, to);
+  const goDay = (k: number) => { const d = days[k]; return d?.startedAt != null ? () => onTime({ span: "day", day: startOfDay(d.startedAt!) }) : undefined; };
+  const points = useMemo(() => (history ?? []).filter((p) => p.t + HISTORY_WINDOW_MS > from && p.t <= to).map(asPlayed), [history, dayInfo ? from : Math.floor(from / MIN), dayInfo ? to : Math.floor(to / MIN)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Each closer look is drawn once, as its stretch: a line at the moment it was asked for would sit a few pixels away.
-  const bands: Band[] = looks.map((l) => ({ from: l.startedAt!, to: l.finishedAt ?? l.startedAt!, kind: "look" }));
-  const live = isLive(span) && !!shown.live;
-
-  return (
-    <div className="page lg-page rd-page">
-      <LogsHead />
-      <section className="rd-readings" aria-label="Readings">
-        {/* One row: how far back on the left; on the week, its story or every sensor on the right. */}
-        <div className="rd-bar">
-          <div className="seg rd-spans" role="group" aria-label="How far back">
-            <button type="button" className={`rd-live${span === "5m" ? " on" : ""}`} aria-pressed={span === "5m"} onClick={() => pickSpan("5m")}>Now</button>
-            {spanWords.map(([k, word]) => <button key={k} type="button" aria-pressed={span === k} onClick={() => pickSpan(k)}>{word}</button>)}
-          </div>
-          {/* The week's switch keeps its place on every stretch, hidden where it doesn't apply, so on a phone, where it
-              takes a row of its own, nothing under it moves as you change how far back. */}
-          <button type="button" className={`switch rd-all${span === "week" ? "" : " rd-all-off"}`} role="switch" aria-checked={allSensors} aria-hidden={span === "week" ? undefined : true} tabIndex={span === "week" ? undefined : -1} onClick={() => setAllSensors(!allSensors)}>
-            <span><b>All sensors</b></span><i />
-          </button>
-        </div>
-        {/* The stretch's name, with a day's arrows before it so neither moves as the name changes length, and where the
-            readings came from. One height on every stretch, so the chart under it stays put. */}
-        {!story && <div className="rd-head">
-          {dayInfo && (
-            <span className="rd-days">
-              <button type="button" className="btn ghost sm icon" aria-label="Day before" disabled={pick >= days.length - 1} onClick={() => setPick(pick + 1)}><Icon d="M12 4 6 10l6 6" /></button>
-              <button type="button" className="btn ghost sm icon" aria-label="Day after" disabled={pick <= 0} onClick={() => setPick(pick - 1)}><Icon d="M8 4l6 6-6 6" /></button>
-            </span>
-          )}
-          <h2 id="rd-h" className="rd-name">{shown.title}</h2>
-          <span className="rd-source">
-            {isLive(span) && !live && <span className="lv-badge">Offline</span>}
-            {shown.source && <span className="faint" aria-live="off">{shown.source}</span>}
-          </span>
-        </div>}
-        {/* An older answer is still on screen when a later read fails, and says how old it is. */}
-        {!story && !logged && !isLive(span) && read.read.state === "read" && <ReadFailed read={read.read} what="what was recorded" />}
-        {story ? <WeekStory openDay={openDay} /> : shown.failed ? <ReadFailed read={shown.failed} what="what was recorded" chart /> : !shown.r ? <ChartNote busy={shown.loading}>{shown.empty ?? "Nothing to show."}</ChartNote>
-          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${fansWhen}?`, { fresh: true, about: [askAbout.range(shown.from, shown.to, shown.title, at?.part)] })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} stretch={`${span}|${dayInfo?.id ?? ""}|${span === "stretch" ? from : ""}`} device={{ laptop: full.kind === "laptop", last: isLive(span) && lastOnly(full), battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
-        {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
-      </section>
-    </div>
-  );
+  const bands: Band[] = isLive(span) ? [] : [...gameBands(points, from, to), ...looksIn(data.recordings, from, to).map((l): Band => ({ from: l.startedAt!, to: l.finishedAt ?? l.startedAt!, kind: "look" }))];
+  return {
+    ...shown, span, points, bands, limits, week, live: isLive(span) && !!shown.live,
+    ...(!logged && !isLive(span) && read.read.state === "read" ? { older: read.read } : {}),
+    ...(span === "stretch" && cited?.at != null ? { marks: [{ t: cited.at }] } : {}),
+    ...(isLive(span) ? { liveSpan: spanMs[span] } : {}),
+    key: `${span}|${dayInfo?.id ?? ""}|${span === "stretch" ? from : ""}`,
+    device: { laptop: full.kind === "laptop", last: isLive(span) && lastOnly(full), battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } },
+    ...(dayInfo ? { day: { before: goDay(pick + 1), after: pick > 0 ? goDay(pick - 1) : undefined } } : {}),
+    openDay: (midnight) => (at(midnight) < 0 ? null : () => onTime({ span: "day", day: midnight })),
+  };
 }
-
-/** Logs' Readings view. */
-export const Readings = ReadingsView;

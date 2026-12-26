@@ -1,0 +1,104 @@
+// The motherboard, a drive, the fans, the power supply and the battery now, each in the shape of the processor's page: a few
+// figures, one chart that can draw any of its main sensors, and those sensors since Rig opened. All from its sensor rows.
+import { batteryWord, formatTemp, sensorWords, type Part, type SensorRow } from "@rig/core";
+import { MiniTable, useSensorWords, useTraces, type TableRow } from "../../components/sheet";
+import { useApp, useTempUnit } from "../../state";
+import { lastOnly } from "../../heatWords";
+import { useFans } from "../fans/useFans";
+import { Charts, metricOf } from "../simple/Charts";
+import { Figs, type Fig } from "../simple/pieces";
+import type { Place } from "./places";
+
+/** What a page draws: its figures, and the sensors its chart and table are about, under the names they have here. */
+interface Shown { figs: (Fig | false | undefined)[]; charts: { row: SensorRow; name?: string }[]; first?: string }
+
+/** At most this many figures lead a page: one line of them. */
+const MOST = 5;
+
+export function OtherNow({ place, part, rows, simple }: { place: Place; part: Part; rows: readonly TableRow[]; simple: boolean }) {
+  const Of = place.part === "ssd" ? DriveNow : place.part === "fans" ? FansNow : place.part === "psu" ? SupplyNow : place.part === "battery" ? BatteryNow : BoardNow;
+  return <Of part={part} rows={rows.filter((r) => r.reading?.value != null)} simple={simple} place={place} />;
+}
+interface Props { part: Part; rows: SensorRow[]; simple: boolean; place: Place }
+
+/** The rows whose id in the parts' table is this one, or starts with it. */
+const under = (rows: readonly SensorRow[], id: string) => rows.filter((r) => r.id === id || r.id.startsWith(`${id}:`));
+
+function Page({ place, shown: { figs, charts, first }, simple }: { place: Place; shown: Shown; simple: boolean }) {
+  const { pc } = useApp(), kept = useTraces(), degrees = useTempUnit(), { say, unit, stats } = useSensorWords();
+  return (
+    <>
+      <div className="sp" data-view="now">
+        <Figs label={lastOnly(pc) ? "At the last reading" : "Now"} of={figs} />
+        <Charts part={place.id} first={first} of={charts.map(({ row, name }) => metricOf(row, kept, degrees, name))} />
+      </div>
+      {/* Full has every sensor with the same figures, so this is Simple's. */}
+      {simple && charts.length > 0 && (
+        <section className="sp-table" aria-label="Since Rig opened">
+          <div className="sp-h"><h2>{kept ? "Since Rig opened" : "Today"}</h2></div>
+          <div className="pf-since">
+            <MiniTable label={kept ? "Since Rig opened" : "Today"} cols={[{ name: "" }, { name: "Lowest" }, ...(kept ? [{ name: "Average" }] : []), { name: "Highest" }]}
+              rows={charts.map(({ row, name }) => { const s = stats(row), u = unit(row), cell = (v: number | null | undefined) => ({ text: v == null ? "–" : <>{say(row, v)} <small>{u}</small></> }); return { key: row.id, cells: [name ?? row.label, cell(s.lo), ...(kept ? [cell(s.av)] : []), cell(s.hi)] }; })} />
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+const useHeat = () => { const degrees = useTempUnit(); return (c: number) => ({ value: formatTemp(c, degrees, { mark: "none" }), unit: degrees === "f" ? "°F" : "°C" }); };
+const whole = (v: number) => Math.round(v).toLocaleString("en-US");
+const rate = (bytes: number) => ({ value: (bytes / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }), unit: "MB/s" });
+
+function DriveNow({ rows, simple, place }: Props) {
+  const heat = useHeat(), one = (id: string) => under(rows, id)[0], at = (id: string) => one(id)?.reading?.value ?? undefined;
+  const busy = at("ssd.activity"), read = at("ssd.read"), write = at("ssd.write"), temp = at("ssd.temp") ?? at("ssd.temp.more");
+  const charts = ([["ssd.activity", "Activity"], ["ssd.read", "Read"], ["ssd.write", "Write"], ["ssd.temp", "Temperature"]] as const).flatMap(([id, name]) => { const row = one(id); return row ? [{ row, name }] : []; });
+  return <Page place={place} simple={simple} shown={{
+    figs: [busy !== undefined && { name: "Activity", value: Math.round(busy), unit: "%" }, read !== undefined && { name: "Reading", ...rate(read) }, write !== undefined && { name: "Writing", ...rate(write) }, temp !== undefined && { name: "Temperature", ...heat(temp) }],
+    charts: [...charts, ...under(rows, "ssd.temp.more").map((row) => ({ row }))],
+  }} />;
+}
+
+function FansNow({ simple, place }: Props) {
+  const { pc } = useApp(), { units } = useFans(), last = lastOnly(pc);
+  const row = (id: string, name: string) => { const reading = pc.readings?.find((r) => r.id === id); return reading ? [{ row: { id, label: name, reading }, name }] : []; };
+  return <Page place={place} simple={simple} shown={{
+    figs: units.map((u): Fig => ({ name: u.name, value: u.rpm ? whole(u.rpm) : "Stopped", unit: u.rpm ? "rpm" : undefined, look: !last && !!u.trouble, under: u.duty !== undefined && `set to ${Math.round(u.duty)}%` })),
+    charts: units.flatMap((u) => u.fans.flatMap((f) => row(f.id, u.fans.length > 1 ? f.label : u.name))),
+    first: place.lead?.id,
+  }} />;
+}
+
+const HEAT = ["motherboard.temp.vrm", "motherboard.temp.board", "motherboard.temp.chipset", "motherboard.temp.cpu", "motherboard.temp.slots", "motherboard.temp.others"];
+const VOLTS: [string, string][] = [["motherboard.volt.12", "+12 V"], ["motherboard.volt.5", "+5 V"], ["motherboard.volt.33", "+3.3 V"], ["motherboard.volt.vcore", "Vcore"], ["motherboard.volt.dram", "Memory voltage"]];
+function BoardNow({ rows, simple, place }: Props) {
+  const heat = useHeat(), temps = HEAT.flatMap((id) => under(rows, id)), volts = VOLTS.flatMap(([id, name]) => under(rows, id).slice(0, 1).map((row) => ({ row, name })));
+  const digits = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return <Page place={place} simple={simple} shown={{
+    figs: [...temps.map((r): Fig => ({ name: r.label, ...heat(r.reading!.value!) })), ...volts.map(({ row, name }): Fig => ({ name, value: digits(row.reading!.value!), unit: "V" }))].slice(0, MOST),
+    charts: [...temps.map((row) => ({ row })), ...volts],
+  }} />;
+}
+
+function SupplyNow({ rows, simple, place }: Props) {
+  const heat = useHeat(), out = under(rows, "psu.out")[0] ?? under(rows, "psu.in")[0], good = under(rows, "psu.efficiency")[0], fan = under(rows, "psu.fan")[0], temps = under(rows, "psu.temp"), rpm = fan?.reading?.value;
+  return <Page place={place} simple={simple} shown={{
+    figs: [out && { name: "Gives", value: whole(out.reading!.value!), unit: "W" }, good && { name: "Efficiency", value: whole(good.reading!.value!), unit: "%" }, ...temps.slice(0, 2).map((r): Fig => ({ name: r.label, ...heat(r.reading!.value!) })), fan && { name: "Fan", value: rpm ? whole(rpm) : "Stopped", unit: rpm ? "rpm" : undefined }],
+    charts: [...(out ? [{ row: out, name: "Power" }] : []), ...(good ? [{ row: good }] : []), ...temps.map((row) => ({ row })), ...(fan ? [{ row: fan, name: "Fan speed" }] : []), ...[...under(rows, "psu.volt"), ...under(rows, "psu.power")].map((row) => ({ row }))],
+  }} />;
+}
+
+function BatteryNow({ rows, simple, place }: Props) {
+  const { pc } = useApp(), heat = useHeat(), b = pc.battery, one = (id: string) => under(rows, id)[0];
+  const level = b?.level ?? one("battery.level")?.reading?.value, flow = one("battery.rate"), watts = b?.watts ?? flow?.reading?.value, left = one("battery.time"), temp = one("battery.temp")?.reading?.value, volts = one("battery.voltage")?.reading?.value;
+  return <Page place={place} simple={simple} shown={{
+    figs: [
+      level != null && { name: "Charge", value: Math.round(level), unit: "%", under: b?.state && batteryWord[b.state] },
+      watts != null && watts > 0 && { name: b?.state === "discharging" ? "Drawing" : "Charging at", value: watts.toFixed(1), unit: "W" },
+      b?.time?.figure ? { name: b.time.label ?? "Time left", value: b.time.figure, under: b.time.basis } : !!left && { name: "Time left", value: sensorWords(left.reading!), under: "at this drain" },
+      temp != null && { name: "Temperature", ...heat(temp) }, volts != null && { name: "Voltage", value: volts.toFixed(2), unit: "V" },
+    ],
+    charts: ["battery.level", "battery.rate", "battery.temp", "battery.voltage"].flatMap((id) => { const row = one(id); return row ? [{ row }] : []; }),
+  }} />;
+}

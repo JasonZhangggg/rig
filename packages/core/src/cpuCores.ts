@@ -1,6 +1,6 @@
 // The processor's cores one by one, with what each does now, and the boost it allows by how many are busy. Where the PC says
 // how its cores are laid out (cpu.layout) they're told apart; without that they come from the sensors or the count.
-import { coreLoad, coresOf, firstThread } from "./sensors";
+import { coreLoad, coresOf, firstThread, type Core } from "./sensors";
 import { isTable, type FactTable, type Reading, type UnitFacts } from "./index";
 
 export interface CoreNow {
@@ -26,8 +26,8 @@ function placed(t: FactTable): Placed[] {
   });
 }
 
-/** Every core in the processor's own order. Empty when neither the PC nor its sensors say anything of them. */
-export function coresNow(unit: UnitFacts | undefined, readings: readonly Reading[]): CoreNow[] {
+/** Every core in the processor's own order, with its own sensors. */
+function coresWith(unit: UnitFacts | undefined, readings: readonly Reading[]): { p: Placed; c?: Core }[] {
   const layout = unit?.facts["cpu.layout"], now = coresOf(readings);
   const all: Placed[] = isTable(layout) && layout.rows.length ? placed(layout)
     : Array.from({ length: now.length || num(unit?.facts["cpu.cores"]) || 0 }, (_, i) => { const label = now[i]?.label ?? `Core ${i + 1}`; return { label, kind: label.replace(/ \d+$/, ""), first: null }; });
@@ -35,8 +35,13 @@ export function coresNow(unit: UnitFacts | undefined, readings: readonly Reading
   const byThread = new Map(now.map((c) => [firstThread(c), c]));
   const exact = all.every((p) => p.first !== null) && byThread.size === now.length && all.every((p) => byThread.has(p.first));
   const small = (p: Placed) => /E-core$/.test(p.kind), order = [...all.filter((p) => !small(p)), ...all.filter(small)];
-  return all.map((p) => {
-    const c = exact ? byThread.get(p.first) : now[order.indexOf(p)], load = c ? coreLoad(c) : null;
+  return all.map((p) => ({ p, c: exact ? byThread.get(p.first) : now[order.indexOf(p)] }));
+}
+
+/** Every core and what it does now. Empty when neither the PC nor its sensors say anything of them. */
+export function coresNow(unit: UnitFacts | undefined, readings: readonly Reading[]): CoreNow[] {
+  return coresWith(unit, readings).map(({ p, c }) => {
+    const load = c ? coreLoad(c) : null;
     return {
       label: p.label, kind: p.kind,
       ...(load !== null ? { load: Math.round(Math.min(100, Math.max(0, load))) } : {}), ...(c?.clock?.value ? { mhz: Math.round(c.clock.value) } : {}),
@@ -44,6 +49,11 @@ export function coresNow(unit: UnitFacts | undefined, readings: readonly Reading
     };
   });
 }
+
+/** The sensors behind each core: its load, or one for each of its threads, its clock and its temperature. */
+export interface CoreSensors { label: string; load: Reading[]; clock?: Reading; temp?: Reading }
+export const coreSensors = (unit: UnitFacts | undefined, readings: readonly Reading[]): CoreSensors[] =>
+  coresWith(unit, readings).flatMap(({ p, c }) => (c ? [{ label: p.label, load: c.load ? [c.load] : c.threads, ...(c.clock ? { clock: c.clock } : {}), ...(c.temp ? { temp: c.temp } : {}) }] : []));
 
 /** From here a core counts as in use, %. */
 const IN_USE = 25;

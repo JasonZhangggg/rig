@@ -1,7 +1,8 @@
-// What the four Simple pages share: the row of figures over the chart, the lists under it, and a sensor's last five minutes.
-import type { ReactNode } from "react";
+// What the parts' pages share: the row of figures over the chart, the lists under it, a sensor's last five minutes, and when something held the part back in them.
+import { useMemo, type ReactNode } from "react";
 import type { ReadingId, FigureId, SensorRow, SensorTrace } from "@rig/core";
-import { useTraces } from "../../components/sheet";
+import { strain, useTraces } from "../../components/sheet";
+import { spansOf, type Span } from "./chartScale";
 
 /** What it was sold as, struck through, before what it's set to. Heard as "stock 2400, now 2933". */
 export const Stock = ({ was }: { was: string }) => <><s><span className="sr-only">stock </span>{was}</s><span className="sr-only">, now </span>{" "}</>;
@@ -36,14 +37,19 @@ export function Lists({ label, of }: { label: string; of: readonly (readonly (Fa
   );
 }
 
-/** A few facts in one line, under the same columns as the figures. */
-export function Strip({ label, of }: { label: string; of: readonly Fact[] }) {
-  const shown = of.filter(([, v]) => v !== undefined && v !== null);
-  return shown.length ? <section className="sp-strip" aria-label={label}><dl>{shown.map(([k, v, id]) => <div key={k} data-fact={id}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section> : null;
-}
-
 /** A sensor's last five minutes, in the unit it's said in, or null where only the newest reading is known (the website). */
 export function useSeries(row: SensorRow | undefined, as: (v: number) => number = (v) => v): SensorTrace["points"] | null {
   const kept = useTraces(), trace = row?.reading && kept?.get(row.reading.id);
   return trace ? trace.points.map((p) => ({ t: p.t, v: p.v === null ? null : as(p.v) })) : null;
+}
+
+/** When something held a part back in the last five minutes, by the sensor that says so in words, while it had work to do. `limit`: the power limit it's at, "65 W ". */
+export function useHeld(why: SensorRow | undefined, loads: SensorTrace["points"] | null, works: number, limit = ""): { spans: Span[]; words: string } | undefined {
+  const kept = useTraces(), id = why?.reading?.id, said = id === undefined ? undefined : kept?.get(id)?.points;
+  return useMemo(() => {
+    if (!said || !kept || id === undefined) return undefined;
+    // Every sensor keeps the same moments, so one's place in the line is the other's.
+    const words = said.map((p) => kept.words(id, p.v)), on = (i: number) => (loads?.[i]?.v ?? 100) >= works && strain(words[i]) > 0, all = words.filter((_, i) => on(i));
+    return { spans: spansOf(said, on), words: all.every((w) => strain(w) === 2) ? "Held back by heat" : all.every((w) => /power limit|current limit/i.test(w!)) ? `Held at the ${limit}power limit` : "Held back" };
+  }, [said, id, kept, loads, works, limit]);
 }

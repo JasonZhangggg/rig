@@ -1,5 +1,5 @@
-// The Simple page of the processor, the graphics card and the memory: one large chart, the figures people look at most over
-// it, and a few facts under it. Everything else is on Full, one press away. Storage's is in drives/SimpleDrives.tsx.
+// The figures and the one large chart of the processor, the graphics card and the memory now, which lead their Performance pages
+// (performance/PartNow.tsx).
 import { useMemo, type ComponentType } from "react";
 import type { SheetProps } from "../../components/sheet";
 import { SheetCtx, unitSheet, type SheetPage } from "../../components/sheet/context";

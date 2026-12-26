@@ -84,7 +84,7 @@ export function sensorRows(part: SheetPart, name: string, readings: readonly Rea
 }
 
 /** The drive a sensor is on, by Windows' number for it, as LibreHardwareMonitor writes it ("/nvme/1/temperature/0"). */
-const driveOf = (id: string) => /^\/[a-z]+\/(\d+)\//i.exec(id)?.[1];
+export const sensorDisk = (id: string) => /^\/[a-z]+\/(\d+)\//i.exec(id)?.[1];
 
 /** One unit's readings: a chip's or a drive's own, named without the drive's name in front. Every other part has them together. */
 export function unitReadings(pc: Pick<PC, "readings" | "otherReadings" | "units">, unit: Pick<UnitFacts, "part" | "id" | "name">): Reading[] {
@@ -95,9 +95,9 @@ export function unitReadings(pc: Pick<PC, "readings" | "otherReadings" | "units"
   if (unit.part !== "ssd") return mine;
   // One drive's sensors in a PC with several stay that drive's: never its heat as another's. Where their number is no
   // drive's of this PC, they're the one Windows starts from.
-  const at = new Set(mine.map((r) => driveOf(r.id))), drives = (pc.units ?? []).filter((u) => u.part === "ssd");
+  const at = new Set(mine.map((r) => sensorDisk(r.id))), drives = (pc.units ?? []).filter((u) => u.part === "ssd");
   const whole = at.size < 2 && (drives.length < 2 || (!!drives.find((u) => u.id === unit.id)?.main && !drives.some((u) => at.has(u.id))));
-  return mine.filter((r) => whole || driveOf(r.id) === unit.id).map((r) => (r.unit && r.name.startsWith(`${r.unit} `) ? { ...r, name: r.name.slice(r.unit.length + 1) } : r));
+  return mine.filter((r) => whole || sensorDisk(r.id) === unit.id).map((r) => (r.unit && r.name.startsWith(`${r.unit} `) ? { ...r, name: r.name.slice(r.unit.length + 1) } : r));
 }
 
 /** One unit's sensor rows, for its page. A laptop's card that Windows has switched off says so on every row. */

@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { closeFront } from "./components/modal";
 
 /**
@@ -194,6 +194,18 @@ export function useKept<T>(name: string, initial: T | (() => T)): [T, (v: T | ((
     setV((was) => { const to = next instanceof Function ? next(was) : next; kept[name] = to; return to; });
   }, [name]);
   return [v, put];
+}
+
+/**
+ * What stays picked while a page's parts change under it (the time on Performance): carried from one step to the next, and
+ * on Back what it was on that step. `initial` is for a page come to from elsewhere.
+ */
+export function useCarried<T>(name: string, initial: () => T): [T, (v: T) => void] {
+  const { kept } = stepOf(useStep()), last = useRef<{ v: T } | null>(null), [, draw] = useReducer((n: number) => n + 1, 0);
+  if (!(name in kept)) kept[name] = last.current ? last.current.v : initial();
+  const v = kept[name] as T;
+  last.current = { v };
+  return [v, useCallback((next: T) => { stepOf(key).kept[name] = next; draw(); }, [name])];
 }
 
 const onStepChange = (cb: () => void) => { window.addEventListener("hashchange", cb); return () => window.removeEventListener("hashchange", cb); };

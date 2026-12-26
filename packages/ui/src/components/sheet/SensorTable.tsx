@@ -1,4 +1,4 @@
-// The Sensors tab: every sensor a part has, now, with its lowest, average and highest since Rig opened and its last five
+// Every sensor a part has, now, with its lowest, average and highest since Rig opened and its last five
 // minutes. Columns and decimals are fixed, so live figures move nothing. Pressing a row opens it bigger, with what it means.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ASLEEP, sensorGroups, TRACE_MS, type Reading, type SensorRow, type SensorTrace, type SensorTraces } from "@rig/core";
@@ -8,7 +8,6 @@ import { useKept } from "../../nav";
 import { lastOnly } from "../../heatWords";
 import { figure, unitOf } from "./facts";
 import { FilterBox } from "./Find";
-import { Tools } from "./Tools";
 
 export interface TableRow extends SensorRow {
   /** A heading of its own, over the kind of sensor's: "Rest of the PC". */
@@ -101,13 +100,13 @@ export function useSensorWords() {
 }
 
 /** One sensor on its own: now, its lowest, average and highest, its last five minutes, and what it means. */
-export function SensorDetail({ row, onClose }: { row: SensorRow; onClose: () => void }) {
+export function SensorDetail({ row, place, onClose }: { row: SensorRow; /** Its page on Performance, where that isn't its part's: one drive of several. */ place?: string; onClose: () => void }) {
   const { set, go } = useApp();
   const { traces, say, unit, stats, last } = useSensorWords();
   const { t, lo, av, hi } = stats(row), r = row.reading!, fig = (name: string, v: ReactNode) => <div><dt>{name}</dt><dd>{v}</dd></div>;
   return (
     <DetailSheet title={row.label} line={r.text ?? `${say(row, r.value)} ${unit(row)} ${last ? "at the last reading" : "now"}`} onClose={onClose}
-      actions={<button type="button" className="btn" onClick={() => { set({ logsAt: { part: r.part, span: "day" } }); go("logs"); }}>See it in Logs</button>}>
+      actions={<button type="button" className="btn" onClick={() => { set({ logsAt: { part: place ?? r.part, span: "day" } }); onClose(); go("logs"); }}>See it over the day</button>}>
       {row.what && <p className="ps-sub">{row.what}</p>}
       {t && (r.text !== undefined ? <Strip trace={t} words={(v) => traces?.words(r.id, v)} /> : <><Spark trace={t} type={r.type} tall /><p className="ps-ends"><span>5 minutes ago</span><span>Now</span></p></>)}
       {r.text === undefined && <dl className="ps-figs">{fig("Lowest", `${say(row, lo)} ${unit(row)}`)}{av !== null && fig("Average", `${say(row, av)} ${unit(row)}`)}{fig("Highest", `${say(row, hi)} ${unit(row)}`)}</dl>}
@@ -129,8 +128,9 @@ function Group({ title, of, draw }: { title: string; /** Which rows, and whether
   return <tbody ref={box}><tr className="g"><th colSpan={6} scope="colgroup">{title}</th></tr>{kept.current!.rows}</tbody>;
 }
 
-export function SensorTable({ id, rows, hot }: {
-  /** The part, for its detail and its Logs. */ id: string; rows: readonly TableRow[];
+export function SensorTable({ id, place, title, rows, apart, hot }: {
+  /** The part, for its detail. */ id: string; place?: string; title?: string; rows: readonly TableRow[];
+  /** Sensors another table on the page already lists, by reading id: here only when they're searched for. */ apart?: ReadonlySet<string>;
   /** Sensors that need a look now, by id. */ hot?: ReadonlySet<string>;
 }) {
   const { kept, traces, last, say, unit, stats } = useSensorWords();
@@ -138,17 +138,18 @@ export function SensorTable({ id, rows, hot }: {
   const [open, setOpen] = useDetail(`sensor-${id}`);
   const [more, setMore] = useState(false);
   const live = rows.filter((r) => r.reading?.value != null), missing = rows.filter((r) => r.reading?.value == null);
-  const shown = q.trim() ? live.filter((r) => `${r.label} ${r.reading!.name} ${r.what ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) : live;
+  const shown = !q.trim() ? live.filter((r) => !apart?.has(r.reading!.id)) : live.filter((r) => `${r.label} ${r.reading!.name} ${r.what ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
   const groups = useMemo(() => groupsOf(shown), [shown]);
 
   const picked = open ? live.find((r) => r.reading!.id === open) : undefined;
   const since = traces?.since;
   return (
     <>
-      <Tools><FilterBox q={q} onFind={setQ} placeholder="Find a sensor" /></Tools>
       <div className="ps-bar">
+        {title && <h2>{title}</h2>}
         <span className="ps-bar-note">{since ? `Since ${started.has(kept!) ? "you started over" : "Rig opened"}, ${lengthWords(Math.max(0, Date.now() - since))}` : traces ? "Waiting for the first reading" : "Lowest and highest are today's"}</span>
         {kept && <button type="button" className="btn ghost ps-keep" onClick={() => { started.add(kept); kept.reset(); }}>Reset</button>}
+        <FilterBox q={q} onFind={setQ} placeholder="Find a sensor" />
       </div>
       <section className="ps-card ps-sensors" aria-label="Sensors">
         {shown.length > 0 && (
@@ -183,7 +184,7 @@ export function SensorTable({ id, rows, hot }: {
           <dl className="ps-rows">{missing.map((r) => <div key={r.id} className="ps-row is-none" data-sensor={r.id}><dt>{r.label}{r.under && `, ${r.under}`}</dt><dd>{r.without ?? "No reading now"}</dd></div>)}</dl>
         </DetailSheet>
       )}
-      {picked && <SensorDetail row={picked} onClose={() => setOpen(null)} />}
+      {picked && <SensorDetail row={picked} place={place} onClose={() => setOpen(null)} />}
     </>
   );
 }

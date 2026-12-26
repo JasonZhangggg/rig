@@ -1,14 +1,12 @@
-// The processor, simply: how fast it runs against what it allows, and what keeps it from more.
+// The processor's figures and chart: how fast it runs against what it allows, and what keeps it from more.
 import { useMemo, useRef } from "react";
-import { coresBusy, coresNow, cpuOverclock, formatTemp, kbWords, isTable, slowsAt, turboSteps, type CpuNow, type SensorRow } from "@rig/core";
-import { MiniTable, useFact, useFigure, useSheet, useTraces, type SheetProps } from "../../components/sheet";
-import { strain } from "../../components/sheet/SensorTable";
+import { coresBusy, coresNow, cpuOverclock, formatTemp, slowsAt, turboSteps, type CpuNow, type SensorRow } from "@rig/core";
+import { useFact, useFigure, useSheet, useTraces, type SheetProps } from "../../components/sheet";
 import { useApp, useTempUnit } from "../../state";
 import { cpuHotFrom, lastOnly } from "../../heatWords";
 import { useCpuNow } from "../cpu/useCpuNow";
-import { BigChart } from "./BigChart";
-import { spansOf, type Span } from "./chartScale";
-import { Figs, Stock, Strip, useSeries } from "./pieces";
+import { Charts, metricOf } from "./Charts";
+import { Figs, Stock, useHeld, useSeries } from "./pieces";
 
 const ghz = (mhz: number) => (mhz / 1000).toFixed(2);
 /** At rest it gives a reason too, and it means nothing: there just isn't more work. */
@@ -46,20 +44,7 @@ export function CpuSimple({ part, unit }: SheetProps) {
         now.watts !== undefined && { name: "Power", value: Math.round(now.watts), unit: "W", under: pl1 ?? ppt ? `limit ${Math.round((pl1 ?? ppt)!)} W` : tdp !== undefined && `${Math.round(tdp)} W base` },
         !!by && { name: "Held back by", value: by, look: now.hold?.look },
       ]} />
-      <CpuChart now={now} rows={rows} allowed={allowed} top={alike && steps[0] && !over ? steps[0].mhz : undefined} stock={over?.stock} limit={limit} pl1={pl1} clock={clock} heat={at("cpu.temp.package")} load={at("cpu.load.total")} by={by} />
-      {steps.length > 0 && (
-        <section className="sp-table" aria-label="Boost by cores in use">
-          <div className="sp-h"><h2>Boost by cores in use</h2><span>GHz</span></div>
-          <div className="cpu-boost" data-fact="cpu.turboRatios">
-            <MiniTable label="Boost by cores in use, GHz" cols={[{ name: "Cores in use" }, ...steps.map((s) => ({ name: s.cores === on ? <>{s.cores}<span className="sr-only"> busy now</span></> : s.cores, now: s.cores === on }))]}
-              rows={[
-                { key: "allowed", cells: ["Allowed", ...steps.map((s, i) => ({ text: i === 0 && over ? <><Stock was={ghz(over.stock)} />{ghz(s.mhz)}</> : ghz(s.mhz) }))] },
-                { key: "times", cells: ["Multiplier", ...steps.map((s, i) => ({ text: i === 0 && over && over.times > over.stockTimes ? <><Stock was={`${over.stockTimes}x`} />{s.times}x</> : `${s.times}x` }))] },
-              ]} />
-          </div>
-        </section>
-      )}
-      <Chip />
+      <CpuChart now={now} rows={rows} allowed={allowed} top={alike && steps[0] && !over ? steps[0].mhz : undefined} stock={over?.stock} limit={limit} pl1={pl1 ?? ppt} clock={clock} heat={at("cpu.temp.package")} load={at("cpu.load.total")} by={by} />
     </>
   );
 }
@@ -72,36 +57,24 @@ function heldBy(now: CpuNow, rows: readonly SensorRow[]): string | undefined {
 }
 
 function CpuChart({ now, rows, allowed, top, stock, limit, pl1, clock, heat, load, by }: {
-  now: CpuNow; rows: readonly SensorRow[]; allowed?: { cores: number; mhz: number }; /** With one core busy. */ top?: number; stock?: number; limit?: number; pl1?: number;
+  now: CpuNow; rows: readonly SensorRow[]; allowed?: { cores: number; mhz: number }; /** With one core busy. */ top?: number; stock?: number; limit?: number; /** The most watts it's let use for long. */ pl1?: number;
   clock?: SensorRow; heat?: SensorRow; load?: SensorRow; by?: string;
 }) {
-  const kept = useTraces(), degrees = useTempUnit(), warm = (c: number) => (degrees === "f" ? c * 1.8 + 32 : c);
-  const clocks = useSeries(clock, (v) => v / 1000), temps = useSeries(heat, warm), loads = useSeries(load);
-  const why = rows.find((r) => r.id === "cpu.limits" && r.reading), said = why && kept?.get(why.reading!.id)?.points;
-  const held = useMemo((): { spans: Span[]; words: string } | undefined => {
-    if (!said || !why || !kept) return undefined;
-    // Every sensor keeps the same moments, so one's place in the line is the other's.
-    const words = said.map((p) => kept.words(why.reading!.id, p.v)), works = (i: number) => (loads?.[i]?.v ?? 100) >= WORKS;
-    const spans = spansOf(said, (i) => works(i) && strain(words[i]) > 0), all = words.filter((w, i) => works(i) && strain(w) > 0), power = all.every((w) => /power limit|current limit/i.test(w!)), hot = all.every((w) => strain(w) === 2);
-    const atLong = pl1 !== undefined && now.watts !== undefined && now.watts <= pl1 * 1.05 && now.watts >= pl1 * 0.9;
-    return { spans, words: hot ? "Held back by heat" : power ? `Held at the ${atLong ? `${Math.round(pl1)} W ` : ""}power limit` : "Held back" };
-  }, [said, why, kept, loads, pl1, now.watts]);
-  if (clocks && now.mhz !== undefined && now.average) {
-    const mhz = now.mhz, lost = allowed && now.hold && allowed.mhz - mhz >= 100 ? allowed.mhz : undefined;
-    const levels = [
-      ...(stock !== undefined ? [{ at: stock / 1000, words: "stock, 1 core busy" }] : top !== undefined && top !== allowed?.mhz ? [{ at: top / 1000, words: "with 1 core busy" }] : []),
-      ...(allowed && allowed.mhz !== stock ? [{ at: allowed.mhz / 1000, words: `with ${allowed.cores} ${allowed.cores === 1 ? "core" : "cores"} busy` }] : []),
-    ];
-    return <BigChart title="Clock" unit="GHz" points={clocks} now={mhz / 1000} say={(v) => v.toFixed(2)} least={1} levels={levels}
-      held={held && { ...held, under: allowed && allowed.mhz / 1000 }} gap={lost && by ? { to: lost / 1000, fig: ghz(lost - mhz), words: `lost to ${by === "The board" ? "the board" : by.toLowerCase()}` } : undefined} />;
-  }
-  if (temps && now.temp !== undefined) return <BigChart title="Temperature" unit={degrees === "f" ? "°F" : "°C"} points={temps} now={warm(now.temp)} say={(v) => String(Math.round(v))} least={warm(40) - warm(0)} ticks={6} levels={limit === undefined ? [] : [{ at: warm(limit), words: "limit" }]} held={held} />;
-  if (loads && now.load !== undefined) return <BigChart title="Usage" unit="%" points={loads} now={now.load} say={(v) => String(Math.round(v))} from={0} to={100} fill held={held} />;
-  return null;
-}
-
-function Chip() {
-  const cores = useFact("cpu.cores").text, threads = useFact("cpu.threads").text, base = useFigure("cpu.baseMhz").num, socket = useFigure("cpu.socket").text, caches = useFact("cpu.caches").value;
-  const kb = isTable(caches) ? caches.rows.reduce((n, r) => (/^L3/.test(String(r[caches.cols.indexOf("Cache")])) ? n + Number(r[caches.cols.indexOf("KB")]) * Number(r[caches.cols.indexOf("Count")] || 1) : n), 0) : 0;
-  return <Strip label="The chip" of={[["Cores", cores, "cpu.cores"], ["Threads", threads, "cpu.threads"], ["Base clock", base === undefined ? undefined : `${ghz(base)} GHz`, "cpu.baseMhz"], ["L3 cache", kb ? kbWords(kb) : undefined, "cpu.caches"], ["Socket", socket, "cpu.socket"]]} />;
+  const kept = useTraces(), degrees = useTempUnit(), warm = (c: number) => (degrees === "f" ? c * 1.8 + 32 : c), at = (id: string) => rows.find((r) => r.id === id);
+  const clocks = useSeries(clock, (v) => v / 1000), loads = useSeries(load);
+  const atLong = pl1 !== undefined && now.watts !== undefined && now.watts <= pl1 * 1.05 && now.watts >= pl1 * 0.9;
+  const held = useHeld(at("cpu.limits"), loads, WORKS, atLong ? `${Math.round(pl1)} W ` : "");
+  const mhz = now.average ? now.mhz : undefined, lost = mhz !== undefined && allowed && now.hold && allowed.mhz - mhz >= 100 ? allowed.mhz : undefined;
+  const levels = [
+    ...(stock !== undefined ? [{ at: stock / 1000, words: "stock, 1 core busy" }] : top !== undefined && top !== allowed?.mhz ? [{ at: top / 1000, words: "with 1 core busy" }] : []),
+    ...(allowed && allowed.mhz !== stock ? [{ at: allowed.mhz / 1000, words: `with ${allowed.cores} ${allowed.cores === 1 ? "core" : "cores"} busy` }] : []),
+  ];
+  return <Charts part="cpu" of={[
+    !!clocks && mhz !== undefined && { id: "cpu.clock.now", title: "Clock", unit: "GHz", points: clocks, now: mhz / 1000, say: (v) => v.toFixed(2), least: 1, levels,
+      held: held && { ...held, under: allowed && allowed.mhz / 1000 }, gap: lost && by ? { to: lost / 1000, fig: ghz(lost - mhz), words: `lost to ${by === "The board" ? "the board" : by.toLowerCase()}` } : undefined },
+    metricOf(heat, kept, degrees, "Temperature", { levels: limit === undefined ? [] : [{ at: warm(limit), words: "limit" }], held }),
+    metricOf(load, kept, degrees, "Usage", { held }),
+    metricOf(at("cpu.power.package"), kept, degrees, "Power", { levels: pl1 === undefined ? [] : [{ at: pl1, words: "limit" }], held }),
+    metricOf(at("cpu.volt.core"), kept, degrees),
+  ]} />;
 }

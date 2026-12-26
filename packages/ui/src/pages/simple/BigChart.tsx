@@ -1,7 +1,7 @@
-// The one large chart a Simple page is built on: a part's main reading over the last five minutes, straight on the page. Its
+// The one large chart a part's page is built on: a reading over the last five minutes, straight on the page. Its
 // scale is down the left, minutes along the bottom, and at the right end what it reads now beside the limits it's held
-// against. Pointing at it, or the arrow keys, says what it read then. Nothing in it moves by itself.
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+// against. Over it, the lowest, average and highest of what's drawn; pointing at it, or the arrow keys, says what it read then. Nothing in it moves by itself.
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { TRACE_MS, type SensorTrace } from "@rig/core";
 import { roundTicks, spread, type Span } from "./chartScale";
 
@@ -9,6 +9,8 @@ type Points = SensorTrace["points"];
 export interface Level { at: number; words: string }
 export interface BigChartProps {
   title: string;
+  /** In the title's place: the menu of what else the chart can show. */
+  menu?: ReactNode;
   unit: string;
   /** In the unit it's said in. */
   points: Points;
@@ -39,7 +41,7 @@ const high = (y: number) => `${((y / H) * 100).toFixed(2)}%`;
 const agoWords = (ms: number) => { const s = Math.round(ms / 1000); return s < 1 ? "now" : s < 60 ? `${s} s ago` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""} ago`; };
 const STEP: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: -15, PageDown: 15, Home: -Infinity, End: Infinity };
 
-export function BigChart({ title, unit, points, now, nowWords = "now", say, levels = [], from, to, ticks: marks = 4, least = 0, fill, held, gap }: BigChartProps) {
+export function BigChart({ title, menu, unit, points, now, nowWords = "now", say, levels = [], from, to, ticks: marks = 4, least = 0, fill, held, gap }: BigChartProps) {
   const plot = useRef<HTMLDivElement>(null);
   /** The moment pointed at, by its time, so it stays that moment while new readings come in. */
   const [picked, setPicked] = useState<number | null>(null);
@@ -63,10 +65,12 @@ export function BigChart({ title, unit, points, now, nowWords = "now", say, leve
     const i = at ? known.indexOf(at) : known.length - 1, k = Math.max(0, Math.min(known.length - 1, i + by));
     setPicked(k === known.length - 1 ? null : known[k].t);
   };
+  // The figures are the line's own, so they always agree with it.
+  const vs = known.map((p) => p.v), stats: [string, number][] = vs.length > 1 ? [["Lowest", Math.min(...vs)], ["Average", vs.reduce((a, b) => a + b, 0) / vs.length], ["Highest", Math.max(...vs)]] : [];
   const fig = (v: number) => `${say(v)}${/^[%°]/.test(unit) ? "" : " "}${unit}`, moment = at ?? { t: end, v: now };
   return (
     <section className="sp-chart" aria-label={`${title}, last 5 minutes`}>
-      <div className="sp-h"><h2>{title}</h2><span>{unit}</span>{at && <output>{fig(at.v)} <small>{agoWords(end - at.t)}</small></output>}</div>
+      <div className="sp-h">{menu ?? <h2>{title}</h2>}<span>{unit}</span>{at ? <output>{fig(at.v)} <small>{agoWords(end - at.t)}</small></output> : stats.length > 0 && <dl className="sp-stats">{stats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{say(v)}</dd></div>)}</dl>}</div>
       <div className="sp-in">
         <div className="sp-y" aria-hidden="true">{ticks.map((t) => <span key={t} style={{ top: high(y(t)) }}>{Number(t.toFixed(2)).toLocaleString("en-US", { minimumFractionDigits: ticks.every((n) => Number.isInteger(n)) ? 0 : 1, useGrouping: unit !== "MHz" })}</span>)}</div>
         <div ref={plot} className="sp-plot" role="slider" tabIndex={0} aria-label={`${title} at a moment`} aria-valuemin={known.length ? -Math.round((end - known[0].t) / 1000) : 0} aria-valuemax={0} aria-valuenow={-Math.round((end - moment.t) / 1000)} aria-valuetext={`${fig(moment.v)}, ${agoWords(end - moment.t)}`}

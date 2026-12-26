@@ -3,8 +3,6 @@ import { isActive, type RecordingInfo } from "@rig/core";
 import { PageRow, PageRows, PageSection } from "../../components/PageList";
 import { useKept } from "../../nav";
 import { useActions, useData, useTempText } from "../../state";
-import { useOpenLog } from "../Logs";
-import { LogsHead } from "./Head";
 import { useNow } from "./RecordingCard";
 import { customWord, minutes, shortDay, stateWord } from "./words";
 import { dateText } from "../../dateText";
@@ -17,18 +15,11 @@ function result(r: RecordingInfo, inUnit: (s: string) => string): string {
   return r.headline ? inUnit(r.headline) : r.state === "cancelled" ? "Stopped early." : "Rig has the readings.";
 }
 
-/** Logs' Recordings view: the recordings and custom logs, each opening in place. Record, in the views row, is filled here. */
-export function RecordingsView() {
-  const opened = useOpenLog();
-  if (opened) return opened;
-  return (
-    <div className="page lg-page rl-page">
-      <LogsHead />
-      <Recordings />
-      <CustomLogs />
-    </div>
-  );
-}
+/** Performance's Recordings: the recordings and custom logs, each opening in place. */
+export const RecordingsView = () => <div className="pf-part"><Recordings /><CustomLogs /></div>;
+
+/** What Recordings lists: what someone recorded, and the custom logs. */
+export const listed = (all: readonly RecordingInfo[]) => all.filter((r) => !r.background || r.custom);
 
 /** A recording under way: what it's for and the time left, over a thin bar of how far along it is. */
 function Running({ r }: { r: RecordingInfo }) {
@@ -65,7 +56,7 @@ export function Recordings() {
   const data = useData("recordings");
   const { openRecording } = useActions();
   const inUnit = useTempText();
-  // The background recorder's logs are in Readings and Events; custom logs have their own list.
+  // The background log's days are the charts' own; custom logs have their own list.
   const recordings = data.recordings.filter((r) => !r.background && !r.custom);
   // A recording started while the list is open slides in at its top; those already there when it opened stay still.
   const known = useRef<Set<string> | null>(null);
@@ -73,7 +64,7 @@ export function Recordings() {
   if (!recordings.length) {
     return (
       <PageSection id="recs-h" title="Recordings">
-        <p className="muted">No recordings yet. When the log can't explain a black screen or a stutter, pick Record to catch it next time.{data.recordings.some((r) => r.background) && " Rig's own background logs are in Readings and Events."}</p>
+        <p className="muted">No recordings yet. When the log can't explain a black screen or a stutter, pick Record to catch it next time.{data.recordings.some((r) => r.background) && " What the background log keeps is in each part's charts."}</p>
       </PageSection>
     );
   }
