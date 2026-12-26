@@ -3,6 +3,7 @@
 // need admin rights and the PawnIO driver; graphics, drives and battery work
 // without them.
 
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -17,6 +18,15 @@ public record SensorDto(string Id, string Hw, string HwName, string Type, string
 public record DriverDto(bool Installed, string? Version);
 /// Graphics changes when Windows' graphics drivers do, so the app reads the PC's parts again right then.
 public record SnapshotDto(long At, List<SensorDto> Sensors, string? Game, bool Elevated, DriverDto Driver, string? Graphics = null);
+
+/// What reading the sensors costs: how many snapshots, how long one takes on average and at most, how much of one core they
+/// kept busy, and the slowest parts with how often each is read (Pace.cs).
+public record CostDto(int Snapshots, double Ms, double WorstMs, double CorePercent, List<PartCostDto> Parts)
+{
+    public override string ToString() => FormattableString.Invariant($"{Snapshots} snapshots of {Ms} ms, {WorstMs} ms at most, {CorePercent}% of one core; ")
+        + string.Join(", ", Parts.Select(p => FormattableString.Invariant($"{p.Name} {p.Ms} ms ({p.CpuMs} of work) every {p.EveryMs / 1000.0:0.#} s")));
+}
+public record PartCostDto(string Name, double Ms, double CpuMs, int EveryMs);
 
 /// Says once when Windows' graphics drivers changed. An install writes its keys over some seconds, so a change counts only
 /// when two looks in a row find the same.
@@ -90,6 +100,7 @@ public sealed class Sensors : IDisposable
 
     readonly Predicate<IHardware>? keepDrive;
     readonly ExtraSensors? extra;
+    readonly Pace pace;
 
     /// storage: false leaves drives out. keepDrive, when given, picks the drives that are read at all: the background
     /// recorder keeps only SSDs, so reading never wakes a sleeping hard drive. LibreHardwareMonitor still asks each drive
@@ -99,6 +110,7 @@ public sealed class Sensors : IDisposable
     public Sensors(bool storage = true, Predicate<IHardware>? keepDrive = null, bool extra = false)
     {
         if (extra) this.extra = new ExtraSensors();
+        pace = new Pace(spread: extra);
         this.keepDrive = keepDrive;
         pc = new Computer
         {
@@ -146,10 +158,32 @@ public sealed class Sensors : IDisposable
 
     public SnapshotDto Snapshot()
     {
+        var work = Work.Start();
         var readings = Readings();
         // Windows Update's list says which offered drivers are newer than the one in use, so it's read again too.
         if (driverChanged) { driverChanged = false; WindowsUpdates.Again(); }
-        return new(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), readings, Foreground.Game(), Elevated, CachedDriver(), graphics.Known);
+        var snapshot = new SnapshotDto(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), readings, Foreground.Game(), Elevated, CachedDriver(), graphics.Known);
+        var (ms, cpuMs) = work.Done();
+        lock (gate) { took.Count++; took.Ms += ms; took.CpuMs += cpuMs; took.Worst = Math.Max(took.Worst, ms); }
+        return snapshot;
+    }
+
+    (int Count, double Ms, double CpuMs, double Worst) took;
+    long tookSince = Stopwatch.GetTimestamp();
+
+    /// What the snapshots since the last call took: SnapshotCost in telemetry.ts. The app writes it in its log now and then.
+    public CostDto Cost()
+    {
+        lock (gate)
+        {
+            double over = Stopwatch.GetElapsedTime(tookSince).TotalMilliseconds;
+            int n = Math.Max(1, took.Count);
+            var cost = new CostDto(took.Count, Math.Round(took.Ms / n, 1), Math.Round(took.Worst, 1), Math.Round(100 * took.CpuMs / Math.Max(1, over), 2),
+                pace.Costs().Take(6).Select(p => new PartCostDto(p.Name, Math.Round(p.Ms, 1), Math.Round(p.CpuMs, 1), p.EveryMs)).ToList());
+            took = default;
+            tookSince = Stopwatch.GetTimestamp();
+            return cost;
+        }
     }
 
     // Whether this process runs as admin can't change while it runs; the driver only changes when PawnIO is set up,
@@ -172,14 +206,17 @@ public sealed class Sensors : IDisposable
         {
             FollowGraphics();
             var asleep = new HashSet<IHardware>();
-            foreach (var h in pc.Hardware)
+            var all = pc.Hardware.ToList();
+            long now = Environment.TickCount64;
+            pace.Begin(k => (k is (IHardware of, string) ? of : k) is not IHardware h || all.Contains(h));
+            foreach (var h in all)
             {
                 if (h.HardwareType == HardwareType.Storage && keepDrive != null && !keepDrive(h)) continue;
-                bool resting = Resting(h);
-                if (resting) asleep.Add(h);
-                Read(h, null, list, resting);
+                if (Resting(h)) { asleep.Add(h); pace.Rest(h); Read(h, null, list, resting: true); }
+                else if (pace.Due(h, h.Name, live: h.HardwareType == HardwareType.Cpu || GpuPlace.Is(h), now)) pace.Time(h, now, () => Read(h, null, list));
+                else Read(h, null, list, ask: false);
             }
-            extra?.Add(list, pc.Hardware, asleep);
+            extra?.Add(list, all, asleep, pace, now);
             cards.Saw(list);
             if (!cards.Missing) NeedsFreshStart = false;
         }
@@ -228,9 +265,10 @@ public sealed class Sensors : IDisposable
     static string IdOf(ISensor s) => ids.GetValue(s, x => x.Identifier.ToString());
 
     /// `resting`: a drive or a graphics chip that's asleep isn't asked anything. What a drive counts stays as it was; what it measures isn't known.
-    internal static void Read(IHardware h, IHardware? parent, List<SensorDto> list, bool resting = false)
+    /// `ask`: false for a part that isn't due (Pace.cs), which gives what it said last.
+    internal static void Read(IHardware h, IHardware? parent, List<SensorDto> list, bool resting = false, bool ask = true)
     {
-        if (!resting) h.Update();
+        if (!resting && ask) h.Update();
         string kind = Kind(parent?.HardwareType ?? h.HardwareType);
         foreach (var s in h.Sensors)
         {
@@ -246,7 +284,7 @@ public sealed class Sensors : IDisposable
             double? value = known ? Round(s.Value / per, type) : kind == "gpu" && type == "load" && s.Name.StartsWith("D3D ", StringComparison.Ordinal) ? 0 : null;
             list.Add(new SensorDto(IdOf(s), kind, parent?.Name ?? h.Name, type, s.Name, value, Round(s.Min / per, type), Round(s.Max / per, type)));
         }
-        foreach (var sub in h.SubHardware) Read(sub, parent ?? h, list);
+        foreach (var sub in h.SubHardware) Read(sub, parent ?? h, list, ask: ask);
     }
 
     /// As fine as each kind is worth: a core at 0.875 V or 1.001 GB in use says nothing at one decimal. The kinds the recorder

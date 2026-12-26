@@ -31,6 +31,9 @@ sealed class NetSensors : IDisposable
         }
     }
 
+    /// What each adapter gave last (Pace.cs).
+    public void Again(List<SensorDto> list) { foreach (var a in adapters.Values) a.Unit.Again(list); }
+
     void List()
     {
         NetworkInterface[] all;

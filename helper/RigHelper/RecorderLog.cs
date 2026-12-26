@@ -271,6 +271,8 @@ public sealed class Ring(int size)
     public sealed record Entry(long T, double?[] Values, List<ProcessDto>? Top, int Header) { public bool Written { get; set; } }
     readonly Queue<Entry> q = new();
     public void Add(Entry e) { q.Enqueue(e); while (q.Count > size) q.Dequeue(); }
+    /// What it holds that was read with this sensor list, oldest first.
+    public IEnumerable<Entry> Of(int header) => q.Where(e => e.Header == header);
     /// Entries from before a time that aren't in the log yet and were read with this sensor list, oldest first. Marks them written.
     public List<Entry> TakeUnwritten(int header, long before)
     {

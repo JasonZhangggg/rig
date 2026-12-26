@@ -49,6 +49,9 @@ public sealed class ExtraSensors : IDisposable
             }
             list.AddRange(seen);
         }
+
+        /// What it gave last, for a part that isn't due.
+        public void Again(List<SensorDto> list) => list.AddRange(seen);
     }
 
     Unit UnitOf(IHardware h, string hw)
@@ -58,25 +61,41 @@ public sealed class ExtraSensors : IDisposable
     }
 
     /// Adds to LibreHardwareMonitor's readings of the same moment. `asleep`: the parts that weren't read, so nothing here asks them either.
-    public void Add(List<SensorDto> list, IEnumerable<IHardware> hardware, IReadOnlySet<IHardware> asleep)
+    public void Add(List<SensorDto> list, IEnumerable<IHardware> hardware, IReadOnlySet<IHardware> asleep, Pace pace, long now)
     {
         long began = System.Diagnostics.Stopwatch.GetTimestamp();
         var all = hardware.ToList();
         foreach (var gone in units.Keys.Where(k => !all.Contains(k)).ToList()) units.Remove(gone);
-        try { perf.Collect(); } catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
+        // All of these are live: the speeds, limits and clocks that move from second to second.
+        void Live(object key, string name, Action read, Action? again = null) { if (pace.Due(key, name, live: true, now)) pace.Time(key, now, read); else again?.Invoke(); }
+        try { Live("counts", "Windows' counts", perf.Collect); } catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
         foreach (var h in all)
         {
             try
             {
-                if (GpuPlace.Is(h)) UnitOf(h, "gpu").Add(list, asleep.Contains(h) || Beside(h, all, asleep) ? [] : GpuSensors.Read(h, list));
-                else if (h.HardwareType == HardwareType.Cpu) UnitOf(h, "cpu").Add(list, Cpu(h, list).Concat(h == all.First(x => x.HardwareType == HardwareType.Cpu) ? perf.Cpu() : []));
+                var key = (h, "extra");
+                if (GpuPlace.Is(h))
+                {
+                    var u = UnitOf(h, "gpu");
+                    if (asleep.Contains(h) || Beside(h, all, asleep)) { pace.Rest(key); u.Add(list, []); }
+                    else Live(key, $"{h.Name} (extra)", () => u.Add(list, GpuSensors.Read(h, list)), () => u.Again(list));
+                }
+                else if (h.HardwareType == HardwareType.Cpu)
+                {
+                    var u = UnitOf(h, "cpu");
+                    Live(key, $"{h.Name} (extra)", () => u.Add(list, Cpu(h, list).Concat(h == all.First(x => x.HardwareType == HardwareType.Cpu) ? perf.Cpu() : [])), () => u.Again(list));
+                }
                 else if (h.HardwareType == HardwareType.Memory && h.Name == "Total Memory") UnitOf(h, "memory").Add(list, PageFile.Read().Concat(perf.Memory()));
-                else if (h.HardwareType == HardwareType.Storage && DiskList.LhmNumber(h.Identifier.ToString()) is int n) UnitOf(h, "storage").Add(list, perf.DriveOf(n, speeds: !HasSpeeds(h, list)));
+                else if (h.HardwareType == HardwareType.Storage && DiskList.LhmNumber(h.Identifier.ToString()) is int n)
+                {
+                    if (!asleep.Contains(h)) perf.PutActivity(list, h.Identifier.ToString() + "/", n);
+                    UnitOf(h, "storage").Add(list, perf.DriveOf(n, speeds: !HasSpeeds(h, list)));
+                }
             }
             // One part that can't be asked leaves the others and LibreHardwareMonitor's own readings as they are.
             catch (Exception e) when (e is RigException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { }
         }
-        try { net.Add(list); }
+        try { Live("network", "Network adapters", () => net.Add(list), () => net.Again(list)); }
         catch (Exception e) when (e is NetworkInformationException or IOException or UnauthorizedAccessException or InvalidOperationException) { }
         LastMs = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
     }

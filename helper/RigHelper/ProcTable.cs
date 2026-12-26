@@ -58,13 +58,15 @@ static unsafe class ProcTable
     {
         for (int tries = 0; tries < 6; tries++)
         {
-            void* buffer = NativeMemory.Alloc((nuint)size);
+            // Two threads may read at once (Aside.cs), so what this one asked for doesn't move under it.
+            int room = size;
+            void* buffer = NativeMemory.Alloc((nuint)room);
             try
             {
-                uint status = NtQuerySystemInformation(kind, buffer, (uint)size, out uint needed);
+                uint status = NtQuerySystemInformation(kind, buffer, (uint)room, out uint needed);
                 // The table grows while it's asked for, so there's room to spare.
-                if (status == TooSmall) { size = (int)Math.Min(1 << 28, Math.Max(size * 2L, needed + (1L << 17))); continue; }
-                return status == 0 ? Parse((byte*)buffer, (int)Math.Min((uint)size, needed == 0 ? (uint)size : needed), kind == Full) : null;
+                if (status == TooSmall) { size = (int)Math.Min(1 << 28, Math.Max(room * 2L, needed + (1L << 17))); continue; }
+                return status == 0 ? Parse((byte*)buffer, (int)Math.Min((uint)room, needed == 0 ? (uint)room : needed), kind == Full) : null;
             }
             finally { NativeMemory.Free(buffer); }
         }

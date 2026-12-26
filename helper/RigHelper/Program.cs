@@ -121,6 +121,9 @@ public static class Program
             try { all["minidumps"] = Minidump.OnThisPc(problems); } catch (Exception e) { all["minidumps"] = new JsonObject { ["error"] = e.ToString() }; }
             problems.AddRange(DisplayStep.SelfChecks());
             problems.AddRange(ExtraSensors.SelfChecks());
+            problems.AddRange(Pace.SelfChecks());
+            problems.AddRange(Aside.SelfChecks());
+            problems.AddRange(RecentReadings.SelfChecks());
             problems.AddRange(InputStep.SelfChecks());
             problems.AddRange(DirectxStep.SelfChecks());
             problems.AddRange(Audio.SelfChecks());
@@ -180,8 +183,14 @@ public static class Program
             var (revertChecks, revertProblems) = RevertSelfTest.Run();
             all["reverts"] = revertChecks;
             problems.AddRange(revertProblems);
-            // How long the readings LibreHardwareMonitor doesn't have take, for the record: they come with every reading, two seconds apart.
+            // How long the readings LibreHardwareMonitor doesn't have take, for the record: they come with every reading, a second apart.
             all["extraSensors"] = new JsonObject { ["ms"] = Math.Round(hw0.ExtraMs, 2) };
+            // And ten seconds of snapshots as the app takes them: how long a whole one takes, and the slowest parts.
+            hw0.Cost();
+            for (int i = 0; i < 10; i++) { hw0.Snapshot(); Thread.Sleep(1000); }
+            var cost = hw0.Cost();
+            all["snapshotCost"] = new JsonObject { ["line"] = cost.ToString(), ["of"] = Json.From(cost) };
+            Console.Error.WriteLine($"snapshot: {cost}");
             // Each sensor's id is worked out once, not with every reading.
             var (r1, r2) = (hw0.Readings(), hw0.Readings());
             if (r1.Count == r2.Count && r1.Zip(r2).Any(x => !ReferenceEquals(x.First.Id, x.Second.Id))) problems.Add("sensor ids are built again with every reading");
@@ -233,7 +242,7 @@ public static class Program
     }
 
     /// What the app asks for by itself while nobody does anything.
-    static readonly HashSet<string> Regular = new(StringComparer.Ordinal) { "hello", "snapshot", "facts", "fix.read", "inventory", "events", "processes", "storage" };
+    static readonly HashSet<string> Regular = new(StringComparer.Ordinal) { "hello", "snapshot", "facts", "fix.read", "inventory", "events", "processes", "storage", "aside.state", "sensors.cost", "recorder.recent" };
 
     /// Connects to the Rig app's pipe and answers its calls until the app closes. Started by the app (through Windows'
     /// prompt, or limited) the app's process id is enough; started by the task, `appExe` is the Rig.exe the installer
@@ -259,6 +268,7 @@ public static class Program
 
         using var hw = new Sensors(extra: true);
         var rig = new Handler(hw, parent);
+        var aside = new Aside(rig.Handle);
         GpuApis.AppPid = parent;
         long worked = Environment.TickCount64;
         var reader = new StreamReader(client, new UTF8Encoding(false));
@@ -277,8 +287,15 @@ public static class Program
                 {
                     var req = JsonNode.Parse(line)!.AsObject();
                     id = req["id"]?.DeepClone();
-                    called = req["method"]?.GetValue<string>() ?? "";
-                    JsonNode? result = rig.Handle(called, req["params"]);
+                    string method = req["method"]?.GetValue<string>() ?? "";
+                    var p = req["params"];
+                    called = Aside.Of(method, p);
+                    JsonNode? result;
+                    // The sensors never wait for a slow read (Aside.cs). Everything else runs one at a time.
+                    if (method == "aside.start") result = aside.Start(p);
+                    else if (method == "aside.state") result = aside.State(p);
+                    else if (method is "snapshot" or "sensors.cost" or "recorder.recent") result = rig.Handle(method, p);
+                    else lock (aside.Work) result = rig.Handle(method, p);
                     reply = new JsonObject { ["id"] = id, ["result"] = result };
                 }
                 catch (Exception e)
@@ -291,7 +308,7 @@ public static class Program
                 // Windows Update install runs. Its last answer says it's leaving, so the app starts the next one and no call fails.
                 bool regular = Regular.Contains(called);
                 if (!regular) worked = Environment.TickCount64;
-                bool leaving = regular && hw.NeedsFreshStart && appExe != null && Environment.TickCount64 - worked > 300_000 && !PcTest.Busy && !WindowsUpdateStep.Working;
+                bool leaving = regular && hw.NeedsFreshStart && appExe != null && Environment.TickCount64 - worked > 300_000 && !PcTest.Busy && !WindowsUpdateStep.Working && !aside.Busy;
                 if (leaving) reply["leaving"] = true;
                 await writer.WriteLineAsync(reply.ToJsonString(Json.Options));
                 if (leaving) break;
@@ -637,6 +654,8 @@ public class Handler(Sensors hw, int? appPid = null)
         "inventory" => Json.From(Inventory.Read(hw)),
         "facts" => Json.From(Facts.Read(owner)),
         "snapshot" => Json.From(hw.Snapshot()),
+        // What the snapshots since the last time it was asked cost, for the app's log (Pace.cs).
+        "sensors.cost" => Json.From(hw.Cost()),
         "events" => Json.From(EventLogs.Read((long)Json.Num(p?["sinceMs"], 0), (int)Json.Num(p?["max"], EventLogs.MaxEvents))),
         "processes" => Json.From(Processes.Top((int)Json.Num(p?["top"], 8))),
         "running" => Json.From(Running.Read()),
@@ -662,6 +681,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "apply" => Steps.Apply(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "recorder.probes" => ProbeStore.Edit(p, hw),
         "recorder.record" => RecordAsk.Edit(p),
+        "recorder.recent" => RecentReadings.Read(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
         "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "read.admin.preview" or "read.admin.run" or "screen.look" or "screen.classify" or "screen.act" or "screen.windows" or "screen.shot" or "screen.tree" or "screen.open" or "firmware.after" or "step.drift" or "step.folders" or "step.checkup" or "step.crashes" or "step.displays" or "step.input" or "step.keep" or "step.space" or "step.dupes" or "step.power" or "safeMode.state" or "step.appUpdates" or "step.devSetup" => commands.Value.Handle(method, p),

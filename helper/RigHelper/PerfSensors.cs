@@ -14,7 +14,8 @@ sealed class PerfSensors : IDisposable
     const string Modified = @"\Memory\Modified Page List Bytes", Paged = @"\Memory\Pool Paged Bytes", NonPaged = @"\Memory\Pool Nonpaged Bytes";
     /// What Windows keeps in memory in case it's wanted again, in three lists by how much it's worth keeping.
     static readonly string[] Standby = [@"\Memory\Standby Cache Core Bytes", @"\Memory\Standby Cache Normal Priority Bytes", @"\Memory\Standby Cache Reserve Bytes"];
-    const string Wait = @"\PhysicalDisk(*)\Avg. Disk sec/Transfer", Queue = @"\PhysicalDisk(*)\Avg. Disk Queue Length", Reads = @"\PhysicalDisk(*)\Disk Read Bytes/sec", Writes = @"\PhysicalDisk(*)\Disk Write Bytes/sec";
+    const string Wait = @"\PhysicalDisk(*)\Avg. Disk sec/Transfer", Queue = @"\PhysicalDisk(*)\Avg. Disk Queue Length", Reads = @"\PhysicalDisk(*)\Disk Read Bytes/sec", Writes = @"\PhysicalDisk(*)\Disk Write Bytes/sec",
+        ReadTime = @"\PhysicalDisk(*)\% Disk Read Time", WriteTime = @"\PhysicalDisk(*)\% Disk Write Time", IdleTime = @"\PhysicalDisk(*)\% Idle Time";
     const double GB = 1L << 30;
 
     PdhQuery? query;
@@ -24,8 +25,8 @@ sealed class PerfSensors : IDisposable
     double? compressed;
     int processes, threads, handles;
 
-    /// One drive since the last reading. `WaitMs` is 0 when nothing was asked of it.
-    readonly record struct Drive(double WaitMs, double Queue, double Read, double Write);
+    /// One drive since the last reading. `WaitMs` is 0 when nothing was asked of it. The times are percents of the time gone.
+    internal readonly record struct Drive(double WaitMs, double Queue, double Read, double Write, double? ReadTime = null, double? WriteTime = null, double? IdleTime = null);
 
     /// Reads everything once, before the parts take theirs.
     public void Collect()
@@ -33,9 +34,12 @@ sealed class PerfSensors : IDisposable
         var all = ProcTable.Read();
         (processes, threads, handles) = (all.Count, all.Sum(p => p.Threads), all.Sum(p => p.Handles));
         compressed = all.FirstOrDefault(p => p.Exe is "Memory Compression" or "MemCompression") is { } c ? c.MemBytes / GB : null;
-        if (!opened) { opened = true; query = PdhQuery.Open([Modified, Paged, NonPaged, .. Standby, Wait, Queue, Reads, Writes]); return; }
+        if (!opened) { opened = true; query = PdhQuery.Open([Modified, Paged, NonPaged, .. Standby, Wait, Queue, Reads, Writes, ReadTime, WriteTime, IdleTime]); return; }
         if (query == null || !query.Collect()) { drives = []; return; }
         drives = DrivesOf(query.Values(Wait), query.Values(Queue), query.Values(Reads), query.Values(Writes));
+        var (read, write, idle) = (query.Values(ReadTime), query.Values(WriteTime), query.Values(IdleTime));
+        foreach (var (instance, i) in idle)
+            if (Number(instance) is int n && drives.TryGetValue(n, out var d)) drives[n] = d with { ReadTime = read.TryGetValue(instance, out double r) ? r : null, WriteTime = write.TryGetValue(instance, out double w) ? w : null, IdleTime = i };
     }
 
     public IEnumerable<Extra> Cpu()
@@ -86,14 +90,36 @@ sealed class PerfSensors : IDisposable
         yield return new("throughput", "Write Rate", d.Write);
     }
 
+    static int? Number(string instance) => Regex.Match(instance, @"^(\d+)(?: |$)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
+
+    /// LibreHardwareMonitor asks a drive how busy it is together with its health, which can be slow and so isn't asked every
+    /// second (Pace.cs). Windows' counts of the same come with every reading, so they go in the drive's own sensors.
+    public void PutActivity(List<SensorDto> list, string own, int number) { if (drives.TryGetValue(number, out var d)) PutActivity(list, own, d); }
+    internal static void PutActivity(List<SensorDto> list, string own, Drive d)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            var s = list[i];
+            if (s.Hw != "storage" || !s.Id.StartsWith(own, StringComparison.Ordinal)) continue;
+            double? v = (s.Type, s.Name) switch
+            {
+                ("throughput", "Read Rate") => d.Read, ("throughput", "Write Rate") => d.Write,
+                ("load", "Read Activity") => d.ReadTime, ("load", "Write Activity") => d.WriteTime, ("load", "Total Activity") => 100 - d.IdleTime, _ => null,
+            };
+            if (v is not double x || !double.IsFinite(x)) continue;
+            x = Math.Round(s.Type == "load" ? Math.Clamp(x, 0, 100) : Math.Max(0, x), Sensors.Digits(s.Type));
+            list[i] = s with { Value = x, Min = Math.Min(s.Min ?? x, x), Max = Math.Max(s.Max ?? x, x) };
+        }
+    }
+
     /// Instances are the drive's number and its letters: "0 C:", "1 D: E:". The queue has an answer for every drive; the wait
     /// has none for one that had nothing to do.
     static Dictionary<int, Drive> DrivesOf(Dictionary<string, double> wait, Dictionary<string, double> queue, Dictionary<string, double> read, Dictionary<string, double> write)
     {
         var all = new Dictionary<int, Drive>();
         foreach (var (instance, q) in queue)
-            if (Regex.Match(instance, @"^(\d+)(?: |$)") is { Success: true } m)
-                all[int.Parse(m.Groups[1].Value)] = new(wait.GetValueOrDefault(instance) * 1000, q, read.GetValueOrDefault(instance), write.GetValueOrDefault(instance));
+            if (Number(instance) is int n)
+                all[n] = new(wait.GetValueOrDefault(instance) * 1000, q, read.GetValueOrDefault(instance), write.GetValueOrDefault(instance));
         return all;
     }
 
@@ -109,6 +135,10 @@ sealed class PerfSensors : IDisposable
         if (Kernel(600, 800, 200) != 20 || Kernel(0, 0, 0) != null) yield return "the processor's kernel time is worked out wrong";
         var two = DrivesOf(new() { ["1 D: E:"] = 0.0125 }, new() { ["0 C:"] = 0, ["1 D: E:"] = 2, ["_Total"] = 1 }, new() { ["1 D: E:"] = 5e6 }, []);
         if (two.Count != 2 || two[1] is not { WaitMs: 12.5, Queue: 2, Read: 5e6, Write: 0 } || two[0].WaitMs != 0) yield return "a drive's response time is read wrong";
+        SensorDto Of(string id, string type, string name, double v) => new(id, "storage", "A drive", type, name, v, 0, 30);
+        var list = new List<SensorDto> { Of("/nvme/1/throughput/54", "throughput", "Read Rate", 7), Of("/nvme/1/load/53", "load", "Total Activity", 7), Of("/nvme/1/load/51", "load", "Read Activity", 7), Of("/nvme/1/temperature/0", "temperature", "Composite Temperature", 40), Of("/nvme/10/load/53", "load", "Total Activity", 9) };
+        PutActivity(list, "/nvme/1/", new Drive(1, 0, 5e6, 0, ReadTime: 140, IdleTime: 65.5));
+        if (list is not [{ Value: 5e6, Max: 5e6 }, { Value: 34.5, Max: 34.5 }, { Value: 100 }, { Value: 40 }, { Value: 9 }]) yield return $"a drive's activity is put in the wrong place: {string.Join("; ", list)}";
         using var live = new PerfSensors();
         live.Collect();
         live.Cpu().ToList();
