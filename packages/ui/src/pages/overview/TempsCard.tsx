@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { graphicsWord, tempMark, type PC, type DayTemps, type TempSubject, type WeekTemps } from "@rig/core";
-import { useTemp, useTempUnit } from "../../state";
+import { graphicsWord, type PC, type DayTemps, type TempSubject, type WeekTemps } from "@rig/core";
+import { useTemp } from "../../state";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
 import { CardHead, EmptyNote, longWeekday, useGrowOnce, useLeads, weekday, WeekWait, type LegendMark, type UnreadWeek } from "./parts";
@@ -202,7 +202,6 @@ const charts: Record<TempsStyle, (p: ChartProps) => JSX.Element> = { caps: Capsu
 export function TempsCard({ unread, temps, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, narrow = false, kind, limits, limitGuess }: { temps: WeekTemps | null; unread?: UnreadWeek; kind?: PC["kind"]; limits?: Partial<Record<TempSubject, number>>; /** The graphics card's limit is only usual for cards like it. */ limitGuess?: boolean } & TempsOptions) {
   const grow = useGrowOnce(`home-temps-${style}`);
   const temp = useTemp();
-  const unit = useTempUnit();
   const subject = temps?.subject ?? "gpu";
   const names = labelsOf(subject, graphicsWord(kind));
   const picked = ALL.filter((s) => show?.[s] !== false);
@@ -217,8 +216,8 @@ export function TempsCard({ unread, temps, style = "caps", days: count = 7, show
   const part = subject === "gpu" ? graphicsWord(kind) : "Processor";
   // Every figure is the one part's, and its limit is the yardstick for the ones that ran hot.
   const limit = limits?.[subject], guess = subject === "gpu" && limitGuess;
-  const note = compact ? `${columns[subject][leadOf(series)]} each day, ${tempMark(unit)}`
-    : `${part}, ${count === 7 ? "each day" : `last ${count} days`}, ${tempMark(unit)}${limit ? `, limit ${guess ? "about " : ""}${temp(limit, { mark: "degree" })}` : ""}`;
+  const note = compact ? columns[subject][leadOf(series)]
+    : count === 7 ? part : `${part}, last ${count} days`;
   return (
     <section className={`f-pane bl-temps${compact ? " compact" : ""}`} aria-busy={(!temps && !unread) || undefined}>
       <CardHead title={count === 7 ? "Temperatures this week" : "Temperatures, day by day"} note={note} figure={figure && any && peak != null ? { value: temp(peak, { mark: "degree" }), label: "Hottest", tone: "look" } : undefined} />

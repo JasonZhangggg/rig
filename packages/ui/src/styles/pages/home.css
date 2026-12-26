@@ -147,7 +147,7 @@
 .f-todo-row.warn .f-todo-ico { color: var(--look); }
 /* A finding's mark is a small dot: red when it needs a look, Rig's blue when it's only worth knowing. */
 .f-todo-ico svg { display: none; }
-.f-todo-ico::before { content: ""; display: block; width: 6px; height: 6px; margin: 7px auto 0; border-radius: 50%; }
+.f-todo-ico::before { content: ""; display: block; width: 6px; height: 6px; margin: 0 auto; border-radius: 50%; }
 .f-todo-row.bad .f-todo-ico { color: var(--red); }
 .f-todo-row > span { flex: 1; min-width: 0; display: grid; gap: 1px; }
 /* A title wraps to a second line rather than lose its end (often the figure it's about), and stops there. */

@@ -103,7 +103,7 @@ export function PCPage() {
         )}
         {partsOpen && <PartsEditor onClose={() => { setPartsOpen(false); customizeBtn.current?.focus(); }} />}
       </div>
-      {view === "pc" && <p className="pc-line">{sub}</p>}
+      {view === "pc" && sub && <p className="pc-line">{sub}</p>}
       {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "devices" ? <DevicesTab /> : (
       <div className="pc-view" ref={viewRef}>
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
@@ -242,10 +242,10 @@ function Customize({ onDone, onParts }: { onDone: () => void; onParts: () => voi
 
 /** One line over the parts list: a part that needs a look, or what the list is for. `open`: the titles of what Rig found about the parts. */
 export function partsSummary(parts: Part[], name: string, open: string[] = []) {
-  if (!parts.length) return `Rig hasn't read ${name}'s parts yet. They show up here once the Rig app on ${name} sends its first reading.`;
+  if (!parts.length) return `Rig hasn't read ${name}'s parts yet.`;
   if (open.length === 1) return `${open[0]}.`;
   if (open.length > 1) return `${open.length} things need a look. ${open[0]}.`;
-  return "Pick a part for its specs, manual and drivers.";
+  return "";
 }
 
 /** One part in the list: what it is in its own color, how much of it there is, and a light on it in the 3D view while pointed at. */

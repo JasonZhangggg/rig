@@ -38,7 +38,7 @@ export function AskInClaude() {
         <div className="page-head">
           <div>
             <h1>Ask in Claude</h1>
-            <p className="sub">Ask Claude about {pc.name} in your Claude app. What it does shows here, and every change waits for your yes.</p>
+            <p className="sub">Ask Claude about {pc.name} in your Claude app.</p>
           </div>
         </div>
         <div className="ac-side">

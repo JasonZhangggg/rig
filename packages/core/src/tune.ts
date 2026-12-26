@@ -98,7 +98,7 @@ export function tuneRows({ pc, changes, measures, memoryGb: gb }: TuneInput): Tu
   const left = setSteps(BACKGROUND_SET).filter((s) => !applied.some((c) => ranStep(c, s)));
   if (left.length) {
     const names = left.map((s) => recipeOf(s.id)!.title);
-    trying.push({ tool: "backgroundApps", title: "Stop background apps", meta: `${names.join(", ")}. Frees memory and processor time.`, steps: left });
+    trying.push({ tool: "backgroundApps", title: "Stop background apps", meta: names.join(", "), steps: left });
   }
   const sys = pc.drives?.find((d) => d.system && d.freeGb != null);
   if (sys && sys.freeGb! < sys.sizeGb * LOW_FREE) {

@@ -171,7 +171,6 @@
 .f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: var(--fs); line-height: 18px; }
 /* The next step under each item is a step, in ink, not one more grey line of detail. */
 .f-todo-row small.f-todo-act { color: var(--text); font-weight: 500; }
-.f-todo-ico::before { background: var(--text-3); }
 .f-todo-row.warn .f-todo-ico::before { background: var(--look); }
 /* A problem, not only something to look at: red, as its pin and its card on My PC are. */
 .f-todo-row.bad .f-todo-ico::before { background: var(--red); }

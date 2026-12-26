@@ -270,7 +270,7 @@
 .lv-list .rows > .row { padding: 10px 0; }
 .lv-list .rows > .row + .row { border-top-color: var(--hair); }
 .lv-list .row-time { padding-left: 14px; }
-.lv-list .row-main { align-items: center; }
+.lv-list .row-main { align-items: center; } .lv-list .row-acts { height: 20px; }
 .lv-list .row-time { align-self: flex-start; }
 .lv-list .row.mark-look .row-time::before { content: ""; position: absolute; top: 17px; left: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--look); }
 .lv-more { margin: 8px 0; }

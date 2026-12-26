@@ -53,10 +53,9 @@ export function bestPick(list: Upgrade[], pc: StillPC & { alerts?: PC["alerts"] 
     .sort((a, b) => b.score - a.score || a.i - b.i);
   const top = scored[0];
   if (!top) return null;
-  const gain = top.u.gain ? `${top.u.gain[0].toLowerCase()}${top.u.gain.slice(1)}` : "";
   return {
     idea: top.u,
     pressing: !!top.why,
-    why: top.why || `Nothing on ${pc.name} needs upgrading right now. If you want one thing, start here${gain ? `: ${gain}` : ""}.`,
+    why: top.why || `Nothing needs upgrading now.${top.u.gain ? ` ${top.u.gain}.` : ""}`,
   };
 }

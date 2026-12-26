@@ -169,7 +169,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades 
   return (
     <div className="shop">
       <ReadFailed read={read} what="the parts" />
-      <Lead facts={facts} showing={!!pickCat && cat === pickCat} pickText={ups.pick} listed={pickCat !== "memory" || items.some((i) => i.category === "memory" && !!i.is.partNumber && i.is.partNumber === facts.memory.partNumber)}
+      <Lead showing={!!pickCat && cat === pickCat} pickText={ups.pick} listed={pickCat !== "memory" || items.some((i) => i.category === "memory" && !!i.is.partNumber && i.is.partNumber === facts.memory.partNumber)}
         onShow={pickCat ? () => {
           pick(pickCat);
           // The list is a screen further down on a phone: bring its heading into view and give it the keyboard.
@@ -216,7 +216,7 @@ function RailNote({ text }: { text: string }) {
  * the parts below hold one that is the pick. More of the memory a PC has is often in no list, and then the card says so
  * and what to match, and goes to Ask for what to buy, never to a list of other kits.
  */
-function Lead({ facts, onShow, showing, listed, pickText }: { facts: HardwareFacts; onShow?: () => void; showing: boolean; listed: boolean; pickText: PCUpgrades["pick"] }) {
+function Lead({ onShow, showing, listed, pickText }: { onShow?: () => void; showing: boolean; listed: boolean; pickText: PCUpgrades["pick"] }) {
   const { ask, review } = useActions();
   const pc = useStillPC();
   const free = pc.issues?.find((i) => i.id.startsWith("hz-") && i.fix);
@@ -233,12 +233,12 @@ function Lead({ facts, onShow, showing, listed, pickText }: { facts: HardwareFac
       {pickText && (
         <section className="shop-pick" aria-labelledby="shop-pick-h">
           <div>
-            <span className="label">Rig's pick for {facts.name}</span>
+            <span className="label">Rig's pick</span>
             <h2 id="shop-pick-h">{pickText.idea.title}</h2>
             <p className="muted">{pickText.why}{!listed && ` ${pickText.idea.detail} Rig's list below doesn't have that kit.`}</p>
           </div>
           {/* When the list below already shows the pick's kind, a button that does nothing would mislead: say so instead. */}
-          {onShow && listed ? (showing ? <span className="faint shop-pick-here">Showing below</span> : <button type="button" className="btn primary" onClick={onShow}>See parts that fit</button>)
+          {onShow && listed ? (!showing && <button type="button" className="btn primary" onClick={onShow}>See parts that fit</button>)
             : <button type="button" className="btn primary" onClick={() => { const part = partOf(pickText.idea, pc); ask(`${pickText.idea.title}: what exactly should I buy for ${pc.name}?`, { fresh: true, ...(part ? { about: [askAbout.upgrade(part, pickText.idea.title)] } : {}) }); }}>Ask what to buy</button>}
         </section>
       )}
@@ -446,7 +446,7 @@ function headLine(cat: ShopCategory, f: HardwareFacts, have: string, room?: stri
   if (cat === "fans") return `Windows can't see ${f.name}'s free fan mounts, so each fan is yours to check against the case.`;
   if (cat === "psu" && f.psu) return `${f.name} has the ${f.psu.name}, as named in Your parts. It draws about ${f.draw.total} W at full load, estimated from its processor, graphics card and the rest.`;
   if (cat === "psu") return `${f.name} draws about ${f.draw.total} W at full load, estimated from its processor, graphics card and the rest.`;
-  return `${f.name} has ${have}${room ? `. ${room}` : ""}.`;
+  return `${have}${room ? `. ${room}` : ""}.`;
 }
 
 /** Windows can't see the power supply, so Rig asks for its wattage once, unless the model named in Your parts is one Rig lists. */
