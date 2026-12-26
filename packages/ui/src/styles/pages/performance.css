@@ -30,7 +30,7 @@
 .pf-none { margin: 0; }
 .pf-main .sp { padding-top: 0; }
 @container page (min-width: 821px) { .pf-main > :not([data-view="now"]) > .sp-figs dl { grid-template-columns: 1.4fr .75fr .95fr .85fr 1.2fr; } }
-.pf-main .sp-figs dd > b { font-size: var(--fs); } .pf-main .sp-in { grid-template-columns: 38px minmax(0, 1fr) 138px; }
+.pf-main .sp-figs dd > b { font-size: var(--fs); } .pf-main .sp-in { grid-template-columns: 38px minmax(0, 1fr) 152px; }
 .pf-main .sp-table { --hair: var(--line); gap: 10px; } .pf-main .ps-table { font-size: var(--fs); } .pf-main .ps-table :is(th, td) { padding-block: 6px; }
 .pf-cores + .pf-cores { margin-top: 10px; } .pf-cores .ps-table col:first-child { width: 116px; } .pf-cores .ps-table :is(th, td) { padding-left: 6px; } .pf-cores .ps-table :is(th, td):first-child { padding-left: 0; }
 .pf-every { min-width: 0; overflow-x: auto; } .pf-every .ps-table { font-size: var(--fs); } .pf-every .ps-table th[scope="row"] { min-width: 64px; }

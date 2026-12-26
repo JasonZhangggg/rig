@@ -30,7 +30,7 @@
 
 /* ---------- The chart ---------- */
 .sp-chart, .sp-table { display: grid; gap: 12px; min-width: 0; }
-.sp-in { display: grid; grid-template-columns: 44px minmax(0, 1fr) 178px; grid-template-rows: var(--sp-h) 26px auto; margin-top: 6px; }
+.sp-in { display: grid; grid-template-columns: 44px minmax(0, 1fr) 158px; grid-template-rows: var(--sp-h) 26px auto; margin-top: 6px; }
 .sp-y, .sp-plot, .sp-ends, .sp-x, .sp-held { position: relative; }
 .sp-y span { position: absolute; left: 0; transform: translateY(-50%); color: var(--text-3); font-size: var(--fs); line-height: 16px; }
 .sp-plot { cursor: crosshair; touch-action: pan-y; user-select: none; border-radius: 2px; }
