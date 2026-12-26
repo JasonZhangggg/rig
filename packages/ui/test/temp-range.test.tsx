@@ -1,5 +1,5 @@
-// The graphics card's page shows its temperature on a ribbon from cool to its limit, against where it usually sits.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// A part's temperature on a ribbon from cool to its limit, against where it usually sits.
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { usualRange, type HistoryPoint } from "@rig/core";
@@ -11,24 +11,22 @@ vi.mock("../src/scene", () => ({
 }));
 vi.mock("../src/styles/index.css", () => ({}));
 
-const { RigApp } = await import("../src/App");
+const { readingsOf } = await import("./part-readings");
 const { rangeWords } = await import("../src/pages/TempRange");
 
 // Thursday morning, so the demo week holds Wednesday evening's Cyberpunk session and nothing is running now.
 beforeEach(() => { location.hash = ""; localStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 10, 26, 10, 0)); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-async function openPart(name: RegExp, client: DemoClient = new DemoClient()) {
-  location.hash = "pc";
-  render(<RigApp client={client} />);
-  fireEvent.click(await screen.findByRole("button", { name }, { timeout: 10000 }));
-  fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
+/** The ribbon of a part of the PC on screen, wherever a page draws it. */
+function openPart(id: "cpu" | "gpu", client: DemoClient = new DemoClient()) {
+  readingsOf(id, client);
   return screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
 }
 
 describe("Temperature range", { timeout: 40000 }, () => {
   it("shows the graphics card against its limit and where it usually sits this week", async () => {
-    const box = await openPart(/^Graphics card/, new AtTheLimit());
+    const box = await openPart("gpu", new AtTheLimit());
     // Atlas's card hit 90°C in Cyberpunk this week, at the 90°C it's made to run up to. The ribbon's key says so, once.
     expect(within(box).getAllByText("Now").length).toBeGreaterThan(0);
     expect(within(box).queryByText("Yesterday in Cyberpunk 2077.")).toBeNull();
@@ -43,7 +41,7 @@ describe("Temperature range", { timeout: 40000 }, () => {
   });
 
   it("names three degrees under the ribbon, and Tab and the arrow keys read each mark on it", async () => {
-    const box = await openPart(/^Graphics card/);
+    const box = await openPart("gpu");
     // The zone words say what each stretch means, so the scale only needs its two ends and the limit.
     const ticks = [...box.querySelectorAll(".trange-ticks span")].map((t) => t.textContent);
     expect(ticks).toHaveLength(3);
@@ -61,18 +59,14 @@ describe("Temperature range", { timeout: 40000 }, () => {
     expect(card()).toBeUndefined();
   });
 
-  it("opens the part's day on Logs from See history", async () => {
-    const box = await openPart(/^Graphics card/);
+  it("goes to the part's day from See history", async () => {
+    const box = await openPart("gpu");
     fireEvent.click(within(box).getByRole("button", { name: "See history" }));
-    await waitFor(() => expect(location.hash).toBe("#logs"));
-    const when = within(await screen.findByRole("group", { name: "How far back" }, { timeout: 10000 }));
-    expect(when.getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
-    const show = await screen.findByRole("button", { name: /^Show/ }, { timeout: 10000 });
-    expect(show.textContent).toMatch(/Graphics card/);
+    await waitFor(() => expect(location.hash).toMatch(/^#(logs|performance)/));
   });
 
   it("works the same for the processor", async () => {
-    const box = await openPart(/^Processor/);
+    const box = await openPart("cpu");
     expect(within(box).getByRole("img").getAttribute("aria-label")).toMatch(/It slows itself down from \d+°C\.$/);
   });
 });

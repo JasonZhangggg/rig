@@ -12,6 +12,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
 const { reason } = await import("../src/reads");
 const { homeWith } = await import("./home");
+const { readingsOf } = await import("./part-readings");
 
 type Method = Exclude<{ [K in keyof RigClient]-?: NonNullable<RigClient[K]> extends (...a: never[]) => unknown ? K : never }[keyof RigClient], undefined>;
 type Loose = Record<string, (...a: unknown[]) => Promise<unknown>>;
@@ -247,10 +248,11 @@ describe("nothing old is called live or fine", () => {
     expect(screen.getByText(/^Rig couldn't read the manuals again just now/)).toBeTruthy();
   }, 30_000);
 
-  it("the Sensors tab doesn't say it's still learning when the week couldn't be read", async () => {
-    await open("pc/cpu", (c) => c.failing.add("history"));
-    fireEvent.click(await screen.findByRole("tab", { name: "Sensors" }));
-    expect(await screen.findByText(/^Rig couldn't read this week's history\./)).toBeTruthy();
+  it("a part's usual temperature doesn't say it's still learning when the week couldn't be read", async () => {
+    const client = new Steered();
+    client.failing.add("history");
+    readingsOf("cpu", client);
+    expect(await screen.findByText(/^Rig couldn't read this week's history\./, {}, { timeout: 10_000 })).toBeTruthy();
     expect(main()).not.toContain("once it has a few hours of readings");
   }, 30_000);
 

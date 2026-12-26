@@ -88,15 +88,15 @@ describe("A page beside Ask", () => {
 });
 
 describe("A part's tabs", () => {
-  it("keep their place on Sensors: the small line over them stays as it is", async () => {
+  it("keep their place from tab to tab: the name over them stays as it is", async () => {
     await open("pc/cpu");
-    const line = await waitFor(() => document.querySelector(".part-hl")!);
+    const line = await waitFor(() => document.querySelector(".part-name")!);
     const room = (prop: string) => computed(line, prop, wide);
-    const was = [room("grid-template-rows"), room("height"), room("display")];
-    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
-    expect(document.querySelector(".part-hl")).toBe(line);
+    const was = [room("grid-template-rows"), room("height"), room("display"), line.textContent];
+    fireEvent.click(screen.getByRole("tab", { name: "Manual" }));
+    expect(document.querySelector(".part-name")).toBe(line);
     expect(room("visibility")).not.toBe("hidden");
-    expect([room("grid-template-rows"), room("height"), room("display")]).toEqual(was);
+    expect([room("grid-template-rows"), room("height"), room("display"), line.textContent]).toEqual(was);
   });
 });
 
@@ -112,13 +112,13 @@ describe("Back", () => {
 
   it("doesn't carry one part's tab to another, and gives each its own back", async () => {
     await open("pc/cpu");
-    fireEvent.click(await screen.findByRole("tab", { name: "Sensors" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
     await go("pc/gpu");
     await screen.findByRole("heading", { level: 1, name: /RTX 4070/ });
-    expect(screen.getByRole("tab", { name: "Sensors" }).getAttribute("aria-selected")).toBe("false");
+    expect(screen.getByRole("tab", { name: "Manual" }).getAttribute("aria-selected")).toBe("false");
     await back("#pc/cpu");
     await screen.findByRole("heading", { level: 1, name: /7800X3D/ });
-    expect(screen.getByRole("tab", { name: "Sensors" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Manual" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("finds a search and an opened row as they were, and a new visit starts afresh", async () => {

@@ -27,7 +27,7 @@ export function GpuSheet(props: SheetProps) {
   // What the chip can't do is dashed in its list, so it isn't said again as not reported.
   const said = useMemo(() => CAN.filter((id) => { const v = unit.facts[id]; return typeof v === "object" && v !== null && "why" in v && v.why === "unsupported"; }), [unit]);
   return (
-    <PartSheet {...props} readings={readings} noLive={main && part.asleep ? "Asleep" : undefined} picture={["driver"]} said={said}>
+    <PartSheet {...props} readings={readings} picture={["driver"]} said={said}>
       <div className="lv-flat">
         <Figs />
         <Stacks>

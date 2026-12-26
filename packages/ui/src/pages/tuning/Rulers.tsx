@@ -47,9 +47,9 @@ export function Rulers({ open, onOpen: setOpen, part: asked, onShown }: { open: 
       {first.length > 0 && <section className="tu-rows"><h2>Put right first</h2>{first.map(line)}</section>}
       {PARTS.map(([part, name]) => {
         const mine = rest.filter((a) => a.part === part), of = (u: string) => mine.filter((a) => (a.unit ?? chips[0]?.id) === u);
-        // A PC with two graphics chips has a list for each, by its name.
-        const lists: [string, Advice[]][] = part === "gpu" && chips.length > 1 ? chips.map((c) => [c.name, of(c.id)]) : [[name, mine]];
-        return lists.filter(([, l]) => l.length > 0).map(([title, l], i) => <section key={title} className="tu-rows"><h2 id={i ? undefined : `tu-${part}`} tabIndex={i ? undefined : -1}>{title}</h2>{l.map(line)}</section>);
+        // A PC with something to try on two graphics chips has a list for each, by its name.
+        const each = part === "gpu" ? chips.map((c): [string, Advice[]] => [c.name, of(c.id)]).filter(([, l]) => l.length > 0) : [];
+        return (each.length > 1 ? each : mine.length ? [[name, mine] as const] : []).map(([title, l], i) => <section key={title} className="tu-rows"><h2 id={i ? undefined : `tu-${part}`} tabIndex={i ? undefined : -1}>{title}</h2>{l.map(line)}</section>);
       })}
       <Quiet advice={tuning.advice} />
     </div>

@@ -38,11 +38,10 @@ function showFact(at: ParentNode, id: string): boolean {
   return true;
 }
 
-export function PartSheet({ id, part, unit, units, children, readings, noLive, picture = [], said, onUnit }: SheetProps & {
+export function PartSheet({ id, part, unit, units, children, readings, picture = [], said, onUnit }: SheetProps & {
   children: ReactNode;
   /** The unit's own sensors, where the part has several units. Every one of the part's otherwise. */
   readings?: readonly Reading[];
-  noLive?: string;
   /** Deep groups that go on the saved picture with the front ones. */
   picture?: readonly string[];
   /** Facts with no value that the page says "no" for itself, so they aren't in its Not reported list too. */
@@ -59,7 +58,7 @@ export function PartSheet({ id, part, unit, units, children, readings, noLive, p
   const live = useMemo(() => readings ?? (pc.readings ?? []).filter((r) => r.part === id), [readings, pc.readings, id]);
   const body = useRef<HTMLDivElement>(null);
   const openIn = useCallback((unitId: string, x: string) => setOpened(`${unitId}|${x}`), [setOpened]);
-  const page = useMemo<SheetPage>(() => ({ ...at, readings: live, noLive, openIn, open: (x) => openIn(at.unit.id, x) }), [at, live, noLive, openIn]);
+  const page = useMemo<SheetPage>(() => ({ ...at, readings: live, openIn, open: (x) => openIn(at.unit.id, x) }), [at, live, openIn]);
 
   // With several units on the page, what's found says whose it is.
   const several = all.length > 1;

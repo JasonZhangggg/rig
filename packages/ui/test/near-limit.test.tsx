@@ -29,54 +29,23 @@ const cardAt = (temp: number, more: Partial<Part> = {}) => (pc: PC): PC => ({
   readings: pc.readings?.map((r) => (r.part === "gpu" && r.type === "temperature" ? { ...r, value: /core/i.test(r.name) ? temp : temp + 10 } : r)),
 });
 
-describe("the graphics card's close-up", { timeout: 20000 }, () => {
-  async function now(change: (pc: PC) => PC) {
-    location.hash = "pc";
-    render(<RigApp client={new Changed(change)} />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Graphics card/ }, { timeout: 10000 }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Ports" }, { timeout: 10000 }));
-    const core = await screen.findByLabelText(/^Core: /, {}, { timeout: 10000 });
-    return { group: within(core.closest("li, section")! as HTMLElement), core };
+describe("the graphics card's page", { timeout: 20000 }, () => {
+  async function line(change: (pc: PC) => PC) {
+    location.hash = "pc/gpu";
+    render(<RigApp client={new Changed((pc) => change({ ...pc, issues: [] }))} />);
+    await screen.findByRole("tab", { name: "Specs", selected: true }, { timeout: 10000 });
+    return document.querySelector(".part-status")?.textContent ?? "";
   }
-
-  it("is calm at a temperature every game brings it to, and amber from where the findings warn", async () => {
-    // 80° under a 90° limit was amber, "running warm", while Logs and the Heat tab called it normal.
-    const calm = await now(cardAt(80));
-    expect(calm.core.getAttribute("aria-label")).toBe("Core: 80°C, warm, within its limit");
-    expect(calm.core.classList.contains("is-warm")).toBe(false);
-    expect(calm.group.getByText("Normal")).toBeTruthy();
+  it("says in words that it's near its limit, with what to do, and never the temperature", async () => {
+    expect(await line(cardAt(80))).not.toMatch(/limit/);
     cleanup();
-    const near = await now(cardAt(84));
-    expect(near.core.getAttribute("aria-label")).toBe("Core: 84°C, near its limit");
-    expect(near.core.classList.contains("is-warm")).toBe(true);
-    expect(near.group.getByText("Core near its limit")).toBeTruthy();
+    const near = await line(cardAt(84, { warn: true }));
+    expect(near).toMatch(/^Near its heat limit(Ask what to do$|Graphics card)/);
+    cleanup();
+    expect(await line(cardAt(91, { warn: true }))).toMatch(/^At its heat limit/);
   });
-
-  it("says the readings paused, and nothing about how near it is now, once they stop", async () => {
-    // "Now, Core near its limit" stayed up in amber from readings that had stopped twenty minutes before.
-    const { core, group } = await now((pc) => ({ ...cardAt(88)(pc), pausedSince: new Date(Date.now() - 20 * 60_000).toISOString() }));
-    expect(core.classList.contains("is-warm")).toBe(false);
-    expect(group.getByText("Last reading")).toBeTruthy();
-    expect(group.getByText(/^Readings paused since /)).toBeTruthy();
-    expect(group.queryByText(/near its limit/)).toBeNull();
-    expect(group.getByText(/^It was drawing /)).toBeTruthy();
-  });
-
-  it("stays amber a little under the line while Things to look at still says so", async () => {
-    const issue = { id: "gpu-warm", severity: "warn" as const, title: "Graphics card is near its limit at 84°C", body: "", action: "Ask about it", go: "chat" as const, part: "gpu" };
-    const { core } = await now((pc) => ({ ...cardAt(82)(pc), issues: [issue] }));
-    expect(core.getAttribute("aria-label")).toBe("Core: 82°C, near its limit");
-  });
-
-  it("never turns amber against a limit Rig only guessed", async () => {
-    const { core, group } = await now(cardAt(89, { limit: 88, limitGuess: true }));
-    expect(core.getAttribute("aria-label")).toBe("Core: 89°C, warm");
-    expect(group.getByText("Normal")).toBeTruthy();
-  });
-
-  it("does at a temperature no card like it should reach", async () => {
-    const { core } = await now(cardAt(101, { limit: 88, limitGuess: true }));
-    expect(core.getAttribute("aria-label")).toBe("Core: 101°C, hotter than it should be");
+  it("says nothing about how near it is once the readings stop", async () => {
+    expect(await line((pc) => ({ ...cardAt(88, { warn: true })(pc), pausedSince: new Date(Date.now() - 20 * 60_000).toISOString() }))).not.toMatch(/limit/);
   });
 });
 
@@ -102,10 +71,8 @@ describe("a card whose limit Rig only guessed", { timeout: 20000 }, () => {
     location.hash = "pc";
     render(<RigApp client={new Changed((pc) => cardAt(89)(guess(pc)))} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Graphics card/ }, { timeout: 10000 }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Sensors" }, { timeout: 10000 }));
-    const box = await screen.findByRole("region", { name: "Temperature" });
-    expect(box.classList.contains("is-hot")).toBe(false);
-    expect(box.querySelector(".is-hot")).toBeNull();
+    await screen.findByRole("tab", { name: "Specs", selected: true }, { timeout: 10000 });
+    expect(document.querySelector(".part-status")?.textContent ?? "").not.toMatch(/limit/);
   });
 });
 

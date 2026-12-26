@@ -231,7 +231,9 @@ function PartStatus({ id, part, sheet, main, saysHere }: { id: string; part: Par
   const todo: HeadLine["todo"] = issue ? { text: inUnit(issue.title), act: issueAction(issue), onAct: () => openIssue(issue), quiet: issue.severity !== "warn" && issue.severity !== "bad" }
     : hot ? { text: hot, act: "Ask what to do", onAct: () => ask(`My ${part.type.toLowerCase()} is ${hot.toLowerCase()}. What should I do?`, { fresh: true, about: [askAbout.part(id, part, true)] }) }
     : own.todo;
-  return <StateLine say={own.say ?? (todo || id !== "ssd" || !pc.drives?.length ? null : drivesLine(pc.drives))} look={own.look} todo={todo} />;
+  // Near its limit is said beside a finding too, which may be about something else.
+  const beside = issue ? hot : null;
+  return <StateLine say={beside ?? own.say ?? (todo || id !== "ssd" || !pc.drives?.length ? null : drivesLine(pc.drives))} look={beside ? true : own.look} todo={todo} />;
 }
 
 /** "Holds 89% of new", and beside it what there is to do with its button. */

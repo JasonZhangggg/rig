@@ -56,7 +56,7 @@ function Figs({ units, slots, slower, best }: { units: UnitFacts[]; slots: Memor
     <Figures label="The memory" figures={[
       !!total.text && { name: "Memory", value: <Amount text={total.num && total.num % 1024 === 0 ? `${total.num / 1024} GB` : total.text} />, of: sticks, fact: `ram.total${sticks ? " ram.sticks" : ""}` },
       mts !== undefined && { name: "Speed", value: <>{over && <Stock was={String(over.stock)} />}<Amount text={`${mts} MT/s`} /></>, look: slower, of: over ? `overclocked, ${(over.set / over.stock).toFixed(2)}x its rating` : slower ? (best ? `${best} is off` : rated ? `under its rated ${rated.mts}` : "under its kit's speed") : rated ? "its rated speed" : units.some((u) => u.kind === "stick") ? "rated speed unknown" : undefined },
-      rated?.cl !== undefined && { name: "Timing", value: `CL${rated.cl}`, of: `rated, at ${rated.mts} MT/s` },
+      rated?.cl !== undefined && { name: "Timing", value: `CL${rated.cl}`, of: `rated, by ${rated.by === "its part number" ? "the part number" : "the sticks' own list"}` },
       !!slots && { name: "Slots filled", value: <Amount text={`${filled} of ${slots.length}`} />, fact: "ram.slots" },
       !!roads && { name: "Channels", value: roads, look: roads === 1 && !!slots && filled < slots.length, of: most && `${most} at most` },
     ]} />

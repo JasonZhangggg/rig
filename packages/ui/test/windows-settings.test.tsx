@@ -18,7 +18,7 @@ afterEach(() => cleanup());
 function fast() { const pace = DemoClient.pace; DemoClient.pace = 0; onTestFinished(() => { DemoClient.pace = pace; }); }
 const changesOf = (c: DemoClient, pc = "demo-atlas") => (c as unknown as { pcs: Record<string, { changes: Change[] }> }).pcs[pc].changes;
 
-const TITLES: Record<string, string> = { windows: "Windows settings", "windows/privacy": "Privacy and ads", "windows/explorer": "File Explorer", "windows/power": "Sleep and power", "windows/performance": "Performance", "windows/system": "System", "windows/updates": "Windows Update", "windows/look": "How Windows looks", "windows/apps": "Apps that come with Windows" };
+const TITLES: Record<string, string> = { windows: "Windows", "windows/privacy": "Privacy and ads", "windows/explorer": "File Explorer", "windows/power": "Sleep and power", "windows/performance": "Performance", "windows/system": "System", "windows/updates": "Windows Update", "windows/look": "How Windows looks", "windows/apps": "Apps that come with Windows" };
 async function go(to: string) {
   await act(async () => { location.hash = to; window.dispatchEvent(new HashChangeEvent("hashchange")); });
   await screen.findByRole("heading", { level: 1, name: TITLES[to] });

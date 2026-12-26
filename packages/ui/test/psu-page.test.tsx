@@ -24,13 +24,13 @@ describe("The power supply's page", { timeout: 20000 }, () => {
     await open();
     expect(watts().value).toBe("");
     expect(line()).toBe("Windows can't see it");
-    expect(Object.keys(figures())).toEqual(["Draw now", "At full load", "NVIDIA asks for"]);
+    expect(Object.keys(figures())).toEqual(["At full load", "NVIDIA asks for"]);
   });
 
-  it("says by part what each takes now and at most, and where that's from", async () => {
+  it("says by part what each may take at most, and where that's from", async () => {
     await open();
-    expect(parts().map((r) => r.replace(/^(Processor|Graphics card)\d+ W/, "$1"))).toEqual(["Processor120 WThe most it may draw for a while", "Graphics card220 WIts power limit as set", "Rest–none75 WAn allowance, not a reading",
-      "All at full load–none415 WAdded up", "Short peaks–none570 WThe size of supply that stands them", "NVIDIA asks for–none650 WFor the whole PC with this card"]);
+    expect(parts()).toEqual(["Processor120 WThe most it may draw for a while", "Graphics card220 WIts power limit as set", "Rest75 WAn allowance, not a reading",
+      "All at full load415 WAdded up", "Short peaks570 WThe size of supply that stands them", "NVIDIA asks for650 WFor the whole PC with this card"]);
   });
 
   it("answers in the line under its name as the watts go in, and Upgrades has the same figure", async () => {
@@ -79,7 +79,8 @@ describe("The power supply's page", { timeout: 20000 }, () => {
     const out: Reading = { id: "out", part: "psu", name: "Total Output", type: "power", value: 212, min: 200, max: 300 } as Reading;
     await open(new WithUnits([unit], [out]));
     expect(document.querySelector(".watt-label")!.textContent).toMatch(/^Corsair HX1000i, watts on its label/);
-    expect(figures()["Draw now"]).toBe("212W");
+    // What it gives now is on Performance.
+    expect(document.querySelector(".part-body")!.textContent).not.toContain("212");
     expect(screen.queryByRole("button", { name: "Add its model…" })).toBeNull();
   });
 });

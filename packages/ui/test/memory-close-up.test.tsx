@@ -26,17 +26,18 @@ const value = (name: string, row: string) => within(card(name)).getByText(row).c
 const change = (units: UnitFacts[], i: number, facts: UnitFacts["facts"]) => units.map((u, k) => (k === i ? { ...u, facts: { ...u.facts, ...facts } } : u));
 
 describe("The memory page", { timeout: 20000 }, () => {
-  it("leads with the speed now against what it was sold as, with every slot under it", async () => {
+  it("leads with how much there is and its speed against what it was sold as, with every slot under it", async () => {
     const page = await openPart(RigApp, "ram", new WithUnits(jasonRam, [{ id: "d1", part: "ram", name: "DIMM #1", type: "temperature", value: 38.4 }, { id: "u", part: "ram", name: "Memory Used", type: "data", value: 8 }]));
-    expect(Object.entries(figures())).toEqual([["Speed now", "3000MT/sRated 3000 CL15, by the sticks' own list"], ["In use", "8.0GBof 16 GB, 50%"], ["Channels", "248 GB/s at most"], ["Voltage", "1.35Vas the board reports"]]);
-    expect(slots()).toEqual(["A1 | Free", "A2 | 8 GB | Corsair | CMK16GX4M2B3000C15 | 3000 CL15 | 3000 | 38", "B1 | Free", expect.stringMatching(/^B2 \| 8 GB \| Corsair \| CMK16GX4M2B3000C15 \| 3000 CL15 \| 3000/)]);
+    expect(Object.entries(figures())).toEqual([["Memory", "16 GB2 × 8 GB"], ["Speed", "3000 MT/sits rated speed"], ["Timing", "CL15rated, by the sticks' own list"], ["Slots filled", "2 of 4"], ["Channels", "248 GB/s at most"]]);
+    expect(slots()).toEqual(["A1 | Free", "A2 | 8 GB | Corsair | CMK16GX4M2B3000C15 | 3000 CL15 | 3000", "B1 | Free", expect.stringMatching(/^B2 \| 8 GB \| Corsair \| CMK16GX4M2B3000C15 \| 3000 CL15 \| 3000/)]);
     expect([...page.querySelectorAll(".lv-figs, .ps-card h2")].slice(0, 3).map((e) => (e.matches(".lv-figs") ? "figures" : e.textContent))).toEqual(["figures", "Slots", "Timings"]);
     expect([value("Room for more", "Free slots"), value("Room for more", "Board takes up to")]).toEqual(["A1 and B1", "64 GB"]);
   });
 
   it("says memory run past its rating is overclocked, what it was sold as and who says so", async () => {
     await openPart(RigApp, "ram", new WithUnits(ownUnits.filter((u) => u.part === "ram")));
-    expect(figures()["Speed now"]).toBe("2933MT/sOverclocked, rated 2400 CL16, by the part number");
+    expect(figures().Speed).toMatch(/^stock 2400, now\s+2933 MT\/soverclocked, 1\.22x its rating$/);
+    expect(figures().Timing).toBe("CL16rated, by the part number");
     expect(slots()[0]).toBe("Stick 1 | 8 GB | Crucial | BLS8G4D240FSC.16FARG | 2400 CL16 | 2933");
     const cells = (row: RegExp) => within(within(screen.getByRole("table", { name: "Timings" })).getByRole("row", { name: row })).getAllByRole("cell").map((c) => c.textContent);
     expect([cells(/^Speed/), cells(/^CAS/)]).toEqual([["2933", "2400"], ["–none", "16"]]);
@@ -44,7 +45,7 @@ describe("The memory page", { timeout: 20000 }, () => {
 
   it("says the rated speed is unknown where neither the sticks nor their part number tell", async () => {
     await openPart(RigApp, "ram", new WithUnits(ownUnits.filter((u) => u.part === "ram").map((u) => (u.kind === "stick" ? { ...u, facts: { ...u.facts, "ram.part": "NO-NAME" } } : u))));
-    expect(figures()["Speed now"]).toBe("2933MT/sRated speed unknown");
+    expect(figures().Speed).toBe("2933 MT/srated speed unknown");
     expect(slots()[0]).toContain("Unknown | 2933");
     expect(within(card("Timings")).getByText("Rated speed unknown")).toBeTruthy();
   });
@@ -75,12 +76,12 @@ describe("The memory page", { timeout: 20000 }, () => {
     const client = new WithUnits(change(ramUnits("atlas"), 0, { "ram.speed": 4800, "ram.voltage": 1.1, "ram.fast": false, "ram.profile": "Standard speed, DDR5-4800. EXPO 1 is DDR5-6000", "ram.timings": "40-40-40-77" }));
     (client as unknown as DemoPCs).pcs["demo-atlas"].inv.memory.modules.forEach((m) => { m.speedMhz = 4800; });
     await openPart(RigApp, "ram", client);
-    expect(figures()["Speed now"]).toBe("4800MT/sEXPO 1 is off");
+    expect(figures().Speed).toBe("4800 MT/sEXPO 1 is off");
     // The way to turn it on is under the page's name, once.
     expect(document.querySelector(".part-todo")!.textContent).toMatch(/4800 MT\/s.*See what to do/);
     expect(screen.queryByText("Runs at 4800 MT/s")).toBeNull();
     expect(screen.getByText("Slower than EXPO 1, 6000 MT/s").className).toContain("is-look");
-    expect(value("Right now", "Bandwidth at most")).toMatch(/^[\d.]+ GB\/s 96 with EXPO 1$/);
+    expect(value("How it's set", "Bandwidth at most")).toMatch(/^[\d.]+ GB\/s 96 with EXPO 1$/);
   });
 
   it("says a lone stick leaves a channel empty, with the way to what to do", async () => {
@@ -109,7 +110,7 @@ describe("The memory page", { timeout: 20000 }, () => {
     await openPart(RigApp, "ram");
     expect(screen.queryByRole("table", { name: "Memory slots" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Room for more" })).toBeNull();
-    expect(value("Right now", "Speed now")).toBe("7467 MT/s");
+    expect(figures().Speed).toMatch(/^7467 MT\/s/);
     expect(card("Soldered memory").textContent).toContain("Can't be upgraded");
   });
 
