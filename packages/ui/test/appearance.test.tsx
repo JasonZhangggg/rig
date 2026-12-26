@@ -335,9 +335,8 @@ describe("one colour, one meaning", () => {
     expect(readFileSync(join(styles, "components.css"), "utf8")).not.toMatch(/:has\(\.(chart-line|lg)-cpu\)/);
   });
 
-  it("marks now in blue on a part's heat line, its temperature range and part by part", () => {
+  it("marks now in blue on a part's heat line and part by part", () => {
     expect(ruled("lede.css", ".hl-dot i", "background")).toBe("var(--now)");
-    expect(ruled("pages/temp-range.css", ".trange-mark", "background")).toBe("var(--now)");
     expect(ruled("pages/partbypart.css", ".pbp-dot", "background")).toBe("var(--now)");
     for (const theme of both) expect(resolved("--now", theme), theme).toBe(resolved("--accent", theme));
   });

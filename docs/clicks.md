@@ -20,7 +20,7 @@ A menu lists what people come for first, then ways to look, then Copy, then what
 
 | What | Left click | Right click |
 | --- | --- | --- |
-| A place in the list at the side | Go there | Open, Its specs, Record it, Copy what it reads now |
+| A place in the list at the side | Go there | Open, Its specs, Copy what it reads now |
 | An app | Its details, at the side | Switch to, Close, Pause or Resume, Efficiency mode, Priority, Processor cores, See its processes, Open file location, Search online, Properties, Startup setting, Copy, End |
 | The arrow before an app | Its windows and processes, under it (Right and Left on the keyboard) | The app's menu |
 | One of an app's cells (processor, memory…) | Its details, drawing that number, its processes in order of it | The app's menu |
@@ -33,19 +33,18 @@ A menu lists what people come for first, then ways to look, then Copy, then what
 | A startup app's switch | Drafts it; Review changes asks | The startup app's menu |
 | A person signed in | Their processes | See their processes, Copy |
 | What an app used before | What it uses now, while it runs | What it uses now, Search online, Copy |
-| A chart | Pin the moment under the pointer, so its numbers stay | What to draw, The apps at that moment, Copy the numbers, Save as a picture, See it over the day |
-| A core | Its own chart | Usage, Clock, Temperature, See every core, Copy |
+| A chart of the last five minutes | Keep the moment under the pointer, so its numbers stay; again lets it go | What to draw, See it over the day, Keep this moment, Copy this moment, Copy the numbers |
+| A core's figure | Its own chart | A chart of each thing the core says, Copy |
 | A figure over a chart | Draw it in the chart | Draw it, See it over the day, What it means, Copy |
-| A sensor | Its chart and what it means | Its chart, See it over the day, Record it, Copy, Copy its row |
-| A crash or a game on a chart | What happened | Closer look, Ask about it, Copy |
+| A sensor | Its chart and what it means | Its chart, See it over the day, Copy, Copy its row |
 
 ## My PC
 
 | What | Left click | Right click |
 | --- | --- | --- |
-| A part, in the picture or the list | Its page | Its specs, Its performance, Its manual, Ask about it, Copy its name |
-| A spec | What it means, when there's more to say | Copy the value, Copy name and value, What it means, Search online |
-| A block on a drive | What's in it | See what's in it, Open in File Explorer, Free up space, Copy |
+| A part, in the picture or the list | Its page | Its specs, Its performance, Manuals and drivers, Ask about it, Search online, Copy its name |
+| A spec | Copy it, or open it when it's a list. Hover says what it means | Open, Copy, Copy with its name, Search online |
+| A block on a drive | What's in it | What's in it, Copy, Copy what's in it |
 | A device | Its page | Its page, Look for a driver, Copy its name, Copy its hardware ID |
 
 ## Problems

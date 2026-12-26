@@ -37,11 +37,11 @@ export function GpuSimple({ part, unit, main = true }: SheetProps) {
   return (
     <>
       <Figs label={last ? "At the last reading" : "Now"} of={[
-        now.temp !== undefined && { name: title, value: temp(now.temp), unit: mark, look: now.hold?.place === "cooling", under: limit !== undefined ? `${line} ${temp(limit)}${mark}` : !now.spot && spot !== undefined && `${temp(spot)}${mark} hot spot` },
-        now.load !== undefined && { name: "Usage", value: Math.round(now.load), unit: "%" },
-        now.mhz !== undefined && { name: "Clock", value: mhzDigits(now.mhz), unit: "MHz", under: over ? <>boost <Stock was={mhzDigits(over.stock)} />{mhzDigits(over.set)} MHz</> : boost ? `rated ${mhzDigits(boost)} MHz` : undefined },
-        now.watts !== undefined && { name: "Power", value: Math.round(now.watts), unit: "W", under: now.limit !== undefined ? `limit ${Math.round(now.limit)} W` : now.rated !== undefined && `${Math.round(now.rated)} W rated` },
-        !!by && { name: "Held back by", value: by, look: now.hold?.look },
+        now.temp !== undefined && { name: title, row: heat, value: temp(now.temp), unit: mark, look: now.hold?.place === "cooling", under: limit !== undefined ? `${line} ${temp(limit)}${mark}` : !now.spot && spot !== undefined && `${temp(spot)}${mark} hot spot` },
+        now.load !== undefined && { name: "Usage", row: load, value: Math.round(now.load), unit: "%" },
+        now.mhz !== undefined && { name: "Clock", row: at("gpu.clock.core"), value: mhzDigits(now.mhz), unit: "MHz", under: over ? <>boost <Stock was={mhzDigits(over.stock)} />{mhzDigits(over.set)} MHz</> : boost ? `rated ${mhzDigits(boost)} MHz` : undefined },
+        now.watts !== undefined && { name: "Power", row: at("gpu.power.board") ?? at("gpu.power.whole"), value: Math.round(now.watts), unit: "W", under: now.limit !== undefined ? `limit ${Math.round(now.limit)} W` : now.rated !== undefined && `${Math.round(now.rated)} W rated` },
+        !!by && { name: "Held back by", row: at("gpu.perfcap"), value: by, look: now.hold?.look },
       ]} />
       <Charts part="gpu" of={[
         metricOf(heat, kept, degrees, title, {

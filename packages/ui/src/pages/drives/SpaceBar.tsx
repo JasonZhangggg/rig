@@ -2,6 +2,7 @@
 // block are a list next to it.
 import { useState } from "react";
 import { spaceText, type DriveFill, type DriveMap } from "@rig/core";
+import { copy, menuOn } from "../../components/Menu";
 import { useTip } from "../../components/Tip";
 import { useWidth } from "./useWidth";
 import { freeOf, isFull, totalOf, usedOf } from "./StorageMap";
@@ -37,7 +38,8 @@ export function SpaceBar({ d }: { d: DriveMap }) {
           const box = at(i);
           return (
             <button key={f.kind + f.label} type="button" style={box} aria-label={`${f.label}, ${spaceText(f.gb)}`} {...(f.top?.length ? { "aria-pressed": f === picked } : { "aria-disabled": true })}
-              {...mark(f.label, f.gb)} onClick={() => f.top?.length && setOn(f.label)}>
+              {...mark(f.label, f.gb)} onClick={() => f.top?.length && setOn(f.label)}
+              {...menuOn(f.label, () => [!!f.top?.length && { label: "What's in it", run: () => setOn(f.label) }, "line", { label: "Copy", run: () => copy(`${f.label}: ${spaceText(f.gb)}`) }, !!f.top?.length && { label: "Copy what's in it", run: () => copy(kidsOf(f).map((k) => `${k.name}\t${spaceText(k.gb)}`).join("\n")) }])}>
               {box && <Said w={box.width} h={box.height} name={f.label} size={spaceText(f.gb)} />}
             </button>
           );

@@ -1,6 +1,9 @@
-// The processor's cores: side by side as they are now, or each with its average and highest since Rig opened.
+// The processor's cores: side by side as they are now, or a row each with everything a core says, now, on average or at the highest.
 import { useMemo, useState } from "react";
 import { coreSensors, coresMore, coresNow, formatTemp, type CoreNow, type CoresMore, type Reading, type SensorRow, type UnitFacts } from "@rig/core";
+import { arrowKeys } from "../../components/modal";
+import { copy, menuOn } from "../../components/Menu";
+import { useKept } from "../../nav";
 import { MiniTable, SensorDetail, useSensorWords } from "../../components/sheet";
 import { useApp, useTempUnit } from "../../state";
 import { cpuHotFrom } from "../../heatWords";
@@ -53,40 +56,39 @@ export function useCoreSensors(unit: UnitFacts | undefined): CoreRows {
 }
 
 const asRow = (r: Reading): SensorRow => ({ id: r.id, label: r.name, reading: r });
-/** Every core with its usage, clock and temperature: now, on average and at the highest. Under them what else each core says, now. A figure now opens its sensor. */
+type Mode = "now" | "average" | "highest";
+/** Every core on a row of its own, with all it says: now, on average or at its highest since Rig opened. A figure opens its sensor. */
 export function EveryCore({ cores: { rows, more }, sensors }: { cores: CoreRows; /** The part's sensors, for what one means. */ sensors: readonly SensorRow[] }) {
-  const { stats, last, traces, say: write, unit } = useSensorWords(), degrees = useTempUnit(), [open, setOpen] = useState<string | null>(null);
+  const { stats, last, traces, say: write, unit } = useSensorWords(), degrees = useTempUnit(), [open, setOpen] = useState<string | null>(null), [at, setAt] = useKept<Mode>("cores.show", "now");
   const cols = [0, 1, 2].filter((i) => rows.some((r) => r.of[i])), picked = open ? sensors.find((s) => s.reading?.id === open) : undefined;
   if (!rows.length || !cols.length) return null;
-  const names = ["Usage, %", "Clock, GHz", `Temperature, ${degrees === "f" ? "°F" : "°C"}`], short = ["usage", "clock", "temperature"];
+  const names = ["Usage", "Clock", "Temperature"], units = ["%", "GHz", degrees === "f" ? "°F" : "°C"], modes: Mode[] = traces ? ["now", "average", "highest"] : ["now", "highest"], mode = modes.includes(at) ? at : "now";
   const say = [(v: number) => String(Math.round(v)), ghz, (v: number) => formatTemp(v, degrees, { mark: "none" })];
-  const mean = (vs: (number | null | undefined)[]) => { const known = vs.filter((v): v is number => v != null); return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null; };
+  const of = (r: Reading) => { const s = stats(asRow(r)); return mode === "now" ? r.value : mode === "average" ? s.av : s.hi; };
+  // A core's two threads share its usage: together now and on average, and the busier of them at the highest.
+  const both = (rs: readonly Reading[]) => { const vs = rs.map(of).filter((v): v is number => v != null && Number.isFinite(v)); return !vs.length ? null : mode === "highest" ? Math.max(...vs) : vs.reduce((a, b) => a + b, 0) / vs.length; };
+  const extra = more.cols.map((name, i) => { const r = more.rows.flatMap((x) => x.of[i])[0]; return { name, unit: r && unit(asRow(r)) }; });
+  const head = (name: string, u?: string) => <th key={name} scope="col">{name}{u && <small>{u}</small>}</th>;
   return (
     <section className="sp-table" aria-label="Every core">
-      <div className="sp-h"><h2>Every core</h2><span>{traces ? "Since Rig opened" : "Highest today"}</span></div>
+      <div className="sp-h"><h2>Every core</h2>
+        <div className="sp-switch" role="radiogroup" aria-label="Which figures" onKeyDown={arrowKeys("radio")}>{modes.map((m) => <button key={m} type="button" role="radio" aria-checked={m === mode} tabIndex={m === mode ? 0 : -1} onClick={() => setAt(m)}>{m === "now" ? (last ? "Last" : "Now") : m === "average" ? "Average" : "Highest"}</button>)}</div>
+      </div>
       <div className="pf-every">
         <table className="ps-table" aria-label="Every core">
-          <thead>
-            <tr><td />{cols.map((i) => [traces && <td key={`a${i}`} className="av" />, <th key={i} scope="colgroup" colSpan={2}>{names[i]}</th>])}</tr>
-            <tr><td />{cols.map((i) => [<th key={`n${i}`} scope="col" className="now">{last ? "Last" : "Now"}</th>, traces && <th key={`a${i}`} scope="col" className="av">Average</th>, <th key={`h${i}`} scope="col">Highest</th>])}</tr>
-          </thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.label}><th scope="row">{r.label}</th>{cols.map((i) => {
-              const of = r.of[i] ?? [], at = of.map((x) => stats({ id: x.id, label: x.name, reading: x })), now = mean(of.map((x) => x.value)), av = mean(at.map((s) => s.av)), hi = Math.max(...at.map((s) => s.hi ?? -Infinity)), cell = (v: number | null) => (v === null || !Number.isFinite(v) ? "–" : say[i](v));
-              return [<td key={`n${i}`} className="now">{of.length === 1 && now !== null ? <button type="button" aria-haspopup="dialog" aria-label={`${r.label} ${short[i]}, ${cell(now)}`} onClick={() => setOpen(of[0].id)}>{cell(now)}</button> : cell(now)}</td>, traces && <td key={`a${i}`} className="av">{cell(av)}</td>, <td key={`h${i}`}>{cell(hi)}</td>];
-            })}</tr>
-          ))}</tbody>
+          <thead><tr><td />{cols.map((i) => head(names[i], units[i]))}{extra.map((c) => head(c.name, c.unit))}</tr></thead>
+          <tbody>{rows.map((r) => {
+            const mine = more.rows.find((x) => x.label === r.label), cells = [
+              ...cols.map((i) => { const rs = r.of[i] ?? [], v = both(rs); return { name: names[i], of: rs.length === 1 ? rs : [], text: v === null ? "–" : say[i](v), unit: units[i] }; }),
+              ...extra.map((c, i) => { const rs = mine?.of[i] ?? []; return { name: c.name, of: rs, text: rs.length ? rs.map((x) => write(asRow(x), of(x))).join(" ") : "–", unit: c.unit }; })];
+            return (
+              <tr key={r.label} {...menuOn(r.label, () => [...cells.flatMap((c) => c.of.map((x, k) => ({ label: `${c.name} chart${c.of.length > 1 ? `, thread ${k + 1}` : ""}`, run: () => setOpen(x.id) }))), "line", { label: "Copy", run: () => copy(`${r.label}: ${cells.map((c) => `${c.name.toLowerCase()} ${c.text}${c.unit ? ` ${c.unit}` : ""}`).join(", ")}`) }])}>
+                <th scope="row">{r.label}</th>
+                {cells.map((c) => <td key={c.name}>{c.of.length ? c.of.map((x, k) => { const v = c.of.length === 1 ? c.text : write(asRow(x), of(x)); return <button key={x.id} type="button" aria-haspopup="dialog" aria-label={`${r.label} ${c.name.toLowerCase()}${c.of.length > 1 ? `, thread ${k + 1}` : ""}, ${v}`} onClick={() => setOpen(x.id)}>{v}</button>; }) : c.text}</td>)}
+              </tr>
+            );
+          })}</tbody>
         </table>
-        {more.cols.length > 0 && (
-          <table className="ps-table pf-each" aria-label="More of each core">
-            <thead><tr><td />{more.cols.map((name, i) => { const r = more.rows.flatMap((x) => x.of[i])[0], u = r && unit(asRow(r)); return <th key={name} scope="col">{name}{u && `, ${u}`}</th>; })}</tr></thead>
-            <tbody>{more.rows.map((r) => (
-              <tr key={r.label}><th scope="row">{r.label}</th>{r.of.map((of, i) => (
-                <td key={more.cols[i]}>{of.length ? of.map((x) => { const v = write(asRow(x), x.value); return <button key={x.id} type="button" aria-haspopup="dialog" aria-label={`${r.label} ${more.cols[i].toLowerCase()}, ${v}`} onClick={() => setOpen(x.id)}>{v}</button>; }) : "–"}</td>
-              ))}</tr>
-            ))}</tbody>
-          </table>
-        )}
       </div>
       {picked && <SensorDetail row={picked} onClose={() => setOpen(null)} />}
     </section>

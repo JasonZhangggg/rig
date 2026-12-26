@@ -201,8 +201,9 @@ function PartHead({ part, id, sheet, main, saysHere, more }: { part: Part; id: s
       <div className="part-head-text">
         {/* Storage covers every drive, so it's titled for all of them; each drive's name is on its own card. */}
         {id !== "ssd" && part.type !== part.name && (
-          <div className="ps-kind">
-            <p className="part-kind">{part.type}</p>
+          <div className={sheet.def?.turns && sheet.unit ? "ps-kind" : "sr-only"}>
+            {/* The row of parts over it says which one it is, so it's only heard. */}
+            <p className="part-kind sr-only">{part.type}</p>
             {sheet.def?.turns && sheet.unit && <UnitSwitch units={sheet.units} at={sheet.unit.id} onPick={sheet.pick} label={`Which ${part.type.toLowerCase()}`} />}
           </div>
         )}

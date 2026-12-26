@@ -1,5 +1,6 @@
 // What can be done with an app, a process, a service or a startup app: the menu a right click and the row's ⋯ open
 // (docs/clicks.md). What looks or shows acts at once; what changes the PC opens Rig's usual card in the details.
+import { searchOnline } from "../../../components/searchOnline";
 import { APP_PROCESS_WORDS, appStep, appTitle, procApp, runningKind, SERVICE_STARTS, serviceOff, serviceStartStep, serviceStep, SETTABLE, startedBy, startupOff, type AppProc, type AppProcessAction, type AppProcessOp, type AppShow, type HelperStep, type PCService, type Priority, type RunningApp, type RunningKind, type ServiceAction, type ServiceStarts, type StartupEntry } from "@rig/core";
 import { copy, type MenuEntry } from "../../../components/Menu";
 import type { Use } from "./useRunning";
@@ -39,13 +40,6 @@ export const LEFT_ALONE: Record<Exclude<RunningKind, "app">, string> = { windows
 /** Every process answers these; an older helper lists none, and only ends an app or changes its priority. */
 export const canAll = (app: RunningApp) => !!app.procs;
 const windowPid = (app: RunningApp) => app.procs?.find((p) => p.window)?.pid ?? app.pids[0];
-/** A web page, opened the way every link of Rig's is. */
-export function searchOnline(...words: (string | undefined)[]) {
-  const a = Object.assign(document.createElement("a"), { href: `https://www.google.com/search?q=${encodeURIComponent(words.filter(Boolean).join(" "))}`, target: "_blank", rel: "noreferrer" });
-  document.body.append(a);
-  a.click();
-  a.remove();
-}
 export const priorityItems = (app: RunningApp, ask: (a: Ask) => void): MenuEntry[] => SETTABLE.filter((to) => canAll(app) || to in PRIORITY_ACTION).map((to) => ({
   label: `${to}…`, on: app.priority === to, ...(to === "High" ? { note: "can make other apps stutter" } : {}), run: () => { if (app.priority !== to) ask(askPriority(app, to)); },
 }));

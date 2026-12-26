@@ -11,7 +11,6 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { readingsOf } = await import("./part-readings");
 const { openSheet } = await import("./storage-sheet");
 
 const card = () => document.querySelector(".tip")?.textContent ?? null;
@@ -53,19 +52,6 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("hover cards on My PC", { timeout: 40000 }, () => {
-  it("names each stretch of the temperature ribbon and its degrees", async () => {
-    readingsOf("gpu", new DemoClient());
-    const box = await screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
-    const ribbon = within(box).getByRole("img");
-    expect(await hover(ribbon.querySelector(".trange-band.busy")!)).toMatch(/^Usual in games\d+ to \d+°C$/);
-    expect(await hover(ribbon.querySelector(".trange-band.rest")!)).toMatch(/^Usual at rest\d+ to \d+°C$/);
-    expect(await hover(ribbon.querySelector(".trange-peak")!)).toBe("YesterdayHottest this week89°C");
-    expect(await hover(ribbon.querySelector(".trange-past")!)).toBe("Limit90°CThe hottest it's made to run.");
-    expect(await hover(ribbon.querySelector(".trange-mark")!)).toMatch(/^Now\d+°C$/);
-    expect(await hover(within(ribbon).getByText("Cool"))).toMatch(/^CoolUnder \d+°C$/);
-    expect(await hover(within(ribbon).getByText("Near the limit"))).toMatch(/^Near the limit\d+ to 90°C$/);
-  });
-
   it("gives each share of a drive its size and share, and the free space its own", async () => {
     await show("pc");
     await openPart(/^Storage/);

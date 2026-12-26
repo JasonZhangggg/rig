@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { Reading } from "@rig/core";
 import { TRACE_MS } from "@rig/core";
+import { copy, menuOn } from "../../components/Menu";
 import { useTraces } from "../../components/sheet";
 import { useMenu } from "../../components/useMenu";
 import { useHistoryRead } from "../../reads";
@@ -26,10 +27,10 @@ export function Rail({ at, places }: { at: At; places: readonly Place[] }) {
   const { can, from } = useRunning(COUNT_EVERY_MS), apps = from.state === "read" ? from.value.apps.length : undefined;
   const week = useHistoryRead("7d"), played = useLibrary(still, week.points, "7d")?.hours, saved = listed(useData("recordings").recordings), under = saved.some((r) => r.state === "recording");
   const sensors = useMemo(() => (pc.readings ?? []).filter((r) => r.value != null).length, [pc.readings]);
-  const items: { id: At; to: string; name: string; line: string; mark: ReactNode }[] = [
+  const items: { id: At; to: string; name: string; line: string; mark: ReactNode; /** Its page on My PC. */ specs?: string }[] = [
     ...(can || at === "apps" ? [{ id: "apps", to: "running", name: "Apps", line: apps === undefined ? "" : `${apps} running`, mark: <Mark d={ICONS.apps} /> }] : []),
     { id: "whole", to: "logs", name: `Whole ${word}`, line: sensors ? `${sensors} sensors` : "", mark: <Mark d={ICONS.whole} /> },
-    ...places.map((p) => ({ id: p.id, to: `performance/${p.id}`, name: p.name, line: p.line, mark: traces && <Thumb points={p.lead && traces.get(p.lead.id)?.points} top={p.top ?? (p.least && Math.max(p.least, ...(p.lead ? traces.get(p.lead.id)?.points ?? [] : []).map((x) => (x.v ?? 0) * 1.1))) ?? 100} type={p.lead?.type} /> })),
+    ...places.map((p) => ({ id: p.id, to: `performance/${p.id}`, name: p.name, line: p.line, specs: p.part === "network" ? undefined : `pc/${p.part}`, mark: traces && <Thumb points={p.lead && traces.get(p.lead.id)?.points} top={p.top ?? (p.least && Math.max(p.least, ...(p.lead ? traces.get(p.lead.id)?.points ?? [] : []).map((x) => (x.v ?? 0) * 1.1))) ?? 100} type={p.lead?.type} /> })),
     { id: "games", to: "games", name: "Games", line: played === undefined ? "" : played > 0 ? `${Math.round(played * 10) / 10} h this week` : "None this week", mark: <Mark d={ICONS.games} /> },
     { id: "recorded", to: "recorded", name: "Recordings", line: under ? "Recording now" : saved.length ? `${saved.length} saved` : "None yet", mark: <Mark d={ICONS.recorded} /> },
   ], here = items.find((i) => i.id === at);
@@ -37,7 +38,8 @@ export function Rail({ at, places }: { at: At; places: readonly Place[] }) {
     <div className={`pf-rail${traces ? "" : " is-plain"}`} ref={box}>
       <button type="button" className="pf-where" aria-expanded={open} onClick={() => setOpen(!open)}><b>{here?.name}</b><span>{here?.line}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" /></svg></button>
       <nav aria-label="Performance" data-open={open || undefined}>
-        {items.map((i) => <a key={i.id} href={`#${i.to}`} aria-current={i.id === at ? "page" : undefined} data-first={i.id === "games" || undefined} onClick={() => setOpen(false)}>{traces && i.mark}<span><b>{i.name}</b>{i.line && <> <small>{i.line}</small></>}</span></a>)}
+        {items.map((i) => <a key={i.id} href={`#${i.to}`} aria-current={i.id === at ? "page" : undefined} data-first={i.id === "games" || undefined} onClick={() => setOpen(false)} {...menuOn(i.name, () => [
+          { label: "Open", run: () => { location.hash = i.to; } }, i.specs && { label: "Its specs", run: () => { location.hash = i.specs!; } }, "line", i.line && { label: "Copy", run: () => copy(`${i.name}: ${i.line}`) }])}>{traces && i.mark}<span><b>{i.name}</b>{i.line && <> <small>{i.line}</small></>}</span></a>)}
       </nav>
     </div>
   );

@@ -32,7 +32,7 @@ function words() {
 
 describe("1: no stripe down a side", () => {
   // A thin colored bar, drawn with ::before or ::after, over the whole height of what it's on.
-  const MARKS = /\.(tu-|dw-rh|trange|pt-|op-|sp-|ln-|lv-|gm-|ap-|plan-|rows\.timeline|ev-|cg-|bp-|ps-|dd-|pl-|po-|mv-|drv-|snd-|wk-|nt-|part-go|ai-check|activity-list|heat-at|shop-power|sw-|seg|tabs)/;
+  const MARKS = /\.(tu-|dw-rh|pt-|op-|sp-|ln-|lv-|gm-|ap-|plan-|rows\.timeline|ev-|cg-|bp-|ps-|dd-|pl-|po-|mv-|drv-|snd-|wk-|nt-|part-go|ai-check|activity-list|heat-at|shop-power|sw-|seg|tabs)/;
   it("draws none on a card, a row or a notice", () => {
     const thin = (v = "") => /^[1-6](\.\d+)?px$/.test(v), end = (v = "") => /^-?\d{1,2}(px)?$|^0$/.test(v);
     const bad = rules.filter(({ sel, d }) => /::?(before|after)/.test(sel) && !MARKS.test(sel) && thin(d.width) && d.background && ((end(d.top) && end(d.bottom)) || d.height === "100%" || /^0 auto 0 0$/.test(d.inset ?? "")));

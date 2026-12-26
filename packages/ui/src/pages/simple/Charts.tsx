@@ -1,18 +1,21 @@
 // A part's one large chart, whose title is a menu of what it can draw. What's picked is kept for Back.
-import { useId, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { mhzDigits, type SensorRow, type SensorTraces, type SensorType, type TempUnit } from "@rig/core";
 import { arrowKeys, fitMenu, focusFirstItem, openedBy } from "../../components/modal";
 import { useMenu } from "../../components/useMenu";
 import { useKept } from "../../nav";
 import { BigChart, type BigChartProps } from "./BigChart";
+import { ChartCtx } from "./pick";
 
 export interface Metric extends BigChartProps { id: string }
 
 export function Charts({ part, of, first }: { part: string; /** What it can draw. One it can't draw now isn't there. */ of: readonly (Metric | null | false | undefined)[]; /** The one it opens on. */ first?: string }) {
-  const all = of.filter((m): m is Metric => !!m && m.points.some((p) => p.v !== null)), [picked, pick] = useKept<string | null>(`chart:${part}`, null), at = all.find((m) => m.id === picked) ?? all.find((m) => m.id === first) ?? all[0];
+  const all = of.filter((m): m is Metric => !!m && m.points.some((p) => p.v !== null)), on = useContext(ChartCtx), own = useKept<string | null>(`chart:${part}`, null), [picked, pick] = on ? [on.picked, on.pick] : own, at = all.find((m) => m.id === picked) ?? all.find((m) => m.id === first) ?? all[0];
+  const drawn = at?.id, drew = on?.drew;
+  useEffect(() => { if (drawn) drew?.(drawn); }, [drawn, drew]);
   if (!at) return null;
   const { id, ...chart } = at;
-  return <BigChart key={id} {...chart} menu={<ChartMenu of={all} at={at} onPick={pick} />} />;
+  return <BigChart key={id} {...chart} place={on?.place} menu={<ChartMenu of={all} at={at} onPick={pick} />} draw={all.length > 1 ? all.map((m) => ({ label: m.title, on: m.id === at.id, run: () => pick(m.id) })) : undefined} />;
 }
 
 /** A chart's title as a button, and under it what else it can show. */

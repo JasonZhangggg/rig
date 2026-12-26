@@ -33,13 +33,18 @@
 .pf-main .sp-figs dd > b { font-size: var(--fs); } .pf-main .sp-in { grid-template-columns: 38px minmax(0, 1fr) 138px; }
 .pf-main .sp-table { --hair: var(--line); gap: 10px; } .pf-main .ps-table { font-size: var(--fs); } .pf-main .ps-table :is(th, td) { padding-block: 6px; }
 .pf-cores + .pf-cores { margin-top: 10px; } .pf-cores .ps-table col:first-child { width: 116px; } .pf-cores .ps-table :is(th, td) { padding-left: 6px; } .pf-cores .ps-table :is(th, td):first-child { padding-left: 0; }
-.pf-every { min-width: 0; overflow-x: auto; } .pf-every .ps-table { font-size: var(--fs); } .pf-every thead tr:first-child th { padding-bottom: 0; color: var(--text); font-weight: 600; } .pf-every .ps-table th[scope="row"] { width: 17%; }
-.pf-every td button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.pf-every .pf-each { margin-top: 18px; } .pf-each thead tr:first-child th { padding-bottom: 6px; vertical-align: bottom; white-space: normal; } .pf-each td button + button { margin-left: 10px; }
+.pf-every { min-width: 0; overflow-x: auto; } .pf-every .ps-table { font-size: var(--fs); } .pf-every .ps-table th[scope="row"] { min-width: 64px; }
+.pf-every thead th { vertical-align: bottom; white-space: normal; } .pf-every thead small { display: block; color: var(--text-3); font-size: var(--fs); font-weight: 400; }
+.pf-every td { min-width: 62px; } .pf-every td button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .pf-every td button + button { margin-left: 10px; }
 .pf-since .ps-table col:first-child { width: 40%; }
 .pf-days .ps-table col:first-child { width: 28%; } .pf-days .ps-table col:last-child:nth-child(5) { width: 34%; } .pf-days .ps-table .left { padding-left: 28px; white-space: normal; }
 .pf-days th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pf-range { display: grid; gap: 12px; }
+/* A figure whose sensor can be drawn is pressed anywhere on it, and the one in the chart is underlined. */
+.pf-main .sp-figs dl > div { position: relative; } .pf-main .sp-figs dt button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pf-main .sp-figs dt button::after { content: ""; position: absolute; inset: -6px -10px; border-radius: var(--r); } .pf-main .sp-figs dt button:focus-visible { outline: 0; } .pf-main .sp-figs dt button:focus-visible::after { outline: 2px solid var(--focus); }
+.pf-main .sp-figs [data-on] dt { color: var(--text); text-decoration: underline; text-decoration-color: var(--hi); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+@media (hover: hover) and (pointer: fine) { .pf-main .sp-figs dt button:hover::after { background: color-mix(in srgb, var(--text) 5%, transparent); } }
 .pf-more { justify-self: start; font-size: var(--fs); }
 @media (hover: hover) and (pointer: fine) { :is(.pf-every td, .pf-days th) button:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
@@ -50,8 +55,7 @@
 .pf .ln-band.game { fill: color-mix(in srgb, var(--text) 9%, transparent); } .ln-key-game { width: 12px !important; height: 12px !important; border-radius: 0 !important; background: color-mix(in srgb, var(--text) 12%, transparent); }
 .pf .sp-figs { margin-bottom: 6px; }
 /* The charts and the lists stand on the page itself, as the figures do. */
-.pf .pf-main .trange { --surface-2: var(--well); }
-.pf .pf-main :is(.ln-card, .ps-sensors, .trange) { --bg: var(--ground); --surface: var(--ground); padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.pf .pf-main :is(.ln-card, .ps-sensors) { --bg: var(--ground); --surface: var(--ground); padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .pf .ln-card.switched .ln-bar { justify-content: flex-start; }
 .pf .ps-st :is(th, td):first-child { padding-left: 0; } .pf .ps-st :is(th, td):last-child { padding-right: 0; }
 .pf .ps-bar { margin-bottom: -14px; } .pf .ps-bar h2 { margin: 0 4px 0 0; font: 600 var(--fs)/20px var(--font); } .pf .ps-find { margin: 0 0 0 auto; }
@@ -60,7 +64,6 @@
 @container page (max-width: 820px) {
   .pf-two { grid-template-columns: 138px minmax(0, 1fr); gap: 22px; }
   .pf-rail a { grid-template-columns: minmax(0, 1fr); min-height: 0; } .pf-rail :is(.pf-thumb, .pf-icon) { display: none; }
-  .pf-every .av { display: none; }
 }
 /* With no room for it beside the page, it's one line over it that opens. */
 @container page (max-width: 640px) {

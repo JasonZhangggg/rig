@@ -1,4 +1,4 @@
-// A part's own readings, as Performance shows them: its sensors in a table, and its temperature on a ribbon.
+// A part's own readings, as Performance shows them: its figures, its chart and its sensors.
 import { render } from "@testing-library/react";
 import type { DemoClient } from "@rig/core/demo";
 

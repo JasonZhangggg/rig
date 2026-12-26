@@ -1,5 +1,5 @@
-// A part's temperature on a ribbon from cool to its limit, against where it usually sits.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+// How warm a part got this week, and where it usually sits in games and at rest.
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { usualRange, type HistoryPoint } from "@rig/core";
@@ -19,60 +19,32 @@ const { rangeWords } = await import("../src/pages/TempRange");
 beforeEach(() => { location.hash = ""; localStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 10, 26, 10, 0)); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-/** The ribbon of a part of the PC on screen, wherever a page draws it. */
+/** A part's week, on its page. */
 function openPart(id: "cpu" | "gpu", client: DemoClient = new DemoClient()) {
   readingsOf(id, client);
-  return screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
+  return screen.findByRole("region", { name: "Temperature this week" }, { timeout: 25000 });
 }
 
 describe("Temperature range", { timeout: 40000 }, () => {
-  it("shows the graphics card against its limit and where it usually sits this week", async () => {
+  it("says how warm the graphics card got this week and where it usually sits", async () => {
     const box = await openPart("gpu", new AtTheLimit());
-    // Atlas's card hit 90°C in Cyberpunk this week, at the 90°C it's made to run up to. The ribbon's key says so, once.
-    expect(within(box).getAllByText("Now").length).toBeGreaterThan(0);
-    expect(within(box).queryByText("Yesterday in Cyberpunk 2077.")).toBeNull();
-    const ribbon = within(box).getByRole("img");
-    expect(ribbon.getAttribute("aria-label")).toMatch(/^Now \d+°C\. Usually \d+°C to \d+°C in games\. Usually \d+°C to \d+°C at rest\. It's made to run up to 90°C\.$/);
-    for (const zone of ["Cool", "Normal", "Warm", "Near the limit"]) within(box).getByText(zone);
-    const key = within(box).getByText("Hottest this week").closest("dl")!;
-    // Past the limit in words, not only in red.
-    expect(key.textContent).toMatch(/Hottest this week90°C, yesterday, at its limit/);
-    expect(key.textContent).toMatch(/Usual in games\d+ to \d+°C, \d+° to spare/);
-    expect(key.textContent).toMatch(/Usual at rest\d+ to \d+°C/);
-  });
-
-  it("names three degrees under the ribbon, and Tab and the arrow keys read each mark on it", async () => {
-    const box = await openPart("gpu");
-    // The zone words say what each stretch means, so the scale only needs its two ends and the limit.
-    const ticks = [...box.querySelectorAll(".trange-ticks span")].map((t) => t.textContent);
-    expect(ticks).toHaveLength(3);
-    expect(ticks[1]).toBe("90°");
-    const ribbon = within(box).getByRole("img");
-    expect(ribbon.getAttribute("tabindex")).toBe("0");
-    const card = () => document.querySelector(".tip")?.textContent;
-    fireEvent.keyDown(ribbon, { key: "ArrowRight" });
-    expect(card()).toMatch(/^Usual at rest\d+ to \d+°C$/);
-    fireEvent.keyDown(ribbon, { key: "ArrowRight" });
-    expect(card()).toMatch(/^Usual in games\d+ to \d+°C$/);
-    fireEvent.keyDown(ribbon, { key: "End" });
-    expect(card()).toMatch(/^Now\d+°C$/);
-    fireEvent.keyDown(ribbon, { key: "Escape" });
-    expect(card()).toBeUndefined();
+    // Atlas's card hit 90°C in Cyberpunk this week, at the 90°C it's made to run up to: in words, not only in red.
+    expect(box.textContent).toMatch(/Hottest90°C, yesterday, at its limit/);
+    expect(box.textContent).toMatch(/Usual in games\d+ to \d+°C, \d+° to spare/);
+    expect(box.textContent).toMatch(/Usual at rest\d+ to \d+°C/);
   });
 
   it("is in the part's Full on Performance, over the time that picks its day", async () => {
     location.hash = "performance/gpu";
     render(<RigApp client={new DemoClient()} />);
-    const range = (await screen.findByRole("heading", { name: "Where it usually sits" }, { timeout: 10000 })).closest("section")!;
-    expect(within(range).getByRole("img").getAttribute("aria-label")).toMatch(/Usually /);
+    await screen.findByRole("heading", { name: "Temperature this week" }, { timeout: 10000 });
     fireEvent.click(screen.getByRole("radio", { name: "Day" }));
     expect(await screen.findByRole("heading", { name: "Today" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: /RTX 4070/ })).toBeTruthy();
   });
 
   it("works the same for the processor", async () => {
-    const box = await openPart("cpu");
-    expect(within(box).getByRole("img").getAttribute("aria-label")).toMatch(/It slows itself down from \d+°C\.$/);
+    expect((await openPart("cpu")).textContent).toMatch(/Usual at rest/);
   });
 });
 

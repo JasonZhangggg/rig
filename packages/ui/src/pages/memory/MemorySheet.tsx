@@ -169,7 +169,7 @@ function Sticks({ table, units, slotted }: { table: StickTable; units: UnitFacts
           <FactRows rows={front.filter((r) => r.row.serial || r.row.id === "ram.slot").flatMap(own)} label="Slots and serial numbers" words={words} />
         </SheetCard>
       </UnitScope>
-      <Cols>{units.map((u, i) => <UnitScope key={u.id} unit={u}><section className="mem-each" aria-label={`Everything ${table.slots[i]} says`}><h3>{table.slots[i]}</h3><Doors /></section></UnitScope>)}</Cols>
+      <div className="mem-each">{units.map((u, i) => <UnitScope key={u.id} unit={u}><section aria-label={`Everything ${table.slots[i]} says`}><Doors whose={table.slots[i]} /></section></UnitScope>)}</div>
     </div>
   );
 }

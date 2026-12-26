@@ -1,3 +1,6 @@
+import { askAbout } from "../askAbout";
+import { copy, menuOn } from "../components/Menu";
+import { searchOnline } from "../components/searchOnline";
 import { pageZoom } from "../appearance";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { coolers, machineWord, type Issue, type Part, type Route } from "@rig/core";
@@ -250,11 +253,13 @@ export function partsSummary(parts: Part[], name: string, open: string[] = []) {
 
 /** One part in the list: what it is in its own color, how much of it there is, and a light on it in the 3D view while pointed at. */
 function PartRow({ id, part, fact, lit, issue }: { id: string; part: Part; fact?: string; lit: boolean; issue?: string }) {
-  const { pc } = useApp();
+  const { pc, go, ask } = useApp(), named = isPlaceholderName(part.name) ? part.type : part.name;
   // Storage is the drive Windows runs from; with more drives the row says so, so they aren't missed.
   const more = id === "ssd" ? (pc.drives ?? []).filter((d) => d.model !== "Other drives").length - 1 : 0;
   return (
-    <li>
+    <li {...menuOn(part.type, () => [
+      { label: "Its specs", run: () => getStage().scene.select(id) }, !!(id === "ssd" ? pc.readings?.some((r) => r.part === "ssd") : pc.readings?.some((r) => r.part === id && r.value != null)) && { label: "Its performance", run: () => { location.hash = `performance/${id}`; } }, { label: "Manuals and drivers", run: () => go("manuals") },
+      "line", { label: "Ask about it", run: () => ask(`What should I know about my ${named}?`, { fresh: true, about: [askAbout.part(id, part)] }) }, { label: "Search online", run: () => searchOnline(named) }, "line", { label: "Copy its name", run: () => copy(named) }])}>
       <button type="button" data-part={id} className={lit ? "is-lit" : undefined} onClick={() => getStage().scene.select(id)}
         onPointerEnter={() => hoverPart(id)} onPointerLeave={() => hoverPart(null)} onFocus={() => hoverPart(id)} onBlur={() => hoverPart(null)}>
         <span className="part-txt">

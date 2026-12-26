@@ -50,22 +50,22 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       const home = degrees((await homeRow(/^Main drive$/)).querySelector(".pbp-now b")!.textContent);
       cleanup();
       readingsOf("ssd", new DemoClient());
-      // Windows' drive is first, and its own temperature leads its lines.
-      const table = await screen.findByRole("table", {}, { timeout: 10000 }), now = [...table.querySelectorAll("td.v")].find((e) => /°/.test(e.textContent!))!.textContent!.split(".")[0];
+      // Windows' drive is first, and its own temperature is one of its figures.
+      const figs = await screen.findByRole("region", { name: "Now" }, { timeout: 10000 }), now = /Temperature(\d+)/.exec(figs.textContent!)![1];
       // A reading can move a degree between the two looks; the hottest sensor and the drive's own differ by several.
       expect(Math.abs(degrees(now) - home)).toBeLessThanOrEqual(1);
     });
   }
 
   for (const pc of ["demo-pebble", "demo-comet", "demo-atlas"]) {
-    it(`gives ${pc}'s processor the same usual range in games on Home as on its own ribbon`, async () => {
+    it(`gives ${pc}'s processor the same usual range in games on Home as on its own page`, async () => {
       await open(pc);
       const usual = (await homeRow(/^Processor$/)).textContent ?? "";
       const [, lo, hi] = /usual (\d+)–(\d+)°/.exec(usual)!;
       cleanup();
       readingsOf("cpu", new DemoClient());
-      const ribbon = await screen.findByRole("img", { name: /^Now / }, { timeout: 10000 });
-      const [, plo, phi] = /Usually (\d+)°C to (\d+)°C (in games|when busy)/.exec(ribbon.getAttribute("aria-label")!)!;
+      const week = await screen.findByRole("region", { name: "Temperature this week" }, { timeout: 10000 });
+      const [, plo, phi] = /Usual (?:in games|when busy)(\d+) to (\d+)°C/.exec(week.textContent!)!;
       expect([plo, phi]).toEqual([lo, hi]);
     });
   }

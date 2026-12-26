@@ -56,7 +56,7 @@ function DriveNow({ rows, simple, place }: Props) {
   const busy = at("ssd.activity"), read = at("ssd.read"), write = at("ssd.write"), temp = at("ssd.temp") ?? at("ssd.temp.more");
   const charts = ([["ssd.activity", "Activity"], ["ssd.read", "Read"], ["ssd.write", "Write"], ["ssd.temp", "Temperature"]] as const).flatMap(([id, name]) => { const row = one(id); return row ? [{ row, name }] : []; });
   return <Page place={place} simple={simple} shown={{
-    figs: [busy !== undefined && { name: "Activity", value: Math.round(busy), unit: "%" }, read !== undefined && { name: "Reading", ...rate(read) }, write !== undefined && { name: "Writing", ...rate(write) }, temp !== undefined && { name: "Temperature", ...heat(temp) }],
+    figs: [busy !== undefined && { name: "Activity", row: one("ssd.activity"), value: Math.round(busy), unit: "%" }, read !== undefined && { name: "Reading", row: one("ssd.read"), ...rate(read) }, write !== undefined && { name: "Writing", row: one("ssd.write"), ...rate(write) }, temp !== undefined && { name: "Temperature", row: one("ssd.temp") ?? one("ssd.temp.more"), ...heat(temp) }],
     charts: [...charts, ...under(rows, "ssd.temp.more").map((row) => ({ row }))],
   }} />;
 }
@@ -65,7 +65,7 @@ function FansNow({ simple, place }: Props) {
   const { pc } = useApp(), { units } = useFans(), last = lastOnly(pc);
   const row = (id: string, name: string) => { const reading = pc.readings?.find((r) => r.id === id); return reading ? [{ row: { id, label: name, reading }, name }] : []; };
   return <Page place={place} simple={simple} shown={{
-    figs: units.map((u): Fig => ({ name: u.name, value: u.rpm ? whole(u.rpm) : "Stopped", unit: u.rpm ? "rpm" : undefined, look: !last && !!u.trouble, under: u.duty !== undefined && `set to ${Math.round(u.duty)}%` })),
+    figs: units.map((u): Fig => ({ name: u.name, row: u.fans.length === 1 ? row(u.fans[0].id, u.name)[0]?.row : undefined, value: u.rpm ? whole(u.rpm) : "Stopped", unit: u.rpm ? "rpm" : undefined, look: !last && !!u.trouble, under: u.duty !== undefined && `set to ${Math.round(u.duty)}%` })),
     charts: units.flatMap((u) => u.fans.flatMap((f) => row(f.id, u.fans.length > 1 ? f.label : u.name))),
     first: place.lead?.id,
   }} />;
@@ -76,22 +76,23 @@ const VOLTS: [string, string][] = [["motherboard.volt.12", "+12 V"], ["motherboa
 function BoardNow({ rows, simple, place }: Props) {
   const heat = useHeat(), temps = HEAT.flatMap((id) => under(rows, id)), volts = VOLTS.flatMap(([id, name]) => under(rows, id).slice(0, 1).map((row) => ({ row, name })));
   const digits = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const says = volts.map(({ row, name }): Fig => { const v = row.reading!.value!, id = row.id.split(":")[0], words = railWords(id, v), r = RAILS[id]; return { name, value: digits(v), unit: "V", look: !!words, under: words ?? (r && `${r[0]} to ${r[1]} allowed`) }; });
+  const says = volts.map(({ row, name }): Fig => { const v = row.reading!.value!, id = row.id.split(":")[0], words = railWords(id, v), r = RAILS[id]; return { name, row, value: digits(v), unit: "V", look: !!words, under: words ?? (r && `${r[0]} to ${r[1]} allowed`) }; });
   const off = says.filter((f) => f.look), fine = says.filter((f) => !f.look);
   return <Page place={place} simple={simple} shown={{
     // Volts that are off come first, so the line of figures never leaves them out.
-    figs: [...off, ...temps.map((r): Fig => ({ name: r.label, ...heat(r.reading!.value!) })), ...fine].slice(0, MOST),
+    figs: [...off, ...temps.map((r): Fig => ({ name: r.label, row: r, ...heat(r.reading!.value!) })), ...fine].slice(0, MOST),
     charts: [...temps.map((row) => ({ row })), ...volts],
   }} />;
 }
 
 function NetworkNow({ rows, simple, place }: Props) {
-  const one = (id: string) => under(rows, `network.now.${id}`)[0], at = (id: string) => one(id)?.reading?.value ?? undefined, signal = at("signal"); // Windows' percent is its dBm on a scale from -100 to -50.
+  const one = (id: string) => under(rows, `network.now.${id}`)[0], at = (id: string) => one(id)?.reading?.value ?? undefined, signal = at("signal");
   // Internet plans are sold in megabits, so a speed says that too.
-  const speed = (name: string, v: number | undefined): Fig | false => v !== undefined && { name, ...byteRate(v), under: `${(v * 8 / 1e6).toLocaleString("en-US", { maximumFractionDigits: v < 1.25e6 ? 1 : 0 })} Mb/s` };
-  const total = (name: string, id: string): Fig | false => { const r = one(id)?.reading, [value, unit] = r ? sensorWords(r).split(" ") : []; return !!value && { name, value, unit, under: "since startup" }; };
+  const speed = (name: string, id: string, v = at(id)): Fig | false => v !== undefined && { name, row: one(id), ...byteRate(v), under: `${(v * 8 / 1e6).toLocaleString("en-US", { maximumFractionDigits: v < 1.25e6 ? 1 : 0 })} Mb/s` };
+  const total = (name: string, id: string): Fig | false => { const r = one(id)?.reading, [value, unit] = r ? sensorWords(r).split(" ") : []; return !!value && { name, row: one(id), value, unit, under: "since startup" }; };
   return <Page place={place} simple={simple} shown={{
-    figs: [speed("Download", at("down")), speed("Upload", at("up")), signal !== undefined && { name: "Signal", value: Math.round(signal), unit: "%", look: signal < WEAK_SIGNAL, under: `${signal < WEAK_SIGNAL ? "Weak" : signal < FAIR_SIGNAL ? "Fair" : "Strong"}${signal > 0 && signal < 100 ? `, ${Math.round(signal / 2 - 100)} dBm` : ""}` }, total("Downloaded", "received"), total("Uploaded", "sent")],
+    // Windows' percent is the signal's dBm on a scale from -100 to -50.
+    figs: [speed("Download", "down"), speed("Upload", "up"), signal !== undefined && { name: "Signal", row: one("signal"), value: Math.round(signal), unit: "%", look: signal < WEAK_SIGNAL, under: `${signal < WEAK_SIGNAL ? "Weak" : signal < FAIR_SIGNAL ? "Fair" : "Strong"}${signal > 0 && signal < 100 ? `, ${Math.round(signal / 2 - 100)} dBm` : ""}` }, total("Downloaded", "received"), total("Uploaded", "sent")],
     charts: ["down", "up", "signal"].flatMap((id) => { const row = one(id); return row ? [{ row }] : []; }),
   }} />;
 }
@@ -99,7 +100,7 @@ function NetworkNow({ rows, simple, place }: Props) {
 function SupplyNow({ rows, simple, place }: Props) {
   const heat = useHeat(), out = under(rows, "psu.out")[0] ?? under(rows, "psu.in")[0], good = under(rows, "psu.efficiency")[0], fan = under(rows, "psu.fan")[0], temps = under(rows, "psu.temp"), rpm = fan?.reading?.value;
   return <Page place={place} simple={simple} shown={{
-    figs: [out && { name: "Gives", value: whole(out.reading!.value!), unit: "W" }, good && { name: "Efficiency", value: whole(good.reading!.value!), unit: "%" }, ...temps.slice(0, 2).map((r): Fig => ({ name: r.label, ...heat(r.reading!.value!) })), fan && { name: "Fan", value: rpm ? whole(rpm) : "Stopped", unit: rpm ? "rpm" : undefined }],
+    figs: [out && { name: "Gives", row: out, value: whole(out.reading!.value!), unit: "W" }, good && { name: "Efficiency", row: good, value: whole(good.reading!.value!), unit: "%" }, ...temps.slice(0, 2).map((r): Fig => ({ name: r.label, row: r, ...heat(r.reading!.value!) })), fan && { name: "Fan", row: fan, value: rpm ? whole(rpm) : "Stopped", unit: rpm ? "rpm" : undefined }],
     charts: [...(out ? [{ row: out, name: "Power" }] : []), ...(good ? [{ row: good }] : []), ...temps.map((row) => ({ row })), ...(fan ? [{ row: fan, name: "Fan speed" }] : []), ...[...under(rows, "psu.volt"), ...under(rows, "psu.power")].map((row) => ({ row }))],
   }} />;
 }
@@ -109,10 +110,10 @@ function BatteryNow({ rows, simple, place }: Props) {
   const level = b?.level ?? one("battery.level")?.reading?.value, flow = one("battery.rate"), watts = b?.watts ?? flow?.reading?.value, left = one("battery.time"), temp = one("battery.temp")?.reading?.value, volts = one("battery.voltage")?.reading?.value;
   return <Page place={place} simple={simple} shown={{
     figs: [
-      level != null && { name: "Charge", value: Math.round(level), unit: "%", under: b?.state && batteryWord[b.state] },
-      watts != null && watts > 0 && { name: b?.state === "discharging" ? "Drawing" : "Charging at", value: watts.toFixed(1), unit: "W" },
+      level != null && { name: "Charge", row: one("battery.level"), value: Math.round(level), unit: "%", under: b?.state && batteryWord[b.state] },
+      watts != null && watts > 0 && { name: b?.state === "discharging" ? "Drawing" : "Charging at", row: flow, value: watts.toFixed(1), unit: "W" },
       b?.time?.figure ? { name: b.time.label ?? "Time left", value: b.time.figure, under: b.time.basis } : !!left && { name: "Time left", value: sensorWords(left.reading!), under: "at this drain" },
-      temp != null && { name: "Temperature", ...heat(temp) }, volts != null && { name: "Voltage", value: volts.toFixed(2), unit: "V" },
+      temp != null && { name: "Temperature", row: one("battery.temp"), ...heat(temp) }, volts != null && { name: "Voltage", row: one("battery.voltage"), value: volts.toFixed(2), unit: "V" },
     ],
     charts: ["battery.level", "battery.rate", "battery.temp", "battery.voltage"].flatMap((id) => { const row = one(id); return row ? [{ row }] : []; }),
   }} />;

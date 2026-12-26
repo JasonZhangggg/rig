@@ -59,7 +59,7 @@ export function FindBox({ entries, placeholder, onPick, onAsk }: { entries: read
                 </button>
               ))}
             </div>
-          ) : <button type="button" className="btn ghost sm" onClick={() => { setOpen(false); onAsk(q.trim()); }}>Ask Rig about it</button>}
+          ) : <button type="button" className="btn ghost sm" onClick={() => { setOpen(false); onAsk(q.trim()); }}>Ask about it</button>}
         </div>
       )}
     </div>

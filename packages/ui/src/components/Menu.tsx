@@ -23,7 +23,7 @@ export interface MenuItem {
   stay?: boolean;
 }
 /** `null` is left out, so a list can say `can && {…}`; "line" parts one group from the next. */
-export type MenuEntry = MenuItem | "line" | null | undefined | false;
+export type MenuEntry = MenuItem | "line" | "" | null | undefined | false;
 
 interface Open { label: string; items: MenuEntry[]; x: number; y: number; /** Opened from the keyboard: it starts on its first item. */ keys: boolean; from: HTMLElement | null; /** The items as they are now, for a menu that stays open. */ again?: () => readonly MenuEntry[] }
 let open: Open | null = null;
@@ -112,7 +112,7 @@ function List({ label, items, x, y, keys, close, back, width = 0 }: Pick<Open, "
   const box = useRef<HTMLDivElement>(null), [sub, setSub] = useState<{ i: number; x: number; y: number; w: number; keys: boolean } | null>(null), wait = useRef<number>(), rows = tidy(items), ticks = rows.some((r) => r !== "line" && r.on !== undefined);
   // Kept on the screen: moved in from an edge, and a menu beside another goes to its other side.
   useLayoutEffect(() => {
-    const el = box.current!, z = pageZoom(), w = innerWidth / z, h = innerHeight / z, edge = 6;
+    const el = box.current!, z = pageZoom(), w = document.documentElement.clientWidth / z || innerWidth / z, h = innerHeight / z, edge = 6;
     const left = x + el.offsetWidth + edge > w ? (back ? x - width - el.offsetWidth : w - el.offsetWidth - edge) : x;
     el.style.left = `${Math.max(edge, left)}px`;
     el.style.top = `${Math.max(edge, Math.min(y, h - el.offsetHeight - edge))}px`;

@@ -10,7 +10,8 @@ import { StretchHead } from "../StretchHead";
 import { useStretch } from "../stretch";
 import type { Time } from "../time";
 import { copy } from "../../../components/Menu";
-import { searchOnline, type Here } from "./menus";
+import { searchOnline } from "../../../components/searchOnline";
+import type { Here } from "./menus";
 import { AppIcon } from "./rows";
 import { Table, useColumns, useHold, useSort, type Col } from "./Table";
 

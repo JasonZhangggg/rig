@@ -18,7 +18,7 @@ const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
  * A line for each deep group, opening its sheet. One with nothing in it is left out. `says` puts a short value where the
  * count would be ("1.4.312"). Without a title they stand on the bare page, as they do at the foot of a page with places.
  */
-export function Doors({ title, groups, says = {} }: { title?: string; /** Every deep group by default. */ groups?: readonly string[]; says?: Record<string, ReactNode> }) {
+export function Doors({ title, whose, groups, says = {} }: { title?: string; /** One of several alike, named before each: "Stick 1, label and SPD chip". */ whose?: string; /** Every deep group by default. */ groups?: readonly string[]; says?: Record<string, ReactNode> }) {
   const { sheet, coming, open } = useSheet();
   const all = sheet.groups.filter((g) => (groups ? groups.includes(g.id) : g.deep));
   // While the first read runs, a group is a line with a grey place for its count: its hundred facts aren't the page's.
@@ -29,7 +29,7 @@ export function Doors({ title, groups, says = {} }: { title?: string; /** Every 
     <div className="ps-doors">
       {doors.map((g) => (
         <button key={g.id} type="button" className="ps-door" aria-haspopup="dialog" data-door={g.id} disabled={waits(g)} onClick={() => open(g.id)}>
-          <b>{g.title}</b><span>{waits(g) ? <ShimmerLine id={g.id} /> : says[g.id] ?? valueWords(valuesIn(g.rows))}</span><Chevron />
+          <b>{whose ? `${whose}, ${g.title[0].toLowerCase()}${g.title.slice(1)}` : g.title}</b><span>{waits(g) ? <ShimmerLine id={g.id} /> : says[g.id] ?? valueWords(valuesIn(g.rows))}</span><Chevron />
         </button>
       ))}
     </div>

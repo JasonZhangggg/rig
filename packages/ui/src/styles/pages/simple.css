@@ -10,7 +10,7 @@
 
 .sp { --sp-h: 330px; --sp-wash: color-mix(in srgb, var(--hi) 11%, var(--ground)); --sp-axis: color-mix(in srgb, var(--text) 42%, var(--ground)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 4px; font-variant-numeric: tabular-nums; }
 .sp s { color: var(--text-3); font-weight: 400; text-decoration-thickness: 1px; }
-.sp-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .sp-h h2 { margin: 0; font: 600 var(--fs)/20px var(--font); } .sp-h > span { color: var(--text-3); font-size: var(--fs); line-height: 20px; }
+.sp-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .sp-h h2 { margin: 0; font: 600 var(--fs)/20px var(--font); } .sp-h > .sp-switch { margin-left: auto; } .sp-h:has(> .sp-switch) { align-items: center; } .sp-h > span { color: var(--text-3); font-size: var(--fs); line-height: 20px; }
 .sp-stats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 16px; margin: 0 0 0 auto; font-size: var(--fs); line-height: 20px; } .sp-stats > div { display: flex; gap: 5px; } .sp-stats dt { color: var(--text-3); } .sp-stats dd { margin: 0; font-weight: 600; }
 .sp-menu { position: relative; }
 .sp-menu h2 button { display: inline-flex; align-items: center; gap: 4px; height: 32px; margin: -6px 0; padding: 0 8px 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: 600 var(--fs)/20px var(--font); white-space: nowrap; cursor: pointer; }
@@ -41,7 +41,7 @@
 .sp-plot .wash { fill: var(--sp-wash); }
 .sp-plot .line { stroke: var(--hi); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .sp-dot { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: var(--hi); box-shadow: 0 0 0 2px var(--ground); pointer-events: none; }
-.sp-cross { position: absolute; top: 0; bottom: 0; margin-left: -.5px; border-left: 1px solid var(--sp-axis); pointer-events: none; }
+.sp-cross { position: absolute; top: 0; bottom: 0; margin-left: -.5px; border-left: 1px solid var(--sp-axis); pointer-events: none; } .sp-cross.is-kept { border-left-color: var(--hi); }
 .sp-ends p { margin: 0; }
 .sp-end { position: absolute; left: 14px; right: 0; transform: translateY(-50%); color: var(--text-3); font-size: var(--fs); line-height: 18px; white-space: nowrap; } .sp-end b { margin-right: 2px; color: var(--text-2); font-weight: 600; }
 .sp-end.is-now, .sp-end.is-now b { color: var(--hi-wash-ink); font-size: var(--fs); }

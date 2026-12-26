@@ -40,7 +40,7 @@ export function DriveTable({ care, work, picked, units, onPick, onOptane }: {
     const facts = (ids: string) => (on ? { fact: ids } : {});
     return { key: id, on, cells: [
       { text: <><RowPick on={on} data-unit={d.disk ?? undefined} aria-label={`${letters ? `${letters} ` : ""}${d.model}`} onClick={() => onPick(id)}>{name}</RowPick>{wrong && <StateWord s={wrong} />}</> },
-      { look: tight, text: fill === undefined ? spaceText(d.sizeGb) : <>{spaceText(freeOf(d))} <small>of {spaceText(totalOf(d))}</small><span className="ps-meter" aria-hidden="true"><i className={tight ? "look" : undefined} style={{ transform: `translateX(${fill * 100 - 100}%)` }} /></span></> },
+      { look: tight, text: fill === undefined ? spaceText(d.sizeGb) : <>{spaceText(freeOf(d))} <small>of {spaceText(totalOf(d))}</small></> },
       { look: sick, text: d.lifeLeft != null ? `${d.lifeLeft}%` : sick ? "Look" : d.health.text, ...facts("ssd.life ssd.health") },
       tb === undefined ? null : { text: <>{tb}{rated !== undefined && <> <small>of {factWords(rated, "bytes")}</small></>}</> },
       typeof nowLink !== "string" ? null : link ? { look: !!n?.link?.slow, text: <>{linkText(link)}{most && linkText(most) !== linkText(link) && <> <small>of {linkText(most)}</small></>}</> } : nowLink,

@@ -2,6 +2,8 @@
 // it says what it means. The rows of one card are one Tab stop, with the arrow keys between them.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { isTable, type SheetRow } from "@rig/core";
+import { copy as put, menuOn } from "../Menu";
+import { searchOnline } from "../searchOnline";
 import { useTip, type TipContent } from "../Tip";
 import { useTempText } from "../../state";
 import { ShimmerLine } from "./parts";
@@ -34,7 +36,7 @@ export interface FactRowProps {
 }
 
 export function FactRow({ row: r, name = r.label, note, noteId, look, children }: FactRowProps) {
-  const { open } = useSheet();
+  const { open, unit } = useSheet();
   const inUnit = useTempText();
   const [said, setSaid] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
@@ -56,7 +58,8 @@ export function FactRow({ row: r, name = r.label, note, noteId, look, children }
   const does = hidden ? `Show ${name}` : inSheet ? `${name}: ${valuesIn([r])} values. Open` : `Copy ${name}: ${whole}`;
   return (
     <div className={`ps-row${text.length > LONG && !inSheet && !hidden ? " is-long" : ""}${look ? " is-look" : ""}`} data-fact={noteId ? `${r.id} ${noteId}` : r.id} data-said={said ? "" : undefined}
-      data-tip-title={what ? name : undefined} data-tip={what}>
+      data-tip-title={what ? name : undefined} data-tip={what} {...menuOn(name, () => (hidden ? [{ label: "Show", run: () => setShown(true) }] : [
+        inSheet && { label: "Open", run: () => open(r.id) }, { label: "Copy", run: () => put(text) }, { label: "Copy with its name", run: () => put(`${r.label}: ${whole}`) }, "line", !r.serial && !inSheet && { label: "Search online", run: () => searchOnline(`${unit.name} ${r.label}`) }]))}>
       <dt>{name}</dt>
       <dd className={short ? "nb" : undefined}>
         {hidden ? <span className="ps-show">Show</span> : inSheet ? <span className="ps-open">{Array.isArray(r.value) ? `${r.value.length} of them` : text}<Chevron /></span> : children ?? (short ? text : <Words text={text} />)}

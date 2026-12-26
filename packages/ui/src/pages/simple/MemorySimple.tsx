@@ -21,11 +21,11 @@ export function MemorySimple({ part, units }: SheetProps) {
   return (
     <>
       <Figs label={lastOnly(pc) ? "At the last reading" : "Now"} of={[
-        used !== undefined && { name: "In use", value: one(used), unit: "GB", under: gb && `of ${gb} GB`, look: !!pc.issues?.some((i) => i.id === "mem-full") },
-        committed !== undefined && { name: "Committed", value: one(committed), unit: "GB", under: left !== undefined && `of ${one(committed + left)} GB` },
-        paged !== undefined && { name: "Page file in use", value: one(paged), unit: "GB", under: page !== undefined && `of ${one(page)} GB` },
+        used !== undefined && { name: "In use", row: row("ram.used"), value: one(used), unit: "GB", under: gb && `of ${gb} GB`, look: !!pc.issues?.some((i) => i.id === "mem-full") },
+        committed !== undefined && { name: "Committed", row: row("ram.committed"), value: one(committed), unit: "GB", under: left !== undefined && `of ${one(committed + left)} GB` },
+        paged !== undefined && { name: "Page file in use", row: row("ram.page.used"), value: one(paged), unit: "GB", under: page !== undefined && `of ${one(page)} GB` },
         mts !== undefined && { name: "Runs at", ...(over ? { was: String(over.stock) } : {}), value: mts, unit: "MT/s", look: slower && !!pc.issues?.some((i) => i.id === "mem-slow"), fact: "ram.speed", under: over ? `overclocked, ${(over.set / over.stock).toFixed(2)}x its rating` : slower ? `under its rated ${rated.mts}` : rated ? "its rated speed" : undefined },
-        hottest && { name: "Hottest stick", value: formatTemp(hottest.reading!.value!, degrees, { mark: "none" }), unit: degrees === "f" ? "°F" : "°C" },
+        hottest && { name: "Hottest stick", row: hottest, value: formatTemp(hottest.reading!.value!, degrees, { mark: "none" }), unit: degrees === "f" ? "°F" : "°C" },
       ]} />
       <Charts part="ram" of={[
         metricOf(row("ram.used"), kept, degrees, "In use", { nowWords: "in use", ...(gb !== undefined && used !== undefined ? { from: 0, to: gb, ticks: gb % 4 ? 4 : [0, 0.25, 0.5, 0.75, 1].map((q) => q * gb), fill: true, gap: { to: gb, fig: `${one(Math.max(0, gb - used))} GB`, words: "free" } } : {}) }),

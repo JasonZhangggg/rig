@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ASLEEP, sensorGroups, type SensorRow, type SensorTrace, type SensorTraces } from "@rig/core";
 import { DetailSheet, useDetail } from "../DetailSheet";
+import { copy, menuOn } from "../Menu";
 import { useActions, useApp, useTempUnit } from "../../state";
 import { useKept } from "../../nav";
 import { BigChart } from "../../pages/simple/BigChart";
@@ -68,6 +69,12 @@ export function useSensorWords() {
   return { kept, traces, last: lastOnly(pc), say, unit, stats };
 }
 
+/** The way to a part's readings over the day, for a place that has them. */
+export function useOverDay(place: string | undefined): (() => void) | undefined {
+  const { set, go } = useApp();
+  return place ? () => { set({ logsAt: { part: place, span: "day" } }); go("logs"); } : undefined;
+}
+
 /** One sensor on its own: now, its last five minutes as a chart, its lowest, average and highest since Rig opened, and what it means. */
 export function SensorDetail({ row, place, onClose }: { row: SensorRow; /** Its page on Performance, where that isn't its part's: one drive of several. */ place?: string; onClose: () => void }) {
   const { set, go } = useApp();
@@ -103,7 +110,7 @@ export function SensorTable({ id, place, title, rows, apart, hot }: {
   /** Sensors another table on the page already lists, by reading id: here only when they're searched for. */ apart?: ReadonlySet<string>;
   /** Sensors that need a look now, by id. */ hot?: ReadonlySet<string>;
 }) {
-  const { kept, traces, last, say, unit, stats } = useSensorWords();
+  const { kept, traces, last, say, unit, stats } = useSensorWords(), day = useOverDay(place ?? id);
   const [q, setQ] = useKept(`sensors:${id}`, "");
   const [open, setOpen] = useDetail(`sensor-${id}`);
   const [more, setMore] = useState(false);
@@ -130,7 +137,8 @@ export function SensorTable({ id, place, title, rows, apart, hot }: {
               <Group key={title} title={title} of={`${rs.map((r) => r.id).join()}|${last}`} draw={() => rs.map((r) => {
                   const { lo, av, hi } = stats(r), words = r.reading!.text;
                   return (
-                    <tr key={r.id} data-sensor={r.id}>
+                    <tr key={r.id} data-sensor={r.id} {...menuOn(r.label, () => [{ label: "Its chart", run: () => setOpen(r.reading!.id) }, day && { label: "See it over the day", run: day }, "line",
+                      { label: "Copy", run: () => copy(words ?? `${say(r, r.reading!.value)} ${unit(r)}`.trim()) }, words === undefined && { label: "Copy its row", run: () => copy([r.label, ...[r.reading!.value, lo, av, hi].map((v) => say(r, v)), unit(r)].join("\t")) }])}>
                       <th scope="row">
                         <button type="button" className="ps-st-row" aria-haspopup="dialog" onClick={() => setOpen(r.reading!.id)}>{r.label}</button>
                         {words === undefined && <span className="ps-st-nar">{say(r, lo)} to {say(r, hi)}{unit(r) && ` ${unit(r)}`}{av !== null && `, average ${say(r, av)}`}</span>}

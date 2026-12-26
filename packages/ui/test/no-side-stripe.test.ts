@@ -7,7 +7,7 @@ const files = readdirSync(styles, { recursive: true, encoding: "utf8" }).filter(
 const rules = files.flatMap((f) => [...readFileSync(join(styles, f), "utf8").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ f, sel: sel!.trim(), body: body! })));
 
 /** Marks on a chart, a scale or a diagram, where a line at one side is the thing itself. */
-const MARKS = /\.(dw-rh|trange|pt-should|pt-capmark|pt-key|op-wire|nc-node|dd-day|pl-fc-row)/;
+const MARKS = /\.(dw-rh|pt-should|pt-capmark|pt-key|op-wire|nc-node|dd-day|pl-fc-row)/;
 
 test("no card, row or note wears a coloured bar down its side", () => {
   const striped = rules.filter(({ sel, body }) => !MARKS.test(sel)

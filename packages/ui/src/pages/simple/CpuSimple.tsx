@@ -36,13 +36,13 @@ export function CpuSimple({ part, unit }: SheetProps) {
   return (
     <>
       <Figs label={last ? "At the last reading" : "Now"} of={[
-        now.mhz !== undefined && { name: now.average ? "Clock" : "Fastest core", value: ghz(now.mhz), unit: "GHz", ...(past ? { was: ghz(over.stock) } : {}),
+        now.mhz !== undefined && { name: now.average ? "Clock" : "Fastest core", row: clock, value: ghz(now.mhz), unit: "GHz", ...(past ? { was: ghz(over.stock) } : {}),
           under: over ? (past ? <>{over.times > over.stockTimes && <Stock was={`${over.stockTimes}x`} />}{over.times}x, overclocked</> : <>of <Stock was={ghz(over.stock)} />{ghz(over.set)} GHz, overclocked</>)
             : allowed ? `of ${ghz(allowed.mhz)} GHz (${allowed.times}x) allowed` : rated ? `${ghz(rated)} GHz rated boost` : undefined },
-        now.load !== undefined && { name: "Usage", value: Math.round(now.load), unit: "%" },
-        now.temp !== undefined && { name: "Temperature", value: temp(now.temp), unit: mark, look: !last && now.temp >= cpuHotFrom(pc), under: limit !== undefined && `limit ${temp(limit)}${mark}` },
-        now.watts !== undefined && { name: "Power", value: Math.round(now.watts), unit: "W", under: pl1 ?? ppt ? `limit ${Math.round((pl1 ?? ppt)!)} W` : tdp !== undefined && `${Math.round(tdp)} W base` },
-        !!by && { name: "Held back by", value: by, look: now.hold?.look },
+        now.load !== undefined && { name: "Usage", row: at("cpu.load.total"), value: Math.round(now.load), unit: "%" },
+        now.temp !== undefined && { name: "Temperature", row: at("cpu.temp.package"), value: temp(now.temp), unit: mark, look: !last && now.temp >= cpuHotFrom(pc), under: limit !== undefined && `limit ${temp(limit)}${mark}` },
+        now.watts !== undefined && { name: "Power", row: at("cpu.power.package"), value: Math.round(now.watts), unit: "W", under: pl1 ?? ppt ? `limit ${Math.round((pl1 ?? ppt)!)} W` : tdp !== undefined && `${Math.round(tdp)} W base` },
+        !!by && { name: "Held back by", row: at("cpu.limits"), value: by, look: now.hold?.look },
       ]} />
       <CpuChart now={now} rows={rows} allowed={allowed} top={alike && steps[0] && !over ? steps[0].mhz : undefined} stock={over?.stock} limit={limit} pl1={pl1 ?? ppt} clock={clock} heat={at("cpu.temp.package")} load={at("cpu.load.total")} by={by} />
     </>
