@@ -113,7 +113,7 @@ export function Dials({ days, opens, grow }: { days: EveningDay[]; opens: PlayFr
                   <g className="evd-ticks">{i ? plain : bare}</g>
                   <g className="evd-sits">
                     {e.sittings.map((x, k) => {
-                      const { d, end, dot } = arcOf(opens, x.s.start, x.s.start + x.s.hours, x.tone === "background" ? THIN : THICK);
+                      const { d, end, dot } = arcOf(opens, x.s.start, x.s.end, x.tone === "background" ? THIN : THICK);
                       return (
                         <g key={x.from} className={`evd-sit ${x.tone}`} {...mark(i, k)}>
                           <path className="evd-hit" d={d} />

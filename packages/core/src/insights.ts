@@ -6,7 +6,7 @@
 // zone, so the same history reads the same way in tests and in any zone.
 
 import { BUSY_LOAD, cpuLimit, gpuLimit, runsHot } from "./health";
-import { asPlayed, mostCommon } from "./history";
+import { asPlayed } from "./history";
 import { HISTORY_WINDOW_MS, type HistoryPoint, type PC } from "./model";
 import type { PCKind } from "./telemetry";
 
@@ -141,26 +141,27 @@ export function weekTemps(points: readonly HistoryPoint[], ctx: InsightContext):
 export type SessionKind = "played" | "hot" | "background";
 
 /**
- * A stretch of busy history windows in one evening. Windows join when the
- * gap between them is at most one quiet window, and a game's stretches join
- * into one sitting across a break of up to SITTING_GAP_MS. Windows of Windows'
- * own screens, like the lock screen, are no game. A day's play opens at 6 PM
+ * One game's stretch in one evening (gameRuns), or a stretch the PC was busy
+ * with no game. A block is only ever as long as what it names ran: what kept
+ * the PC busy before or after a game is a block of its own, and a break longer
+ * than one window splits the game's. Windows of Windows' own screens, like the
+ * lock screen, are no game. A day's play opens at 6 PM
  * for its evening or 6 AM for the whole day (`PlayFrom`) and runs to 6 AM the
  * next morning, so a session past midnight stays with the day it started in,
  * and one already running when the day opens counts from then.
  */
 export interface EveningSession {
-  /** The busy stretch's first and last moment, milliseconds since epoch, before clipping to the evening. */
+  /** The stretch's first and last moment, milliseconds since epoch, before clipping to the evening. */
   from: number;
   to: number;
   /** Hours after the day opened (WeekEvenings.opens) that the session reached it: 0 when it was already running then. */
   start: number;
-  /** Hours of the session inside the day. */
+  /** Hours after the day opened that it ended, or the day closed on it. A block is drawn from `start` to here. */
+  end: number;
+  /** Hours of the session inside the day, as every page counts them (countedHours). */
   hours: number;
-  /** The game that ran in the most windows, or null when none did. */
+  /** The game that ran, or null when none did. */
   game: string | null;
-  /** Hours each game itself ran inside the session, breaks between its stretches left out. Empty when none did. */
-  play: { name: string; hours: number }[];
   kind: SessionKind;
 }
 
@@ -196,10 +197,22 @@ export const playWeek = (points: readonly HistoryPoint[], ctx: Pick<InsightConte
   return points.filter((p) => p.t >= from);
 };
 
-/** Each game's stretches, a missed window inside one included: what every count of hours played adds up. */
-export function gameRuns(points: readonly HistoryPoint[], now: number): { name: string; from: number; to: number; points: HistoryPoint[] }[] {
+/**
+ * The hours a stretch counts for, on every page: whole minutes under an hour and tenths from there, as they're written.
+ * Rounded here, once, so the figures on screen add up to the totals beside them.
+ */
+export const countedHours = (ms: number) => (ms < HOUR ? Math.round(ms / 60_000) / 60 : Math.round((ms / HOUR) * 10) / 10);
+
+/** One game's stretch: when it ran, and the hours it counts for. */
+export interface GameRun { name: string; from: number; to: number; hours: number; points: HistoryPoint[] }
+
+/** Each game's stretches, a missed window inside one included, another game's never: what every count of hours played adds up. */
+export function gameRuns(points: readonly HistoryPoint[], now: number): GameRun[] {
   const names = [...new Set(points.map((p) => p.game ?? null).filter((g): g is string => !!g))];
-  return names.flatMap((name) => windowRuns(points, (p) => p.game === name).map((run) => ({ name, from: run[0].t, to: Math.min(run[run.length - 1].t + HISTORY_WINDOW_MS, now), points: run })));
+  return names.flatMap((name) => windowRuns(points, (p) => p.game === name, (p) => !!p.game).map((run) => {
+    const from = run[0].t, to = Math.min(run[run.length - 1].t + HISTORY_WINDOW_MS, now);
+    return { name, from, to, hours: countedHours(to - from), points: run };
+  }));
 }
 
 /** Hours by game, most played first. */
@@ -209,13 +222,22 @@ export function sumPlay(list: readonly { name: string; hours: number }[]): { nam
   return [...by].map(([name, hours]) => ({ name, hours })).sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name));
 }
 
-/** The windows `keep` picks, oldest first, grouped into stretches: each window joins the last when at most one other window lies between them. */
-export function windowRuns(points: readonly HistoryPoint[], keep: (p: HistoryPoint) => boolean): HistoryPoint[][] {
+/** What was played in some sessions, most played first. */
+export const playOf = (sessions: readonly EveningSession[]): { name: string; hours: number }[] => sumPlay(sessions.flatMap((s) => (s.game ? [{ name: s.game, hours: s.hours }] : [])));
+
+/**
+ * The windows `keep` picks, oldest first, grouped into stretches: each window joins the last when at most one other window
+ * lies between them, and not one that `ends` a stretch.
+ */
+function windowRuns(points: readonly HistoryPoint[], keep: (p: HistoryPoint) => boolean, ends: (p: HistoryPoint) => boolean): HistoryPoint[][] {
   const runs: HistoryPoint[][] = [];
   let run: HistoryPoint[] = [];
-  for (const p of points.filter(keep).sort((a, b) => a.t - b.t)) {
-    const last = run[run.length - 1];
-    if (last && p.t - (last.t + HISTORY_WINDOW_MS) > HISTORY_WINDOW_MS) { runs.push(run); run = []; }
+  /** The last window since the run's own that ends a stretch. */
+  let end = -Infinity;
+  for (const p of [...points].sort((a, b) => a.t - b.t)) {
+    if (!keep(p)) { if (ends(p)) end = p.t; continue; }
+    const last = run[run.length - 1], missed = last ? p.t - (last.t + HISTORY_WINDOW_MS) : 0;
+    if (last && (missed > HISTORY_WINDOW_MS || (missed > HISTORY_WINDOW_MS / 2 && end > last.t))) { runs.push(run); run = []; }
     run.push(p);
   }
   if (run.length) runs.push(run);
@@ -241,44 +263,24 @@ function sessionKind(points: readonly HistoryPoint[], game: string | null, ctx: 
   return ranHot(points, ctx) ? "hot" : game ? "played" : "background";
 }
 
-/**
- * A game's sessions this close together are one sitting, so the evening shows one bar for it, the break included.
- * Half an hour: three quiet history windows, room for a turn-based game's slow turns, a menu or a drink, while a
- * dinner break still splits the evening.
- */
-export const SITTING_GAP_MS = 30 * 60_000;
-
-/** The day's sessions, each game's back-to-back sessions joined across a break of up to SITTING_GAP_MS. */
-function sittings(sessions: readonly EveningSession[]): EveningSession[] {
-  const out: EveningSession[] = [];
-  for (const s of sessions) {
-    const last = out[out.length - 1];
-    if (s.game != null && last?.game === s.game && s.from - last.to <= SITTING_GAP_MS) {
-      out[out.length - 1] = { ...last, to: s.to, hours: s.start + s.hours - last.start, play: sumPlay([...last.play, ...s.play]), kind: last.kind === "hot" || s.kind === "hot" ? "hot" : "played" };
-    } else out.push(s);
-  }
-  return out;
-}
-
 export function weekEvenings(points: readonly HistoryPoint[], ctx: InsightContext, opens: PlayFrom = 18): WeekEvenings {
   const past = playWeek(points, ctx).filter((p) => p.t <= ctx.now).map(asPlayed);
-  const runs = windowRuns(past, (p) => p.busy), games = gameRuns(past, ctx.now);
+  // What kept the PC busy with no game on screen, up to where a game starts and from where it ends.
+  const work = windowRuns(past, (p) => p.busy && !p.game, (p) => !!p.game)
+    .map((run) => ({ name: null, from: run[0].t, to: Math.min(run[run.length - 1].t + HISTORY_WINDOW_MS, ctx.now), points: run }));
+  const runs = [...gameRuns(past, ctx.now), ...work].sort((a, b) => a.from - b.from);
   const days = week(ctx).map((d): EveningDay => {
     const open = fromWall(d * DAY + opens * HOUR, ctx.offset);
     const close = fromWall(d * DAY + DAY_CLOSES * HOUR, ctx.offset);
-    const sessions = runs.flatMap((run): EveningSession[] => {
-      const from = run[0].t;
-      const to = Math.min(run[run.length - 1].t + HISTORY_WINDOW_MS, ctx.now);
+    const sessions = runs.flatMap(({ name: game, from, to, points: run }): EveningSession[] => {
       const a = Math.max(from, open), b = Math.min(to, close);
       if (b <= a) return [];
       const inside = run.filter((p) => p.t + HISTORY_WINDOW_MS > a && p.t < b);
-      const game = mostCommon(inside.map((p) => p.game));
-      const play = sumPlay(games.map((g) => ({ name: g.name, hours: (Math.min(g.to, b) - Math.max(g.from, a)) / HOUR })).filter((g) => g.hours > 0));
-      return [{ from, to, start: (a - open) / HOUR, hours: (b - a) / HOUR, game, play, kind: sessionKind(inside, game, ctx) }];
+      return [{ from, to, start: (a - open) / HOUR, end: (b - open) / HOUR, hours: countedHours(b - a), game, kind: sessionKind(inside, game, ctx) }];
     });
-    return { day: fromWall(d * DAY, ctx.offset), sessions: sittings(sessions), read: past.some((p) => p.t + HISTORY_WINDOW_MS > open && p.t < close) };
+    return { day: fromWall(d * DAY, ctx.offset), sessions, read: past.some((p) => p.t + HISTORY_WINDOW_MS > open && p.t < close) };
   });
-  const hours = sumPlay(days.flatMap((d) => d.sessions).flatMap((s) => s.play)).reduce((n, g) => n + g.hours, 0);
+  const hours = days.flatMap((d) => playOf(d.sessions)).reduce((n, g) => n + g.hours, 0);
   return { opens, days, hours };
 }
 

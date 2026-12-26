@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixedOffset, gameLibrary, insightContext, fanTrend, playWeek, sumPlay, weekEvenings, weekStory, weekTemps, type HistoryPoint, type InsightContext, type UtcOffset } from "../src";
+import { fixedOffset, gameLibrary, insightContext, fanTrend, playOf, playWeek, weekEvenings, weekStory, weekTemps, type HistoryPoint, type InsightContext, type UtcOffset } from "../src";
 
 // New York in November: five hours behind UTC.
 const ny = fixedOffset(-300);
@@ -124,18 +124,49 @@ describe("weekEvenings", () => {
     expect(sessions.map((s) => [s.start, s.hours, s.game])).toEqual([[1, 2, "Hades II"], [3 + 1 / 3, 2 / 3, "Balatro"]]);
   });
 
-  // Slay the Spire 2 showed as three pills an hour apart on one evening.
-  it("joins a game's sessions into one sitting across a break of up to half an hour, and splits them across a longer one", () => {
+  // A half-hour break was drawn as part of the block and counted in its hours, but not in the day's.
+  it("splits a game's block at a break longer than one window, so no break is counted as play", () => {
     const pts = [
       ...windows("2026-11-16T19:00", "2026-11-16T19:40", game("Slay the Spire 2", 50)),
       ...windows("2026-11-16T20:10", "2026-11-16T21:00", game("Slay the Spire 2", 50)),
       ...windows("2026-11-16T22:00", "2026-11-16T22:30", game("Slay the Spire 2", 50)),
     ];
     const e = weekEvenings(pts, ctx());
-    expect(e.days[5].sessions.map((s) => [s.start, s.hours, s.game, s.kind])).toEqual([[1, 2, "Slay the Spire 2", "played"], [4, 0.5, "Slay the Spire 2", "played"]]);
-    // The bars are as long as the sittings; the hours played leave the half-hour break out, as the Games page does.
+    expect(e.days[5].sessions.map((s) => [s.start, s.hours, s.game, s.kind])).toEqual([[1, 40 / 60, "Slay the Spire 2", "played"], [2 + 1 / 6, 50 / 60, "Slay the Spire 2", "played"], [4, 0.5, "Slay the Spire 2", "played"]]);
     expect(e.hours).toBeCloseTo(2, 10);
-    expect(e.days[5].sessions[0].play).toEqual([{ name: "Slay the Spire 2", hours: 1.5 }]);
+  });
+
+  // One block said 2.4 h, over a day whose total said 1.6 h: the block ran as long as the PC was busy, the game or not.
+  it("makes a game's block as long as the game itself, and what kept the PC busy beside it a block of its own", () => {
+    const pts = [
+      ...windows("2026-11-16T19:00", "2026-11-16T19:50", { busy: true, gpu: 50 }),
+      ...windows("2026-11-16T19:50", "2026-11-16T21:30", game("Halo Infinite", 70)),
+      ...windows("2026-11-16T21:40", "2026-11-16T22:10", game("Balatro", 50)),
+      ...windows("2026-11-16T22:30", "2026-11-16T23:00", game("Balatro", 50)),
+    ];
+    const e = weekEvenings(pts, ctx());
+    expect(e.days[5].sessions.map((s) => [s.game, s.start, s.hours])).toEqual([[null, 1, 50 / 60], ["Halo Infinite", 11 / 6, 1.7], ["Balatro", 3 + 40 / 60, 0.5], ["Balatro", 4.5, 0.5]]);
+    expect(e.hours).toBeCloseTo(2.7, 10);
+  });
+
+  it("never counts a window twice when one game ran between two stretches of another", () => {
+    const pts = [
+      ...windows("2026-11-16T19:00", "2026-11-16T20:00", game("Hades II", 70)),
+      ...windows("2026-11-16T20:00", "2026-11-16T20:10", game("Balatro", 50)),
+      ...windows("2026-11-16T20:10", "2026-11-16T21:00", game("Hades II", 70)),
+    ];
+    expect(weekEvenings(pts, ctx()).days[5].sessions.map((s) => [s.game, s.start])).toEqual([["Hades II", 1], ["Balatro", 2], ["Hades II", 2 + 1 / 6]]);
+    expect(weekEvenings(pts, ctx()).hours).toBeCloseTo(2, 10);
+    expect(gameLibrary(pts, ctx()).hours).toBeCloseTo(2, 10);
+  });
+
+  // Two sittings of 1.2 h under a total of 2.3 h.
+  it("adds up as it reads: every block, day, game and week from the same rounded sittings", () => {
+    const pts = [...windows("2026-11-16T13:00", "2026-11-16T14:10", game("Hades II", 70)), ...windows("2026-11-16T19:00", "2026-11-16T20:10", game("Hades II", 70)), ...windows("2026-11-16T21:00", "2026-11-16T21:10", game("Balatro", 50))];
+    const e = weekEvenings(pts, ctx(), 6);
+    expect(e.days[5].sessions.map((s) => s.hours)).toEqual([1.2, 1.2, 1 / 6]);
+    expect(e.hours).toBeCloseTo(2.4 + 1 / 6, 10);
+    expect(gameLibrary(pts, ctx()).games.map((g) => g.hours)).toEqual([2.4, 1 / 6]);
   });
 
   it("gives one figure for hours played this week to Home, the Games page and Logs", () => {
@@ -153,7 +184,7 @@ describe("weekEvenings", () => {
     expect(days.hours).toBeCloseTo(games.hours, 10);
     expect(weekStory({ points: pts }, c).figures.played.now).toBeCloseTo(games.hours, 10);
     // Game by game too.
-    const byGame = sumPlay(days.days.flatMap((d) => d.sessions).flatMap((s) => s.play));
+    const byGame = playOf(days.days.flatMap((d) => d.sessions));
     for (const g of games.games) expect(byGame.find((x) => x.name === g.name)!.hours).toBeCloseTo(g.hours, 10);
   });
 
@@ -167,13 +198,13 @@ describe("weekEvenings", () => {
     expect(insightContext({ kind: "tower", parts: { cpu: { limit: 95, name: "AMD Ryzen 9 7950X" } } }).cpu).toBe("AMD Ryzen 9 7950X");
   });
 
-  it("keeps a sitting hot when any part of it ran hot, and never joins two games", () => {
+  it("marks the part of an evening that ran hot, and never joins two games", () => {
     const pts = [
       ...windows("2026-11-16T19:00", "2026-11-16T19:30", game("Cyberpunk 2077", 86)),
       ...windows("2026-11-16T19:50", "2026-11-16T21:00", game("Cyberpunk 2077", 70)),
       ...windows("2026-11-16T21:20", "2026-11-16T22:00", game("Balatro", 50)),
     ];
-    expect(weekEvenings(pts, ctx()).days[5].sessions.map((s) => [s.start, s.hours, s.game, s.kind])).toEqual([[1, 2, "Cyberpunk 2077", "hot"], [3 + 1 / 3, 2 / 3, "Balatro", "played"]]);
+    expect(weekEvenings(pts, ctx()).days[5].sessions.map((s) => [s.start, s.hours, s.game, s.kind])).toEqual([[1, 0.5, "Cyberpunk 2077", "hot"], [11 / 6, 1.2, "Cyberpunk 2077", "played"], [3 + 1 / 3, 2 / 3, "Balatro", "played"]]);
   });
 
   // LockApp, Windows' lock screen, showed as 7.2 hours of play and counted in the hours played.

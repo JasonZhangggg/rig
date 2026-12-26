@@ -3,7 +3,7 @@ import { graphicsWord, type DayTemps, type EveningDay, type PC, type WeekEvening
 import { useTemp } from "../../state";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
-import { hoursPlayed, weekGames } from "./sittings";
+import { hoursPlayed, ranFor, weekGames } from "./sittings";
 import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, useLeads, weekday, WeekWait, type UnreadWeek } from "./parts";
 
 export interface DayByDayOptions {
@@ -24,17 +24,18 @@ interface Day {
   lo: number | null;
   hi: number | null;
   temps: DayTemps;
-  /** What was played most that day, and the day's hours played in all. With no game, the work that kept it busy. */
-  ran: { what: string; hours: number; background: boolean } | null;
+  /** What was played most that day, the day's hours played in all, and each game's. With no game, the work that kept it busy. */
+  ran: { what: string; hours: number; background: boolean; each: { name: string; hours: number }[] } | null;
   hot: boolean;
 }
 
 function ranOf(d: EveningDay | undefined): Day["ran"] {
   if (!d?.sessions.length) return null;
-  const [top] = weekGames([d]);
-  if (top) return { what: top.name, hours: hoursPlayed([d]), background: false };
+  const each = weekGames([d]);
+  if (each.length) return { what: each[0].name, hours: hoursPlayed([d]), background: false, each };
   const [long] = [...d.sessions].sort((a, b) => b.hours - a.hours);
-  return { what: long.kind === "background" ? "Background task" : "Busy", hours: d.sessions.reduce((n, s) => n + s.hours, 0), background: true };
+  const what = long.kind === "background" ? "Background task" : "Busy", hours = d.sessions.reduce((n, s) => n + s.hours, 0);
+  return { what, hours, background: true, each: [{ name: what, hours }] };
 }
 
 function join(temps: WeekTemps, week: WeekEvenings | null, count: number): Day[] {
@@ -75,14 +76,14 @@ export function DayByDay({ unread, temps, week, kind, days: count = 7, games = t
       ...(d.temps.peak != null ? [{ name: "Hottest", value: temp(d.temps.peak, { mark: "degree" }), color: d.hot ? "var(--s-b)" : "var(--s-mark-a)" }] : []),
       ...(d.temps.typical != null ? [{ name: temps?.subject === "cpu" ? "When busy" : "In games", value: temp(d.temps.typical, { mark: "degree" }) }] : []),
       ...(d.temps.idle != null ? [{ name: "At rest", value: temp(d.temps.idle, { mark: "degree" }) }] : []),
-      ...(d.ran ? [{ name: d.ran.what, value: `${hours(d.ran.hours)} h` }] : []),
+      ...(d.ran?.each ?? []).map((g) => ({ name: g.name, value: ranFor(g.hours) })),
     ],
     note: d.hi == null ? "No readings this day" : d.hot ? "Ran hot" : undefined,
   });
   const said = (d: Day, i: number) => [
     `${dayName(d, i)}:`,
     d.hi == null ? "no readings." : d.lo === d.hi ? `${temp(d.hi)}.` : `from ${temp(d.lo)} at rest to ${temp(d.hi)} at its hottest.`,
-    d.ran ? `${d.ran.what}, ${hours(d.ran.hours)} hours${d.hot ? ", ran hot" : ""}.` : d.hi == null ? "" : "Nothing ran.",
+    d.ran ? `${d.ran.each.map((g) => `${g.name}, ${ranFor(g.hours)}`).join(", ")}${d.hot ? ", ran hot" : ""}.` : d.hi == null ? "" : "Nothing ran.",
   ].filter(Boolean).join(" ");
   // Each day is a row, so its card sits beside the pointer rather than over the day above. A day opens Logs on that day.
   const m = useMarks({ n: days.length, tip: (i) => tip(days[i], i), side: "beside", onPick: (i) => lead.logs(temps?.subject ?? "gpu", days[i].day) });

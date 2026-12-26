@@ -1,4 +1,4 @@
-import { sumPlay, type EveningDay, type EveningSession, type PlayFrom } from "@rig/core";
+import { playOf, type EveningDay, type EveningSession, type PlayFrom } from "@rig/core";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { clockSpan, hours, longWeekday, useLeads } from "./parts";
 
@@ -20,7 +20,7 @@ export const ranFor = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))
 /** How a sitting is drawn: the week's most played game in blue, any other game in the one grey, a background task faint. */
 export type Tone = "top" | "other" | "background";
 
-/** One sitting: where it starts and how long it ran, in hours after the day opened (`s.start`, `s.hours`), and its clock. */
+/** One sitting: where it starts and ends, in hours after the day opened (`s.start`, `s.end`), and its clock. */
 export interface Sitting { s: EveningSession; name: string; tone: Tone; hot: boolean; from: number; to: number }
 
 export interface Evening {
@@ -36,7 +36,7 @@ export interface Evening {
 }
 
 /** What was played over the days shown, most played first, with the hours the Games page gives each. */
-export const weekGames = (days: readonly EveningDay[]): { name: string; hours: number }[] => sumPlay(days.flatMap((d) => d.sessions).flatMap((s) => s.play));
+export const weekGames = (days: readonly EveningDay[]): { name: string; hours: number }[] => playOf(days.flatMap((d) => d.sessions));
 export const hoursPlayed = (days: readonly EveningDay[]): number => weekGames(days).reduce((n, g) => n + g.hours, 0);
 
 function eveningOf(d: EveningDay, top: string | undefined, today: boolean, opens: PlayFrom): Evening {
@@ -45,7 +45,7 @@ function eveningOf(d: EveningDay, top: string | undefined, today: boolean, opens
   const sittings = [...d.sessions].sort((a, b) => a.start - b.start).map((s): Sitting => {
     const name = whatRan(s);
     const tone: Tone = s.kind === "background" ? "background" : name === top ? "top" : "other";
-    return { s, name, tone, hot: s.kind === "hot", from: at(s.start), to: at(s.start + s.hours) };
+    return { s, name, tone, hot: s.kind === "hot", from: at(s.start), to: at(s.end) };
   });
   return { day: d.day, today, sittings, played: hoursPlayed([d]), empty: today ? "Nothing yet" : d.read === false ? "No readings" : "Nothing ran" };
 }
