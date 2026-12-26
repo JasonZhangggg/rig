@@ -1,16 +1,15 @@
 // Right now: every app running on the PC this moment, the way Task Manager groups it (RunningRead in
 // packages/core/src/running.ts). Read-only.
 //
-// Each process is read with the least access Windows has (query limited information): its program, processor time,
-// memory, what it read and wrote, priority and session. Processes of one program are one app (Chrome's many processes);
-// a windowless process that a windowed app started joins that app (Steam's web helper under Steam), but never one that
-// File Explorer or Windows itself started, since that is everything. Windows' own window list gives each app's window
-// titles and whether Windows marks one as not responding (IsHungAppWindow); a Store app's window belongs to its own
-// process, not to the frame host that draws it. The name and icon are the program's own, as Windows shows them.
+// Every process comes from Windows' own table (ProcTable.cs) and is sent too, one by one, under its app. Processes of one
+// program are one app (Chrome's many processes); a windowless process that a windowed app started joins that app (Steam's
+// web helper under Steam), but never one that File Explorer or Windows itself started, since that is everything. Windows'
+// own window list gives each app's window titles and whether Windows marks one as not responding (IsHungAppWindow); a Store
+// app's window belongs to its own process, not to the frame host that draws it. The name, maker and icon are the program's
+// own, as Windows shows them. Memory is what only the app uses, as Task Manager counts it.
 //
 // Processor and drive shares are over the time since the last read: the Right now view reads every two seconds; a
-// first read, or one after a long pause, waits a moment between two samples. Graphics shares come from the same
-// counters as the busiest apps (Processes in Logs.cs).
+// first read, or one after a long pause, waits a moment between two samples. Graphics shares come from AppGraphics.cs.
 
 using System.Diagnostics;
 using System.IO.Compression;
@@ -23,21 +22,24 @@ namespace Rig.Helper;
 
 public static class Running
 {
-    /// At most this many windowless apps are sent, busiest first; every app with a window is.
-    const int MaxBackground = 40;
     /// Icons are read for every app with a window and this many of the busiest others.
-    const int IconsForBackground = 15;
+    const int IconsForBackground = 40;
     static readonly TimeSpan SampleAgain = TimeSpan.FromSeconds(30);
 
-    public sealed record AppDto(string Key, string Name, string Exe, string[]? Also, string? Icon, int[] Pids, double Cpu, long MemMb, double DiskKBps, double? Gpu, string[] Windows, bool? Hung, string? Priority, bool? Service);
-    public sealed record TotalsDto(double Cpu, long MemUsedMb, long MemTotalMb, double DiskKBps, double? Gpu, double? NetDownKBps, double? NetUpKBps);
+    /// One process: RunningProc in running.ts.
+    public sealed record ProcDto(int Pid, int? Parent, string Exe, string Name, double Cpu, double MemMb, double DiskKBps, double? NetKBps, double? Gpu, string? GpuEngine, double? GpuMemMb,
+        double? CommitMb, int? Threads, int? Handles, string? Priority, bool? Eco, bool? Suspended, bool? Admin, string? User, long? Started, double? CpuS, string? Kind, bool? Window);
+    public sealed record AppDto(string Key, string Name, string Exe, string[]? Also, string? Icon, int[] Pids, double Cpu, long MemMb, double DiskKBps, double? Gpu, string[] Windows, bool? Hung, string? Priority, bool? Service,
+        ProcDto[] Procs, string? Publisher, string? Path, double? NetKBps, string? GpuEngine, double? GpuMemMb, bool? Eco, bool? Suspended, bool? Admin);
+    public sealed record TotalsDto(double Cpu, long MemUsedMb, long MemTotalMb, double DiskKBps, double? Gpu, double? NetDownKBps, double? NetUpKBps, int Threads, int Handles, long UpMs);
     public sealed record ReadDto(long At, List<AppDto> Apps, TotalsDto Totals, int Processes);
 
-    /// One process as read now. `Created` tells a reused process id apart.
-    public sealed record Proc(int Pid, int Parent, string Exe, long Created, long CpuTicks, ulong IoBytes, long MemBytes, int Session, string? Path, int? Priority);
+    /// What the self-test saw, for the record beside its result: what a PC or a CI runner doesn't have is written here, not failed.
+    public static readonly JsonObject Note = [];
 
     static readonly object gate = new();
-    static Dictionary<(int, long), (long Cpu, ulong Io)>? last;
+    static Dictionary<(int, long), (long Cpu, ulong Disk)>? last;
+    static readonly AppGraphics graphics = new();
     static long lastAt;
     static (long Rx, long Tx)? lastNet;
     static long lastNetAt;
@@ -52,82 +54,91 @@ public static class Running
     };
     static readonly HashSet<string> NoExe = new(StringComparer.OrdinalIgnoreCase) { "System", "Registry", "Memory Compression", "Secure System" };
 
-    /// `all`: every app, not only those with a window and the busiest others (for the self-test).
-    public static ReadDto Read(bool all = false)
+    public static ReadDto Read()
     {
         lock (gate)
         {
             if (last == null || Stopwatch.GetElapsedTime(lastAt) > SampleAgain)
             {
-                last = Ticks(Sample());
+                last = Ticks(ProcTable.Read());
                 lastAt = Stopwatch.GetTimestamp();
-                Processes.GpuByPid(TimeSpan.Zero);
+                graphics.Read();
                 Thread.Sleep(350);
             }
-            var now = Sample();
+            var now = ProcTable.Read();
             double ms = Math.Max(1, Stopwatch.GetElapsedTime(lastAt).TotalMilliseconds);
             var before = last;
             last = Ticks(now);
             lastAt = Stopwatch.GetTimestamp();
-            var gpu = Processes.GpuByPid(TimeSpan.FromSeconds(1.5));
+            var gpu = graphics.Read();
+            var about = ProcTable.About(now);
             var (windows, hung) = Windows();
             var groups = GroupApps(now.Select(p => (p.Pid, p.Parent, p.Exe, p.Created, windows.TryGetValue(p.Pid, out var w) ? w.Count : 0)).ToList());
             var byPid = now.ToDictionary(p => p.Pid);
             double whole = ms * 10_000 * Math.Max(1, Environment.ProcessorCount);
-            var apps = new List<(AppDto App, double Score, string? Path)>();
+            double Cpu(Proc p) => before.TryGetValue((p.Pid, p.Created), out var b) ? Math.Clamp((p.CpuTicks - b.Cpu) / whole * 100, 0, 100) : 0;
+            double Disk(Proc p) => before.TryGetValue((p.Pid, p.Created), out var b) && p.DiskBytes >= b.Disk ? (p.DiskBytes - b.Disk) / 1024.0 / (ms / 1000) : 0;
+            static bool? Yes(bool v) => v ? true : null;
+            static double Mb(double bytes) => Math.Round(bytes / (1024 * 1024), 1);
+
+            ProcDto One(Proc p)
+            {
+                var (what, state) = about[p.Pid];
+                var g = gpu?.GetValueOrDefault(p.Pid);
+                return new ProcDto(p.Pid, p.Parent > 0 ? p.Parent : null, p.Exe, what.Name, Math.Round(Cpu(p), 1), Mb(p.MemBytes), Math.Round(Disk(p), 1), null,
+                    g != null ? Math.Round(g.Share, 1) : null, g?.Engine, g is { MemBytes: > 0 } ? Mb(g.MemBytes) : null,
+                    p.CommitBytes > 0 ? Mb(p.CommitBytes) : null, p.Threads, p.Handles, PriorityWords(state.Priority), Yes(state.Eco), Yes(p.Suspended), Yes(what.Admin), what.User,
+                    p.Created > UnixEpochFileTime ? (p.Created - UnixEpochFileTime) / 10_000 : null, Math.Round(p.CpuTicks / 1e7, 1), what.Kind, Yes(windows.ContainsKey(p.Pid)));
+            }
+
+            var apps = new List<(AppDto App, double Score)>();
             foreach (var g in groups)
             {
-                double cpu = 0, disk = 0, gpuShare = 0;
-                long mem = 0;
+                var mine = g.Pids.Select(pid => byPid[pid]).ToList();
+                var main = mine[0];
+                var what = about[main.Pid].Is;
+                var use = new GraphicsUse();
                 bool anyGpu = false;
-                foreach (int pid in g.Pids)
-                {
-                    var p = byPid[pid];
-                    if (before.TryGetValue((p.Pid, p.Created), out var b))
-                    {
-                        cpu += Math.Max(0, p.CpuTicks - b.Cpu);
-                        disk += p.IoBytes >= b.Io ? p.IoBytes - b.Io : 0;
-                    }
-                    mem += p.MemBytes;
-                    if (gpu != null && gpu.TryGetValue(pid, out double s)) { gpuShare += s; anyGpu = true; }
-                }
-                var main = byPid[g.Pids[0]];
+                foreach (var p in mine) if (gpu != null && gpu.TryGetValue(p.Pid, out var u)) { use.Add(u); anyGpu = true; }
                 var titles = g.Pids.SelectMany(pid => windows.TryGetValue(pid, out var w) ? w : []).Distinct().Take(12).ToArray();
-                double cpuPct = Math.Round(Math.Clamp(cpu / whole * 100, 0, 100), 1);
-                double kbps = Math.Round(disk / 1024 / (ms / 1000), 1);
-                long memMb = mem / (1024 * 1024);
-                double? gpuPct = anyGpu ? Math.Round(Math.Min(100, gpuShare)) : null;
+                double cpu = Math.Round(Math.Min(100, mine.Sum(Cpu)), 1), disk = Math.Round(mine.Sum(Disk), 1);
+                long memMb = mine.Sum(p => p.MemBytes) / (1024 * 1024);
+                double? share = anyGpu ? Math.Round(use.Share) : null;
                 var also = g.Exes.Where(e => !e.Equals(main.Exe, StringComparison.OrdinalIgnoreCase)).Select(e => e.ToLowerInvariant()).Distinct().Take(8).ToArray();
+                var procs = mine.Select(One).ToArray();
                 var app = new AppDto(
-                    main.Exe.ToLowerInvariant(), NameOf(main), main.Exe, also.Length > 0 ? also : null, null, g.Pids.ToArray(),
-                    cpuPct, memMb, kbps, gpuPct, titles,
-                    g.Pids.Any(hung.Contains) ? true : null, PriorityWords(main.Priority), main.Session == 0 ? true : null);
-                double score = cpuPct * 3 + memMb / 200.0 + kbps / 500 + (gpuPct ?? 0) * 3;
-                apps.Add((app, score, main.Path));
+                    main.Exe.ToLowerInvariant(), what.Name, main.Exe, also.Length > 0 ? also : null, null, g.Pids.ToArray(),
+                    cpu, memMb, disk, share, titles,
+                    Yes(g.Pids.Any(hung.Contains)), PriorityWords(about[main.Pid].Now.Priority), Yes(main.Session == 0),
+                    procs, what.Publisher, what.Path, null, use.Engine, use.MemBytes > 0 ? Mb(use.MemBytes) : null,
+                    Yes(procs.Any(p => p.Eco == true)), Yes(procs.Any(p => p.Suspended == true)), Yes(procs.Any(p => p.Admin == true)));
+                apps.Add((app, cpu * 3 + memMb / 200.0 + disk / 500 + (share ?? 0) * 3));
             }
-            var windowed = apps.Where(a => a.App.Windows.Length > 0).ToList();
-            var rest = apps.Where(a => a.App.Windows.Length == 0).OrderByDescending(a => a.Score).Take(all ? int.MaxValue : MaxBackground).ToList();
-            var withIcons = windowed.Concat(rest.Take(IconsForBackground)).Select(a => a.App.Key).ToHashSet();
-            var list = windowed.Concat(rest).Select(a => withIcons.Contains(a.App.Key) && a.Path != null ? a.App with { Icon = Icons.Of(a.Path) } : a.App).ToList();
+            var ordered = apps.OrderByDescending(a => a.App.Windows.Length > 0).ThenByDescending(a => a.Score).Select(a => a.App).ToList();
+            int icons = ordered.Count(a => a.Windows.Length > 0) + IconsForBackground;
+            var list = ordered.Select((a, i) => i < icons && a.Path != null ? a with { Icon = Icons.Of(a.Path) } : a).ToList();
 
             var mem2 = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
             bool memOk = GlobalMemoryStatusEx(ref mem2);
             var (down, up) = Net();
             var totals = new TotalsDto(
-                Math.Round(Math.Min(100, apps.Sum(a => a.App.Cpu)), 1),
-                memOk ? (long)((mem2.ullTotalPhys - mem2.ullAvailPhys) / (1024 * 1024)) : apps.Sum(a => a.App.MemMb),
+                Math.Round(Math.Min(100, now.Sum(Cpu)), 1),
+                memOk ? (long)((mem2.ullTotalPhys - mem2.ullAvailPhys) / (1024 * 1024)) : list.Sum(a => a.MemMb),
                 memOk ? (long)(mem2.ullTotalPhys / (1024 * 1024)) : 0,
-                Math.Round(apps.Sum(a => a.App.DiskKBps), 1),
-                gpu != null ? Math.Round(Math.Min(100, apps.Sum(a => a.App.Gpu ?? 0))) : null,
-                down, up);
+                Math.Round(now.Sum(Disk), 1),
+                gpu != null ? Math.Round(AppGraphics.Total(gpu.Values)) : null,
+                down, up, now.Sum(p => p.Threads), now.Sum(p => p.Handles), Environment.TickCount64);
             return new ReadDto(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), list, totals, now.Count);
         }
     }
 
+    /// The first moment of 1970 as Windows counts time.
+    const long UnixEpochFileTime = 116_444_736_000_000_000;
+
     static Dictionary<(int, long), (long, ulong)> Ticks(List<Proc> list)
     {
         var d = new Dictionary<(int, long), (long, ulong)>(list.Count);
-        foreach (var p in list) d[(p.Pid, p.Created)] = (p.CpuTicks, p.IoBytes);
+        foreach (var p in list) d[(p.Pid, p.Created)] = (p.CpuTicks, p.DiskBytes);
         return d;
     }
 
@@ -190,78 +201,11 @@ public static class Running
         return groups;
     }
 
-    // ----- Reading the processes -----
-
-    const uint QueryLimited = 0x1000;
-
-    static List<Proc> Sample()
-    {
-        var list = new List<Proc>(256);
-        IntPtr snap = CreateToolhelp32Snapshot(2, 0);
-        if (snap == IntPtr.Zero || snap == new IntPtr(-1)) return list;
-        try
-        {
-            var e = new PROCESSENTRY32W { dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32W>() };
-            if (!Process32FirstW(snap, ref e)) return list;
-            do
-            {
-                int pid = (int)e.th32ProcessID;
-                if (pid == 0) continue;
-                string exe = e.szExeFile;
-                long created = 0, cpu = 0, mem = 0;
-                ulong io = 0;
-                string? path = null;
-                int? priority = null;
-                ProcessIdToSessionId(e.th32ProcessID, out uint session);
-                IntPtr h = OpenProcess(QueryLimited, false, pid);
-                if (h != IntPtr.Zero)
-                {
-                    try
-                    {
-                        if (GetProcessTimes(h, out long c, out _, out long k, out long u)) { created = c; cpu = k + u; }
-                        if (GetProcessIoCounters(h, out IO_COUNTERS ioc)) io = ioc.ReadTransferCount + ioc.WriteTransferCount;
-                        var pmc = new PROCESS_MEMORY_COUNTERS { cb = (uint)Marshal.SizeOf<PROCESS_MEMORY_COUNTERS>() };
-                        if (K32GetProcessMemoryInfo(h, ref pmc, pmc.cb)) mem = (long)pmc.WorkingSetSize;
-                        uint pc = GetPriorityClass(h);
-                        if (pc != 0) priority = (int)pc;
-                        var sb = new StringBuilder(1024);
-                        int size = sb.Capacity;
-                        if (QueryFullProcessImageNameW(h, 0, sb, ref size)) path = sb.ToString();
-                    }
-                    finally { CloseHandle(h); }
-                }
-                list.Add(new Proc(pid, (int)e.th32ParentProcessID, exe, created, cpu, io, mem, (int)session, path, priority));
-            } while (Process32NextW(snap, ref e));
-        }
-        finally { CloseHandle(snap); }
-        return list;
-    }
-
     /// Windows' words for a priority class, as packages/core/src/running.ts has them.
     public static string? PriorityWords(int? cls) => cls switch
     {
         0x40 => "Idle", 0x4000 => "Below normal", 0x20 => "Normal", 0x8000 => "Above normal", 0x80 => "High", 0x100 => "Realtime", _ => null,
     };
-
-    static readonly Dictionary<string, string> names = new(StringComparer.OrdinalIgnoreCase);
-
-    /// The name Windows shows for the program: its own description, else its file name without .exe.
-    static string NameOf(Proc p)
-    {
-        string fallback = p.Exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? p.Exe[..^4] : p.Exe;
-        if (p.Path == null) return fallback;
-        if (names.TryGetValue(p.Path, out var known)) return known;
-        string name = fallback;
-        try
-        {
-            string? d = FileVersionInfo.GetVersionInfo(p.Path).FileDescription?.Trim();
-            if (!string.IsNullOrEmpty(d) && d.Length <= 80 && !d.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = d;
-        }
-        catch { }
-        if (names.Count > 500) names.Clear();
-        names[p.Path] = name;
-        return name;
-    }
 
     // ----- Windows' window list -----
 
@@ -303,31 +247,8 @@ public static class Running
 
     // ----- Interop -----
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct PROCESSENTRY32W
-    {
-        public uint dwSize, cntUsage, th32ProcessID;
-        public IntPtr th32DefaultHeapID;
-        public uint th32ModuleID, cntThreads, th32ParentProcessID;
-        public int pcPriClassBase;
-        public uint dwFlags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
-    }
-    [StructLayout(LayoutKind.Sequential)] struct IO_COUNTERS { public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount, ReadTransferCount, WriteTransferCount, OtherTransferCount; }
-    [StructLayout(LayoutKind.Sequential)] struct PROCESS_MEMORY_COUNTERS { public uint cb, PageFaultCount; public UIntPtr PeakWorkingSetSize, WorkingSetSize, QuotaPeakPagedPoolUsage, QuotaPagedPoolUsage, QuotaPeakNonPagedPoolUsage, QuotaNonPagedPoolUsage, PagefileUsage, PeakPagefileUsage; }
     [StructLayout(LayoutKind.Sequential)] struct MEMORYSTATUSEX { public uint dwLength, dwMemoryLoad; public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual; }
 
-    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool Process32FirstW(IntPtr snap, ref PROCESSENTRY32W e);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool Process32NextW(IntPtr snap, ref PROCESSENTRY32W e);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool CloseHandle(IntPtr h);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetProcessTimes(IntPtr h, out long created, out long exited, out long kernel, out long user);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetProcessIoCounters(IntPtr h, out IO_COUNTERS io);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool K32GetProcessMemoryInfo(IntPtr h, ref PROCESS_MEMORY_COUNTERS c, uint cb);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern uint GetPriorityClass(IntPtr h);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool ProcessIdToSessionId(uint pid, out uint session);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool QueryFullProcessImageNameW(IntPtr h, uint flags, StringBuilder name, ref int size);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr l);
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr l);
@@ -359,12 +280,28 @@ public static class Running
             if (Of("orphan.exe") is not { Pids: [50] }) problems.Add("Right now lost a process whose parent is gone");
             if (PriorityWords(0x4000) != "Below normal" || PriorityWords(0x20) != "Normal" || PriorityWords(7) != null) problems.Add("Right now's priority words are wrong");
 
+            problems.AddRange(ProcTable.SelfChecks());
+            problems.AddRange(AppGraphics.SelfChecks());
             Read();
+            var took = new List<long>();
             var r = Read();
+            for (int i = 0; i < 3; i++) { var w = Stopwatch.StartNew(); r = Read(); took.Add(w.ElapsedMilliseconds); Thread.Sleep(200); }
+            Note["readMs"] = string.Join(", ", took);
+            Note["processes"] = r.Processes;
+            if (took.Min() > 400) problems.Add($"Right now took {took.Min()} ms to read {r.Processes} processes");
             if (r.Apps.Count == 0 || r.Processes < 10) problems.Add($"Right now read {r.Apps.Count} apps from {r.Processes} processes");
             if (r.Totals.MemTotalMb <= 0 || r.Totals.MemUsedMb <= 0) problems.Add("Right now read no memory totals");
             if (r.Apps.GroupBy(a => a.Key).Any(x => x.Count() > 1)) problems.Add("Right now gave one app two rows");
             if (r.Apps.Any(a => a.Pids.Length == 0 || a.Cpu < 0 || a.Cpu > 100 || a.DiskKBps < 0)) problems.Add("Right now gave a row with no processes or a share out of range");
+            if (r.Apps.Sum(a => a.Pids.Length) != r.Processes || r.Apps.Any(a => !a.Procs.Select(p => p.Pid).SequenceEqual(a.Pids))) problems.Add("Right now didn't list every process under its app, in order");
+            if (r.Totals.Threads < r.Processes || r.Totals.Handles < 1000 || r.Totals.UpMs <= 0) problems.Add($"Right now counted {r.Totals.Threads} threads, {r.Totals.Handles} handles and {r.Totals.UpMs} ms up");
+            var procs = r.Apps.SelectMany(a => a.Procs).ToList();
+            if (procs.FirstOrDefault(p => p.Pid == Environment.ProcessId) is not { MemMb: > 1, CommitMb: > 1, Threads: > 1, Handles: > 10, CpuS: > 0, Kind: "64-bit", User: not null, Started: long started, Priority: not null } || Math.Abs(started - new DateTimeOffset(Process.GetCurrentProcess().StartTime).ToUnixTimeMilliseconds()) > 1000)
+                problems.Add("Right now misses something about this helper's own process");
+            if (procs.Any(p => p.Cpu is < 0 or > 100 || p.Gpu is < 0 or > 100 || p.MemMb < 0 || p.DiskKBps < 0)) problems.Add("Right now gave a process a share out of range");
+            var host = r.Apps.FirstOrDefault(a => a.Key == "svchost.exe");
+            if (host is not { Service: true, Publisher: not null, Path: not null } || Native.IsAdmin() && host.Procs.Count(p => p.User == "SYSTEM" && p.Admin == true) == 0) problems.Add($"Right now read Windows' service hosts as {host?.Publisher}, {host?.Procs.FirstOrDefault()?.User}");
+            Note["unknown"] = $"{procs.Count(p => p.User == null)} with no account, {procs.Count(p => p.Kind == null)} with no kind, {procs.Count(p => p.Priority == null)} with no priority, {procs.Count(p => p.Suspended == true)} suspended, {procs.Count(p => p.Eco == true)} in efficiency mode";
             if (r.Apps.Any(a => a.Icon != null && !a.Icon.StartsWith("data:image/png;base64,iVBORw0KGgo", StringComparison.Ordinal))) problems.Add("Right now gave an icon that isn't a PNG");
             byte[] png = Icons.Png(2, 2, [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 0]);
             if (png.Length < 60 || png[1] != (byte)'P' || png[2] != (byte)'N' || Icons.Crc(Encoding.ASCII.GetBytes("IEND")) != 0xAE426082) problems.Add("Right now's icon encoder writes a broken PNG");

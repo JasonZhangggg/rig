@@ -12,37 +12,25 @@ namespace Rig.Helper;
 
 sealed class CpuClock : IDisposable
 {
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhOpenQueryW(string? source, IntPtr user, out IntPtr query);
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhAddEnglishCounterW(IntPtr query, string path, IntPtr user, out IntPtr counter);
-    [DllImport("pdh.dll")] static extern uint PdhCollectQueryData(IntPtr query);
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhGetFormattedCounterArrayW(IntPtr counter, uint format, ref uint size, out uint count, IntPtr items);
-    [DllImport("pdh.dll")] static extern uint PdhCloseQuery(IntPtr query);
     [DllImport("powrprof.dll")] static extern int CallNtPowerInformation(int level, IntPtr input, int inputSize, [Out] Power[] output, int outputSize);
     /// PROCESSOR_POWER_INFORMATION: what Windows knows of one thread's clock. MaxMhz is the speed it's sold at.
     [StructLayout(LayoutKind.Sequential)] struct Power { public uint Number, MaxMhz, CurrentMhz, MhzLimit, MaxIdleState, CurrentIdleState; }
     const int ProcessorInformation = 11;
-    /// PDH_FMT_COUNTERVALUE_ITEM_W on 64-bit Windows: the instance's name, then the value with its status, on 8-byte places.
-    [StructLayout(LayoutKind.Sequential)] struct Item { public IntPtr Name; public uint Status; readonly uint gap; public double Value; }
-    /// As a double, and not cut off at 100: a boosting core runs at more than all of its sold speed.
-    const uint Format = 0x200 | 0x8000, MoreData = 0x800007D2;
+    const string Performance = @"\Processor Information(*)\% Processor Performance";
 
-    readonly IntPtr query, performance;
+    readonly PdhQuery query;
     /// The base clock of each thread of the first group, MHz.
     readonly Dictionary<int, double> sold;
     readonly List<CpuTopology.Core> cores;
     public int Cores => cores.Count;
 
-    CpuClock(IntPtr query, IntPtr performance, Dictionary<int, double> sold, List<CpuTopology.Core> cores) => (this.query, this.performance, this.sold, this.cores) = (query, performance, sold, cores);
+    CpuClock(PdhQuery query, Dictionary<int, double> sold, List<CpuTopology.Core> cores) => (this.query, this.sold, this.cores) = (query, sold, cores);
 
     public static CpuClock? Open()
     {
         var sold = Sold();
         if (sold.Count == 0) return null;
-        if (PdhOpenQueryW(null, IntPtr.Zero, out var q) != 0) return null;
-        if (PdhAddEnglishCounterW(q, @"\Processor Information(*)\% Processor Performance", IntPtr.Zero, out var p) == 0 && PdhCollectQueryData(q) == 0)
-            return new(q, p, sold, CpuTopology.Read()?.Cores ?? []);
-        PdhCloseQuery(q);
-        return null;
+        return PdhQuery.Open(Performance) is { } q ? new(q, sold, CpuTopology.Read()?.Cores ?? []) : null;
     }
 
     /// What Windows measures the performance against, thread by thread: a small core's is lower than a fast one's.
@@ -54,28 +42,8 @@ sealed class CpuClock : IDisposable
         return Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "~MHz", null) is int mhz and > 0 ? Enumerable.Range(0, 64).ToDictionary(n => n, _ => (double)mhz) : [];
     }
 
-    static Dictionary<string, double> Values(IntPtr counter)
-    {
-        var all = new Dictionary<string, double>(StringComparer.Ordinal);
-        uint size = 0;
-        if (PdhGetFormattedCounterArrayW(counter, Format, ref size, out _, IntPtr.Zero) != MoreData || size is 0 or > 1 << 22) return all;
-        var buffer = Marshal.AllocHGlobal((int)size);
-        try
-        {
-            if (PdhGetFormattedCounterArrayW(counter, Format, ref size, out uint count, buffer) != 0) return all;
-            for (int i = 0; i < count; i++)
-            {
-                var item = Marshal.PtrToStructure<Item>(buffer + i * Marshal.SizeOf<Item>());
-                // 0 and 1: a good value, and a new one.
-                if (item.Status <= 1 && double.IsFinite(item.Value) && Marshal.PtrToStringUni(item.Name) is string name) all[name] = item.Value;
-            }
-        }
-        finally { Marshal.FreeHGlobal(buffer); }
-        return all;
-    }
-
     /// `names`: the cores as the sensor library calls them, in Windows' order.
-    public IEnumerable<Extra> Read(IReadOnlyList<string> names) => PdhCollectQueryData(query) == 0 ? Say(Values(performance), sold, cores, names) : [];
+    public IEnumerable<Extra> Read(IReadOnlyList<string> names) => query.Collect() ? Say(query.Values(Performance), sold, cores, names) : [];
 
     internal static IEnumerable<Extra> Say(Dictionary<string, double> performance, Dictionary<int, double> sold, List<CpuTopology.Core> cores, IReadOnlyList<string> names)
     {
@@ -91,7 +59,7 @@ sealed class CpuClock : IDisposable
         }
     }
 
-    public void Dispose() => PdhCloseQuery(query);
+    public void Dispose() => query.Dispose();
 
     public static IEnumerable<string> SelfChecks()
     {

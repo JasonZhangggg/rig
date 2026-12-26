@@ -132,6 +132,7 @@ public static class Program
             problems.AddRange(NetFixStep.SelfChecks());
             problems.AddRange(Running.SelfChecks());
             problems.AddRange(AppProcessStep.SelfChecks());
+            all["apps"] = Running.Note.DeepClone();
             problems.AddRange(DownloadStep.SelfChecks());
             var (installerChecks, installerProblems) = InstallerSelfTest.Run();
             all["installers"] = installerChecks;
