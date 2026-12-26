@@ -161,6 +161,46 @@ describe("customizing Home", () => {
   });
 
   it("undoes the last change from the note, and with Ctrl Z", async () => {
+  // There was no bar on a card's left or top, only on its right and bottom.
+  it("resizes a card from its left and its top, the edge across from it staying put, and undoes it", async () => {
+    await customize();
+    const box = (id: string) => {
+      const el = document.querySelector<HTMLElement>(`.dg[data-id="${id}"]`)!, s = el.style, held = "hold" in el.dataset;
+      const [x, y] = ((held ? s.getPropertyValue("--hold-t") : s.transform).match(/[-\d.]+/g) ?? []).map(Number);
+      return { x, y, right: x + parseFloat(held ? s.getPropertyValue("--hold-w") : s.width), foot: y + parseFloat(held ? s.getPropertyValue("--hold-h") : s.height) };
+    };
+    const pull = (id: string, side: "w" | "n", dx: number, dy: number, keeps: "right" | "foot") => {
+      const was = box(id), handle = document.querySelector(`.dg[data-id="${id}"] .dw-rh-${side}`)!;
+      fireEvent.mouseDown(handle, { button: 0, clientX: 600, clientY: 400 });
+      for (const k of [0.3, 0.6, 1, 0.5, 1]) {
+        fireEvent.mouseMove(document, { clientX: 600 + dx * k, clientY: 400 + dy * k });
+        expect(box(id)[keeps]).toBeCloseTo(was[keeps], 0);
+      }
+      fireEvent.mouseUp(document, { clientX: 600 + dx, clientY: 400 + dy });
+      expect(box(id)[keeps]).toBeCloseTo(was[keeps], 0);
+    };
+    pull("fans", "w", -100, 0, "right");
+    expect(said()).toBe("Fans is now 6 columns by 5 rows.");
+    expect(at(stored().layouts.lg, "fans")).toMatchObject({ x: 6, w: 6 });
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    expect(tile("Fans").getAttribute("aria-label")).toMatch(/^Fans, Medium, /);
+    pull("storage", "n", 0, -190, "foot");
+    expect(at(stored().layouts.lg, "storage").h).toBe(5);
+    expect(overlapping(stored().layouts.lg)).toBe(false);
+    expect(gaps(stored().layouts.lg)).toBe(0);
+  });
+
+  it("resizes from the left and the top with Control, Shift and an arrow", async () => {
+    await customize();
+    fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft", shiftKey: true, ctrlKey: true });
+    expect(said()).toBe("Fans is now 6 columns by 5 rows.");
+    expect(at(stored().layouts.lg, "fans")).toMatchObject({ x: 6, w: 6 });
+    fireEvent.keyDown(tile("Fans"), { key: "ArrowRight", shiftKey: true, ctrlKey: true });
+    expect(at(stored().layouts.lg, "fans")).toMatchObject({ x: 7, w: 5 });
+    fireEvent.keyDown(tile("Health"), { key: "ArrowUp", shiftKey: true, ctrlKey: true });
+    expect(said()).toBe("Health can't get any taller from the top.");
+  });
+
     await customize();
     fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft" });
     fireEvent.click(screen.getByRole("button", { name: "Hide Storage" }));
@@ -224,7 +264,7 @@ describe("customizing Home", () => {
     // Home as it ships: the PC in 3D with its part blocks, Health in its first tone beside it, what needs a look, and the week.
     expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(false);
     expect(screen.getByRole("heading", { name: "Things to look at" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Parts and their temperatures now" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Parts and their temperatures" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Temperatures this week" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();

@@ -123,7 +123,7 @@
   .dw-del { left: -35px; }
   .dw-opt { left: 12px; }
   /* A finger resizes from the corner; the edge pills would sit where the next tile's buttons are. */
-  .dw-rh-e, .dw-rh-s { display: none; }
+  .dw-rh:not(.dw-rh-se) { display: none; }
 }
 /* In the phone's list every button sits in the strip above its tile: hide and options on the left, up and down on the right. */
 .dash[data-cols="1"] .dw-del, .dash[data-cols="1"] .dw-opt, .dash[data-cols="1"] .dw-steps { top: calc(-9px - var(--b, 26px)); }
@@ -137,18 +137,29 @@
 .dw-steps button:disabled { opacity: .35; cursor: default; }
 .dw-steps svg { width: 18px; height: 18px; }
 
-/* Resize handles: a corner bracket and two edge pills, there only while customizing. */
+/* Resize handles: a corner bracket and a pill on each edge, there only while customizing. Each reaches no further past
+   its edge than halfway to the next tile, so two that face each other across a gap never cover one another. */
 .dw-rh { position: absolute; z-index: 6; touch-action: none; opacity: 0; transition: opacity .16s; }
-.dw-rh { --rh: color-mix(in srgb, var(--text) 55%, transparent); }
+.dw-rh { --out: min(12px, var(--dgap) / 2); --rh: color-mix(in srgb, var(--text) 55%, transparent); }
 .dw-rh::before { content: ""; position: absolute; transition: background .15s, border-color .15s, scale .15s var(--spring); }
 .dg.resizing .dw-rh { --rh: var(--text); }
 @media (hover: hover) and (pointer: fine) { .dw-rh:hover { --rh: var(--text); } }
 .dw-rh-se { right: -12px; bottom: -12px; width: 34px; height: 34px; cursor: nwse-resize; }
 .dw-rh-se::before { right: 9px; bottom: 9px; width: 14px; height: 14px; border-right: 3px solid var(--rh); border-bottom: 3px solid var(--rh); border-bottom-right-radius: 8px; }
-.dw-rh-e { top: 50%; right: -12px; width: 24px; height: 64px; margin-top: -32px; cursor: ew-resize; }
-.dw-rh-e::before { top: 18px; left: 10px; width: 4px; height: 28px; border-radius: 2px; background: var(--rh); }
-.dw-rh-s { left: 50%; bottom: -12px; width: 64px; height: 24px; margin-left: -32px; cursor: ns-resize; }
-.dw-rh-s::before { left: 18px; top: 10px; width: 28px; height: 4px; border-radius: 2px; background: var(--rh); }
+.dw-rh:is(.dw-rh-e, .dw-rh-w) { top: 50%; width: calc(12px + var(--out)); height: 64px; margin-top: -32px; cursor: ew-resize; }
+.dw-rh:is(.dw-rh-e, .dw-rh-w)::before { top: 18px; width: 4px; height: 28px; border-radius: 2px; background: var(--rh); }
+.dw-rh-e { right: calc(-1 * var(--out)); }
+.dw-rh-e::before { left: 10px; }
+.dw-rh-w { left: calc(-1 * var(--out)); }
+.dw-rh-w::before { right: 10px; }
+.dw-rh:is(.dw-rh-s, .dw-rh-n) { left: 50%; width: 64px; height: calc(12px + var(--out)); margin-left: -32px; cursor: ns-resize; }
+.dw-rh:is(.dw-rh-s, .dw-rh-n)::before { left: 18px; width: 28px; height: 4px; border-radius: 2px; background: var(--rh); }
+.dw-rh-s { bottom: calc(-1 * var(--out)); }
+.dw-rh-s::before { top: 10px; }
+.dw-rh-n { top: calc(-1 * var(--out)); }
+.dw-rh-n::before { bottom: 10px; }
+/* A tile at the grid's own left edge or top, where nothing could take the room it would leave, has nothing to pull there. */
+.dg[data-fixed~="left"] > .dw-rh-w, .dg[data-fixed~="top"] > .dw-rh-n { display: none; }
 .dg.resizing .dw-rh::before { scale: 1.15; }
 @media (hover: hover) and (pointer: fine) { .dw-rh:hover::before { scale: 1.15; } }
 .dg:has(> .tone-dark) .dw-rh { --rh: var(--text-2); }
@@ -159,10 +170,10 @@
 /* Customizing: tiles wear a dashed edge, wobble gently like a phone's home screen, and move as a whole. */
 .dash.editing .dw { cursor: grab; animation: dw-jiggle var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite; }
 .dash.editing .dw::after { content: ""; position: absolute; inset: -7px; z-index: 3; border: 1.5px dashed var(--edit-line); border-radius: calc(var(--dr) + 7px); pointer-events: none; }
-.dash.editing .dw:focus-visible { outline: none; animation: none; }
+.dash.editing .dw:focus-visible { outline: none; }
 .dash.editing .dw:focus-visible::after { border: 2px solid var(--focus); }
 .dash.editing .dw-body { pointer-events: none; user-select: none; }
-.dash.editing .dg[data-lift] > .dw, .dash.editing .dg.react-draggable-dragging > .dw, .dash.editing .dg.resizing > .dw { animation: none; cursor: grabbing; }
+.dash.editing .dg[data-lift] > .dw, .dash.editing .dg.react-draggable-dragging > .dw, .dash.editing .dg.resizing > .dw { cursor: grabbing; }
 .dg.react-draggable-dragging > .dw::after { opacity: 0; }
 .dg.resizing > .dw::after { border-style: solid; border-color: var(--text); }
 .dash.dragging, .dash.dragging * { user-select: none; }
@@ -176,7 +187,6 @@
 @media (prefers-reduced-motion: reduce) {
   .dash { --glide: 0s; }
   .dash-grid > .dg.cssTransforms, .dash-spot, .dash-grid { transition: none; }
-  .dash.editing .dw { animation: none; }
   .dw, .dw-grip, .dw-del, .dw-opt, .dw-rh, .dw-rh::before { transition: none; animation: none; }
   .dg[data-lift] > .dw, .dg.react-draggable-dragging > .dw { scale: none; transition: none; }
 }

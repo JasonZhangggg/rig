@@ -410,7 +410,7 @@ export function Overview() {
         </div>
       )}
 
-      <p id="dash-keys" className="sr-only">Arrow keys move this widget. Shift and arrow keys resize it. Delete hides it. Enter or Escape finishes.</p>
+      <p id="dash-keys" className="sr-only">Arrow keys move this widget. Shift and arrow keys resize it from its right and bottom, and Control, Shift and arrow keys from its left and top. Delete hides it. Enter or Escape finishes.</p>
       <div className="sr-only" aria-live="polite">{said}</div>
 
       {/* Floats over the bottom of the window and takes no room, so customizing never moves the page. */}

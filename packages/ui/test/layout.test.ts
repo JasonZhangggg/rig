@@ -2,7 +2,7 @@
 // resizing, and a seeded run of thousands of changes that must never leave a gap or an overlap. No page is drawn, so it's quick.
 import { describe, expect, it } from "vitest";
 import { classicDashboard } from "./classic-home";
-import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, packOrder, arrange, cellsFor, chosenOf, clampCell, compactUp, defaultDashboard, dragFlow, holes, limits, orderOf, parseDashboard, presetCells, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
+import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, packOrder, arrange, cellsFor, chosenOf, clampCell, compactUp, defaultDashboard, dragFlow, holes, limits, orderOf, parseDashboard, presetCells, pullFlow, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
 
 const at = (cells: Cell[], i: string) => cells.find((c) => c.i === i)!;
 // Empty cells with a tile somewhere below them; a ragged bottom edge doesn't count.
@@ -327,6 +327,32 @@ describe("the grid while dragging", () => {
     expect(gaps(smaller)).toBe(0);
   });
 
+  // The left and top edges had no handle, and a tile made smaller from the right slid over to close the gap.
+  it("resizes a tile from its left with its right edge where it was, and from its top with its bottom where it was", () => {
+    const home = cellsFor(defaultDashboard(), "lg");
+    for (const from of [home, base]) for (const c of from) {
+      const lim = limits(c.i as Kind, 12);
+      for (let w = lim.minW; w <= lim.maxW; w++) {
+        const out = pullFlow(from, c.i, w, c.h, 12, { left: true }), got = at(out, c.i);
+        expect([got.x + got.w, got.y, got.h], `${c.i} ${w} wide`).toEqual([c.x + c.w, c.y, c.h]);
+        expect(overlapping(out)).toBe(false);
+        expect(gaps(out)).toBe(0);
+      }
+      for (let h = lim.minH; h <= lim.maxH; h++) {
+        const out = pullFlow(from, c.i, c.w, h, 12, { top: true }), got = at(out, c.i);
+        expect([got.y + got.h, got.x, got.w], `${c.i} ${h} tall`).toEqual([c.y + c.h, c.x, c.w]);
+        expect(overlapping(out)).toBe(false);
+        expect(gaps(out)).toBe(0);
+      }
+    }
+    // The tile beside it gives the room, or takes it.
+    expect(at(pullFlow(home, "fans", 6, 3, 12, { left: true }), "fans")).toMatchObject({ x: 6, w: 6 });
+    expect(at(pullFlow(home, "fans", 6, 3, 12, { left: true }), "storage")).toMatchObject({ x: 3, w: 3 });
+    expect(at(pullFlow(home, "fans", 4, 3, 12, { left: true }), "storage")).toMatchObject({ x: 3, w: 5 });
+    expect(at(pullFlow(home, "evenings", 7, 4, 12, { top: true }), "evenings")).toMatchObject({ y: 10, h: 4 });
+    expect(pullFlow(home, "fans", 5, 3, 12, { left: true })).toEqual(home);
+  });
+
   it("keeps the PC from getting small", () => {
     const out = resizeFlow(base, "model", 2, 2, 12);
     expect(at(out, "model")).toMatchObject({ w: 5, h: 5 });
@@ -411,12 +437,18 @@ describe("the grid after any change", () => {
         let cur = cellsFor(classicDashboard(), cols === 12 ? "lg" : "md");
         for (let k = 0; k < 40; k++, ops++) {
           const shown = cur.map((c) => c.i), hidden = kinds.filter((x) => !shown.includes(x));
-          const op = pick(["drag", "drag", "resize", "preset", "key", "keysize", ...(shown.length > 2 ? ["hide"] : []), ...(hidden.length ? ["add"] : [])]);
+          const op = pick(["drag", "drag", "resize", "pull", "pull", "preset", "key", "keysize", ...(shown.length > 2 ? ["hide"] : []), ...(hidden.length ? ["add"] : [])]);
           const id = pick(shown), me = at(cur, id), lim = limits(id as Kind, cols);
           const bottom = Math.max(...cur.map((c) => c.y + c.h));
           let next = cur, touched: string | null = id;
           if (op === "drag") { const x = int(0, cols - me.w); next = dragFlow(cur, id, x, int(0, bottom), cols, undefined, Math.min(cols - 1, x + int(0, me.w - 1))); }
           else if (op === "resize") next = resizeFlow(cur, id, int(lim.minW, lim.maxW), int(lim.minH, lim.maxH), cols);
+          else if (op === "pull") {
+            const left = r() < 0.5;
+            next = pullFlow(cur, id, left ? int(lim.minW, lim.maxW) : me.w, left ? me.h : int(lim.minH, lim.maxH), cols, left ? { left } : { top: true });
+            const got = at(next, id);
+            expect(left ? [got.x + got.w, got.y] : [got.y + got.h, got.x]).toEqual(left ? [me.x + me.w, me.y] : [me.y + me.h, me.x]);
+          }
           else if (op === "preset") { const [w, h] = presetCells(id as Kind, pick(Object.keys(KINDS[id as Kind].sizes) as SizeName[]), cols); next = resizeFlow(cur, id, w, h, cols); }
           else if (op === "key") { const to = stepTarget(cur, id, pick(["left", "right", "up", "down"] as const), cols); if (to) next = dragFlow(cur, id, to.x, to.y, cols); }
           else if (op === "keysize") { const [dw, dh] = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); const want = clampCell({ ...me, w: me.w + dw, h: me.h + dh }, cols); next = resizeFlow(cur, id, want.w, want.h, cols); }
