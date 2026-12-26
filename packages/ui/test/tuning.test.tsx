@@ -238,7 +238,7 @@ describe("one change", { timeout: 40000 }, () => {
     press("It passed"); press("Keep it");
 
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Under way" })).toBeNull());
-    const kept = within(screen.getByRole("region", { name: /^Kept, and what it gained/ }));
+    const kept = within(screen.getByRole("region", { name: /^Kept/ }));
     expect(kept.getByText(/tRCD 16, tRP 16, tRC 51/)).toBeTruthy();
     fireEvent.click(kept.getByRole("button", { name: /Go back/ }));
     await screen.findByRole("heading", { name: "Under way" });
@@ -317,7 +317,7 @@ describe("the whole PC", { timeout: 40000 }, () => {
     await screen.findByRole("slider", { name: "Undervolt" }, SLOW);
     const heads = [...document.querySelectorAll(".tu-rows h2")].map((h) => h.textContent);
     expect(heads).toEqual(["Graphics card", "Fans", "Memory", "Motherboard", "Power supply"]);
-    for (const name of [/^Worth trying/, /^Checks and power/, /^Kept, and what it gained/]) expect(screen.getByRole("region", { name })).toBeTruthy();
+    for (const name of [/^Worth trying/, /^Checks and power/, /^Kept/]) expect(screen.getByRole("region", { name })).toBeTruthy();
     expect(screen.getAllByText("Already right")).toHaveLength(1);
   });
   it("doesn't nag: Home says nothing of it until a change is under way", async () => {

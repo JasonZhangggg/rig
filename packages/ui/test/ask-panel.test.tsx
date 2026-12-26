@@ -59,7 +59,7 @@ describe("Ask beside the page", () => {
     await screen.findByText(/Things to look at/i);
     await go("events");
     fireEvent.click((await screen.findAllByText("Discord.exe crashed"))[0].closest("button")!);
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask about it" }));
     await within(await screen.findByRole("complementary", { name: "Ask" })).findByText(/^Answer to: Windows logged/);
     expect(location.hash).toBe("#events");
     expect(screen.getByRole("region", { name: "Log" })).toBeTruthy();

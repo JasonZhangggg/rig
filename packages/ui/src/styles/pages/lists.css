@@ -22,7 +22,6 @@
 
 /* Empty: what will show up here, a picture of one, then the way to the first fix.
    Alone on the page it sits in the middle of the space under the title; under waiting fixes it follows them. */
-.page.ch-is-empty { min-height: calc(100dvh / var(--z) - 50px); margin-bottom: -60px; }
 
 /* One example change, as it will look */
 
@@ -43,7 +42,6 @@
 .bar i { display: block; height: 100%; border-radius: inherit; background: var(--expected); }
 
 @container page (max-width: 549px) {
-  .page.ch-is-empty { min-height: 0; margin-bottom: 0; }
   .game { grid-template-columns: 1fr; }
 }
 

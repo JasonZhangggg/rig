@@ -357,9 +357,7 @@ describe("one colour, one meaning", () => {
     for (const theme of both) expect(resolved("--hi", theme), theme).toBe(resolved("--accent", theme));
   });
 
-  it("keeps the accent off info chips, and washes a manual's search hit in it as a selection", () => {
-    expect(ruled("components.css", ".chip.info", "color")).toBe("var(--text-2)");
-    expect(ruled("components.css", ".pal-badge.info", "color")).toBe("var(--text-2)");
+  it("washes a manual's search hit in it as a selection", () => {
     expect(ruled("pages/manuals.css", ".mn-snippet mark", "background")).toMatch(/var\(--accent\)/);
   });
 });

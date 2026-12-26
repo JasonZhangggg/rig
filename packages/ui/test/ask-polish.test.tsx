@@ -516,14 +516,14 @@ describe("an applied change card", () => {
     expect(readBack()!.textContent).toBe("Rig read it back (1 of 2)bUseVSyncTrue→ changed to False");
   });
 
-  it("offers Undo in ink as the card's action, and marks Undone with a grey dot, not Applied's green", () => {
+  it("offers Undo in ink as the card's action, and says Undone in grey, not Applied's green", () => {
     show(demoProposal(card("registry")), { outcomes: [done("registry")] });
     // A grey ghost Undo read as a bare word; ink says it's the thing to press here.
     expect(screen.getByRole("button", { name: "Undo" }).className).toBe("btn sm");
     cleanup();
     show(demoProposal(card("registry")), { outcomes: [done("registry", true)] });
     expect(screen.getByText("Undone").className).toBe("chip quiet");
-    expect(at("components.css", ".chip.quiet::before").background).toBe("var(--text-3)");
+    expect(at("components.css", ".chip").color).toBe("var(--text-3)");
   });
 
   it("says nothing of it once the change is undone", () => {
@@ -541,9 +541,9 @@ describe("My PC's Safety tab", () => {
     expect(document.querySelectorAll(".safety-tiles .sf-dot")).toHaveLength(4);
     expect(at("pages/security.css", ".sf-dot").background).toBe("var(--look)");
     expect(at("pages/security.css", ".sf-dot.is-bad").background).toBe("var(--red)");
-    const ask = screen.getByRole("button", { name: "Ask Rig about these" });
+    const ask = screen.getByRole("button", { name: "Ask about these" });
     expect(ask.className).toBe("btn sm safety-ask");
-    expect(ask.querySelector("svg")).toBeTruthy();
+    expect(ask.querySelector("svg")).toBeNull();
   });
 });
 

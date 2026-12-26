@@ -99,7 +99,6 @@ describe("Home's charts and the keyboard", () => {
   it("marks the part's limit on the range rows, which the note names", async () => {
     home({ kind: "temps", style: "rows" });
     const chart = await within(await findTile("temps")).findByRole("img");
-    expect(tile("temps").textContent).toMatch(/limit 90°/);
     expect(chart.textContent).toContain("Limit 90°");
   });
 

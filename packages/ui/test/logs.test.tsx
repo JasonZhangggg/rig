@@ -186,20 +186,19 @@ describe("Logs", () => {
     await open("events");
     const row = (await screen.findByText("Discord.exe crashed")).closest("li")!;
     // The row says what it was; who logged it, and the second, wait in the sheet.
-    expect(within(row).getByText("Crash")).toBeTruthy();
     expect(row.textContent).not.toMatch(/logged by|\d+:\d+:\d+/i);
-    fireEvent.click(within(row).getByRole("button"));
+    fireEvent.click(within(row).getAllByRole("button")[0]);
     const sheet = within(await screen.findByRole("dialog", { name: "Discord.exe crashed" }));
-    sheet.getByText(/^Logged by Application Error at \d+:\d+:\d+ [AP]M as event 1000$/);
+    sheet.getByText(/^Application Error, event 1000, \d+:\d+:\d+ [AP]M$/);
     sheet.getByText(/discord_voice\.node/);
-    fireEvent.click(sheet.getByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Ask about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     await screen.findByText(/Windows logged "Discord\.exe crashed" on Atlas/);
     expect(location.hash).toBe("#events");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("groups events by day, with how many on each", async () => {
+  it("groups events by day", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("events");
@@ -208,9 +207,7 @@ describe("Logs", () => {
     const days = within(list).getAllByRole("region");
     expect(days.length).toBeGreaterThan(1);
     for (const d of days) {
-      const n = within(d).getAllByRole("listitem").length;
-      // One entry on a day is plain to see, so only more than one is counted.
-      if (n > 1) within(d).getByText(`${n} entries`); else expect(within(d).queryByText(/entr(y|ies)$/)).toBeNull();
+      expect(within(d).getAllByRole("listitem").length).toBeGreaterThan(0);
     }
   });
 
@@ -316,7 +313,7 @@ describe("Logs", () => {
     expect(screen.queryByLabelText("Recorder")).toBeNull();
     screen.getByRole("button", { name: "Record" });
     await open("events");
-    await screen.findByText("Nothing logged on Pebble in the last 30 days.");
+    await screen.findByRole("heading", { name: "Nothing went wrong in the last 30 days" });
     expect(screen.queryByRole("group", { name: "Show only" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Last 30 days" })).toBeNull();
     // Nothing to narrow, so no "0 All, 0 Problems" filter either.

@@ -74,7 +74,7 @@ describe("What's wrong?", () => {
     expect(title()).toBe("That's everything Rig can check by itself");
     expect(sheet().getByRole("heading", { name: "What you skipped" }).parentElement!.textContent).toContain(first);
     expect(asked).toBe("");
-    fireEvent.click(sheet().getByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(sheet().getByRole("button", { name: "Ask about it" }));
     await waitFor(() => expect(asked).toMatch(/^Atlas: it's loud\. What does it sound like\? A high whine or buzz\./), LONG);
     const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
     expect(asked).toContain(low(second));

@@ -54,7 +54,8 @@ describe("Greeting", () => {
   it("opens a new Home on how the PC is doing, what to look at, each temperature once on the 3D PC, storage, and the week", async () => {
     render(<RigApp client={new DemoClient()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
-    expect(h1.closest("header")!.textContent).toMatch(/Atlas (is running well|needs a look\. Windows crashed [^.]+)\. (Nothing needs a look|One (more )?thing needs a look|\d+ (more )?things need a look)\./);
+    expect(h1.closest("header")!.querySelector(".f-verdict")).toBeNull();
+    expect(screen.getByText("Windows crashed twice in two weeks")).toBeTruthy();
     // The week's card is named for the hours it counts once its history arrives, so wait for that before reading the row.
     await screen.findByRole("heading", { level: 2, name: "When you played" });
     const tiles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);

@@ -125,7 +125,7 @@ describe("a change Rig just made", () => {
 
   it("isn't hidden by a read that began before it, and before the list of changes was there", async () => {
     const client = await open("sleep", (c) => { c.held.add("sleepWake"); c.slow.set("changes", 300); });
-    await screen.findByText("Rig is asking Windows what woke it and what keeps it awake.");
+    await screen.findByText("Reading what woke it and what keeps it awake…");
     await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
     let reads = 0;
     const real = client.sleepWake!.bind(client);
@@ -207,9 +207,9 @@ describe("nothing old is called live or fine", () => {
     expect(document.querySelector(".rn-state")!.textContent).toBe("Reading…");
   }, 30_000);
 
-  it("Events doesn't say Live over a log it couldn't read", async () => {
+  it("Events says so over a log it couldn't read", async () => {
     const client = await open("events");
-    await screen.findByText("Live");
+    await screen.findByRole("region", { name: "Log" });
     await go("settings");
     client.failing.add("events");
     await go("events");

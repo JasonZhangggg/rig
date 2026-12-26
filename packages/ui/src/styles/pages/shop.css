@@ -56,7 +56,6 @@
 .shop-psu-in { display: inline-flex; align-items: center; gap: 8px; }
 .shop-psu-in .input { width: 90px; }
 .shop-psu-hint { flex: 1 1 100%; margin: 0; font-size: var(--fs); }
-.shop-pick-here { font-size: var(--fs); }
 .shop-cat-head h2:focus { outline: none; }
 
 /* Rows: the part, its fit in a status column, the price, then Add. The whole line lights under the pointer. */

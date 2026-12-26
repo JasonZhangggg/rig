@@ -223,18 +223,16 @@ describe("The whole PC now", () => {
 
 describe("Events", () => {
   // "Updates as Windows logs" read as half a sentence; a quiet month was one grey line, as easily read as a failure.
-  it("says the log is live", async () => {
+  it("says nothing of a log that's current, which is how it should be", async () => {
     await start();
     await open("events");
     const log = await screen.findByRole("region", { name: "Log" });
-    within(log).getByText("Live");
+    expect(within(log).queryByText(/^(Live|Offline)/)).toBeNull();
   });
-
   it("shows a quiet month as good news", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     await start();
     await open("events");
-    const quiet = await screen.findByText("Nothing logged on Pebble in the last 30 days.");
-    expect(quiet.querySelector(".lv-none-mark svg")).not.toBeNull();
+    expect(await screen.findByRole("heading", { level: 2, name: "Nothing went wrong in the last 30 days" })).toBeTruthy();
   });
 });

@@ -144,7 +144,7 @@ describe("Startup apps", () => {
     // sit on one line instead of three rows covering the list.
     const foot = dialog.getByRole("button", { name: "Review 5 changes" }).parentElement!;
     expect(within(foot).getAllByRole("button").map((b) => b.textContent)).toEqual(["Cancel", "Review 5 changes"]);
-    fireEvent.click(dialog.getByRole("button", { name: "Ask Rig about these" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Ask about these" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Startup apps" })).toBeNull());
     await screen.findByRole("complementary", { name: "Ask" });
     expect(await screen.findByText("Which of my startup apps can I safely turn off?")).toBeTruthy();

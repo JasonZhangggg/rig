@@ -197,7 +197,7 @@ describe("the AI picker", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // The row opens what to do about it, with asking Rig in its foot.
     fireEvent.click(await screen.findByRole("button", { name: /^Graphics card runs hotter than it used to/ }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: /^Graphics card runs hotter than it used to/ })).getByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /^Graphics card runs hotter than it used to/ })).getByRole("button", { name: "Ask about it" }));
     const question = await screen.findByText(/graphics card/i, { selector: ".bubble" });
     expect(question).toBeTruthy();
     await waitFor(() => expect(document.querySelector(".msg.claude")?.textContent).toMatch(/dust/i), { timeout: 8000 });

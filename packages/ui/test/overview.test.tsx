@@ -24,8 +24,7 @@ describe("Home charts", () => {
     const client = new DemoClient();
     client.history = async () => [];
     render(<RigApp client={client} />);
-    expect(await screen.findAllByText(/Rig is still learning this week/)).toHaveLength(2);
-    expect(screen.getByText(/still learning how fast the fans run/)).toBeTruthy();
+    expect(await screen.findAllByText("No readings yet")).toHaveLength(3);
     expect(screen.queryByRole("img", { name: /°C/ })).toBeNull();
     expect(screen.queryByText("Hottest")).toBeNull();
     expect(screen.queryByText("Played")).toBeNull();
@@ -75,7 +74,7 @@ describe("Home charts", () => {
     // Each row of pills is named once, where it sits, so there is no key to look up.
     for (const name of ["Peak", "Gaming", "Idle"]) expect(within(temps).getByText(name)).toBeTruthy();
     // One part from end to end, its own idle included, with its limit to judge the red day by.
-    expect(within(temps).getByText(/^Graphics card, each day, °C, limit 90°$/)).toBeTruthy();
+    expect(within(temps).getByText(/^Graphics card, limit 90°$/)).toBeTruthy();
     const fans = screen.getByRole("heading", { name: "Fans" }).closest("section")!;
     await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
     expect(within(fans).getByText(/^Fastest fan every six hours, last 4 days$/)).toBeTruthy();
@@ -155,12 +154,11 @@ describe("Home hero in 3D", () => {
   it("says what the count beside the heading counts, and opens what needs a look from the greeting", async () => {
     render(<RigApp client={new DemoClient()} />);
     const todo = within((await screen.findByText("Things to look at")).closest("section")!);
-    // Two rows need a look and the rest are only worth knowing: the count says both, so it matches the rows under it.
+    // Two rows need a look and the rest are only worth knowing: the count is of what needs one.
     expect(todo.getByText("2 need a look")).toBeTruthy();
-    expect(todo.getByText("3 worth knowing")).toBeTruthy();
     // What to do opens over Home, and its question is answered beside Home, which stays.
     fireEvent.click(todo.getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
-    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     expect(screen.getByText("Things to look at")).toBeTruthy();
   });
@@ -202,7 +200,7 @@ describe("Home hero in 3D", () => {
     client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, alerts: [], issues: [], cleanedAt: undefined }));
     render(<RigApp client={client} />);
     const todo = within((await screen.findByText("Things to look at")).closest("section")!);
-    expect(await todo.findByText(/Nothing to look at\. Rig keeps watching while you use/)).toBeTruthy();
+    expect(await todo.findByText("Nothing to look at")).toBeTruthy();
     expect(todo.queryByRole("list")).toBeNull();
     expect(todo.getByRole("button", { name: "Check safety" })).toBeTruthy();
   });

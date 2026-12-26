@@ -115,7 +115,7 @@ function Tests({ view, error, start, stop, pc }: { view: TestView; error?: strin
       {drive && result && (
         <DetailSheet title={`${result.short} (${drive.letter}:)`} line={<DriveLine drive={drive.drive} r={result} />} onClose={() => setOpen(null)}
           actions={<>
-            {result.verdict.look === "warn" && <button type="button" className="btn ghost" onClick={() => { setOpen(null); ask(`Rig's speed test says ${result.short} (${drive.letter}:) reads at ${mbps(result.speeds.seqRead)}: ${result.verdict.headline.toLowerCase()}. What should I do?`, { fresh: true }); }}>Ask Rig about it</button>}
+            {result.verdict.look === "warn" && <button type="button" className="btn ghost" onClick={() => { setOpen(null); ask(`Rig's speed test says ${result.short} (${drive.letter}:) reads at ${mbps(result.speeds.seqRead)}: ${result.verdict.headline.toLowerCase()}. What should I do?`, { fresh: true }); }}>Ask about it</button>}
             <button type="button" className="btn" disabled={busy} onClick={() => again({ kind: "disk", drive: drive.letter })}>Test again</button>
           </>}>
           <div className="pt-sheet">
@@ -141,7 +141,7 @@ function Tests({ view, error, start, stop, pc }: { view: TestView; error?: strin
       {part && lastLoad && (
         <DetailSheet title={partName(part.part)} line={`${part.name}, tested ${ago(lastLoad.at)}`} onClose={() => setOpen(null)}
           actions={<>
-            {part.ask && <button type="button" className="btn ghost" onClick={() => { setOpen(null); ask(inUnit(part.ask!), { fresh: true }); }}>Ask Rig about it</button>}
+            {part.ask && <button type="button" className="btn ghost" onClick={() => { setOpen(null); ask(inUnit(part.ask!), { fresh: true }); }}>Ask about it</button>}
             <button type="button" className="btn" disabled={busy} onClick={() => again({ kind: "load", target: lastLoad.target, minutes: lastLoad.minutes })}>Test again</button>
           </>}>
           <div className="pt-sheet"><PartCard v={part} /><LoadReadings r={lastLoad} /></div>

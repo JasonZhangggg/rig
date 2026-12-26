@@ -245,8 +245,7 @@
 /* Live: every reading as it comes in, then the log as it's written. */
 .lv-page { --lg-gap: 24px; }
 .lv-badge { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: var(--fs); font-weight: 500; }
-.pr-found h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; } .pr-found h2 span { font-size: var(--fs); font-weight: 400; } .pr-acts { display: flex; flex: none; align-items: center; gap: 6px; margin-right: 16px; }
-@container page (max-width: 640px) { .pr-found li:has(.pr-acts) { flex-wrap: wrap; } .pr-found .rows-card li:has(> .pr-acts) > .dv-find { flex: 1 0 100%; padding-bottom: 2px; } .pr-acts { flex-wrap: wrap; margin: 0 16px 12px 24px; } }
+.pr-found h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; } .pr-found h2 span { font-size: var(--fs); font-weight: 400; } @container page (max-width: 640px) { .pr-found li:has(.pr-acts) { flex-wrap: wrap; } }
 .lv-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .lv-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .lv-feed .mt-h { margin: 0; }
@@ -283,8 +282,6 @@
 :is(.lv-feed, .rec-events) .row-more:not([hidden]) { animation: lg-in 180ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .lv-list, :is(.lv-feed, .rec-events) .row-more:not([hidden]) { animation: none; } }
 .lv-none { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text-2); }
-.lv-none-mark { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--good-bg); color: var(--good-text); }
-.lv-none-mark svg { width: 16px; height: 16px; stroke-width: 2; }
 .rd-readings { display: flex; flex-direction: column; gap: 12px; }
 .st { display: flex; flex-direction: column; gap: 12px; }
 /* The stretch's head, one height on every stretch: a day's two arrows first, their icons on the content's edge, then

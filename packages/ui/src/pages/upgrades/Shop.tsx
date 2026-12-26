@@ -553,7 +553,7 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
           </div>
         </div>
         <div className="shop-actions">
-          <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`, { fresh: true, about: [askAbout.upgrade(partOfShopCat(item.category), item.name, item.id)] })}>Ask Rig about it</button>
+          <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`, { fresh: true, about: [askAbout.upgrade(partOfShopCat(item.category), item.name, item.id)] })}>Ask about it</button>
         </div>
       </Reveal>
     </li>

@@ -122,7 +122,6 @@ export function PartsEditor({ first, onClose }: { first?: boolean; onClose: () =
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet pe-sheet" role="dialog" aria-modal="true" aria-labelledby="pe-title">
         <div className="sheet-head">
-          <span className="label">{pc.name}</span>
           <h2 id="pe-title" className="plain-h">{first ? "Are these your parts?" : "Your parts"}</h2>
           <p>Your names replace what Windows says.</p>
         </div>

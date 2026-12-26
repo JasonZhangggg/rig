@@ -31,7 +31,7 @@ describe("the Tests tab", () => {
 
   it("is a tab of Tune, and says what needs a look first", async () => {
     await openTab();
-    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
+    expect(await screen.findByText("Drive speed")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Tests" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Drive speed", "Under load"]);
   });
@@ -70,11 +70,11 @@ describe("the Tests tab", () => {
       return () => {};
     };
     await openTab(client);
-    expect(await screen.findByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
+    expect(await screen.findByText("Under load")).toBeTruthy();
     const off = within(within(screen.getByRole("list", { name: "The last load test" })).getAllByRole("listitem")[0]);
     expect(off.getByText(/^The PC turned off/)).toBeTruthy();
     expect(off.getByText(/^Nothing went over 71°C until then\. That points at power more than heat: a power supply/)).toBeTruthy();
-    fireEvent.click(off.getByRole("button", { name: "See what to do" }));
+    fireEvent.click(off.getByRole("button"));
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
@@ -156,7 +156,7 @@ describe("the Tests tab", () => {
     const setup = (await screen.findByRole("button", { name: "Start load test" })).closest(".pt-setup") as HTMLElement;
     fireEvent.click(within(setup).getByRole("button", { name: "Processor" }));
     fireEvent.click(within(setup).getByRole("button", { name: "10 min" }));
-    expect(within(setup).getByText("Works your processor flat out for 10 minutes. Fans get loud and it gets warm. Save your work first: a weak power supply can turn it off.")).toBeTruthy();
+    expect(within(setup).getByText("Works your processor flat out for 10 minutes, so fans get loud. Save your work first: a weak power supply can turn it off.")).toBeTruthy();
     fireEvent.click(within(setup).getByRole("button", { name: "Start load test" }));
     const stop = await screen.findByRole("button", { name: "Stop test" });
     expect(screen.getByText("Running")).toBeTruthy();
@@ -183,7 +183,7 @@ describe("the Tests tab", () => {
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     fireEvent.click(await screen.findByRole("link", { name: "Tests" }));
-    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
+    expect(await screen.findByText("Drive speed")).toBeTruthy();
     expect(location.hash).toBe("#test");
     cleanup();
     location.hash = "pc/ssd";
@@ -232,7 +232,7 @@ describe("a test from Ask", () => {
     fireEvent.change(box, { target: { value: "Is my processor throttling?" } });
     fireEvent.keyDown(box, { key: "Enter" });
     const card = within(await screen.findByRole("region", { name: "Load test: processor and graphics card, 3 minutes" }));
-    expect(card.getByText(/Fans get loud and it gets warm/)).toBeTruthy();
+    expect(card.getByText(/fans get loud/)).toBeTruthy();
     fireEvent.click(card.getByRole("button", { name: "Not now" }));
     expect(card.getByText("Not run. You can start it any time from Tune, Tests.")).toBeTruthy();
     expect(card.queryByRole("button", { name: "Start" })).toBeNull();

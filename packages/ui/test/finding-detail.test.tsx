@@ -56,7 +56,7 @@ describe("a finding on Home", () => {
     // One filled button, on the first thing to try.
     expect(document.querySelectorAll(".detail .btn.primary")).toHaveLength(1);
     expect(within(steps[0]).getByRole("button", { name: "See the graphics driver" }).className).toContain("primary");
-    expect(sheet.getByRole("button", { name: "Ask Rig about it" })).toBeTruthy();
+    expect(sheet.getByRole("button", { name: "Ask about it" })).toBeTruthy();
     fireEvent.click(within(steps[0]).getByRole("button", { name: "See the graphics driver" }));
     await waitFor(() => expect(location.hash).toMatch(/^#pc/));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Windows crashed/ })).toBeNull());

@@ -7,3 +7,10 @@ export function homeWith(...kinds: Kind[]) {
   const widgets = kinds.reduce((ws, k) => update(ws, k, { hidden: false }), d.widgets);
   localStorage.setItem("rig.dashboard.v1:demo", serialize(syncLayouts({ ...d, widgets })));
 }
+
+/** The same with these taken off it, as Hide would. */
+export function homeWithout(...kinds: Kind[]) {
+  const d = defaultDashboard();
+  const widgets = kinds.reduce((ws, k) => update(ws, k, { hidden: true }), d.widgets);
+  localStorage.setItem("rig.dashboard.v1:demo", serialize(syncLayouts({ ...d, widgets })));
+}

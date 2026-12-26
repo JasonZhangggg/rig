@@ -94,7 +94,7 @@ describe("a new PC on Home", () => {
     expect(screen.getByRole("img", { name: "Health not scored yet" })).toBeTruthy();
     // The head says the same, with no number standing in for a score.
     expect(screen.getByRole("heading", { level: 1 }).closest("header")!.textContent).not.toMatch(/\d/);
-    expect(screen.getByText(new RegExp(`Rig lists each part here once it has had a look inside ${pc.name}`))).toBeTruthy();
+    expect(screen.getByText("The parts haven't been read yet")).toBeTruthy();
     expect(screen.queryByText(/switched off/)).toBeNull();
   });
 });

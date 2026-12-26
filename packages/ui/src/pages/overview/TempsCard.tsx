@@ -217,7 +217,7 @@ export function TempsCard({ unread, temps, style = "caps", days: count = 7, show
   // Every figure is the one part's, and its limit is the yardstick for the ones that ran hot.
   const limit = limits?.[subject], guess = subject === "gpu" && limitGuess;
   const note = compact ? columns[subject][leadOf(series)]
-    : count === 7 ? part : `${part}, last ${count} days`;
+    : `${part}${count === 7 ? "" : `, last ${count} days`}${limit && style !== "rows" ? `, limit ${guess ? "about " : ""}${temp(limit, { mark: "degree" })}` : ""}`; // The rows draw the limit themselves.
   return (
     <section className={`f-pane bl-temps${compact ? " compact" : ""}`} aria-busy={(!temps && !unread) || undefined}>
       <CardHead title={count === 7 ? "Temperatures this week" : "Temperatures, day by day"} note={note} figure={figure && any && peak != null ? { value: temp(peak, { mark: "degree" }), label: "Hottest", tone: "look" } : undefined} />
