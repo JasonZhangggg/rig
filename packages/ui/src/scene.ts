@@ -92,8 +92,6 @@ export interface PCScene {
   setTempUnit(unit: TempUnit): void;
   /** Lights a part up and keeps it lit, without showing it alone: a page's own pick, such as a pin or a ruler on Home. */
   mark(id: string | null): void;
-  /** Lights up one drive inside, by its place in the PC's drive list (pc.drives), even with the storage shown alone. */
-  markDrive(index: number | null): void;
   /**
    * Where each part's anchor is on the stage, every time the view is drawn, so a page can pin its own marks to the parts.
    * Returns a function that stops it.
@@ -394,9 +392,8 @@ export function createScene(
     labels: {} as Record<string, Label>,
     pulses: [] as THREE.Sprite[],
     tempUnit: "c" as TempUnit,
-    /** Each drive's own pieces, by its place in pc.drives, so one drive can light up on its own; the one lit. */
+    /** Each drive's own pieces, by its place in pc.drives. */
     drives: new Map<number, THREE.Object3D[]>(),
-    drive: null as number | null,
   };
   /** Keeps a drive's pieces apart from the other drives', under its place in pc.drives. */
   function drawnDrive(pc: PC, d: object | undefined, o: THREE.Object3D) {
@@ -1264,7 +1261,8 @@ export function createScene(
     // Face on is the board's alone: parts that stand on it, like the memory, would be seen by their edge from there.
     side = board ? dir.clone() : null;
     if (board) dir = faceOn(_box, dir);
-    const solo = alone && !board ? soloFrame(_sphere, dir) : null;
+    // In the head's small picture there's no close-up to match, so the board is framed like any other part.
+    const solo = alone && (!board || stageH < 200) ? soloFrame(_sphere, dir) : null;
     const dist = solo ? solo.dist : alone ? soloDistance(_sphere.radius, camera.fov, camera.aspect, 0.88)
       : Math.min(Math.max(_sphere.radius, 0.45) / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2) * 1.6, camera.position.distanceTo(controls.target));
     controls.minDistance = alone ? Math.min(1, dist * 0.5) : 4;
@@ -1363,15 +1361,6 @@ export function createScene(
         m.transparent = op < 1 || k < 1 || !!m.userData.cutout || !!m.userData.blend;
         // Fading parts still fill the depth buffer, or the dark outline drawn behind each one would show through it.
         m.depthWrite = op >= 0.5 && !m.userData.cutout && !m.userData.blend;
-      });
-    }
-    // One drive pointed at in a list lights up among the others, also while the storage is shown alone.
-    for (const o of state.drive == null ? [] : state.drives.get(state.drive) ?? []) {
-      o.traverse((x) => {
-        const m = x instanceof THREE.Mesh ? (x.material as THREE.MeshStandardMaterial) : undefined;
-        if (!m?.userData || m.userData.baseEmissive === undefined || m.userData.glow) return;
-        m.emissive.set(theme().highlight);
-        m.emissiveIntensity = 0.5;
       });
     }
   }
@@ -1821,12 +1810,6 @@ export function createScene(
       const next = id && parts()[id] ? id : null;
       if (next === state.marked) return;
       state.marked = next;
-      applyHighlights();
-      invalidate();
-    },
-    markDrive(i) {
-      if (i === state.drive) return;
-      state.drive = i;
       applyHighlights();
       invalidate();
     },

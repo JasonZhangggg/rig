@@ -55,7 +55,7 @@ export function BoardCables() {
           </li>
         ))}
       </ol>
-      <p className="faint bc-from">{guide.from} Drives and fans take their own smaller plugs, not shown here.</p>
+      <p className="faint bc-from">{guide.from} Drive and fan plugs aren't shown.</p>
     </div>
   );
 }

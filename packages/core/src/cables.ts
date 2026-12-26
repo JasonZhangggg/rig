@@ -111,8 +111,8 @@ export function cableGuide(board: BoardShape, gpu?: string | null, gpuPower?: Gp
   return {
     cables: cables.map((c, i) => ({ ...c, step: i + 1 })),
     from: known
-      ? "The board's plugs are where your board has them. The power supply and the card's plug are where most PCs have them, since Windows can't see either."
-      : "Every plug is where most boards and cards have it, since Rig doesn't know this board's layout yet.",
+      ? "The board's plugs are your board's. The others are typical."
+      : "Plugs are where most boards have them.",
     notes: [
       "CPU and graphics card cables can both have 8 pins, but they're wired differently. Use the cables marked CPU for the board and PCIe or VGA for the card.",
       "On a modular supply, use only the cables that came with it. Cables from another supply can damage parts.",

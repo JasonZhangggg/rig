@@ -52,7 +52,7 @@ export function GpuPorts() {
           <Screens screens={c.use.screens ?? []} />
           {c.options && c.options.layouts.length > 0 && <PowerOptions o={c.options} fold={fold} />}
         </ul>
-        <p className="faint bu-from">Rig shows the card's own outputs and plugs once it knows the model.</p>
+        <p className="faint bu-from">Pick the model to see its outputs.</p>
       </div>
     );
   }
@@ -67,7 +67,7 @@ export function GpuPorts() {
           <Screens screens={c.use.screens ?? []} />
           {p.power.length > 0 && <Power p={p} pointed={pointed} fold={fold} />}
         </ul>
-        <p className="faint bu-from">{p.power.length ? `Power plugs: ${p.from}.${c.shape.likely ? ` They go by Rig's guess that it's the ${c.shape.model}.` : ""} Rig doesn't have this card's outputs yet.` : "Rig doesn't have this card's outputs or power plugs yet."}</p>
+        <p className="faint bu-from">{p.power.length ? `Power plugs ${p.from.charAt(0).toLowerCase()}${p.from.slice(1)}${c.shape.likely ? ", by Rig's guess at the model" : ""}. Outputs not known yet.` : "This card's outputs and plugs aren't known yet."}</p>
       </div>
     );
   }

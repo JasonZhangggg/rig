@@ -11,6 +11,8 @@ import { suggestedOff } from "../startup";
 import { appliedHelperStep, canonicalNative, cardTier, checkStep, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RestorePoint, type RunResult, type Step, type UndoReply } from "../change";
 import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo, demoWindowsUpdateCard, rememberDemoCard, DEMO_DOWNLOAD_PAGE } from "./cards";
 import { demoDriverCard, demoDrivers } from "./drivers";
+import { demoUnits } from "./units";
+import { TraceKeeper, TRACE_MS } from "../sensorTrace";
 import { demoAppLine, demoRunning } from "./running";
 import { APP_PROCESS_WORDS, appTitle, type RunningRead } from "../running";
 import type { DriversReply } from "../drivers";
@@ -56,7 +58,8 @@ export const DEMO_RESTART_WATCH = "w-demo-restart";
 import { demoBackground } from "./background";
 import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoStops, demoProcesses, demoRead, demoRecording } from "./logs";
-import { DEMO_FULL_FREE_GB, DEMO_PROFILE as DEMO_PROFILE_PATH, demoCleanup, demoKnownFolders, demoScan, type DemoMoved } from "./storage";
+import { demoWindows, windowOf } from "./windows";
+import { DEMO_FULL_FREE_GB, DEMO_PROFILE as DEMO_PROFILE_PATH, demoCleanup, demoKnownFolders, demoPace, demoScan, type DemoMoved } from "./storage";
 import { canonicalMove, folderBlock, KEEP_FREE_GB, KNOWN_FOLDERS, type KnownFolder, type KnownFolderRead, type MoveFolderOp } from "../moveFolders";
 import { DEMO_NEW_DRIVE, demoDiskApply, demoDiskPreview } from "./newDrive";
 import type { DiskSetupOp } from "../diskSetup";
@@ -220,7 +223,7 @@ function demoRestoreApplied(facts: SystemFacts, key: string, now: number) {
   }
 }
 
-interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number }; /** Screens, keyboard and mouse settings and the Ready for games values (screensInput.ts), made when first read. */ sgi?: DemoSgi; /** What's on its drives, folder by folder, once the drill-down first opens. */ space?: Record<string, DemoNode>; /** Old versions of updates were cleared once already. */ updatesTidied?: boolean; /** Gigabytes left in each safe-to-clear place the demo cleared, by kind. */ cleanLeft?: Partial<Record<SpotKind, number>>; /** The Recycle Bin's gigabytes on each drive, once it changed, with what was sent there by undo id. */ bin?: { gb: Record<string, number>; held: Map<string, { taken: { node: DemoNode; parent: string; at: number }[]; drive: string; gb: number }[]> }; /** Its Windows events as last worked out, for the findings. */ log?: { at: number; key: string; list: PCEvent[] }; /** Five sudden shutdowns in its log (?demo&stops), and what the person said each was. */ stops?: boolean; explained?: StopsExplained; /** When Windows last started, and when it starts again after a restart a plan set (cleared by Cancel). */ bootAt: number; bootDue?: number }
+interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; trace?: TraceKeeper; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number }; /** Screens, keyboard and mouse settings and the Ready for games values (screensInput.ts), made when first read. */ sgi?: DemoSgi; /** What's on its drives, folder by folder, once the drill-down first opens. */ space?: Record<string, DemoNode>; /** Old versions of updates were cleared once already. */ updatesTidied?: boolean; /** Gigabytes left in each safe-to-clear place the demo cleared, by kind. */ cleanLeft?: Partial<Record<SpotKind, number>>; /** The Recycle Bin's gigabytes on each drive, once it changed, with what was sent there by undo id. */ bin?: { gb: Record<string, number>; held: Map<string, { taken: { node: DemoNode; parent: string; at: number }[]; drive: string; gb: number }[]> }; /** Its Windows events as last worked out, for the findings. */ log?: { at: number; key: string; list: PCEvent[] }; /** Five sudden shutdowns in its log (?demo&stops), and what the person said each was. */ stops?: boolean; explained?: StopsExplained; /** When Windows last started, and when it starts again after a restart a plan set (cleared by Cancel). */ bootAt: number; bootDue?: number }
 
 /**
  * A busy moment the slow-or-loud check sets going, so it has something to find. `unplugged`: the laptop came off the
@@ -267,8 +270,8 @@ export class DemoClient implements RigClient {
   private pcs: Record<string, DemoPC>;
   private listeners = new Map<string, Set<(pc: PC) => void>>();
   private timer: ReturnType<typeof setInterval> | null = null;
-  /** When the demo started: dust builds up over the month before it. */
-  private readonly born = Date.now();
+  /** When the demo started, to its ten-minute window: dust builds up over the month before it. */
+  private readonly born = windowOf(Date.now());
   /** Manuals per PC, in memory. Atlas starts with its board manual found and read. */
   readonly shelf = new DemoManuals();
   /** Nonces work once, as they do in the helper. */
@@ -372,6 +375,7 @@ export class DemoClient implements RigClient {
       for (let t = now - 6 * 36e5; t < now; t += HISTORY_WINDOW_MS / 2) for (const s of simulate(p.inv, t, { dust: p.dust }).sensors) see(p.seen, s);
     }
     for (const s of snap.sensors) { see(p.seen, s); [s.min, s.max] = p.seen[s.id] ?? [null, null]; }
+    p.trace?.add(snap);
     // The alerts read a month of history only for its games ("hotter than usual" compares a game with itself), so the
     // demo works out just the windows with a game in them: about one in eight, and the first open doesn't wait on the rest.
     if (!p.recent || now - p.recent.at > HISTORY_WINDOW_MS) p.recent = { at: now, points: this.points(p, now - USUAL.baselineFrom * 864e5, now, (from) => sampled(from).some((at) => activityAt(weekFor(p.inv), at).game)) };
@@ -388,7 +392,21 @@ export class DemoClient implements RigClient {
       p.today = { at: now, points: this.points(p, Math.min(midnight - 36e5, now - DAY_MS), now) };
     }
     const battery = batteryView(p.inv, snap, p.facts, { history: p.today?.points ?? [], power: demoSaverPower(p.inv, p.facts), now, sleep, charge: demoChargeRead(p) });
-    return withAlerts({ ...pc, ...(battery ? { battery } : {}), lastSync: `Demo ${machineWord(pc.kind)}` }, alerts);
+    const units = demoUnits(pc.id.replace("demo-", "") as Parameters<typeof demoUnits>[0]);
+    return withAlerts({ ...pc, units, drivePace: demoPace(units), ...(battery ? { battery } : {}), lastSync: `Demo ${machineWord(pc.kind)}` }, alerts);
+  }
+
+  /** Made when a page first asks: the six hours the demo has been "open", then the last five minutes as closely as a real PC is read. */
+  traces(id: string) {
+    const p = this.pcs[id];
+    if (!p) return null;
+    if (!p.trace) {
+      p.trace = new TraceKeeper();
+      const now = Date.now(), at = (t: number) => p.trace!.add(simulate(p.inv, t, { dust: p.dust, full: true }));
+      for (let t = now - 6 * 36e5; t < now - TRACE_MS; t += HISTORY_WINDOW_MS / 2) at(t);
+      for (let t = now - TRACE_MS + 2000; t < now; t += 2000) at(t);
+    }
+    return p.trace;
   }
 
   /** A demo PC's readings now: its weekly schedule, or the busy moment the slow-or-loud check set going. */
@@ -396,7 +414,7 @@ export class DemoClient implements RigClient {
     const scene = p.scene && now < p.scene.until ? p.scene : undefined;
     const off = scene?.unplugged, fullWh = p.inv.battery?.fullWh ?? 60;
     const battery = off ? { state: "discharging" as const, watts: off.watts, level: Math.max(5, off.level - ((now - off.at) / 36e5) * (off.watts / fullWh) * 100) } : undefined;
-    return simulate(p.inv, now, { dust: p.dust, activity: scene?.act, battery });
+    return simulate(p.inv, now, { dust: p.dust, activity: scene?.act, battery, full: true });
   }
 
   /**
@@ -872,7 +890,7 @@ export class DemoClient implements RigClient {
 
   /** Each window is worked out once and kept, since a closed window never changes: a month is thousands of them. */
   private points(p: DemoPC, since: number, now: number, only?: (from: number) => boolean): HistoryPoint[] {
-    const kept = p.windows ??= new Map();
+    const kept = demoWindows(p.inv, p.dust, this.born, now);
     const first = Math.ceil(since / HISTORY_WINDOW_MS) * HISTORY_WINDOW_MS;
     const out: HistoryPoint[] = [];
     for (let from = first; from + HISTORY_WINDOW_MS <= now; from += HISTORY_WINDOW_MS) {
@@ -884,10 +902,9 @@ export class DemoClient implements RigClient {
         for (const at of sampled(from)) w.add(demoRead(p.inv, at, now, dust));
         if (w.onBattery) for (const at of sampled(from)) w.addApps(demoProcesses(p.inv, at));
         point = w.point();
-        if (p.heavierUntil && from < p.heavierUntil && point.mem != null) point = { ...point, mem: point.mem + 5 };
         kept.set(from, point);
       }
-      out.push(point);
+      out.push(p.heavierUntil && from < p.heavierUntil && point.mem != null ? { ...point, mem: point.mem + 5 } : point);
     }
     for (const from of kept.keys()) if (from < now - rangeMs["30d"] - HISTORY_WINDOW_MS) kept.delete(from);
     return out;

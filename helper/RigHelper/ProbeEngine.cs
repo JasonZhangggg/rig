@@ -839,6 +839,9 @@ static class UserProcess
         return Marshal.StringToHGlobalUni(sb.ToString());
     }
 
+    /// The most kept of what a program prints. A graphics card has some 20 KB to say about Vulkan (GpuApis.cs), and a PC can have several.
+    const int MostKept = 512 * 1024;
+
     /// Reads a stream to its end on the thread pool, keeping the start and dropping the rest so the program never blocks on a full pipe.
     public static Task<string> Drain(Stream s) => Task.Run(() =>
     {
@@ -847,7 +850,7 @@ static class UserProcess
             var keep = new MemoryStream();
             var buf = new byte[8192];
             int n;
-            try { while ((n = s.Read(buf, 0, buf.Length)) > 0) if (keep.Length < 64 * 1024) keep.Write(buf, 0, (int)Math.Min(n, 64 * 1024 - keep.Length)); } catch { }
+            try { while ((n = s.Read(buf, 0, buf.Length)) > 0) if (keep.Length < MostKept) keep.Write(buf, 0, (int)Math.Min(n, MostKept - keep.Length)); } catch { }
             return Encoding.UTF8.GetString(keep.ToArray());
         }
     });

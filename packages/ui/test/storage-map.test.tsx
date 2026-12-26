@@ -1,4 +1,4 @@
-// Storage on My PC: each drive a line, with what fills it, its health and what Windows doesn't say in its sheet.
+// Storage on My PC: every drive side by side, all of the picked one under them, and what fills it in its sheet.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -11,7 +11,14 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { closeSheet, driveNames, factsOf, linesOf, openSheet } = await import("./storage-sheet");
+const { closeSheet, driveNames, factsOf, linesOf, nameOf, openSheet, press } = await import("./storage-sheet");
+
+/** The PC as an older helper gives it: the drives Rig works out, with no facts of their own. */
+function older(client = new DemoClient()) {
+  const c = client as unknown as { view: (id: string) => object }, view = c.view.bind(c);
+  c.view = (id) => ({ ...view(id), units: undefined });
+  return client;
+}
 
 async function openStorage(client = new DemoClient()) {
   location.hash = "pc";
@@ -25,7 +32,7 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => cleanup());
 
 describe("Storage", { timeout: 20_000 }, () => {
-  it("is titled Storage, since it covers every drive, with a line for each, Windows' drive first", async () => {
+  it("is titled Storage, since it covers every drive, with every drive in a row, Windows' drive first", async () => {
     await openStorage();
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Storage");
     expect(document.querySelector(".part-kind")).toBeNull();
@@ -33,14 +40,13 @@ describe("Storage", { timeout: 20_000 }, () => {
     expect(await driveNames()).toEqual(["C: Samsung 990 PRO 2 TB", "D: Seagate BarraCuda 4 TB"]);
   });
 
-  it("says on each line how the drive is, where it is and its free space, and nothing about upkeep or figures", async () => {
+  it("says on each drive how it is and its free space, and the whole of it on its card", async () => {
     await openStorage();
     const [ssd, hdd] = await linesOf("Drives");
-    expect(ssd.textContent).toContain("726 GB free of 1.8 TB");
-    expect(hdd.textContent).toContain("Games · SATA hard drive");
-    expect(hdd.textContent).toContain("Healthy");
-    expect(within(hdd).getByText("1.9 TB")).toBeTruthy();
-    expect(screen.queryByText(/TRIM|Written so far|Powered on|Scan for errors/)).toBeNull();
+    expect(ssd.textContent).toMatch(/^726 GB freeC: 990 PROSlower than it could be, \d+°C98% life left$/);
+    expect(hdd.textContent).toMatch(/^1\.9 TB freeD: BarraCuda.*Healthy/);
+    fireEvent.pointerEnter(ssd, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")!.textContent).toMatch(/Used1\.1 TB of 1\.8 TB.*LinkPCIe 4\.0 x2.*SlotM2_1/);
     // Free space is said as space, never as a count of games that might fit.
     expect(document.body.textContent).not.toMatch(/Room for|big game/);
   });
@@ -80,11 +86,12 @@ describe("Storage", { timeout: 20_000 }, () => {
     expect(card()).toMatch(/^FreeSize/);
   });
 
-  it("shows each drive's own figures in its sheet, and says what Windows doesn't report", async () => {
-    await openStorage();
-    expect(factsOf(await openSheet("990 PRO"), "Health of Samsung 990 PRO 2 TB")).toEqual(expect.arrayContaining(["Life left: 98%", "Written so far: 14.2 TB", "Powered on: 3,120 hours"]));
-    closeSheet();
-    const hdd = within((await openSheet("BarraCuda")).getByRole("list", { name: "What Windows doesn't tell Rig about Seagate BarraCuda 4 TB" }));
+  it("shows the picked drive's own figures from an older helper too, and says what Windows doesn't report", async () => {
+    await openStorage(older());
+    await linesOf("Drives");
+    expect(factsOf(within(document.body), "Health of Samsung 990 PRO 2 TB")).toEqual(expect.arrayContaining(["Life left: 98%", "Written so far: 14.2 TB", "Powered on: 3,120 hours"]));
+    await press("BarraCuda");
+    const hdd = within(screen.getByRole("list", { name: "What Windows doesn't tell Rig about Seagate BarraCuda 4 TB" }));
     expect(hdd.getByText("Wear: hard drives don't count it")).toBeTruthy();
   });
 
@@ -97,15 +104,15 @@ describe("Storage", { timeout: 20_000 }, () => {
       { model: "CT500MX500SSD1", sizeGb: 500, media: "ssd", number: 1, status: "healthy",
         smart: [a(9, 100, 12_242), a(12, 100, 10_305), a(173, 55, 676), a(174, 100, 237), a(180, 0, 45), a(202, 55, 45), a(246, 100, 84_291_015_625)] },
     ];
-    await openStorage(client);
+    await openStorage(older(client));
     expect(await driveNames()).toEqual(["C: Seagate NVMe SSD 960 GB", "D: Crucial MX500 500 GB"]);
-    // Well used but fine: the line says both, so 55% doesn't read as a fault.
+    // Well used but fine, so 55% doesn't read as a fault.
     const sata = (await linesOf("Drives"))[1];
-    expect(sata.textContent).toContain("Healthy");
-    expect(sata.textContent).toContain("55% life left");
-    expect(factsOf(await openSheet("NVMe"), /^Health of/)).toEqual(expect.arrayContaining(["Written so far: 7.6 TB", "Read so far: 6.8 TB", "Powered on: 42,356 hours"]));
-    closeSheet();
-    const sheet = await openSheet("MX500");
+    expect(sata.textContent).toContain("55% life");
+    expect(sata.querySelector(".is-look, .is-bad")).toBeNull();
+    expect(factsOf(within(document.body), /^Health of/)).toEqual(expect.arrayContaining(["Written so far: 7.6 TB", "Read so far: 6.8 TB", "Powered on: 42,356 hours"]));
+    await press("MX500");
+    const sheet = within(document.body);
     expect(factsOf(sheet, /^Health of/)).toEqual(["Life left: 55%", "Written so far: 43.2 TB", "Powered on: 12,242 hours", "Turned on: 10,305 times", "Lost power: 237 times"]);
     expect(sheet.getByText(/That's wear from use, not a fault/)).toBeTruthy();
     expect(sheet.queryByText(/Life left: this drive doesn't report it|Hours powered on: not reported/)).toBeNull();
@@ -116,11 +123,15 @@ describe("Storage", { timeout: 20_000 }, () => {
     const a = (id: number, raw: number) => ({ id, current: 100, worst: 100, raw });
     (client as unknown as { pcs: Record<string, { inv: Inventory }> }).pcs["demo-atlas"].inv.disks[1].smart = [a(5, 1_840), a(9, 23_201), a(187, 12), a(197, 96), a(198, 96)];
     await openStorage(client);
-    const line = (await linesOf("Drives"))[1];
+    // The drive in trouble comes first, the page opens on it, and it says what to do first.
+    const line = (await linesOf("Drives"))[0];
     expect(line.textContent).toContain("May be failing");
-    expect(line.textContent).toContain("Copy anything you need off it now.");
-    // Nothing is offered to move onto it.
-    expect((await linesOf("Ways to make room")).map((b) => b.querySelector(".st-name")!.textContent)).toEqual(["Clear leftovers", "Find big files"]);
+    expect(line.getAttribute("aria-pressed")).toBe("true");
+    expect(within(screen.getByRole("region", { name: "What to do" })).getByText("Copy anything you need off it now.")).toBeTruthy();
+    // Nothing is offered to move onto it, and what Windows leaves behind isn't on it.
+    expect((await linesOf("Ways to make room")).map(nameOf)).toEqual(["Find big files"]);
+    await press("990 PRO");
+    expect((await linesOf("Ways to make room")).map(nameOf)).toEqual(["Clear leftovers", "Find big files"]);
     const sheet = await openSheet("BarraCuda");
     expect(sheet.getByText("96 spots it can't read, 1,840 spots went bad and were moved to spare room, 12 reads it gave up on over its life.")).toBeTruthy();
     expect(within(sheet.getByRole("list", { name: "What to do" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([

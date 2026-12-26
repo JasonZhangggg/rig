@@ -70,17 +70,15 @@ describe("reading a board's layout from its manual", () => {
     expect((await t.ana.save({ ...READ, items: READ.items.slice(0, 9) })).status).toBe(409);
   });
 
-  it("counts a reading that isn't a board, or off the picture, as a failed read", async () => {
-    for (const bad of [
-      "not a reading",
-      { ...READ, items: READ.items.filter((i) => i[1] !== "socket") },
-      { ...READ, board: [0, 0, 9000, 9000] },
-      { ...READ, items: [...READ.items, ["JUNK", "fan", -50, 0, 10, 10]] },
-    ]) {
-      const t = await twoPCs();
-      await t.ana.claim();
-      expect(await (await t.ana.save(bad)).json()).toEqual({ status: "failed" });
-    }
+  it.each<[string, unknown]>([
+    ["isn't a reading", "not a reading"],
+    ["has no socket", { ...READ, items: READ.items.filter((i) => i[1] !== "socket") }],
+    ["has a board bigger than the picture", { ...READ, board: [0, 0, 9000, 9000] }],
+    ["has a part off the picture", { ...READ, items: [...READ.items, ["JUNK", "fan", -50, 0, 10, 10]] }],
+  ])("counts a reading that %s as a failed read", async (_why, bad) => {
+    const t = await twoPCs();
+    await t.ana.claim();
+    expect(await (await t.ana.save(bad)).json()).toEqual({ status: "failed" });
   });
 
   it("remembers a drawing the device couldn't read for a week", async () => {

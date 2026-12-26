@@ -130,8 +130,10 @@ describe("Parts Windows can't see, named once", () => {
     fireEvent.change(await screen.findByLabelText("Maker"), { target: { value: "Corsair" } });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "RM850x" } });
     fireEvent.click(screen.getByRole("button", { name: /^(Find manual|Save the model)$/ }));
-    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Corsair RM850x" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    expect((await screen.findByRole("region", { name: "Model" })).textContent).toContain("Corsair RM850x");
+    // Its name gives its watts, so nobody types them.
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Watts on its label" }).value).toBe("850"));
 
     fireEvent.click(screen.getByRole("button", { name: "All parts" }));
     await waitFor(() => expect(listed().some((t) => t.includes("Power supply") && t.includes("Corsair RM850x"))).toBe(true));
@@ -149,7 +151,7 @@ describe("Parts Windows can't see, named once", () => {
     fireEvent.change(await screen.findByLabelText("Maker"), { target: { value: "Fractal" } });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "Ion Gold 750" } });
     fireEvent.click(screen.getByRole("button", { name: /^(Find manual|Save the model)$/ }));
-    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     fireEvent.click(await screen.findByRole("button", { name: "Change…" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Your parts" }));
     expect((sheet.getByLabelText("Power supply") as HTMLInputElement).value).toBe("Fractal Ion Gold 750");

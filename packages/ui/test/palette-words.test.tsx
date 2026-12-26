@@ -35,6 +35,17 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => cleanup());
 
 describe("Ctrl K finds what people type", () => {
+  it("doesn't open a network adapter for \"driver\" or \"speed\", and tells Wi-Fi from a cable", async () => {
+    const p = await openSearch();
+    await settled(p);
+    const opens = (q: string) => { type(p, q); return document.querySelector('.pal-item[aria-current="true"] b')!.textContent; };
+    expect(opens("driver")).toBe("A driver broke something");
+    expect(opens("speed")).not.toMatch(/Realtek|RZ616/);
+    type(p, "ethernet");
+    expect(p.queryByText("AMD RZ616 Wi-Fi 6E 160MHz")).toBeNull();
+    expect(p.getByText("Realtek Gaming 2.5GbE Family Controller")).toBeTruthy();
+  });
+
   it("puts the right thing on top on a tower", async () => {
     const p = await openSearch();
     await settled(p);

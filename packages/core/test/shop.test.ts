@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildPC, categoryState, cleanFacts, isTheirs, withManual, withNamedParts, wantsM2Slot, type FactsReading, type ManualFacts, demoCatalog, fitOf, gainOf, hardwareFacts, makerOf, makersIn, matchesQuery, priceOf, realPrices, sameRetailPart, shopFor, suggestUpgrades, type Inventory, type Retail } from "../src";
+import { buildPC, categoryState, cleanFacts, isTheirs, withManual, withNamedParts, withReadLimits, wantsM2Slot, type FactsReading, type ManualFacts, demoCatalog, fitOf, gainOf, hardwareFacts, makerOf, makersIn, matchesQuery, priceOf, realPrices, sameRetailPart, shopFor, suggestUpgrades, type Inventory, type Retail } from "../src";
 import { fixtures, sampleBoardFacts } from "../src/demo";
+import { cpuUnits } from "../src/demo/units/cpu";
+import { i79700 } from "./fixtures/units/cpu";
+import { rtx3070 } from "./fixtures/units/gpu";
 
 const atlas = (): Inventory => structuredClone(fixtures.atlas.inv);
 const pebble = (): Inventory => structuredClone(fixtures.pebble.inv);
@@ -13,6 +16,23 @@ describe("hardware facts", () => {
     expect(f.memory).toMatchObject({ ddr: 5, slotsTotal: 4, used: 2, stickGb: 16, totalGb: 32 });
     expect(f.board.m2Slots).toBe(3);
     expect(f.draw.total).toBe(120 + 220 + 75);
+  });
+
+  it("counts a processor and a card by the limits Rig read, not by a guess for a name it doesn't list", () => {
+    const inv = atlas();
+    inv.cpu.name = "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz";
+    inv.gpus = [{ name: "NVIDIA Card of the Future", vendor: "nvidia", integrated: false }];
+    const f = hardwareFacts(inv), read = withReadLimits(f, [i79700, rtx3070]);
+    expect(f.draw).toMatchObject({ cpu: 105, gpu: 200, gpuGuessed: true });
+    expect(read.draw).toEqual({ cpu: 130, gpu: 220, rest: 75, total: 425 });
+    expect(categoryState("psu", read).room).toBe("About 425 W at full load");
+    // A board that lifts the limit writes thousands of watts, or says there's none: the maker's 65 W is the best word then.
+    const open = (pl2: number | string) => withReadLimits(f, [{ ...i79700, facts: { ...i79700.facts, "cpu.pl2": pl2 } }]).draw.cpu;
+    expect([open(4095), open("No limit (the setting is at its highest)")]).toEqual([65, 65]);
+    // Nothing read, or a laptop: as before.
+    expect(withReadLimits(f, undefined).draw).toEqual(f.draw);
+    const thin = hardwareFacts(pebble());
+    expect(withReadLimits(thin, cpuUnits("pebble"))).toBe(thin);
   });
 
   it("knows a thin laptop's memory is on the board", () => {
