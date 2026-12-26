@@ -6,7 +6,7 @@ export interface MiniCell { text: ReactNode; quiet?: boolean; look?: boolean; /*
 export interface MiniCol { name: ReactNode; /** The one that applies right now. */ now?: boolean; left?: boolean; width?: string }
 export interface MiniRow { key: string; look?: boolean; /** The picked one, where rows are pressed. */ on?: boolean; /** The one that applies right now. */ now?: boolean; cells: (MiniCell | string | null)[] }
 /** A small table with fixed columns, so a mark that moves shifts nothing. The first column is each row's name. `stack`: on a narrow page a row is its name with its values under it, by their columns' names. `nowWords`: what a screen reader hears of the marked one. */
-export function MiniTable({ label, cols, rows, stack, nowWords = "now" }: { label: string; cols: MiniCol[]; rows: MiniRow[]; stack?: boolean; nowWords?: string }) {
+export function MiniTable({ label, cols, rows, stack, nowWords = "in use" }: { label: string; cols: MiniCol[]; rows: MiniRow[]; stack?: boolean; nowWords?: string }) {
   const said = <span className="sr-only">, {nowWords}</span>;
   return (
     <table className={`ps-table${stack ? " is-stack" : ""}`} aria-label={label}>
@@ -27,7 +27,7 @@ export function MiniTable({ label, cols, rows, stack, nowWords = "now" }: { labe
   );
 }
 /** What the blue mark means, once on a page: over its first table that has one. */
-export const NowKey = () => <span className="ps-now" aria-hidden="true">Now</span>;
+export const NowKey = ({ children = "In use" }: { children?: ReactNode }) => <span className="ps-now" aria-hidden="true">{children}</span>;
 /** A row's name as the button that picks the row, pressed anywhere on it. */
 export const RowPick = ({ on, children, ...more }: { on: boolean; onClick: () => void; "aria-label"?: string; "aria-haspopup"?: "dialog"; "data-unit"?: number; children: ReactNode }) => (
   <button type="button" className="ps-pick" aria-pressed={more["aria-haspopup"] ? undefined : on} {...more}>{children}</button>

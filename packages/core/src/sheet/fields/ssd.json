@@ -362,7 +362,7 @@
         },
         {
           "id": "ssd.linkNow",
-          "label": "Link now",
+          "label": "Link",
           "from": [
             "pc"
           ],

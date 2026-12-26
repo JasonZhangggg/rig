@@ -357,7 +357,7 @@ export interface BoardFacts {
 export type LivePCKey = "health" | "game" | "seenAt" | "pausedSince" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "otherReadings" | "drives" | "battery";
 export type LivePartKey = "temp" | "tempMax" | "load" | "clock" | "fan" | "warn";
 /** A row of a part's specs that is a live reading (memory in use, power drawn, a fan's speed), not a fact about the part. */
-export const liveSpec = ([label, value]: [string, string]) => label === "In use" || label === "Drawing now" || / rpm$/.test(value);
+export const liveSpec = ([label, value]: [string, string]) => label === "In use" || label === "Power draw" || label === "Drawing now" || / rpm$/.test(value);
 /** A part without its live readings, its specs included. */
 export type StillPart = Omit<Part, LivePartKey>;
 /** A PC without its live readings: its name, parts, issues and settings, for screens that show nothing live. */

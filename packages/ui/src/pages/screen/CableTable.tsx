@@ -19,7 +19,7 @@ export function CableTable({ unit, laptop }: { unit: UnitFacts; laptop: boolean 
   return (
     <section className="cable" aria-label={title}>
       <div className="drv-h"><h3>{title}</h3><p data-fact="display.carries display.needs"><b className="num">{gb(pictureTakes(unit, now))} of {gb(room)} Gb/s</b> used <NowKey /></p></div>
-      <MiniTable label="What fits, in Gb/s" nowWords="in use now" cols={[{ name: "Fits, Gb/s" }, ...t.rates.map((hz) => ({ name: `${hz} Hz`, now: hz === now.hz }))]} rows={rows} />
+      <MiniTable label="What fits, in Gb/s" nowWords="in use" cols={[{ name: "Fits, Gb/s" }, ...t.rates.map((hz) => ({ name: `${hz} Hz`, now: hz === now.hz }))]} rows={rows} />
       {over && <p className="ps-note">No: only compressed (DSC)</p>}
     </section>
   );

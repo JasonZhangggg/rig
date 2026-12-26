@@ -16,7 +16,7 @@ export function Timings({ table }: { table: TimingTable }) {
     <>
       {table.says && <p className={`tim-says${table.slower ? " is-look" : ""}`}>{table.slower && <LookMark />}{table.says}</p>}
       <div className="tim" data-cols={table.cols.length}>
-        <MiniTable label="Timings" nowWords="in use now"
+        <MiniTable label="Timings" nowWords="in use"
           cols={[{ name: "", width: table.cols.length > 4 ? "24%" : "34%" }, ...table.cols.map((c, i) => ({ name: c.now ? "Runs at" : c.name, now: on.includes(i) }))]}
           rows={table.rows.map((r) => ({ key: r.label, cells: [{ text: r.what ? <span {...t.on({ title: r.label, note: r.what })}>{r.label}</span> : r.label }, ...r.cells.map((c, i) => (c === undefined ? null : i === 0 && r.fact ? { text: c, fact: r.fact } : c))] }))} />
       </div>

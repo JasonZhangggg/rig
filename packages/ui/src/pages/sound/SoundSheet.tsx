@@ -17,7 +17,7 @@ function Now({ input }: { input: boolean }) {
   const { rows } = useSheet(), text = (id: string) => rows.get(id)?.text, rate = text("audio.rate"), formats = rows.get("audio.formats")?.value;
   const most = isTable(formats) ? Math.max(...formats.rows.map((r) => parseFloat(String(r[0])) || 0)) : 0;
   return (
-    <Figures label="Sound now" figures={[
+    <Figures label="Sound" figures={[
       !!rate && { name: input ? "Records at" : "Plays at", value: <Amount text={rate} />, of: most > 0 && `of ${most} kHz at most`, fact: "audio.rate" },
       !!text("audio.bits") && { name: "Depth", value: text("audio.bits"), fact: "audio.bits" },
       !!text("audio.channels") && { name: input ? "Channels" : "Speakers", value: text("audio.channels"), fact: "audio.channels" },

@@ -71,7 +71,7 @@ function Table({ units, named }: { units: readonly FanUnit[]; named: boolean }) 
     <section className="fans" aria-label="Fans">
       <MiniTable label="Fans" stack cols={[{ name: "Fan", width: "34%" }, { name: "Speeds up with" }, { name: "Slowest seen" }, { name: "Fastest seen" }].filter((_, k) => has[k])} rows={rows.map((r) => ({ ...r, cells: r.cells.filter((_, k) => has[k]) }))} />
       <div className="fan-more">
-        <div className="lp-head"><h2>{u.heat ? `${u.fastest ? "Fastest fan" : u.name}, as the ${u.kind === "card" ? "card" : "processor"} warms` : u.name}</h2>{then ? <b>{count(then.rpm)} rpm at {temp(then.temp)}</b> : now && <NowKey />}</div>
+        <div className="lp-head"><h2>{u.heat ? `${u.fastest ? "Fastest fan" : u.name}, as the ${u.kind === "card" ? "card" : "processor"} warms` : u.name}</h2>{then ? <b>{count(then.rpm)} rpm at {temp(then.temp)}</b> : now && <NowKey>{`${count(now.rpm)} rpm at ${temp(now.temp)}`}</NowKey>}</div>
         {u.heat && <HeatChart heat={u.heat} name={u.name} now={now} at={at} onAt={setAt} says={then ? `${count(then.rpm)} rpm at ${temp(then.temp)}` : ends!} />}
         <Facts u={u} named={named} />
       </div>

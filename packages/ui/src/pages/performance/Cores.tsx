@@ -31,7 +31,7 @@ export function Cores({ unit }: { unit?: UnitFacts }) {
         const blank = Array.from({ length: s.size - s.cores.length }, () => "");
         return (
           <div key={s.cores[0].label} className="pf-cores">
-            <MiniTable label={`${kinds.length > 1 ? `${s.kind}s` : "Cores"} now`} cols={[{ name: kinds.length > 1 ? `${s.kind}s` : "" }, ...s.cores.map((c) => ({ name: c.label.replace(/^.* (?=\d+$)/, "") })), ...blank.map((name) => ({ name }))]} rows={[
+            <MiniTable label={`${kinds.length > 1 ? `${s.kind}s` : "Cores"}`} cols={[{ name: kinds.length > 1 ? `${s.kind}s` : "" }, ...s.cores.map((c) => ({ name: c.label.replace(/^.* (?=\d+$)/, "") })), ...blank.map((name) => ({ name }))]} rows={[
               ...row("load", "Usage, %", (c) => (c.load === undefined ? undefined : String(c.load)), s.cores, blank),
               ...row("clock", "Clock, GHz", (c) => (c.mhz === undefined ? undefined : ghz(c.mhz)), s.cores, blank),
               ...row("temp", `Temperature, ${degrees === "f" ? "°F" : "°C"}`, (c) => (c.temp === undefined ? undefined : formatTemp(c.temp, degrees, { mark: "none" })), s.cores, blank, (c) => c.temp! >= hot),
@@ -72,7 +72,7 @@ export function EveryCore({ cores: { rows, more }, sensors }: { cores: CoreRows;
   return (
     <section className="sp-table" aria-label="Every core">
       <div className="sp-h"><h2>Every core</h2>
-        <div className="sp-switch" role="radiogroup" aria-label="Which figures" onKeyDown={arrowKeys("radio")}>{modes.map((m) => <button key={m} type="button" role="radio" aria-checked={m === mode} tabIndex={m === mode ? 0 : -1} onClick={() => setAt(m)}>{m === "now" ? (last ? "Last" : "Now") : m === "average" ? "Average" : "Highest"}</button>)}</div>
+        <div className="sp-switch" role="radiogroup" aria-label="Which figures" onKeyDown={arrowKeys("radio")}>{modes.map((m) => <button key={m} type="button" role="radio" aria-checked={m === mode} tabIndex={m === mode ? 0 : -1} onClick={() => setAt(m)}>{m === "now" ? (last ? "Last" : "Current") : m === "average" ? "Average" : "Highest"}</button>)}</div>
       </div>
       <div className="pf-every">
         <table className="ps-table" aria-label="Every core">

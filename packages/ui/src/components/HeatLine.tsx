@@ -8,7 +8,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 export interface HeatBand { from: number; to: number; quiet?: boolean }
 
-export function HeatLine({ now, limit, limitName = "Slows down at", guess, lo, hi, bands = [], ticks = [], look, text, nowName = "Now", tickName = "Hottest this week" }: {
+export function HeatLine({ now, limit, limitName = "Slows down at", guess, lo, hi, bands = [], ticks = [], look, text, nowName = "Temperature", tickName = "Hottest this week" }: {
   /** The reading the dot rides at: the live temperature, or a game's hottest moment. */
   now: number;
   limit?: number;

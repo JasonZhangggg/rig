@@ -300,14 +300,14 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       const wear = batteryHolds(b);
       parts.battery = {
         name: b.designWh ? `${Math.round(b.designWh)} Wh battery` : "Battery", type: "Battery", modelSource: "generic",
-        specs: [...(wear != null ? [["Capacity now", `${b.fullWh!.toFixed(1)} Wh of ${Math.round(b.designWh! * 10) / 10} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
+        specs: [...(wear != null ? [["Capacity", `${b.fullWh!.toFixed(1)} Wh of ${Math.round(b.designWh! * 10) / 10} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
         manual: [],
       };
     }
   } else {
     parts.case = { name: "Your case", type: "Case", modelSource: "generic", specs: [["Model", "Not set yet"]], manual: [] };
     const psuPower = findSensor(snap, "psu", "power");
-    parts.psu = { name: "Power supply", type: "Power supply", modelSource: "generic", specs: psuPower?.value != null ? [["Drawing now", `${Math.round(psuPower.value)} W`]] : [["Model", "Not set yet"]], manual: [] };
+    parts.psu = { name: "Power supply", type: "Power supply", modelSource: "generic", specs: psuPower?.value != null ? [["Power draw", `${Math.round(psuPower.value)} W`]] : [["Model", "Not set yet"]], manual: [] };
   }
 
   // Tiles

@@ -84,7 +84,7 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
       {figs.length > 0 && (
         <dl className="rc-figs" aria-label="Key readings">
           {figs.slice(0, 2).map((f, k) => (
-            <div key={f.label}><dt>{f.label}, highest</dt><dd className={`num rc-fig${k === 0 ? " look" : ""}`}>{value(temp, f.type, f.max)}</dd><dd className="faint">now {value(temp, f.type, f.last)}</dd></div>
+            <div key={f.label}><dt>{f.label}, highest</dt><dd className={`num rc-fig${k === 0 ? " look" : ""}`}>{value(temp, f.type, f.max)}</dd><dd className="faint">last {value(temp, f.type, f.last)}</dd></div>
           ))}
           <div><dt>Entries</dt><dd className="num rc-fig">{c.total.toLocaleString("en-US")}</dd></div>
         </dl>

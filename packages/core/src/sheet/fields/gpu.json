@@ -44,7 +44,7 @@
     { "id": "bus", "title": "Bus", "fields": [
       {"id": "gpu.bus.interface", "label": "Bus interface", "from": ["sum"], "is": "limit", "what": "The connection the card is made for, and the fastest it can use in this PC."},
       {"id": "gpu.bus.reach", "label": "Fastest link in this PC", "from": ["pc"], "is": "limit", "what": "What the card and its slot can both do."},
-      {"id": "gpu.bus.now", "label": "Link right now", "from": ["pc"], "is": "now", "what": "Cards drop to a slower link while they rest and speed up under load."},
+      {"id": "gpu.bus.now", "label": "Link", "from": ["pc"], "is": "now", "what": "Cards drop to a slower link while they rest and speed up under load."},
       {"id": "gpu.bus.card", "label": "Card made for", "from": ["pc"], "is": "limit"},
       {"id": "gpu.bus.slot", "label": "Slot goes up to", "from": ["pc"], "is": "limit", "what": "What the slot offers, which the processor or the board decides."},
       {"id": "gpu.bus.location", "label": "PCI location", "from": ["pc"], "is": "own", "what": "Bus, device and function: where the card sits on the board's map."}
@@ -109,7 +109,7 @@
       {"id": "gpu.driver.registry", "label": "Registry path", "from": ["pc"], "is": "own"}
     ] },
     { "id": "links", "title": "Screens and links", "deep": true, "fields": [
-      {"id": "gpu.outputs", "label": "Screens on it now", "as": "list", "from": ["pc"], "is": "now"},
+      {"id": "gpu.outputs", "label": "Screens on it", "as": "list", "from": ["pc"], "is": "now"},
       {"id": "gpu.hdcp", "label": "HDCP", "from": ["pc"], "is": "now", "what": "Copy protection that some films need to play in full quality."},
       {"id": "gpu.sli", "label": "SLI, CrossFire or NVLink", "from": ["pc"], "is": "own", "what": "Several cards drawing together. Games dropped it years ago."},
       {"id": "gpu.external", "label": "External card", "as": "yesno", "from": ["pc"], "is": "own", "what": "A card in a box of its own, plugged in by cable."}

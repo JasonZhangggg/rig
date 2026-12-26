@@ -28,7 +28,7 @@ export function PsuSheet(props: SheetProps) {
 function Model({ part, reported }: { part: SheetProps["part"]; reported: boolean }) {
   const { set } = useApp(), inUnit = useTempText();
   if (reported) return null;
-  if (!modelUnset(part)) return <Piece title="Model"><PlainRows label="Model" rows={part.specs.filter(([k]) => k !== "Drawing now").map(([k, v]) => ({ id: `psu.is.${k}`, label: k, text: inUnit(v) }))} /></Piece>;
+  if (!modelUnset(part)) return <Piece title="Model"><PlainRows label="Model" rows={part.specs.filter(([k]) => !/^(Power draw|Drawing now)$/.test(k)).map(([k, v]) => ({ id: `psu.is.${k}`, label: k, text: inUnit(v) }))} /></Piece>;
   if (part.detected) return <Piece title="Model" end={<RenamePart />}><PlainRows label="Model" rows={[{ id: "psu.named", label: "You named it", text: part.name }]} /></Piece>;
   return <Piece title="Model"><button type="button" className="btn sm" onClick={() => addModel("psu", () => set({ tab: "manual" }))}>Add its model…</button></Piece>;
 }

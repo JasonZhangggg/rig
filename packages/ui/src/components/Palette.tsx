@@ -330,7 +330,7 @@ function OpenPalette() {
     items.push({ id: "w-apps", kind: "windows", title: "Apps that come with Windows", sub: "Remove the ones you don't use", keys: "uninstall remove delete app apps program bloatware store", searchOnly: true, run: () => { close(); location.hash = "windows/apps"; } });
     for (const [id, p] of Object.entries(pc.parts ?? {})) {
       items.push({
-        id: `p-${id}`, kind: "parts", title: p.name, ...partNames(id, p.type), sub: [p.type, p.temp !== undefined ? `${temp(p.temp)} ${lastOnly(pc) ? "at the last reading" : "now"}` : p.sub].filter(Boolean).join(", "),
+        id: `p-${id}`, kind: "parts", title: p.name, ...partNames(id, p.type), sub: [p.type, p.temp !== undefined ? `${temp(p.temp)}${lastOnly(pc) ? " at the last reading" : ""}` : p.sub].filter(Boolean).join(", "),
         // Said when Home lists something on it as needing a look, whatever that is, as its page says why.
         badge: looks.some((i) => i.part === id) ? { text: "Needs a look", tone: "warn" } : undefined,
         ask: { q: `How is ${pc.name}'s ${p.type.toLowerCase()} doing?`, about: askAbout.part(id, p) },

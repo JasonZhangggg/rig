@@ -631,7 +631,7 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, near: nearest, when, live
   isOpen: (key: string) => boolean; onOpen: (g: Family) => void;
 }) {
   const temp = useTemp();
-  const word = at ? when(at.t) : live ? "Now" : "Last";
+  const word = at ? when(at.t) : live ? "Current" : "Last";
   const stat = (i: number) => rows[i] ?? { last: null, min: null, max: null };
   const nowOf = (i: number) => (at ? at.v[i] ?? null : stat(i).last);
   const read = (i: number) => stat(i).last != null;
@@ -681,7 +681,7 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, near: nearest, when, live
         <th scope="col">{word}</th><th scope="col">Lowest</th><th scope="col">Highest</th>
         {!compact && <th scope="col" className="ln-track-h" aria-hidden="true"><div>
           <span className="num">{endLabel(sc.lo)}</span>
-          <span className="ln-track-key"><i className="ln-key-span" />Lowest to highest<i className="ln-key-now" />{word === "Now" || word === "Last" ? word : `At ${word}`}</span>
+          <span className="ln-track-key"><i className="ln-key-span" />Lowest to highest<i className="ln-key-now" />{word === "Current" || word === "Last" ? word : `At ${word}`}</span>
           <span className="num">{endLabel(sc.hi)}</span>
         </div></th>}
       </tr></thead>

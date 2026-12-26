@@ -34,7 +34,7 @@ function Now() {
   const res = at("resolution")?.text, made = at("native")?.text, rate = at("refresh")?.text, hz = num(rate), most = num(at("refreshMax")?.text), hdr = at("hdr")?.text, hasHdr = hdr === "On" || hdr === "Off", vrr = vrrNow(rows), range = at("adaptive")?.text;
   const small = num(res) < num(made);
   return (
-    <Figures label="Screen now" figures={[
+    <Figures label="Screen" figures={[
       !!rate && { name: "Refresh rate", value: <Amount text={rate} />, of: most ? `of ${at("refreshMax")!.text} at most` : undefined, look: runsSlow(hz, most), fact: "display.refresh display.refreshMax" },
       !!res && { name: "Resolution", value: res, of: small && `of ${made}`, look: small, fact: "display.resolution" },
       !!hdr && { name: "HDR", value: hasHdr ? hdr : "None", of: hasHdr && at("hdrKinds")?.text?.split(",")[0], fact: "display.hdr" },
@@ -45,7 +45,7 @@ function Now() {
 }
 
 const SHOWN = ["resolution", "refresh", "refreshMax", "bits", "format", "hdr"].map((f) => `display.${f}`);
-const NAMES: RowWords = { "display.vrr": { name: "Variable refresh now" } };
+const NAMES: RowWords = { "display.vrr": { name: "Variable refresh in use" } };
 
 function Body() {
   const { rows, unit } = useSheet(), laptop = /^Built in/.test(rows.get("display.connector")?.text ?? "");

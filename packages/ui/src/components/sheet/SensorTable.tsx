@@ -81,7 +81,7 @@ export function SensorDetail({ row, place, onClose }: { row: SensorRow; /** Its 
   const { traces, kept, say, unit, stats, last } = useSensorWords(), chart = metricOf(row, kept, useTempUnit());
   const { t, lo, av, hi } = stats(row), r = row.reading!, fig = (name: string, v: ReactNode) => <div><dt>{name}</dt><dd>{v}</dd></div>;
   return (
-    <DetailSheet title={row.label} line={r.text ?? `${say(row, r.value)} ${unit(row)} ${last ? "at the last reading" : "now"}`} onClose={onClose}
+    <DetailSheet title={row.label} line={r.text ?? `${say(row, r.value)} ${unit(row)}${last ? " at the last reading" : ""}`} onClose={onClose}
       actions={<button type="button" className="btn" onClick={() => { set({ logsAt: { part: place ?? r.part, span: "day" } }); onClose(); go("logs"); }}>See it over the day</button>}>
       {row.what && <p className="ps-sub">{row.what}</p>}
       {t && r.text !== undefined && <Said trace={t} words={(v) => traces?.words(r.id, v)} />}
@@ -133,7 +133,7 @@ export function SensorTable({ id, place, title, rows, apart, hot }: {
         {shown.length > 0 && (
           <table className={`ps-st${last ? " is-last" : ""}`}>
             <colgroup><col /><col className="now" /><col /><col /><col /></colgroup>
-            <thead><tr><th scope="col">Sensor</th><th scope="col">{last ? "Last" : "Now"}</th><th scope="col">Lowest</th><th scope="col">Average</th><th scope="col">Highest</th></tr></thead>
+            <thead><tr><th scope="col">Sensor</th><th scope="col">{last ? "Last" : "Current"}</th><th scope="col">Lowest</th><th scope="col">Average</th><th scope="col">Highest</th></tr></thead>
             {groups.map(([title, rs]) => (
               <Group key={title} title={title} of={`${rs.map((r) => r.id).join()}|${last}`} draw={() => rs.map((r) => {
                   const { lo, av, hi } = stats(r), words = r.reading!.text;

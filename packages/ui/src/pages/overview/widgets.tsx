@@ -152,7 +152,7 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
         </div>
         {!editing && <StageMarks issues={issues} heat={views.heat} card={false} onOpen={openIssue} onDone={markDone} />}
         {ids.length > 0 && (
-          <div className="f-blocks" role="group" aria-label={reads ? (lastOnly(pc) ? "Parts and their temperatures at the last reading" : "Parts and their temperatures now") : "Parts"}>
+          <div className="f-blocks" role="group" aria-label={reads ? (lastOnly(pc) ? "Parts and their temperatures at the last reading" : "Parts and their temperatures") : "Parts"}>
             {ids.map((id) => {
               const p = parts[id];
               const shows = reads && p.temp != null;
@@ -519,16 +519,16 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
   const meterTip = (s: Stat): TipContent => {
     const limit = s.unit === "°C" ? limits[s.label as "CPU" | "GPU"] : undefined;
     const guess = s.label === "GPU" && pc.parts?.gpu?.limitGuess;
-    if (limit == null) return { title: s.label, rows: [{ name: "Now", value: value(s) }], note: s.note || undefined };
+    if (limit == null) return { title: s.label, rows: [{ name: "Current", value: value(s) }], note: s.note || undefined };
     return {
       title: s.label,
-      rows: [{ name: "Now", value: value(s) }, { name: limitName(s.label === "GPU" ? "gpu" : "cpu", guess), value: `${guess ? "about " : ""}${temp(limit, { mark: "degree" })}` }],
+      rows: [{ name: "Current", value: value(s) }, { name: limitName(s.label === "GPU" ? "gpu" : "cpu", guess), value: `${guess ? "about " : ""}${temp(limit, { mark: "degree" })}` }],
       note: s.value >= limit && !guess ? "At its limit" : s.note || undefined,
     };
   };
   return (
     <section className="f-live" data-style={style}>
-      <div className="pl-head"><div><h2>{pausedLabel(pc) ? "Last readings" : "Right now"}</h2><span className="f-faint">{pausedLabel(pc) ?? (pc.online ? "Live from " + pc.name : "Last readings from " + pc.name)}</span></div></div>
+      <div className="pl-head"><div><h2>{pausedLabel(pc) ? "Last readings" : "Readings"}</h2><span className="f-faint">{pausedLabel(pc) ?? (pc.online ? "Live from " + pc.name : "Last readings from " + pc.name)}</span></div></div>
       {stats.length ? (
         <ul className="f-live-list" ref={list}>
           {stats.map((s) => {

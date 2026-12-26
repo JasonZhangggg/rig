@@ -44,7 +44,7 @@ export function Rulers({ open, onOpen: setOpen, part: asked, onShown }: { open: 
   return (
     <div className="tu tu-all">
       {why && <p className="tu-shut">{why}</p>}
-      {list.some((a) => isChange(a) && a.tool && dialOf(a.tool)) && <div className="tu-key" aria-hidden="true"><span><i />Now</span><span><i className="is-try" />Worth a try</span></div>}
+      {list.some((a) => isChange(a) && a.tool && dialOf(a.tool)) && <div className="tu-key" aria-hidden="true"><span><i />Current</span><span><i className="is-try" />Worth a try</span></div>}
       {going.length > 0 && <section className="tu-rows"><h2>Under way</h2>{going.map(line)}</section>}
       {first.length > 0 && <section className="tu-rows"><h2>Put right first</h2>{first.map(line)}</section>}
       {PARTS.map(([part, name]) => {

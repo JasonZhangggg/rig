@@ -7,7 +7,7 @@ import { useTempText } from "../../state";
 import { SheetCard } from "./SheetCard";
 import { FactRows } from "./FactRows";
 import { useSheet } from "./context";
-import { found, entriesOf, rowsText, valuesIn, valueWords } from "./facts";
+import { colName, found, entriesOf, rowsText, valuesIn, valueWords } from "./facts";
 import { EntryRows } from "./Find";
 import { Glass, ShimmerLine } from "./parts";
 import { Words } from "./Words";
@@ -56,7 +56,7 @@ export function DataTable({ table, label }: { table: FactTable; label: string })
       {t.same.length > 0 && !t.line.length && <Pairs first="The same for all:" of={t.same} />}
       {t.line.length > 0 ? <Pairs of={[...t.line, ...t.same]} /> : (
         <table role="table" aria-label={label}>
-          <thead role="rowgroup"><tr role="row">{t.cols.map((c) => <th key={c} role="columnheader" scope="col">{c}</th>)}</tr></thead>
+          <thead role="rowgroup"><tr role="row">{t.cols.map((c) => <th key={c} role="columnheader" scope="col">{colName(c)}</th>)}</tr></thead>
           <tbody role="rowgroup">{t.rows.map((r, i) => <tr key={i} role="row">{r.map((c, k) => <td key={k} role="cell" data-col={t.cols[k]} className={c.length > 28 ? "is-long" : undefined}><Words text={c} /></td>)}</tr>)}</tbody>
         </table>
       )}

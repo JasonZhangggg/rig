@@ -72,7 +72,7 @@ function Figs({ held }: { /** Its power limit holds it back now. */ held: boolea
       hasOwn(size) && { name: "Memory", value: <Amount text={`${Math.round(size / 1024)} GB`} />, of: `${count(size)} MB`, fact: "gpu.memory.size" },
       !!shaders.text && { name: "Shaders", value: shaders.text, of: shaders.said, fact: "gpu.shaders" },
       !!boost && { name: "Boost clock", value: <>{over && <Stock was={mhzDigits(over.stock)} />}<Amount text={`${mhzDigits(boost)} MHz`} /></>, of: over && "overclocked" },
-      !!limit && { name: "Power limit", value: <Amount text={limit} />, of: held ? "holds it back now" : usual && usual !== limit ? `comes with ${usual}` : undefined, fact: "gpu.limit.power" },
+      !!limit && { name: "Power limit", value: <Amount text={limit} />, of: held ? "holding it back" : usual && usual !== limit ? `comes with ${usual}` : undefined, fact: "gpu.limit.power" },
       !!bus.text && { name: "Memory bus", value: <Amount text={bus.text} />, of: bus.said, fact: "gpu.memory.bus" },
     ]} />
   );
@@ -171,7 +171,7 @@ function Limits() {
 const HEAT = ["gpu.limit.temp", "gpu.limit.tempRange", "gpu.limit.tempMax", "gpu.limit.tempSlowdown", "gpu.limit.tempShutdown", "gpu.limit.tempMemory", "gpu.limit.fan"];
 function Heat({ held }: { held: boolean }) {
   const target = useFigure("gpu.limit.temp").num, range = useFigure("gpu.limit.tempRange").text, noted = target !== undefined && range !== undefined;
-  return <SheetCard title="Heat limits" of={HEAT} drawn={noted && !held ? ["gpu.limit.tempRange"] : []} words={{ "gpu.limit.temp": { ...(noted ? { note: range, noteId: "gpu.limit.tempRange" } : {}), ...(held ? { note: "holds it back now" } : {}) } }} />;
+  return <SheetCard title="Heat limits" of={HEAT} drawn={noted && !held ? ["gpu.limit.tempRange"] : []} words={{ "gpu.limit.temp": { ...(noted ? { note: range, noteId: "gpu.limit.tempRange" } : {}), ...(held ? { note: "holding it back" } : {}) } }} />;
 }
 
 /** Whether the processor reaches all of the card's memory at once, and what's left to do when it doesn't. */

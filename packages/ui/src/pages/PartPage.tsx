@@ -385,7 +385,7 @@ function specRows(part: Part, id: string, inUnit: (v: string) => string, skip: s
 }
 
 /** What an older Rig puts among a part's specs that is how it runs now, which is on Performance. */
-const NOW_ROWS = /^(In use|Drawing now)$/;
+const NOW_ROWS = /^(In use|Power draw|Drawing now)$/;
 /** A part's specs as an older Rig sends them, in a two-column list. The graphics card adds which model it is. */
 function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[] }) {
   const inUnit = useTempText();

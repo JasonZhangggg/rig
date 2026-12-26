@@ -28,7 +28,7 @@ export function PowerTool({ tool, at, onMove }: { tool: Tool; at: PowerAt; onMov
         <text x="0" y="222">{say(tool.min)}</text>
         <text x={w} y="222" textAnchor="end">{say(tool.max)}{narrow ? "" : " most"}</text>
         <line className="tu-nowmark" x1={x(tool.now)} x2={x(tool.now)} y1={TRACK - 4} y2={TRACK + 16} />
-        {Math.abs(x(tool.now) - x(at.to)) > 44 && x(tool.now) > 60 && <text className="tu-ink" x={x(tool.now) - (x(tool.now) > w - 110 ? 12 : 0)} y="222" textAnchor="middle">{narrow ? "Now" : `Now, ${say(tool.now)}`}</text>}
+        {Math.abs(x(tool.now) - x(at.to)) > 44 && x(tool.now) > 60 && <text className="tu-ink" x={x(tool.now) - (x(tool.now) > w - 110 ? 12 : 0)} y="222" textAnchor="middle">{narrow ? "Current" : `Current, ${say(tool.now)}`}</text>}
         <g className="tu-limit" tabIndex={0} role="slider" aria-label="Power limit" aria-valuemin={tool.min} aria-valuemax={tool.max} aria-valuenow={at.to} aria-valuetext={`${say(at.to)}${tool.unit === "W" ? `, ${powerShare(tool, at.to)}%` : ""}`} transform={`translate(${x(at.to).toFixed(1)} 0)`}
           {...drag} onKeyDown={(e) => byKeys(e, { step: (dx, dy) => to(at.to + (dx || dy) * step), home: () => to(tool.start) })}>
           <line y1={kept.length > 1 ? 22 : 100} y2={TRACK} /><rect className="tu-hit" x="-24" y={top + 20} width="48" height={200 - top} /><circle className="tu-knob" cy={TRACK + 4} r="10" />

@@ -39,7 +39,7 @@ export function HealthRecord({ record, raw = false, at, facts }: { record: Count
         <tr role="row">
           <th role="columnheader" scope="col">Counter</th>
           <th role="columnheader" scope="col" className="hr-n">{raw ? "Raw value" : "Value"}</th>
-          {sata && <><th role="columnheader" scope="col" className="hr-n hr-mark">Now</th><th role="columnheader" scope="col" className="hr-n hr-mark">Worst</th><th role="columnheader" scope="col" className="hr-n hr-mark">Limit</th></>}
+          {sata && <><th role="columnheader" scope="col" className="hr-n hr-mark">Current</th><th role="columnheader" scope="col" className="hr-n hr-mark">Worst</th><th role="columnheader" scope="col" className="hr-n hr-mark">Limit</th></>}
           <th role="columnheader" scope="col" className="hr-says">What it means</th>
         </tr>
       </thead>

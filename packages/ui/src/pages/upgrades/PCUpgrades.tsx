@@ -63,7 +63,7 @@ function Meter({ r }: { r: Room }) {
   if (m?.kind === "share") {
     const pct = Math.round((m.value / m.of) * 100);
     const tip = r.key === "battery"
-      ? { title: "Battery", rows: [{ name: "Holds now", value: `${pct}%` }, { name: "Lost to wear", value: `${100 - pct}%` }] }
+      ? { title: "Battery", rows: [{ name: "Holds", value: `${pct}%` }, { name: "Lost to wear", value: `${100 - pct}%` }] }
       : { title: r.label, rows: [{ name: "Used", value: `${pct}%` }, { name: "Free", value: `${100 - pct}%` }] };
     return (
       <span className="live-hit" {...t.on(tip)}>

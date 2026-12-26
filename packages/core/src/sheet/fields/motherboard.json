@@ -26,7 +26,7 @@
       { "id": "motherboard.me", "label": "Intel ME firmware", "from": ["pc"], "is": "own", "what": "Firmware of a small controller in Intel's chipsets. Board makers list updates for it beside the BIOS." }
     ] },
     { "id": "slots", "title": "Slots", "fields": [
-      { "id": "motherboard.gpuLink", "label": "Graphics link now", "from": ["pc"], "is": "now", "what": "How the graphics card is connected this moment. It drops to a slower speed at the desktop to save power; the lanes should stay." },
+      { "id": "motherboard.gpuLink", "label": "Graphics link", "from": ["pc"], "is": "now", "what": "How the graphics card is connected this moment. It drops to a slower speed at the desktop to save power; the lanes should stay." },
       { "id": "motherboard.gpuLinkMax", "label": "Graphics link at most", "from": ["pc"], "is": "limit", "what": "The most the card and its slot can both do." },
       { "id": "motherboard.slots", "label": "Slots", "as": "table", "from": ["pc"], "is": "now", "what": "The slots the board tells Windows about, and what's in each. Some boards leave one out or call it by another name." },
       { "id": "motherboard.direct", "label": "Also on its own lanes", "as": "table", "from": ["pc"], "is": "now", "what": "Drives, network chips and others that the board doesn't list a slot for, and whose lanes they run on." },

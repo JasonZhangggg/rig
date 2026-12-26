@@ -75,9 +75,9 @@ function Boost({ on: busy }: { on?: number }) {
   if (!steps.length) return <ByKind why={coming ? undefined : rows.get("cpu.turboRatios")?.say ?? text} />;
   const on = busy === undefined ? undefined : Math.min(steps.length, busy);
   return (
-    <SheetCard title="Boost by cores in use" note={<>{on !== undefined && <NowKey />}<span>GHz</span></>} of={["cpu.turboRatios"]} drawn={["cpu.turboRatios"]} always>
+    <SheetCard title="Boost by cores in use" note={<>{on !== undefined && <NowKey>{`${on} ${Number(on) === 1 ? "core" : "cores"} busy`}</NowKey>}<span>GHz</span></>} of={["cpu.turboRatios"]} drawn={["cpu.turboRatios"]} always>
       <div className="cpu-boost" data-fact="cpu.turboRatios"><span className="sr-only">{text}</span>
-        <MiniTable label="Boost by cores in use, GHz" nowWords="busy now" cols={[{ name: "Cores in use" }, ...steps.map((s) => ({ name: s.cores, now: s.cores === on }))]}
+        <MiniTable label="Boost by cores in use, GHz" nowWords="busy" cols={[{ name: "Cores in use" }, ...steps.map((s) => ({ name: s.cores, now: s.cores === on }))]}
           rows={[
             { key: "allowed", cells: ["Allowed", ...steps.map((s, i) => ({ text: i === 0 && over ? <><Stock was={ghz(over.stock)} />{ghz(s.mhz)}</> : ghz(s.mhz) }))] },
             { key: "times", cells: ["Multiplier", ...steps.map((s, i) => ({ text: i === 0 && over && over.times > over.stockTimes ? <><Stock was={`${over.stockTimes}x`} />{s.times}x</> : `${s.times}x` }))] },
@@ -117,8 +117,8 @@ function Limits({ at, first, listed }: { at?: string; /** No table over it has a
   ] as const).filter(([, , limit]) => limit.text !== undefined);
   const withTau = !!tau && pl1.text !== undefined;
   return (
-    <SheetCard title="Limits" always={lines.length > 0} note={at && first ? <NowKey /> : undefined} of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjmax", "cpu.tjOffset", "cpu.pl4", "cpu.powerLock"]} drawn={[...lines.map(([id]) => id), ...(withTau ? ["cpu.tau"] : [])]}>
-      {lines.length > 0 && <MiniTable label="Limits" nowWords="holds it back now" cols={[{ name: "", width: "60%" }, { name: "Limit" }]}
+    <SheetCard title="Limits" always={lines.length > 0} note={at && first ? <NowKey>Holding it back</NowKey> : undefined} of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjmax", "cpu.tjOffset", "cpu.pl4", "cpu.powerLock"]} drawn={[...lines.map(([id]) => id), ...(withTau ? ["cpu.tau"] : [])]}>
+      {lines.length > 0 && <MiniTable label="Limits" nowWords="holding it back" cols={[{ name: "", width: "60%" }, { name: "Limit" }]}
         rows={lines.map(([id, name, limit]) => ({ key: id, now: id === at, cells: [{ text: name, ...(id === "cpu.pl1" && withTau ? { fact: "cpu.tau" } : {}) }, { text: <>{inUnit(limit.text!)}{limit.said && <small> {limit.said}</small>}</>, fact: id }] }))} />}
     </SheetCard>
   );

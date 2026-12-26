@@ -15,7 +15,7 @@ export const whyWords: Record<Why, string> = {
   admin: "Needs admin rights",
   pawnio: "Needs the sensor driver",
   driver: "Needs the maker's driver",
-  asleep: "Asleep now",
+  asleep: "Asleep",
   failed: "Asked, but no answer",
   nofigure: "No published figure",
   here: "Shown in Rig on the PC itself",

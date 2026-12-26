@@ -17,7 +17,7 @@ export interface BigChartProps {
   /** In the unit it's said in. */
   points: Points;
   now: number;
-  /** After the figure now: "in use". "now" unless said. */
+  /** After the figure and its unit: "in use". */
   nowWords?: string;
   say: (v: number) => string;
   /** Lines across, named at the right end. */
@@ -44,10 +44,10 @@ export interface BigChartProps {
 /** Its height on a wide page, which the words at its end are kept apart by. Everything stands at a share of it, so a narrow page can draw it lower. */
 const H = 330, LABEL = 20, GAP = 56;
 const high = (y: number) => `${((y / H) * 100).toFixed(2)}%`;
-const agoWords = (ms: number) => { const s = Math.round(ms / 1000); return s < 1 ? "now" : s < 60 ? `${s} s ago` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""} ago`; };
+const agoWords = (ms: number) => { const s = Math.round(ms / 1000); return s < 60 ? `${s} s ago` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""} ago`; };
 const STEP: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: -15, PageDown: 15, Home: -Infinity, End: Infinity };
 
-export function BigChart({ title, menu, unit, points, now, nowWords = "now", say, levels = [], from, to, ticks: marks = 4, least = 0, fill, held, gap, draw, place }: BigChartProps) {
+export function BigChart({ title, menu, unit, points, now, nowWords, say, levels = [], from, to, ticks: marks = 4, least = 0, fill, held, gap, draw, place }: BigChartProps) {
   const plot = useRef<HTMLDivElement>(null);
   /** The moment pointed at, by its time, so it stays that moment while new readings come in. */
   const [picked, setPicked] = useState<number | null>(null), [pinned, setPinned] = useState(false), day = useOverDay(place);
@@ -98,10 +98,10 @@ export function BigChart({ title, menu, unit, points, now, nowWords = "now", say
         </div>
         <div className="sp-ends">
           {gap && <p className={`sp-gap${y(now) - y(gap.to) < GAP ? " is-tight" : ""}`} style={{ top: high(y(gap.to)), height: high(Math.max(0, y(now) - y(gap.to))) }}><span><b>{gap.fig}</b>{gap.words}</span></p>}
-          <p className="sp-end is-now" style={{ top: high(places[0]) }}><b>{say(now)}</b> {nowWords}</p>
+          <p className="sp-end is-now" style={{ top: high(places[0]) }}><b>{say(now)}</b>{/^[%°]/.test(unit) ? "" : " "}{unit}{nowWords && ` ${nowWords}`}</p>
           {levels.map((l, i) => <p key={l.words} className="sp-end" style={{ top: high(places[i + 1]) }}><b>{say(l.at)}</b> {l.words}</p>)}
         </div>
-        <div className="sp-x" aria-hidden="true">{[5, 4, 3, 2, 1, 0].map((m) => <span key={m} style={{ left: `${(5 - m) * 20}%` }}>{m === 5 ? <>5 min<i> ago</i></> : m ? `${m} min` : "Now"}</span>)}</div>
+        <div className="sp-x" aria-hidden="true">{[5, 4, 3, 2, 1, 0].map((m) => <span key={m} style={{ left: `${(5 - m) * 20}%` }}>{m === 5 ? <>5 min<i> ago</i></> : m ? `${m} min` : "0"}</span>)}</div>
         {held && <div className="sp-held">{held.spans.map((s, i) => { const a = Math.max(0, x(s.from) / 10), b = x(s.to) / 10; return <span key={s.from} style={{ left: `${a}%`, width: `${b - a}%` }}>{i === 0 && <em className={a > 50 ? "is-right" : undefined}>{held.words}</em>}</span>; })}</div>}
       </div>
     </section>

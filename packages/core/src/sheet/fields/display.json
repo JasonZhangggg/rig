@@ -9,7 +9,7 @@
       { "id": "display.bits", "label": "Color depth", "from": ["pc"], "is": "now", "what": "How finely each color is split. 8-bit has 256 steps, 10-bit has 1,024, which HDR needs to look smooth." },
       { "id": "display.format", "label": "Color format", "from": ["pc"], "is": "now", "what": "RGB and 4:4:4 send every pixel its own color. 4:2:2 and 4:2:0 share color between pixels to save room on the cable, and make small text look fuzzy." },
       { "id": "display.hdr", "label": "HDR", "from": ["pc"], "is": "now", "what": "Brighter highlights and more color, in games and films made for it." },
-      { "id": "display.vrr", "label": "Variable refresh now", "from": ["pc"], "is": "now", "what": "Whether the screen is following the game's frame rate right now." },
+      { "id": "display.vrr", "label": "Variable refresh in use", "from": ["pc"], "is": "now", "what": "Whether the screen is following the game's frame rate right now." },
       { "id": "display.scaling", "label": "Size of text and apps", "as": "percent", "from": ["pc"], "is": "now", "what": "Windows' scaling." }
     ] },
     { "id": "panel", "title": "Panel", "fields": [
@@ -56,7 +56,7 @@
     { "id": "cable", "title": "Cable", "fields": [
       { "id": "display.connector", "label": "Plug", "from": ["pc"], "is": "own" },
       { "id": "display.gpu", "label": "Plugged into", "from": ["pc"], "is": "own" },
-      { "id": "display.link", "label": "Link now", "from": ["pc"], "is": "now", "what": "How fast the cable runs, and over how many lanes." },
+      { "id": "display.link", "label": "Link", "from": ["pc"], "is": "now", "what": "How fast the cable runs, and over how many lanes." },
       { "id": "display.linkMax", "label": "Link at most", "from": ["pc"], "is": "limit", "what": "What the screen's socket and the card can do together." },
       { "id": "display.carries", "label": "Room on it", "from": ["sum"], "is": "sum", "what": "What's left for the picture after the signal's own overhead, in Gb/s." },
       { "id": "display.needs", "label": "The picture needs", "from": ["sum"], "is": "sum", "what": "At the resolution, rate and color depth it runs now, without compression." },

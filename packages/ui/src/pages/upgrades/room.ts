@@ -39,7 +39,7 @@ export function roomIn(pc: StillPC): Room[] {
     out.push({ key: "ssd", label: "Storage", part: pc.parts?.ssd?.name ?? "Your drives", figure: spaceText(free), unit: "free", note: `${spaceText(st.totalGb - free)} of ${spaceText(st.totalGb)} used.`, meter: { kind: "share", value: st.totalGb - free, of: st.totalGb } });
   }
 
-  const charge = spec(pc, "battery", "Capacity now")?.match(/(\d+)%/);
+  const charge = (spec(pc, "battery", "Capacity") ?? spec(pc, "battery", "Capacity now"))?.match(/(\d+)%/);
   if (pc.parts?.battery && charge) {
     const pct = Number(charge[1]);
     out.push({ key: "battery", label: "Battery", part: pc.parts.battery.name, figure: `${pct}%`, unit: "of original capacity", note: pct < 75 ? "Most people replace it around 70 to 75%." : "No need to replace it yet.", meter: { kind: "share", value: pct, of: 100 } });

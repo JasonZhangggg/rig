@@ -147,7 +147,7 @@ function trackTip(r: PartRow, label: string, last: boolean, { said, range }: Ret
   const mark = r.id === "battery" ? r.low && { name: "Lowest this week", value: r.low.value, at: r.low.at, game: null } : r.high && { name: "Highest this week", ...r.high };
   const rows = [
     // The reading now and its usual lead, as the row's dot and band do; the week's extreme and the limit follow.
-    ...(r.now != null ? [{ name: last ? "Last" : "Now", value: said(r, r.now) }] : []),
+    ...(r.now != null ? [{ name: last ? "Last" : "Current", value: said(r, r.now) }] : []),
     ...(r.usual ? [{ name: "Usual", value: range(r, r.usual.lo, r.usual.hi) }] : []),
     ...(mark ? [{ name: mark.name, value: said(r, mark.value), color: r.id === "battery" ? undefined : r.ranHot ? "var(--hot-text)" : "var(--s-mark-a)" }] : []),
     ...(r.limit != null && r.limit < r.scale.max ? [limitRow(r, said(r, r.limit))] : []),
@@ -235,7 +235,7 @@ export function PartByPart({ points, unread: noWeek, names, box }: { points: His
                 </span>
                 {/* The first row names its dot and band, once, so the list needs no key at its foot. */}
                 {i === 0 && r.now != null && (
-                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />{last ? "Last" : "Now"}</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualName(view.usualWhen, r.id)}</span>}</span>
+                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />{last ? "Last" : "Current"}</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualName(view.usualWhen, r.id)}</span>}</span>
                 )}
                 <span className="pbp-state">
                   <b className={state.look ? "look" : undefined}>{state.text}</b>

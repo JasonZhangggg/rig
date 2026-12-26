@@ -1,6 +1,9 @@
 // What a part's page counts, finds and copies: every value of its sheets as a flat list, a table's rows one by one.
 import { cellWords, isTable, type FactTable, type SensorRow, type SensorType, type Sheet, type SheetRow } from "@rig/core";
 
+/** A table's column as it's shown: the helper calls what something reads at the moment "Now". */
+export const colName = (c: string) => (c === "Now" ? "Current" : c === "Link now" ? "Link" : c);
+
 export interface Entry {
   key: string;
   /** The fact it's from, or the sensor, and whose it is on a page with several units. */
@@ -27,7 +30,7 @@ const entriesOfRow = (r: SheetRow, where: string, unit: string): Entry[] => {
   // A drive's counters go by their names, not by their numbers, with what they read. The raw bytes are in the table.
   if (isTable(r.value) && r.value.cols[0] === "ID" && r.value.cols[1] === "Counter") {
     const t = r.value, { cols, rows } = t, value = Math.max(cols.indexOf("Value"), cols.indexOf("Raw")), marks = ["Now", "Worst", "Limit"].filter((c) => cols.includes(c));
-    return rows.map((row, i) => { const c = cells(t, row); return { ...one(`#${i}`, c[1], [c[value], ...marks.map((m) => `${m.toLowerCase()} ${c[cols.indexOf(m)]}`)].join(", ")), where: under }; });
+    return rows.map((row, i) => { const c = cells(t, row); return { ...one(`#${i}`, c[1], [c[value], ...marks.map((m) => `${colName(m).toLowerCase()} ${c[cols.indexOf(m)]}`)].join(", ")), where: under }; });
   }
   if (isTable(r.value)) { const t = r.value; return t.rows.map((row, i) => { const [name, ...rest] = cells(t, row); return { ...one(`#${i}`, name || r.label, rest.filter(Boolean).join(", ") || name), where: under }; }); }
   if (Array.isArray(r.value) && r.value.length > LONG_LIST) return r.value.map((v, i) => ({ ...one(`#${i}`, r.label, v), where: under }));

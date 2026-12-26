@@ -57,7 +57,7 @@ export function GpuSimple({ part, unit, main = true }: SheetProps) {
       ]} />
       <Lists label="More about the card" of={[
         [["Memory in use", now.used === undefined ? undefined : `${one(now.used / 1024)}${size && size >= 1000 ? ` of ${Math.round(size / 1024)}` : ""} GB`], !now.spot && ["Hot spot", spot === undefined ? undefined : `${temp(spot)}${mark}`]],
-        [[now.fans.length > 1 ? "Fans" : "Fan", !now.fans.length ? undefined : fast ? `${fast.toLocaleString("en-US")} rpm${now.duty === undefined ? "" : `, ${Math.round(now.duty)}%`}` : "Stopped"], ["Link now", now.link && `PCIe ${now.link}`, "gpu.bus.now"]],
+        [[now.fans.length > 1 ? "Fans" : "Fan", !now.fans.length ? undefined : fast ? `${fast.toLocaleString("en-US")} rpm${now.duty === undefined ? "" : `, ${Math.round(now.duty)}%`}` : "Stopped"], ["Link", now.link && `PCIe ${now.link}`, "gpu.bus.now"]],
       ]} />
     </>
   );

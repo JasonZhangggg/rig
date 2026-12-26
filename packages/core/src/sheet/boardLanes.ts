@@ -77,7 +77,7 @@ function slowWords(l: Lane): string {
 function fromLane(l: Lane, side: LaneSide): LaneRow {
   const link = l.link, room = linkRate(link);
   const rows = [
-    { name: "Slot", value: `${l.slot}${l.guessed ? ", Rig's guess" : ""}` }, ...(l.now ? [{ name: "Link now", value: l.now }] : []), ...(l.slotCan ? [{ name: "Slot at most", value: l.slotCan }] : []), ...(l.can ? [{ name: "Part at most", value: l.can }] : []),
+    { name: "Slot", value: `${l.slot}${l.guessed ? ", Rig's guess" : ""}` }, ...(l.now ? [{ name: "Link", value: l.now }] : []), ...(l.slotCan ? [{ name: "Slot at most", value: l.slotCan }] : []), ...(l.can ? [{ name: "Part at most", value: l.can }] : []),
     ...(room ? [{ name: "Moves at most", value: movesText(room) }] : []), ...(l.address ? [{ name: "Address", value: l.address }] : []),
   ];
   const base = { key: l.key, side, slot: l.slot, rows, ...(l.unit ? { unit: l.unit } : {}), ...(l.guessed ? { guessed: true } : {}), ...(l.now ? { now: l.small?.endsWith("at rest") ? `${l.now}, at rest` : l.now } : {}), ...(l.slotCan ? { most: l.slotCan } : {}) };

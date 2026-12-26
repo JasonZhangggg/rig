@@ -138,7 +138,7 @@ export const KINDS: Record<Kind, KindMeta> = {
     ],
   },
   fans: {
-    title: "Fans", blurb: "How hard the fans work now and over the last days.",
+    title: "Fans", blurb: "How hard the fans work, and over the last days.",
     sizes: { s: [3, 3], wide: [4, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "m", min: [3, 3], max: [12, 6],
     styles: [["dots", "Dots"], ["bars", "Bars"]], tone: "light", frame: "open",
     options: [
@@ -187,7 +187,7 @@ export const KINDS: Record<Kind, KindMeta> = {
     options: [{ key: "list", label: "Show each drive", type: "toggle", value: true }],
   },
   live: {
-    title: "Right now", blurb: "Temperatures, memory and space now.",
+    title: "Readings", blurb: "Temperatures, memory and space.",
     sizes: { s: [3, 3], m: [4, 3], wide: [8, 2], full: [12, 2] }, size: "wide", min: [3, 2], max: [12, 4],
     styles: [["tiles", "Figures"], ["meters", "Meters"], ["list", "List"]], tone: "light", frame: "open", hidden: true,
     options: [
