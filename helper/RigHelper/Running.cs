@@ -30,6 +30,8 @@ public static class Running
     /// One process: RunningProc in running.ts.
     public sealed record ProcDto(int Pid, int? Parent, string Exe, string Name, double Cpu, double MemMb, double DiskKBps, double? NetKBps, double? Gpu, string? GpuEngine, double? GpuMemMb,
         double? CommitMb, int? Threads, int? Handles, string? Priority, bool? Eco, bool? Suspended, bool? Admin, string? User, long? Started, double? CpuS, string? Kind, bool? Window);
+    /// Windows runs services in these, some of them as the person who is signed in, so where the first one runs says nothing.
+    const string Hosts = "svchost.exe";
     public sealed record AppDto(string Key, string Name, string Exe, string[]? Also, string? Icon, int[] Pids, double Cpu, long MemMb, double DiskKBps, double? Gpu, string[] Windows, bool? Hung, string? Priority, bool? Service,
         ProcDto[] Procs, string? Publisher, string? Path, double? NetKBps, string? GpuEngine, double? GpuMemMb, bool? Eco, bool? Suspended, bool? Admin);
     public sealed record TotalsDto(double Cpu, long MemUsedMb, long MemTotalMb, double DiskKBps, double? Gpu, double? NetDownKBps, double? NetUpKBps, int Threads, int Handles, long UpMs);
@@ -114,7 +116,7 @@ public static class Running
                 var app = new AppDto(
                     main.Exe.ToLowerInvariant(), what.Name, main.Exe, also.Length > 0 ? also : null, null, g.Pids.ToArray(),
                     cpu, memMb, disk, share, titles,
-                    Yes(g.Pids.Any(hung.Contains)), PriorityWords(about[main.Pid].Now.Priority), Yes(main.Session == 0),
+                    Yes(g.Pids.Any(hung.Contains)), PriorityWords(about[main.Pid].Now.Priority), Yes(main.Session == 0 || Hosts.Equals(main.Exe, StringComparison.OrdinalIgnoreCase)),
                     procs, what.Publisher, what.Path, net != null ? Math.Round(mine.Sum(p => net.GetValueOrDefault(p.Pid)), 1) : null, use.Engine, use.MemBytes > 0 ? Mb(use.MemBytes) : null,
                     Yes(procs.Any(p => p.Eco == true)), Yes(procs.Any(p => p.Suspended == true)), Yes(procs.Any(p => p.Admin == true)));
                 apps.Add((app, cpu * 3 + memMb / 200.0 + disk / 500 + (share ?? 0) * 3));
