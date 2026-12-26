@@ -80,7 +80,7 @@ export function useHold(open: boolean, sort: string) {
 }
 export type Hold = ReturnType<typeof useHold>["on"];
 
-const FIGURE = 84, WORDS = 118, NAME = 200, MENU = 36;
+const FIGURE = 84, WORDS = 118, MENU = 36;
 const inside = (t: EventTarget, row: Element) => { const hit = t instanceof Element ? t.closest("button, a, input, [role=switch]") : null; return !!hit && row.contains(hit); };
 
 export function Table({ label, name, all, sort, onSort, columns, more, groups, hold, empty, onEscape }: {
@@ -144,7 +144,7 @@ export function Table({ label, name, all, sort, onSort, columns, more, groups, h
   const widths = cols.map((c) => c.wide ?? (c.words ? WORDS : FIGURE));
   return (
     <div className="rn-pane" {...hold}>
-      <table ref={box} role="treegrid" aria-label={label} className="rn-t" style={{ "--rn-cols": `minmax(${NAME}px, 1fr) ${cols.map((c, i) => `minmax(${widths[i]}px, ${c.words ? ".7fr" : `${widths[i] + 6}px`})`).join(" ")} ${MENU}px`, "--rn-min": `${NAME + widths.reduce((a, b) => a + b, MENU)}px` } as CSSProperties}
+      <table ref={box} role="treegrid" aria-label={label} className="rn-t" style={{ "--rn-cols": `minmax(var(--rn-name), 1fr) ${cols.map((c, i) => `minmax(calc(${widths[i]}px - var(--rn-tight)), ${c.words ? ".7fr" : `${widths[i] + 6}px`})`).join(" ")} ${MENU}px`, "--rn-min": `calc(var(--rn-name) + ${widths.reduce((a, b) => a + b, MENU)}px - ${cols.length} * var(--rn-tight))` } as CSSProperties}
         onClick={click} onKeyDown={key} onFocus={(e) => { const hit = line(e.target); if (hit?.of) setCurrent(hit.of.key); }}>
         <thead role="rowgroup"><tr role="row">
           {head({ id: "name", name, all }, true)}
