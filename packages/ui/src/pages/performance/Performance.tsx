@@ -16,14 +16,15 @@ import { PartNow } from "./PartNow";
 import { PartPast } from "./PartPast";
 import { placeFor, placesOf, silentName } from "./places";
 import { Rail } from "./Rail";
-import { TimeSwitch, type Time } from "./time";
+import { isNow, TimeSwitch, type Time } from "./time";
+import { SpanCtx } from "../simple/pick";
 import { WholePC } from "./WholePC";
 
 /** Recordings started here say so in the list. */
 const REASON = "Started from Performance.";
 const FIXED: Partial<Record<Route, string>> = { running: "apps", logs: "whole", history: "whole", games: "games", recorded: "recorded" };
 /** Come to from another page, the older addresses for readings over time open on the week, "#history" on its sensors. */
-const startOf = (route: Route): Time => (route === "logs" ? { span: "week" } : route === "history" ? { span: "week", sensors: true } : { span: "5m" });
+const startOf = (route: Route): Time => (route === "logs" ? { span: "week" } : route === "history" ? { span: "week", sensors: true } : { span: "1m" });
 
 export function Performance() {
   const { ui, pc, set, client } = useApp(), degrees = useTempUnit(), can = useCanRun(), opened = useOpenLog();
@@ -54,7 +55,7 @@ export function Performance() {
       <div className="page-head pf-head">
         <h1>Performance</h1>
         <div className="pf-acts">
-          {when && <TimeSwitch at={time.span} nowOnly={at === "apps" ? !client.appsUsed && "Windows' record of apps can't be read here" : place?.nowOnly && "Rig keeps no record of the network"} onPick={(span) => setTime({ span, sensors: time.sensors })} />}
+          {when && <TimeSwitch at={time.span} list={at === "apps"} nowOnly={at === "apps" ? !client.appsUsed && "Windows' record of apps can't be read here" : place?.nowOnly && "Rig keeps no record of the network"} onPick={(span) => setTime({ span, sensors: time.sensors })} />}
           {at === "games" && <button type="button" className="btn ghost sm" onClick={() => set({ canRun: "" })}>{CAN_RUN_ASK}</button>}
           <RecordMenu reason={REASON} />
         </div>
@@ -67,6 +68,6 @@ export function Performance() {
   );
   if (at === "games") return ui.sub ? <Games range={games} frame={frame} /> : frame(<Games range={games} />);
   if (silent) return frame(<><div className="pf-title"><div><h2>{silent}</h2></div></div><p className="muted pf-none">No readings come from it.</p></>);
-  return frame(place ? time.span === "5m" || place.nowOnly ? <PartNow place={place} /> : <PartPast place={place} time={time} onTime={change} />
+  return frame(place ? isNow(time.span) || place.nowOnly ? <SpanCtx.Provider value={time.span === "5m" ? 5 * 60_000 : 60_000}><PartNow place={place} /></SpanCtx.Provider> : <PartPast place={place} time={time} onTime={change} />
     : at === "whole" ? <WholePC time={time} onTime={change} /> : at === "recorded" ? <RecordingsView /> : <Apps time={time} onTime={change} />);
 }

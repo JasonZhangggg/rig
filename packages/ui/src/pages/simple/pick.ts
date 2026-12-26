@@ -19,3 +19,7 @@ export interface ChartAt {
 export const ChartCtx = createContext<ChartAt | null>(null);
 /** Whether a sensor has a line to draw: a number, not a word. */
 export const draws = (row: SensorRow | undefined): row is SensorRow => row?.reading?.value != null && row.reading.text === undefined;
+
+/** How far back the live charts of a page reach, in ms: a minute, as in Task Manager, or five. */
+export const SpanCtx = createContext(60_000);
+export const spanWords = (ms: number) => (ms === 60_000 ? "Last minute" : `Last ${ms / 60_000} minutes`);

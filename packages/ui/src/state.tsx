@@ -1,3 +1,4 @@
+import { Calm } from "./calm";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { AppLink, RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
@@ -590,12 +591,16 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     firstRead.current = null;
     setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], changesRead: "reading", chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], chatsRead: false, away: null, next: null, answered: null, recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
     setUI((u) => ({ ...u, recordingId: null }));
-    const stop = client.watch(id, (next) => setData((d) => {
-      const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, next);
+    const calm = new Calm();
+    const stop = client.watch(id, (next) => {
+      const said = next.readings && next.seenAt && client.traces?.(next.id) ? { ...next, readings: calm.of(next.readings, Date.parse(next.seenAt)) } : next;
+      setData((d) => {
+      const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, said);
       const live = next.id === id ? withLive(d.live, next) : d.live;
       if (pc === d.pc && live === d.live) return d;
       return { ...d, pc, live, pcs: pc === d.pc ? d.pcs : d.pcs.map((p) => (p.id === pc.id ? pc : p)) };
-    }));
+      });
+    });
     const stopRecordings = client.watchRecordings(id, (recordings) => setData((d) => ({ ...d, recordings })));
     let live = true;
     chatStore.list(id).catch(() => []).then((chats) => { if (live) setData((d) => ({ ...d, chats, chatsRead: true })); });

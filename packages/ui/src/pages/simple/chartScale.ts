@@ -1,11 +1,15 @@
 // The numbers behind the one large chart: round figures for its scale, and room for the words at its right end.
 
-/** Round figures from under `lo` to `hi`, about `n` steps of them, so the scale steps now and then and doesn't creep. */
-export function roundTicks(lo: number, hi: number, n = 4): number[] {
-  const rough = (hi - lo) / n || 1, p = 10 ** Math.floor(Math.log10(rough)), step = ([1, 2, 2.5, 5, 10].find((m) => m * p >= rough * 0.999) ?? 10) * p;
-  const from = Math.floor(lo / step + 1e-9), out: number[] = [];
-  for (let i = from; i * step <= hi + step * 1e-6; i++) out.push(Number((i * step).toPrecision(12)));
-  return out;
+const NICE = [1, 2, 2.5, 5, 10];
+const round = (rough: number) => { const p = 10 ** Math.floor(Math.log10(rough || 1)); return (NICE.find((m) => m * p >= rough * 0.999) ?? 10) * p; };
+const between = (from: number, to: number, step: number) => { const out: number[] = []; for (let i = Math.round(from / step); i <= Math.round(to / step); i++) out.push(Number((i * step).toPrecision(12))); return { from: out[0], to: out[out.length - 1], ticks: out }; };
+
+/** A scale from 0 to a round figure at or over `most`, with a round figure at each line. It changes only when `most` passes its top. */
+export function scaleTo(most: number) { const step = round((most > 0 ? most : 1) / 5); return between(0, Math.max(1, Math.ceil(most / step - 1e-6)) * step, step); }
+/** For what never comes near 0, like a voltage: round figures around where it has been, at least a tenth of itself apart. */
+export function scaleAround(low: number, high: number) {
+  const mid = (low + high) / 2, half = Math.max(high - low, Math.abs(mid) * 0.1, 0.01) / 2, step = round(half / 1.5);
+  return between(Math.floor((mid - half) / step + 1e-6) * step, Math.ceil((mid + half) / step - 1e-6) * step, step);
 }
 
 /** Where words `gap` apart at least go, each as near its own place as that allows, inside 0 to `h`. */

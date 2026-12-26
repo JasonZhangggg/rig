@@ -50,7 +50,7 @@ export function GpuSimple({ part, unit, main = true }: SheetProps) {
         metricOf(load, kept, degrees, "Usage", { held }),
         metricOf(at("gpu.clock.core"), kept, degrees, "Clock", { levels: boost ? [{ at: over?.set ?? boost, words: over ? "boost, as set" : "rated boost" }] : [], held }),
         metricOf(at("gpu.power.board") ?? at("gpu.power.whole"), kept, degrees, "Power", { levels: now.limit !== undefined ? [{ at: now.limit, words: "limit" }] : [], held }),
-        metricOf(at("gpu.memory.used"), kept, degrees, "Memory in use", size && size >= 1000 ? { from: 0, to: size / 1024, fill: true } : {}),
+        metricOf(at("gpu.memory.used"), kept, degrees, "Memory in use", size && size >= 1000 ? { scale: ((gb) => ({ from: 0, to: gb, ticks: [0, 0.25, 0.5, 0.75, 1].map((q) => q * gb) }))(Math.round(size / 1024)) } : {}),
         !now.spot && metricOf(at("gpu.temp.hotspot"), kept, degrees),
         metricOf(at("gpu.fan.rpm"), kept, degrees, "Fan speed"),
         metricOf(at("gpu.fps"), kept, degrees),

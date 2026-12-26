@@ -10,7 +10,7 @@ import { Loading } from "../../../components/Loading";
 import { useKept } from "../../../nav";
 import { ReadFailed, readValue, useRead } from "../../../reads";
 import { useActions, useAppSelector, useStillPC, useUI } from "../../../state";
-import type { Time } from "../time";
+import { isNow, type Time } from "../time";
 import { AppSheet } from "./AppSheet";
 import { exeOf, type Ask, type Here, type Open, type View } from "./menus";
 import { Past } from "./Past";
@@ -26,7 +26,7 @@ import { Users } from "./Users";
 const LIVE_MS = 3 * RUNNING_EVERY_MS;
 const NAMES: Record<View, string> = { apps: "Apps", processes: "Processes", services: "Services", startup: "Startup", users: "Users" };
 const FIND: Record<View, string> = { apps: "Find an app", processes: "Find a process", services: "Find a service", startup: "Find a startup app", users: "Find a person" };
-const NOW: Time["span"] = "5m";
+const NOW: Time["span"] = "1m";
 
 export function Apps(p: { time: Time; onTime: (t: Partial<Time>) => void }) {
   const pc = useStillPC(), can = useCanRun();
@@ -34,7 +34,7 @@ export function Apps(p: { time: Time; onTime: (t: Partial<Time>) => void }) {
 }
 
 function Views({ time, onTime }: { time: Time; onTime: (t: Partial<Time>) => void }) {
-  const { client, set, toast } = useActions(), ui = useUI(), pc = useStillPC(), past = time.span !== NOW && !!client.appsUsed;
+  const { client, set, toast } = useActions(), ui = useUI(), pc = useStillPC(), past = !isNow(time.span) && !!client.appsUsed;
   const [picked, setView] = useKept<View>("apps.view", "apps"), [finding, setFinding] = useKept<Partial<Record<View, string>>>("apps.find", {});
   const [open, setOpen] = useKept<Open | null>("running.open", ui.runningApp ? { kind: "app", key: ui.runningApp } : null), [ask, setAsk] = useState<Ask | null>(null);
   const live = !past && (picked === "apps" || picked === "processes" || !!open), { from } = useRunning(live ? RUNNING_EVERY_MS : 10_000), read = readValue(from), again = from.again;
@@ -50,7 +50,7 @@ function Views({ time, onTime }: { time: Time; onTime: (t: Partial<Time>) => voi
   // What another page points at opens, here already or on the way in, with its row in view behind it.
   const pointed = useRef<string | null>(null);
   useEffect(() => {
-    if (ui.runningApp) { pointed.current = ui.runningApp; setView("apps"); setOpen({ kind: "app", key: ui.runningApp }); if (time.span !== NOW) onTime({ span: NOW }); set({ runningApp: null }); }
+    if (ui.runningApp) { pointed.current = ui.runningApp; setView("apps"); setOpen({ kind: "app", key: ui.runningApp }); if (!isNow(time.span)) onTime({ span: NOW }); set({ runningApp: null }); }
     if (!pointed.current || !read) return;
     const row = document.getElementById(`rn-${pointed.current}`);
     pointed.current = null;
@@ -74,7 +74,7 @@ function Views({ time, onTime }: { time: Time; onTime: (t: Partial<Time>) => voi
 
   const startupOf = (a: Pick<RunningApp, "exe">) => (client.startupEntries ? startup.list?.find((s) => exeOf(s)?.toLowerCase() === a.exe.toLowerCase()) : undefined);
   const here: Here = {
-    open: (what, card) => { if (time.span !== NOW) onTime({ span: NOW }); setAsk(card ?? null); setOpen(what); },
+    open: (what, card) => { if (!isNow(time.span)) onTime({ span: NOW }); setAsk(card ?? null); setOpen(what); },
     go: (to, text) => { setOpen(null); setAsk(null); setView(to); if (text !== undefined) find(text, to); },
     show: client.showApp && full ? (what, pid) => { void client.showApp!(pc.id, what, pid).catch((e: unknown) => toast(e instanceof Error && e.message ? e.message : "Windows didn't open it.")); } : undefined,
     startupOf, services: !!client.services, cores: threads,
@@ -110,7 +110,7 @@ function Views({ time, onTime }: { time: Time; onTime: (t: Partial<Time>) => voi
   return (
     <section className="rn" aria-label="Apps">
       <div className="ax-tools" ref={tools}>
-        {views.length > 1 && <div className="seg" role="group" aria-label="Show">{views.map((v) => <button key={v} type="button" aria-pressed={v === view} onClick={() => { if (time.span !== NOW && v !== "apps") onTime({ span: NOW }); setView(v); }}>{NAMES[v]}</button>)}</div>}
+        {views.length > 1 && <div className="seg" role="group" aria-label="Show">{views.map((v) => <button key={v} type="button" aria-pressed={v === view} onClick={() => { if (!isNow(time.span) && v !== "apps") onTime({ span: NOW }); setView(v); }}>{NAMES[v]}</button>)}</div>}
         <span className="ax-room" />
         {view === "services" && <ServicePick at={filter} onPick={setFilter} />}
         <FilterBox q={q} onFind={(t) => find(t)} placeholder={FIND[view]} />

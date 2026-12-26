@@ -26,7 +26,7 @@ export function Figs({ label, of }: { label: string; of: readonly (Fig | null | 
         return (
         <div key={f.name} data-fact={f.fact} data-on={(row && on!.drawn === row.id) || undefined} {...menu}>
           <dt>{row ? <button type="button" title="Draw it in the chart" onClick={() => on!.pick(row.id)}>{f.name}</button> : f.name}</dt>
-          <dd className={f.look ? "is-look" : undefined}>{f.was && <Stock was={f.was} />}<b>{f.value}</b>{f.unit && <small>{f.unit}</small>}</dd>
+          <dd className={f.look ? "is-look" : undefined}>{f.was && <Stock was={f.was} />}<b data-two={/^\d$/.test(String(f.value)) && f.unit ? "" : undefined}>{f.value}</b>{f.unit && <small>{f.unit}</small>}</dd>
           <dd className="sp-under">{f.under}</dd>
         </div>
         );

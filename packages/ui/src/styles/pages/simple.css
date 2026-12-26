@@ -16,7 +16,6 @@
 .sp-menu h2 button { display: inline-flex; align-items: center; gap: 4px; height: 32px; margin: -6px 0; padding: 0 8px 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: 600 var(--fs-lead)/20px var(--font); white-space: nowrap; cursor: pointer; }
 .sp-menu h2 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .sp-menu .sh-menu { max-height: min(420px, calc(60vh / var(--z))); overflow-y: auto; } .sp-menu [aria-checked="true"] { font-weight: 600; }
-.sp-h output { margin-left: auto; font-size: var(--fs-lead); line-height: 20px; font-weight: 600; white-space: nowrap; } .sp-h output small { margin-left: 4px; color: var(--text-3); font-size: var(--fs); font-weight: 400; }
 
 /* ---------- The figures ---------- */
 .sp-figs dl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 12px; margin: 0; }
@@ -24,6 +23,8 @@
 .sp-figs dt { color: var(--text-3); font: var(--t-label); }
 .sp-figs dd { margin: 0; white-space: nowrap; }
 .sp-figs dd > b { font: 600 var(--fs-big)/32px var(--font); letter-spacing: -.01em; } .sp-figs dd > small { margin-left: 3px; color: var(--text-2); font-size: var(--fs-lead); font-weight: 500; }
+/* Room for two digits, so 9 to 10 doesn't push the unit along. */
+.sp-figs dd > b[data-two] { display: inline-block; min-width: 2ch; text-align: right; }
 .sp-figs dd > s { font: 500 var(--fs-mid)/24px var(--font); }
 .sp-figs dd.is-look > b { color: var(--look-text); }
 .sp-figs dd.sp-under { color: var(--text-3); font-size: var(--fs); line-height: 16px; white-space: normal; } .sp-figs dd.sp-under > s { font: inherit; }
@@ -39,6 +40,9 @@
 .sp-plot .grid { stroke: color-mix(in srgb, var(--text) 7%, var(--ground)); } .sp-plot .axis { stroke: var(--sp-axis); }
 .sp-plot .level { stroke: var(--text-2); stroke-dasharray: 5 4; }
 .sp-plot .wash { fill: var(--sp-wash); }
+/* The line runs in from the right (flow.ts), and what of it isn't in yet is cut off at the edge. */
+.sp-clip { position: absolute; inset: 0; overflow: hidden; } .sp-clip > div, .sp-at { position: absolute; inset: 0; } .sp-at { pointer-events: none; } :is(.sp-clip > div, .sp-at) { will-change: transform; }
+.sp-tip { position: absolute; z-index: 2; margin: 0; padding: 5px 10px; border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow-menu, var(--shadow-card)); color: var(--text); font-size: var(--fs); line-height: 18px; white-space: nowrap; transform: translate(14px, -50%); } .sp-tip[data-side="left"] { transform: translate(calc(-100% - 14px), -50%); } .sp-tip b { font-weight: 600; } .sp-tip small { margin-left: 4px; color: var(--text-3); font-size: var(--fs); }
 .sp-plot .line { stroke: var(--hi); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .sp-dot { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: var(--hi); box-shadow: 0 0 0 2px var(--ground); pointer-events: none; }
 .sp-cross { position: absolute; top: 0; bottom: 0; margin-left: -.5px; border-left: 1px solid var(--sp-axis); pointer-events: none; } .sp-cross.is-kept { border-left-color: var(--hi); }
@@ -48,9 +52,9 @@
 .sp-gap { position: absolute; left: 14px; right: 0; min-height: 0; } .sp-gap::before { content: ""; position: absolute; left: 3px; top: 13px; bottom: 13px; border-left: 1px solid var(--sp-axis); }
 .sp-gap > span { position: absolute; left: 14px; right: 0; top: 50%; transform: translateY(-50%); display: grid; color: var(--text-2); font-size: var(--fs); line-height: 18px; } .sp-gap b { color: var(--text); font-size: var(--fs-lead); font-weight: 600; }
 .sp-gap.is-tight { visibility: hidden; }
-.sp-x { grid-column: 2; } .sp-x span { position: absolute; top: 8px; transform: translateX(-50%); color: var(--text-3); font-size: var(--fs); line-height: 16px; white-space: nowrap; } .sp-x span:first-child { transform: none; } .sp-x i { font-style: normal; }
+.sp-x { grid-column: 2; } .sp-x span { position: absolute; top: 8px; transform: translateX(-50%); color: var(--text-3); font-size: var(--fs); line-height: 16px; white-space: nowrap; } .sp-x span:first-child { transform: none; }
 .sp-x span::before { content: ""; position: absolute; left: 50%; top: -8px; height: 5px; border-left: 1px solid var(--sp-axis); } .sp-x span:first-child::before { left: 0; }
-.sp-held { grid-column: 2; height: 30px; } .sp-held > span { position: absolute; top: 6px; height: 2px; background: var(--text); }
+.sp-held { grid-column: 2; height: 30px; overflow: hidden; } .sp-held > div { position: absolute; inset: 0; } .sp-held > div > span { position: absolute; top: 6px; height: 2px; background: var(--text); }
 .sp-held em { position: absolute; top: 7px; left: 0; font-size: var(--fs); line-height: 16px; font-style: normal; font-weight: 500; white-space: nowrap; } .sp-held em.is-right { left: auto; right: 0; }
 
 /* ---------- Under it ---------- */
@@ -68,7 +72,6 @@
   .sp-ends { grid-column: 1 / -1; grid-row: 4; display: flex; flex-wrap: wrap; gap: 2px 16px; padding-top: 8px; }
   .sp-ends .sp-end, .sp-ends .sp-gap { position: static; height: auto !important; transform: none; white-space: normal; } .sp-gap.is-tight { visibility: visible; } .sp-gap::before { display: none; } .sp-ends .sp-gap > span { position: static; display: inline; transform: none; } .sp-gap b { margin-right: 4px; font-size: var(--fs); }
   .sp-lists { grid-template-columns: minmax(0, 1fr); } .sp-lists dl + dl { border-top: 0; }
-  .sp-x i { display: none; }
 }
 @container page (max-width: 420px) { .sp-figs dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (hover: hover) and (pointer: fine) { .sp-menu h2 button:hover { background: var(--hover); } .sp-switch button:not([aria-checked="true"], :disabled):hover { color: var(--text); } }

@@ -9,6 +9,7 @@ import { MenuButton, RowMenu } from "../../../components/Menu";
 import { useRead } from "../../../reads";
 import { useActions } from "../../../state";
 import { BigChart, type BigChartProps } from "../../simple/BigChart";
+import { scaleTo } from "../../simple/chartScale";
 import { askApp, askCores, canAll, priorityItems, appMenu, type Ask, type Here, type Open } from "./menus";
 import { since, USES } from "./rows";
 import { appTrail, kept, procTrail, type Use } from "./useRunning";
@@ -33,7 +34,7 @@ export const Part = ({ title, children }: { title: string; children: ReactNode }
 
 const tenth = (v: number) => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
 /** How each measure is drawn: what one of its unit is, and the least the scale covers, so idling isn't drawn as mountains. */
-const DRAWN: Record<Use, { name: string; draw: (max: number) => Pick<BigChartProps, "unit" | "say" | "least"> & { per: number } }> = {
+const DRAWN: Record<Use, { name: string; draw: (max: number) => Pick<BigChartProps, "unit" | "say"> & { per: number; least: number } }> = {
   cpu: { name: "Processor", draw: () => ({ unit: "%", per: 1, say: tenth, least: 5 }) }, gpu: { name: "Graphics", draw: () => ({ unit: "%", per: 1, say: tenth, least: 5 }) },
   memory: { name: "Memory", draw: (m) => (m >= 1024 ? { unit: "GB", per: 1024, say: (v) => v.toFixed(1), least: 0.5 } : { unit: "MB", per: 1, say: (v) => String(Math.round(v)), least: 50 }) },
   disk: { name: "Drives", draw: (m) => (m >= 1024 ? { unit: "MB/s", per: 1024, say: tenth, least: 1 } : { unit: "KB/s", per: 1, say: (v) => String(Math.round(v)), least: 50 }) },
@@ -44,13 +45,15 @@ const nowOf = (r: RunningApp | AppProc, use: Use) => columnValue(r, use) as numb
 /** What it uses now, each a way to draw it, over the last minutes of the picked one. */
 function Uses({ row, trail, use, onUse }: { row: RunningApp | AppProc; trail: string; use: Use; onUse: (u: Use) => void }) {
   const has = USES.filter((u) => nowOf(row, u) !== undefined), at = has.includes(use) ? use : has[0], now = nowOf(row, at) ?? 0;
-  const raw = kept(trail, at, (v) => v), { per, ...draw } = DRAWN[at].draw(Math.max(now, ...raw.flatMap((p) => p.v ?? [])));
+  const raw = kept(trail, at, (v) => v), most = Math.max(now, ...raw.flatMap((p) => p.v ?? [])), { per, least, ...draw } = DRAWN[at].draw(most);
+  // A share of the processor or the graphics card is drawn against all of it, as everywhere else.
+  const scale = draw.unit === "%" ? { from: 0, to: 100, ticks: [0, 25, 50, 75, 100] } : scaleTo(Math.max(least, most / per));
   return (
     <>
       <div className="ax-uses" role="group" aria-label="What it uses now" style={{ gridTemplateColumns: `repeat(${has.length}, minmax(0, 1fr))` }}>
         {has.map((u) => <button key={u} type="button" aria-pressed={u === at} onClick={() => onUse(u)}><span>{DRAWN[u].name}</span><b>{columnText(u, nowOf(row, u), since)}</b></button>)}
       </div>
-      <div className="sp ps-chart ax-chart"><BigChart key={at} title="Last 5 minutes" from={0} {...draw} points={raw.map((p) => ({ t: p.t, v: p.v === null ? null : p.v / per }))} now={now / per} /></div>
+      <div className="sp ps-chart ax-chart"><BigChart key={at} {...draw} scale={scale} points={raw.map((p) => ({ t: p.t, v: p.v === null ? null : p.v / per }))} now={now / per} /></div>
     </>
   );
 }

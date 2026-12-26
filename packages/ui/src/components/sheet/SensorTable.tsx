@@ -75,7 +75,7 @@ export function useOverDay(place: string | undefined): (() => void) | undefined 
   return place ? () => { set({ logsAt: { part: place, span: "day" } }); go("logs"); } : undefined;
 }
 
-/** One sensor on its own: now, its last five minutes as a chart, its lowest, average and highest since Rig opened, and what it means. */
+/** One sensor on its own: its newest reading, its last minute as a chart, its lowest, average and highest since Rig opened, and what it means. */
 export function SensorDetail({ row, place, onClose }: { row: SensorRow; /** Its page on Performance, where that isn't its part's: one drive of several. */ place?: string; onClose: () => void }) {
   const { set, go } = useApp();
   const { traces, kept, say, unit, stats, last } = useSensorWords(), chart = metricOf(row, kept, useTempUnit());
@@ -85,7 +85,7 @@ export function SensorDetail({ row, place, onClose }: { row: SensorRow; /** Its 
       actions={<button type="button" className="btn" onClick={() => { set({ logsAt: { part: place ?? r.part, span: "day" } }); onClose(); go("logs"); }}>See it over the day</button>}>
       {row.what && <p className="ps-sub">{row.what}</p>}
       {t && r.text !== undefined && <Said trace={t} words={(v) => traces?.words(r.id, v)} />}
-      {chart && <div className="sp ps-chart"><BigChart {...chart} title="Last 5 minutes" /></div>}
+      {chart && <div className="sp ps-chart"><BigChart {...chart} title={undefined} /></div>}
       {r.text === undefined && <><h3 className="ps-in-h">{t ? "Since Rig opened" : "Today"}</h3><dl className="ps-figs">{fig("Lowest", `${say(row, lo)} ${unit(row)}`)}{av !== null && fig("Average", `${say(row, av)} ${unit(row)}`)}{fig("Highest", `${say(row, hi)} ${unit(row)}`)}</dl></>}
       <p className="ps-note">Its own name: {r.name}</p>
     </DetailSheet>

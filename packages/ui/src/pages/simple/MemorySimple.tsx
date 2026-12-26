@@ -6,6 +6,7 @@ import { useApp, useTempUnit } from "../../state";
 import { lastOnly } from "../../heatWords";
 import { useSensorRows } from "../sensorRows";
 import { Charts, metricOf } from "./Charts";
+import { scaleTo } from "./chartScale";
 import { Figs } from "./pieces";
 
 const one = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -28,7 +29,7 @@ export function MemorySimple({ part, units }: SheetProps) {
         hottest && { name: "Hottest stick", row: hottest, value: formatTemp(hottest.reading!.value!, degrees, { mark: "none" }), unit: degrees === "f" ? "°F" : "°C" },
       ]} />
       <Charts part="ram" of={[
-        metricOf(row("ram.used"), kept, degrees, "In use", { nowWords: "in use", ...(gb !== undefined && used !== undefined ? { from: 0, to: gb, ticks: gb % 4 ? 4 : [0, 0.25, 0.5, 0.75, 1].map((q) => q * gb), fill: true, gap: { to: gb, fig: `${one(Math.max(0, gb - used))} GB`, words: "free" } } : {}) }),
+        metricOf(row("ram.used"), kept, degrees, "In use", { nowWords: "in use", ...(gb !== undefined && used !== undefined ? { scale: gb % 4 ? scaleTo(gb) : { from: 0, to: gb, ticks: [0, 0.25, 0.5, 0.75, 1].map((q) => q * gb) }, gap: { to: gb, fig: `${one(Math.max(0, gb - used))} GB`, words: "free" } } : {}) }),
         metricOf(row("ram.committed"), kept, degrees),
         metricOf(row("ram.page.used"), kept, degrees),
         ...sticks.map((r) => metricOf(r, kept, degrees, sticks.length > 1 ? `Temperature, ${r.label.replace(/^DIMM #/, "stick ")}` : "Temperature")),

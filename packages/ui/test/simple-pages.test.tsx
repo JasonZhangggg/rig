@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Reading, UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { openDetail } from "../src/components/DetailSheet";
-import { roundTicks, spansOf, spread } from "../src/pages/simple/chartScale";
+import { scaleAround, scaleTo, spansOf, spread } from "../src/pages/simple/chartScale";
 import { units as ownUnits } from "../../core/test/fixtures/z370";
 import { i713700k, i79700, r5600x } from "../../core/test/fixtures/units/cpu";
 import { rtx3070 } from "../../core/test/fixtures/units/gpu";

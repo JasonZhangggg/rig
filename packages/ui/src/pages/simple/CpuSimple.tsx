@@ -6,6 +6,7 @@ import { useApp, useTempUnit } from "../../state";
 import { cpuHotFrom, lastOnly } from "../../heatWords";
 import { useCpuNow } from "../cpu/useCpuNow";
 import { Charts, metricOf } from "./Charts";
+import { scaleTo } from "./chartScale";
 import { Figs, Stock, useHeld, useSeries } from "./pieces";
 
 const ghz = (mhz: number) => (mhz / 1000).toFixed(2);
@@ -70,8 +71,8 @@ function CpuChart({ now, rows, allowed, top, stock, limit, pl1, clock, heat, loa
     ...(allowed && allowed.mhz !== stock ? [{ at: allowed.mhz / 1000, words: `with ${allowed.cores} ${allowed.cores === 1 ? "core" : "cores"} busy` }] : []),
   ];
   return <Charts part="cpu" of={[
-    !!clocks && mhz !== undefined && { id: "cpu.clock.now", title: "Clock", unit: "GHz", points: clocks, now: mhz / 1000, say: (v) => v.toFixed(2), least: 1, levels,
-      held: held && { ...held, under: allowed && allowed.mhz / 1000 }, gap: lost && by ? { to: lost / 1000, fig: ghz(lost - mhz), words: `lost to ${by === "The board" ? "the board" : by.toLowerCase()}` } : undefined },
+    !!clocks && mhz !== undefined && { id: "cpu.clock.now", title: "Clock", unit: "GHz", points: clocks, now: mhz / 1000, say: (v) => v.toFixed(2), levels, scale: scaleTo(Math.max(1, ...levels.map((l) => l.at), clocks.reduce((m, p) => Math.max(m, p.v ?? 0), mhz / 1000))),
+      held, gap: lost && by ? { to: lost / 1000, fig: ghz(lost - mhz), words: `lost to ${by === "The board" ? "the board" : by.toLowerCase()}` } : undefined },
     metricOf(heat, kept, degrees, "Temperature", { levels: limit === undefined ? [] : [{ at: warm(limit), words: "limit" }], held }),
     metricOf(load, kept, degrees, "Usage", { held }),
     metricOf(at("cpu.power.package"), kept, degrees, "Power", { levels: pl1 === undefined ? [] : [{ at: pl1, words: "limit" }], held }),

@@ -23,8 +23,8 @@ function stretchTitle(title: string, from: number, first: number | undefined): s
 }
 export const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
-const spanMs: Record<Exclude<Span, "day" | "week" | "stretch">, number> = { "5m": 5 * MIN, "1h": HOUR, night: 13 * HOUR, month: 30 * DAY };
-export const isLive = (s: Span) => s === "5m" || s === "1h";
+const spanMs: Record<Exclude<Span, "day" | "week" | "stretch">, number> = { "1m": MIN, "5m": 5 * MIN, "1h": HOUR, night: 13 * HOUR, month: 30 * DAY };
+export const isLive = (s: Span) => s === "1m" || s === "5m" || s === "1h";
 const historyRange = (s: Span, from: number, now: number): HistoryRange =>
   s === "month" || now - from > 7 * DAY ? "30d" : s === "week" || s === "night" || now - from > DAY ? "7d" : "24h";
 
@@ -148,7 +148,7 @@ export function useStretch({ span, day, cited }: Time, onTime: (t: Partial<Time>
   const week = useMemo(() => (weekPoints ? partByPart(full, weekPoints) : null), [full, weekPoints]);
 
   const shown = useMemo((): Shown => {
-    const title = span === "5m" ? "Last 5 minutes" : span === "1h" ? "Last hour" : span === "night" ? "Last night" : span === "day" ? (dayInfo ? dayName(from) : "Last 24 hours") : span === "week" ? "Last 7 days"
+    const title = span === "1m" ? "Last minute" : span === "5m" ? "Last 5 minutes" : span === "1h" ? "Last hour" : span === "night" ? "Last night" : span === "day" ? (dayInfo ? dayName(from) : "Last 24 hours") : span === "week" ? "Last 7 days"
       : span === "stretch" ? `${dayName(from)}, ${clock(from)} to ${clock(to)}` : "Last 30 days";
     // The moment an answer pointed at, named beside the stretch since its marker is only a line on the chart.
     const marked = cited?.at != null ? `Marked at ${clock(cited.at)}` : "";

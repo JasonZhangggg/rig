@@ -1,8 +1,7 @@
-// Performance's list down the side: the apps, the whole PC, each part with what it reads now and its last five minutes as a
+// Performance's list down the side: the apps, the whole PC, each part with what it reads and its last minute as a
 // small line, then games and recordings. On a narrow page it's one button that says where you are and opens the same list.
 import { useMemo, useState, type ReactNode } from "react";
 import type { Reading } from "@rig/core";
-import { TRACE_MS } from "@rig/core";
 import { copy, menuOn } from "../../components/Menu";
 import { useTraces } from "../../components/sheet";
 import { useMenu } from "../../components/useMenu";
@@ -48,11 +47,13 @@ export function Rail({ at, places }: { at: At; places: readonly Place[] }) {
 const Mark = ({ d }: { d: string }) => <svg className="pf-icon" viewBox="0 0 20 20" aria-hidden="true"><path d={d} /></svg>;
 
 const W = 56, H = 41;
-/** The last five minutes, against all there is of it. A temperature starts from a cool room, so it isn't half a box of nothing. */
+/** How far back the small lines go: the same minute as the page's own chart. */
+const THUMB_MS = 60_000;
+/** The last minute, against all there is of it. A temperature starts from a cool room, so it isn't half a box of nothing. */
 function Thumb({ points = [], top, type }: { points?: readonly { t: number; v: number | null }[]; top: number; type?: Reading["type"] }) {
   const end = points[points.length - 1]?.t ?? 0, low = type === "temperature" ? 20 : 0, runs: { t: number; v: number }[][] = [[]];
-  for (const p of points) if (p.v === null) runs.push([]); else runs[runs.length - 1].push({ t: p.t, v: p.v });
-  const x = (t: number) => W - ((end - t) / TRACE_MS) * W, y = (v: number) => H - 1 - (Math.min(1, Math.max(0, (v - low) / (top - low || 1)))) * (H - 3);
+  for (const p of points) if (end - p.t > THUMB_MS + 2000) continue; else if (p.v === null) runs.push([]); else runs[runs.length - 1].push({ t: p.t, v: p.v });
+  const x = (t: number) => W - ((end - t) / THUMB_MS) * W, y = (v: number) => H - 1 - (Math.min(1, Math.max(0, (v - low) / (top - low || 1)))) * (H - 3);
   return (
     <svg className="pf-thumb" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
       {runs.filter((r) => r.length > 1).map((r) => { const d = r.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join(""); return <g key={r[0].t}><path className="a" d={`${d}L${x(r[r.length - 1].t).toFixed(1)} ${H}L${x(r[0].t).toFixed(1)} ${H}Z`} /><path d={d} /></g>; })}
