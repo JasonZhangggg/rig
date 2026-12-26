@@ -9,7 +9,7 @@ import { useHistoryRead } from "../../reads";
 import { useApp, useData, useMachineWord, useStillPC } from "../../state";
 import { useLibrary } from "../Games";
 import { listed } from "../logs/Recordings";
-import { useRunning } from "./Apps";
+import { useRunning } from "./apps/useRunning";
 import type { Place } from "./places";
 
 const ICONS = {

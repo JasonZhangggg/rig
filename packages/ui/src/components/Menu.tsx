@@ -19,11 +19,13 @@ export interface MenuItem {
   on?: boolean;
   /** Opens beside it. */
   more?: MenuEntry[];
+  /** One of several that can each be ticked: the menu stays open for the next one, drawn from its items again. */
+  stay?: boolean;
 }
 /** `null` is left out, so a list can say `can && {…}`; "line" parts one group from the next. */
 export type MenuEntry = MenuItem | "line" | null | undefined | false;
 
-interface Open { label: string; items: MenuEntry[]; x: number; y: number; /** Opened from the keyboard: it starts on its first item. */ keys: boolean; from: HTMLElement | null }
+interface Open { label: string; items: MenuEntry[]; x: number; y: number; /** Opened from the keyboard: it starts on its first item. */ keys: boolean; from: HTMLElement | null; /** The items as they are now, for a menu that stays open. */ again?: () => readonly MenuEntry[] }
 let open: Open | null = null;
 const heard = new Set<() => void>();
 const say = (next: Open | null) => { open = next; heard.forEach((f) => f()); };
@@ -60,24 +62,32 @@ export function menuOn(label: string, items: () => readonly MenuEntry[]) {
       e.preventDefault();
       // The menu key and Shift+F10 open it under what has the keyboard, not at the pointer.
       const keys = e.button !== 2, z = pageZoom(), active = document.activeElement instanceof HTMLElement && e.currentTarget.contains(document.activeElement) ? document.activeElement : null, at = (active ?? e.currentTarget).getBoundingClientRect();
-      say({ label, items: list, keys, from: active, x: (keys ? at.left + 12 : e.clientX) / z, y: (keys ? at.bottom + 2 : e.clientY) / z });
+      say({ label, items: list, again: items, keys, from: active, x: (keys ? at.left + 12 : e.clientX) / z, y: (keys ? at.bottom + 2 : e.clientY) / z });
     },
   };
 }
 
-/** The same menu behind a ⋯ button, for anyone who doesn't right click. It shows on the row's hover and focus, and always on a touch screen. */
-export function RowMenu({ label, items, className }: { label: string; items: () => readonly MenuEntry[]; className?: string }) {
-  const at = useSyncExternalStore(listen, () => open), hint = useHint(), btn = useRef<HTMLButtonElement>(null), mine = !!at && at.from === btn.current;
+/** A button that opens a menu under it: a choice with what it's set to now, or the columns of a table. */
+export function MenuButton({ label, items, className, tabIndex, children }: { /** What the menu is about, heard with it. */ label: string; items: () => readonly MenuEntry[]; className?: string; tabIndex?: number; children: ReactNode }) {
+  const at = useSyncExternalStore(listen, () => open), btn = useRef<HTMLButtonElement>(null), mine = !!at && at.from === btn.current;
   return (
-    <>
-      <button ref={btn} type="button" className={`more-btn row-menu${className ? ` ${className}` : ""}`} aria-label={`More for ${label}`} aria-haspopup="menu" aria-expanded={mine} {...hint.on("More")} onClick={(e) => {
-        e.stopPropagation();
-        if (mine) { closeMenu(); return; }
-        const r = e.currentTarget.getBoundingClientRect(), z = pageZoom();
-        say({ label, items: [...items()], keys: e.detail === 0, from: e.currentTarget, x: r.left / z, y: (r.bottom + 4) / z });
-      }}><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" /><circle cx="10" cy="10" r="1.5" /><circle cx="15.5" cy="10" r="1.5" /></svg></button>
-      {!mine && hint.node}
-    </>
+    <button ref={btn} type="button" className={className} tabIndex={tabIndex} aria-label={label} aria-haspopup="menu" aria-expanded={mine} onClick={(e) => {
+      e.stopPropagation();
+      if (mine) { closeMenu(); return; }
+      const r = e.currentTarget.getBoundingClientRect(), z = pageZoom();
+      say({ label, items: [...items()], again: items, keys: e.detail === 0, from: e.currentTarget, x: r.left / z, y: (r.bottom + 4) / z });
+    }}>{children}</button>
+  );
+}
+
+/** The same menu behind a ⋯ button, for anyone who doesn't right click. It shows on the row's hover and focus, and always on a touch screen. */
+export function RowMenu({ label, items, className, tabIndex }: { label: string; items: () => readonly MenuEntry[]; className?: string; tabIndex?: number }) {
+  const hint = useHint(), at = useSyncExternalStore(listen, () => open);
+  return (
+    <span className="row-menu-at" {...hint.on("More")}>
+      <MenuButton label={`More for ${label}`} items={items} tabIndex={tabIndex} className={`more-btn row-menu${className ? ` ${className}` : ""}`}><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" /><circle cx="10" cy="10" r="1.5" /><circle cx="15.5" cy="10" r="1.5" /></svg></MenuButton>
+      {!at && hint.node}
+    </span>
   );
 }
 
@@ -126,9 +136,9 @@ function List({ label, items, x, y, keys, close, back, width = 0 }: Pick<Open, "
   return (
     <div ref={box} className={`sh-menu cx-menu${keys ? " instant" : ""}${ticks ? " has-ticks" : ""}`} role="menu" aria-label={label} tabIndex={-1} onKeyDown={press} onContextMenu={(e) => e.preventDefault()}>
       {rows.map((r, i): ReactNode => r === "line" ? <hr key={i} /> : (
-        <button key={i} data-i={i} type="button" role={r.on === undefined ? "menuitem" : "menuitemradio"} aria-checked={r.on} aria-disabled={r.off ? true : undefined} aria-haspopup={r.more && "menu"} aria-expanded={r.more && sub?.i === i} tabIndex={-1} className={r.danger ? "is-danger" : undefined}
+        <button key={i} data-i={i} type="button" role={r.on === undefined ? "menuitem" : r.stay ? "menuitemcheckbox" : "menuitemradio"} aria-checked={r.on} aria-disabled={r.off ? true : undefined} aria-haspopup={r.more && "menu"} aria-expanded={r.more && sub?.i === i} tabIndex={-1} className={r.danger ? "is-danger" : undefined}
           onPointerEnter={(e) => { clearTimeout(wait.current); const el = e.currentTarget; if (e.pointerType === "mouse") wait.current = window.setTimeout(() => (r.more && !r.off ? sub?.i !== i && beside(i, el, false) : setSub(null)), HOVER_MS); }}
-          onClick={(e) => { if (r.off) return; if (r.more) { beside(i, e.currentTarget, e.detail === 0); return; } close(true); r.run?.(); }}>
+          onClick={(e) => { if (r.off) return; if (r.more) { beside(i, e.currentTarget, e.detail === 0); return; } if (!r.stay) close(true); r.run?.(); if (r.stay && open?.again) say({ ...open, items: [...open.again()] }); }}>
           {ticks && <svg className="cx-tick" viewBox="0 0 16 16" aria-hidden="true">{r.on && <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />}</svg>}
           <span className="sh-text">{r.label}{r.off && <small>{r.off}</small>}</span>
           {r.note && <span className="cx-note">{r.note}</span>}

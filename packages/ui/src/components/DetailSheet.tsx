@@ -82,7 +82,8 @@ export function DetailSheet({ title, line, actions, busy: pageBusy, onClose, chi
     return () => document.removeEventListener("keydown", key);
   });
   return createPortal(
-    <div className="scrim detail-scrim" ref={box} onMouseDown={(e) => { if (e.target === e.currentTarget) shut(); }}>
+    <div className="scrim detail-scrim" ref={box} // The second press of a double click lands here when the first one opened this, and never undoes it.
+      onMouseDown={(e) => { if (e.target === e.currentTarget && e.detail < 2) shut(); }}>
       <div className="detail" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="detail-h">
         <div className="detail-head">
           <div className="detail-title">
