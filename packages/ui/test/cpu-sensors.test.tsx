@@ -25,15 +25,15 @@ const loads = (n: number, at: (i: number) => number) => Array.from({ length: n }
 describe("the sensors table", { timeout: 20000 }, () => {
   it("lets rows off screen wait, and has them right when they come into view", async () => {
     let say: (v: number) => void = () => {};
-    const client = new WithUnits([i79700], loads(8, () => 11)), watch = client.watch.bind(client);
+    const client = new WithUnits([i79700], [r("temperature", "CPU Package", 11), ...loads(8, () => 11)]), watch = client.watch.bind(client);
     client.watch = (id, cb) => watch(id, (pc) => { say = (v) => cb({ ...pc, readings: pc.readings?.map((x) => (x.part === "cpu" ? { ...x, value: v } : x)) }); cb(pc); });
     readingsOf("cpu", client);
     await screen.findByRole("region", { name: "Sensors" }, { timeout: 10000 });
-    const core = () => within(screen.getByRole("region", { name: "Sensors" })).getAllByRole("row").find((x) => /^(CPU )?Core #?1\b/.test(x.textContent!))!.querySelector(".v")!.textContent;
-    await waitFor(() => expect(core()).toBe("11%"));
+    const shown = () => within(screen.getByRole("region", { name: "Sensors" })).getAllByRole("row").find((x) => x.querySelector(".v"))!.querySelector(".v")!.textContent;
+    await waitFor(() => expect(shown()).toContain("11"));
     seen(false); act(() => say(77));
-    expect(core()).toBe("11%");
+    expect(shown()).toContain("11");
     seen(true);
-    expect(core()).toBe("77%");
+    expect(shown()).toContain("77");
   });
 });

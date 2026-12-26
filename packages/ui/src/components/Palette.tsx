@@ -29,7 +29,7 @@ import { tunedParts } from "../pages/tuning/useTuning";
 const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
   overview: ["Your dashboard: health, temperatures and things to look at", "home dashboard overview health summary tiles customize"],
   pc: [`Your ${word} in 3D with every part and what it is`, "my pc laptop 3d parts specs components hardware"],
-  performance: ["Task Manager and more: every app and part now, and back to the last month", "performance task manager live now real time monitor graphs graph charts sensors cores per core usage load clock speed temperature temps heat fps cpu gpu ram memory drive fans hwmonitor hwinfo"],
+  performance: ["Task Manager and more: every app and part now, and back to the last month", "performance task manager monitor live graphs charts cores per core utilization usage load clock hwinfo"],
   games: ["On Performance: how your games ran and how warm they got", "games fps gaming performance tuning"],
   upgrades: [`On My ${word}: parts that fit, with prices`, "upgrades buy parts price prices compatible compatibility ram memory ssd storage graphics card gpu cpu processor cooler fan power supply psu wattage"],
   manuals: [`On My ${word}: every part's manual, drivers and BIOS`, "manuals manual diagrams pdf drivers driver bios update updates newest latest version"],

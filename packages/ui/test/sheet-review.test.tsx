@@ -47,27 +47,22 @@ async function readings(part: string, change: (pc: PC) => PC = (pc) => pc, pc = 
 const card = (name: string) => screen.getByRole("heading", { name }).closest("section")!;
 const reading = (r: Pick<Reading, "id" | "type" | "name"> & { value: number }): Reading => ({ part: "ssd", min: r.value, max: r.value, ...r });
 
-describe("Storage's Sensors", () => {
-  it("lists every drive's sensors, each under its drive's name", async () => {
-    // As LibreHardwareMonitor numbers them: Windows' disk number is in the sensor's id.
-    const two = [reading({ id: "/nvme/0/temperature/0", type: "temperature", name: "Temperature", value: 41 }), reading({ id: "/hdd/1/temperature/0", type: "temperature", name: "Temperature", value: 33 })];
-    const body = await readings("ssd", (pc) => ({ ...pc, readings: [...(pc.readings ?? []).filter((r) => r.part !== "ssd"), ...two] }));
-    const heads = [...body.querySelectorAll("tr.g")].map((x) => x.textContent);
-    expect(heads).toEqual([expect.stringMatching(/^C: .*990 PRO/), expect.stringMatching(/^D: ST4000DM004/)]);
-    expect([...body.querySelectorAll("tbody")].map((b) => b.querySelector("td.v")!.textContent)).toEqual(["41.0°C", "33.0°C"]);
+describe("A drive's sensors", () => {
+  // As LibreHardwareMonitor numbers them: Windows' disk number is in the sensor's id.
+  const two = [reading({ id: "/nvme/0/temperature/0", type: "temperature", name: "Temperature", value: 41 }), reading({ id: "/hdd/1/temperature/0", type: "temperature", name: "Temperature", value: 33 })];
+  const drives = (list: Reading[]) => (pc: PC) => ({ ...pc, readings: [...(pc.readings ?? []).filter((r) => r.part !== "ssd"), ...list] });
+  it.each([["drive-0", "41"], ["drive-1", "33"]])("%s shows its own heat, never the other's", async (id, heat) => {
+    await readings(id, drives(two));
+    const body = document.querySelector<HTMLElement>(".pf-main")!;
+    expect(body.textContent).toContain(`${heat}°C`);
+    expect(body.textContent).not.toContain(`${heat === "41" ? 33 : 41}°C`);
   });
-  it("shows one temperature for a drive, not the health record's old one beside the one now", async () => {
-    await open("pc/ssd", "Drives", (pc) => ({ ...pc, readings: [...(pc.readings ?? []).filter((r) => r.part !== "ssd"), reading({ id: "/nvme/0/temperature/0", type: "temperature", name: "Temperature", value: 51 })] }));
+  it("leaves its heat to Performance, out of the health record on My PC", async () => {
+    await open("pc/ssd", "Drives", drives(two));
     fireEvent.click(screen.getByRole("button", { name: /^All \d+ counters/ }));
-    const row = within(screen.getByRole("table", { name: "Health record" })).getByRole("rowheader", { name: /Temperature/ }).closest("tr")!;
-    expect(row.textContent).toContain("51°C");
-  });
-});
-
-describe("a PC where Rig reads one drive's sensors of two", () => {
-  it("never gives that drive's heat and hours to the other", async () => {
-    const body = await readings("ssd");
-    expect([...body.querySelectorAll("tr.g")].map((x) => x.textContent)).toEqual([expect.stringMatching(/^C: .*990 PRO/)]);
+    const table = within(screen.getByRole("table", { name: "Health record" }));
+    expect(table.getAllByRole("rowheader").length).toBeGreaterThan(5);
+    expect(table.queryByRole("rowheader", { name: /^Temperature/ })).toBeNull();
   });
 });
 

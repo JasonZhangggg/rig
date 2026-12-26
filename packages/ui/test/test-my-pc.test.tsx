@@ -234,7 +234,7 @@ describe("a test from Ask", () => {
     const card = within(await screen.findByRole("region", { name: "Load test: processor and graphics card, 3 minutes" }));
     expect(card.getByText(/Fans get loud and it gets warm/)).toBeTruthy();
     fireEvent.click(card.getByRole("button", { name: "Not now" }));
-    expect(card.getByText("Not run. You can start it any time from My PC, Test.")).toBeTruthy();
+    expect(card.getByText("Not run. You can start it any time from Tune, Tests.")).toBeTruthy();
     expect(card.queryByRole("button", { name: "Start" })).toBeNull();
   });
 });

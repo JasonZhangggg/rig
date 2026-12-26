@@ -81,7 +81,7 @@ describe("adding widgets with the library's Add button", () => {
     fireEvent.click(bar.getByRole("button", { name: /^Add widget/ }));
     const lib = within(screen.getByRole("dialog", { name: "Add widget" }));
     fireEvent.click(lib.getByRole("button", { name: "Add Right now" }));
-    fireEvent.click(lib.getByRole("button", { name: "Add Logs" }));
+    fireEvent.click(lib.getByRole("button", { name: "Add Recordings" }));
     expect(tile("live")!.hasAttribute("data-fresh")).toBe(false);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await waitFor(() => expect(tile("logs")!.hasAttribute("data-fresh")).toBe(true));

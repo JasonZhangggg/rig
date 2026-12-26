@@ -226,9 +226,9 @@ describe("My PC's parts list", () => {
     expect(within(gpu).getByText("Needs a look")).toBeTruthy();
     expect(gpu.textContent).toContain("Graphics card runs hotter than it used to");
     expect(within(screen.getByRole("button", { name: /^Motherboard/ })).queryByText("Needs a look")).toBeNull();
-    // A phone has no pin or card on the 3D view, so the first finding and its button sit over the list.
+    // A phone has no pin or card on the 3D view, so the first finding about a part and its button sit over the list.
     const lead = document.querySelector<HTMLElement>(".parts-lead")!;
-    expect(lead.textContent).toMatch(/^Windows crashed/);
+    expect(lead.textContent).toMatch(/^Graphics card runs hotter/);
     expect(within(lead).getByRole("button", { name: "See what to do" })).toBeTruthy();
   });
 

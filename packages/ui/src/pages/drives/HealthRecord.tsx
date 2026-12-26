@@ -2,14 +2,19 @@
 // themselves: their mark now, their worst, and the limit they fail at. A row is amber or red only past that limit.
 // The rows are a grid, which drops a table's roles in some browsers, so they're written out.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { healthRecord, unitReadings, type HealthRecord as Counters, type UnitFacts } from "@rig/core";
+import { healthRecord, type HealthRecord as Counters, type UnitFacts } from "@rig/core";
 import { DetailSheet } from "../../components/DetailSheet";
-import { useAppSelector, useTempText } from "../../state";
+import { useTempText } from "../../state";
 
-/** The picked drive's record with the temperature its sensor has now, or null away from the PC, which keeps the table. */
+/** Counters of a drive's heat, which moves: NVMe's 02, and SATA's C2 and BE. Performance has it. */
+const HEAT = { nvme: [0x02], sata: [0xc2, 0xbe] };
+
+/** The picked drive's record less its heat, or null away from the PC, which keeps the table. */
 export function useHealthRecord(unit: UnitFacts): Counters | null {
-  const heat = useAppSelector((c) => unitReadings(c.pc, unit).find((r) => r.type === "temperature" && /^(composite )?temperature$/i.test(r.name))?.value ?? undefined, Object.is);
-  return useMemo(() => { const r = healthRecord(unit, heat); return "rows" in r ? r : null; }, [unit, heat]);
+  return useMemo(() => {
+    const r = healthRecord(unit);
+    return "rows" in r ? { ...r, rows: r.rows.filter((x) => !HEAT[r.kind].includes(parseInt(x.id, 16))) } : null;
+  }, [unit]);
 }
 
 /** The whole table in the side sheet, on the counter it was opened from. */

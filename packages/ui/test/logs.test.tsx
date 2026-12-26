@@ -73,7 +73,7 @@ describe("Logs", () => {
     await open("events");
     const counts = await screen.findByRole("group", { name: "Show only" });
     const count = (name: RegExp) => within(counts).getByRole("button", { name });
-    expect(within(counts).getAllByRole("button").map((b) => b.textContent)).toEqual(["Driver resets2", "Blue screens2", "Unexpected shutdown1", "Discord crash1", expect.stringMatching(/^Seen by Rig[1-3]$/), "Minor4"]);
+    expect(within(counts).getAllByRole("button").map((b) => b.textContent)).toEqual(["Driver resets2", "Blue screens2", "Unexpected shutdown1", "Discord crash1", "Minor4"]);
     expect(screen.queryByText("Reading the logs…")).toBeNull();
 
     // Every event is listed straight away, one line each, the latest five days first, and the title counts the problems.
@@ -90,8 +90,6 @@ describe("Logs", () => {
     expect(count(/Driver resets/).getAttribute("aria-pressed")).toBe("true");
     expect(rows()).toHaveLength(2);
     expect(within(list).queryByText("Discord.exe crashed")).toBeNull();
-    fireEvent.click(count(/Seen by Rig/));
-    expect(rows().length).toBe(Number(count(/Seen by Rig/).querySelector(".num")!.textContent));
 
     // Pressed again, it shows everything.
     fireEvent.click(count(/Minor/));
@@ -259,7 +257,7 @@ describe("Logs", () => {
     fireEvent.click(within(todo).getByRole("button", { name: "I cleaned it" }));
     await within(todo).findByText("You cleaned it today. Record a game to check.");
     fireEvent.click(within(todo).getByRole("button", { name: "Record" }));
-    await within(todo).findByText("Recording now. It shows in Logs.");
+    await within(todo).findByText("Recording now. It shows in Performance.");
 
     // The busiest apps and the Windows events stay one press away, and Ask reads the recording.
     expect(screen.queryByText("Cyberpunk2077.exe", { selector: "td" })).toBeNull();
@@ -339,16 +337,15 @@ describe("Logs", () => {
     screen.getByText(/^Your normal in Cyberpunk 2077, \d+ to \d+°F$/);
   });
 
-  it("finds the Logs screen and a recording from the search palette", async () => {
+  it("finds Performance, Problems and a recording from the search palette", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const search = await screen.findByRole("textbox", { name: "Search" });
     fireEvent.change(search, { target: { value: "crashes" } });
-    screen.getByRole("button", { name: /^Events In Logs: everything that happened/ });
+    screen.getByRole("button", { name: /^Problems What Rig found, and every crash and error/ });
     fireEvent.change(search, { target: { value: "sensors" } });
-    screen.getByRole("button", { name: /^Logs Every sensor, live or back to the last month/ });
-    expect(screen.queryByRole("button", { name: /^Performance/ })).toBeNull();
+    screen.getByRole("button", { name: /^Whole PC over time On Performance: every sensor/ });
     fireEvent.change(search, { target: { value: "while you play" } });
     fireEvent.click(await screen.findByRole("button", { name: /^Watch temperatures, load and Windows events while you play/ }));
     // A recording opened from anywhere has its own address under Recordings.

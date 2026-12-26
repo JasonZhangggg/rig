@@ -1,5 +1,5 @@
-// A part now, on Performance: its figures and its chart, and the switch between Simple and every sensor it has. Storage's own Simple page is on My PC.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// A part now, on Performance: its figures and its chart, and the switch between Simple and every sensor it has.
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Reading, UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
@@ -36,7 +36,7 @@ class Kept extends WithUnits {
 
 const shows = () => document.querySelector("[data-view=simple]");
 async function open(part: string, client: DemoClient = new DemoClient(), view: "Simple" | "Full" | null = "Simple") {
-  location.hash = part === "ssd" ? "pc/ssd" : `performance/${part}`;
+  location.hash = `performance/${part}`;
   render(<RigApp client={client} />);
   const pick = await screen.findByRole("radio", { name: "Simple" }, { timeout: 10_000 });
   if (view === "Simple") { fireEvent.click(pick); await waitFor(() => expect(shows()).toBeTruthy()); }
@@ -182,23 +182,6 @@ describe("The other simple pages", { timeout: 20_000 }, () => {
     await open("ram", new Kept(slow, [r("data", "Memory Used", 13.4, "ram")]));
     expect(figures()["Runs at"]).not.toMatch(/its rated speed/);
     expect(figures()["Runs at"]).toMatch(/^2666MT\/s \| under/);
-  });
-
-  it("draws every drive with what's free, how it's doing, and opens the way to clear it", async () => {
-    await open("ssd");
-    const names = [...document.querySelectorAll(".sp-drive p > b")].map((b) => b.textContent!);
-    expect(names.length).toBeGreaterThan(1);
-    // A row opens its drive's sheet, where a finding about it is.
-    const row = within(screen.getByRole("table", { name: "Drives" })).getAllByRole("button")[0];
-    fireEvent.click(row);
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Close" }));
-    fireEvent.click(await screen.findByRole("button", { name: /can be cleared$/ }));
-    expect(await screen.findByRole("dialog", { name: "Clear leftovers" })).toBeTruthy();
-  });
-
-  it("names no size to clear on a page that can't read one", async () => {
-    await open("ssd", Object.assign(new DemoClient(), { cleanupSizes: undefined }));
-    expect(screen.queryByRole("button", { name: /can be cleared$/ })).toBeNull();
   });
 
   it("keeps its figures where only the newest reading is known, and draws no chart", async () => {

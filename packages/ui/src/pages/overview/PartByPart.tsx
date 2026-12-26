@@ -4,7 +4,7 @@ import { useApp, useTemp } from "../../state";
 import { lastOnly } from "../../heatWords";
 import { useTip, type TipContent } from "../../components/Tip";
 import { shortType } from "../shared";
-import { isPlaceholderName } from "../partNames";
+import { isPlaceholderName, performanceOf } from "../partNames";
 import { useEased, useFit } from "./parts";
 import { Go, type TileBox } from "./widgets";
 
@@ -179,7 +179,7 @@ function Now({ r, parts }: { r: PartRow; parts: (r: PartRow, v: number) => [stri
 /** Home's PC widget as a calm list: one row per part, with its reading now against its own usual and its limit. */
 /** `points` is null while the week is read, and when it couldn't be (`unread`). */
 export function PartByPart({ points, unread: noWeek, names, box }: { points: HistoryPoint[] | null; unread?: boolean; names: boolean; box: TileBox }) {
-  const { pc, set, go, ask } = useApp();
+  const { pc, ask } = useApp();
   const fmt = useFormat();
   const t = useTip();
   const view = partByPart(pc, points ?? []);
@@ -194,7 +194,8 @@ export function PartByPart({ points, unread: noWeek, names, box }: { points: His
   const unread = view.rows.filter(blind).map((r) => nameOf(r.id).toLowerCase());
   const [list, fits] = useFit<HTMLUListElement>(rows.length, { on: box.cols > 1, reserve: 36, watch: `${names}${loading}` });
   const rest = rows.length - fits;
-  const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
+  // The rows are readings, so one opens that part on Performance.
+  const open = (id: string) => { location.hash = performanceOf(id, (pc.drives?.find((d) => d.system) ?? pc.drives?.[0])?.disk); };
   return (
     <section className="f-pbp" aria-labelledby="f-pbp-title">
       <div className="pbp-head">

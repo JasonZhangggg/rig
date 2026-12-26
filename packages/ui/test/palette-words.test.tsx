@@ -89,8 +89,8 @@ describe("Ctrl K finds what people type", () => {
       ["remove an app", "Windows settings: Apps that come with Windows"],
       ["144hz", "Problems: The screen flickers or goes black"],
       ["Stop code: CRITICAL_PROCESS_DIED", "Problems: 0xEF: a part of Windows it can't run without stopped, so it crashed"],
-      ["lower priority", "Pages: Right now"],
-      ["end task", "Pages: Right now"],
+      ["lower priority", "Pages: Apps running now"],
+      ["end task", "Pages: Apps running now"],
     ];
     const got = cases.map(([q]) => { type(p, q); return [q, top(p)]; });
     expect(got).toEqual(cases);

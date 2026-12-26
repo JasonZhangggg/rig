@@ -31,13 +31,13 @@ describe("navigation", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     const nav = (name: string) => screen.getByRole("link", { name: new RegExp(`^${name}`) });
-    for (const name of ["Home", "My PC", "Ask", "Logs", "Tune", "Windows settings", "Changes"]) expect(nav(name)).toBeTruthy();
-    // Fix problems holds Ask, Tune, Windows settings and Changes, in that order.
-    const fix = screen.getByText("Fix problems").closest(".fp-group")!;
+    for (const name of ["Home", "Performance", "My PC", "Problems", "Ask", "Tune", "Windows", "Changes"]) expect(nav(name)).toBeTruthy();
+    // Fix and tune holds Ask, Tune, Windows and Changes, in that order.
+    const fix = screen.getByText("Fix and tune").closest(".fp-group")!;
     expect(within(fix as HTMLElement).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#chat", "#tune", "#windows", "#changes"]);
-    // Folded into other pages: upgrades and manuals on My PC, performance and games in Logs.
-    for (const name of ["Performance", "Games", "Upgrades", "Manuals"]) expect(screen.queryByRole("link", { name: new RegExp(`^${name}`) })).toBeNull();
-    expect(screen.getByText("Fix problems")).toBeTruthy();
+    // Folded into other pages: upgrades and manuals on My PC, games and logs in Performance.
+    for (const name of ["Logs", "Games", "Upgrades", "Manuals"]) expect(screen.queryByRole("link", { name: new RegExp(`^${name}`) })).toBeNull();
+    expect(screen.getByText("Fix and tune")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /^Overview/ })).toBeNull();
     // Settings shows up only once you open your account.
     expect(screen.queryByRole("link", { name: /^Settings/ })).toBeNull();
@@ -83,7 +83,7 @@ describe("navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
     const palette = within(screen.getByRole("dialog", { name: "Search" }));
     fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "temps" } });
-    fireEvent.click(palette.getByRole("button", { name: /Every sensor, live or back/ }));
+    fireEvent.click(palette.getByRole("button", { name: /every sensor, live or back/ }));
     expect(location.hash).toBe("#logs");
     expect(await screen.findByRole("heading", { level: 1, name: "Performance" })).toBeTruthy();
     expect(within(screen.getByRole("navigation", { name: "Performance" })).getByRole("link", { name: /^Whole PC/ }).getAttribute("aria-current")).toBe("page");

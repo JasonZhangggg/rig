@@ -11,7 +11,7 @@ const { RigApp } = await import("../src/App");
 const { KIND_ORDER } = await import("../src/pages/overview/layout");
 
 const KEY = "rig.dashboard.v1:demo";
-const NEW = ["Last hour", "Drive health", "Changes", "Windows events", "Games", "Next upgrade", "Drivers", "Logs", "Manuals"];
+const NEW = ["Last hour", "Drive health", "Changes", "Windows events", "Games", "Next upgrade", "Drivers", "Recordings", "Manuals"];
 const kinds = ["trend", "drives", "changes", "events", "games", "upgrade", "drivers", "logs", "manuals"];
 
 /** A saved Home that shows only these widgets, in this order. */

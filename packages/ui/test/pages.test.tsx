@@ -498,8 +498,8 @@ describe("My PC", () => {
     await show("pc");
     const list = await screen.findByRole("list", { name: "Parts" });
     expect(screen.getByRole("heading", { level: 1, name: "Atlas" })).toBeTruthy();
-    // The same verdict as Home: what needs a look, not "Nothing is running hot".
-    expect(document.querySelector(".pc-line")!.textContent).toMatch(/^2 things need a look\. Windows crashed/);
+    // What Rig found about the parts, in Home's words. The crashes are on Problems.
+    expect(document.querySelector(".pc-line")!.textContent).toMatch(/^Graphics card runs hotter than it used to\.$/);
     expect(within(list).getAllByRole("button")).toHaveLength(8);
     fireEvent.click(within(list).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ }));
     expect(await screen.findByRole("heading", { name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();

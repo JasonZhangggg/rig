@@ -51,15 +51,16 @@ describe("Home's next step", () => {
 });
 
 describe("One verdict", () => {
-  it("My PC says what Home says needs a look, never that nothing is running hot", async () => {
+  it("Problems leads with what Home says needs a look, and the sidebar counts it", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText("Things to look at");
     const top = list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && /warn|bad/.test(b.className))!;
     const title = top.querySelector("b")!.textContent!;
-    location.hash = "pc";
-    const sub = await waitFor(() => { const p = document.querySelector(".pc-line"); expect(p).toBeTruthy(); return p!; });
-    expect(sub.textContent).not.toMatch(/Nothing is running hot/);
-    expect(sub.textContent).toContain(title);
+    const looks = list().getAllByRole("button").filter((b) => b.classList.contains("f-todo-row") && /warn|bad/.test(b.className)).length;
+    expect(screen.getByRole("link", { name: /^Problems/ }).textContent).toContain(String(looks));
+    location.hash = "events";
+    const found = await screen.findByRole("list", { name: "What Rig found" }, { timeout: 10_000 });
+    expect(within(found).getAllByRole("listitem")[0].textContent).toContain(title);
   });
 });
 

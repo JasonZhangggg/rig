@@ -1,4 +1,4 @@
-// What Rig finds leads somewhere without an AI: Home's rows, its "more to look at" and an event in Logs open the sheet
+// What Rig finds leads somewhere without an AI: Home's rows, its "more to look at" and an event in Problems open the sheet
 // with ordered steps, each to what Rig already has; everyday words and pasted error codes in search do too.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,12 +96,12 @@ describe("a finding on Home", () => {
   }, 20_000);
 });
 
-describe("an event in Logs", () => {
+describe("an event in Problems", () => {
   it("says what to try, beside asking", async () => {
     render(<RigApp client={new DemoClient()} />);
     await go("events");
     fireEvent.click((await screen.findAllByText("Discord.exe crashed", {}, { timeout: 5000 }))[0].closest("button")!);
-    fireEvent.click(await screen.findByRole("button", { name: "See what to do" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "See what to do" }));
     expect(await screen.findByText("Have its launcher check its files")).toBeTruthy();
     // One sheet at a time: the steps took the event's place.
     expect(screen.getAllByRole("dialog")).toHaveLength(1);

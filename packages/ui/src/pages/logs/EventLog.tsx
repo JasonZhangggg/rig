@@ -13,7 +13,7 @@ import { blueScreen, highlights, serious } from "./summary";
 import { causeMeta, CrashCause, useCrashRead } from "./CrashCause";
 import { Findings } from "./Findings";
 import { alertRows } from "../shared";
-import { useOpenIssue } from "../overview/widgets";
+import { useHomeIssues, useOpenIssue } from "../overview/widgets";
 import { clock, dayName } from "./words";
 
 const DAY = 864e5;
@@ -64,6 +64,7 @@ export function EventLog() {
   const online = useAppSelector((c) => c.pc.online);
   const data = useData("recordings");
   const alerts = useAppSelector((c) => c.pc.alerts ?? []);
+  const { issues } = useHomeIssues();
   const read = useEventsRead(EVENTS_EVERY_MS);
   // Each blue screen's likely driver, from the crash dumps Windows kept.
   const crashes = useCrashRead();
@@ -84,13 +85,14 @@ export function EventLog() {
   const since = Date.now() - DAYS * DAY;
   const windows = useMemo(() => (events ?? []).filter((e) => e.t >= since), [events]); // eslint-disable-line react-hooks/exhaustive-deps
   const entries = useMemo(() => {
+    const onTop = new Set(issues.map((i) => i.id));
     const open = (r: RecordingInfo) => () => openRecording(r.id);
     const { by, used } = caughtBy(windows, data.recordings);
     const out: Entry[] = [];
     for (const e of windows) out.push({ key: eventKey(e), t: e.t, problem: serious(e), title: eventTitle(e), row: null, event: e, look: by.get(e) });
     for (const a of alerts) {
-      // A crash or a sudden shutdown is in the log already, as Windows wrote it.
-      if (a.kind === "stopped") continue;
+      // A crash or a sudden shutdown is in the log already, as Windows wrote it, and one that needs a look is over the log.
+      if (a.kind === "stopped" || onTop.has(`alert-${a.id}`)) continue;
       const t = Date.parse(a.since);
       if (t < since) continue;
       out.push({ key: `a${a.id}`, t, problem: true, title: a.title, row: <AlertRow a={a} /> });
@@ -109,7 +111,7 @@ export function EventLog() {
       }
     }
     return out.sort((a, b) => b.t - a.t);
-  }, [windows, alerts, data.recordings]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [windows, alerts, issues.map((i) => i.id).join(), data.recordings]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => highlights(windows, pc.name), [windows, pc.name]);
   // How often each thing was logged in the stretch, for the rows of one that keeps happening.
   const repeats = useMemo(() => {

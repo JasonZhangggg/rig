@@ -15,7 +15,7 @@
 .sp-menu { position: relative; }
 .sp-menu h2 button { display: inline-flex; align-items: center; gap: 4px; height: 32px; margin: -6px 0; padding: 0 8px 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: 600 15px/20px var(--font); white-space: nowrap; cursor: pointer; }
 .sp-menu h2 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.sp-menu .sh-menu { max-height: min(420px, 60vh); overflow-y: auto; } .sp-menu [aria-checked="true"] { font-weight: 600; }
+.sp-menu .sh-menu { max-height: min(420px, calc(60vh / var(--z))); overflow-y: auto; } .sp-menu [aria-checked="true"] { font-weight: 600; }
 .sp-h output { margin-left: auto; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; } .sp-h output small { margin-left: 4px; color: var(--text-3); font-size: 13px; font-weight: 400; }
 
 /* ---------- The figures ---------- */
