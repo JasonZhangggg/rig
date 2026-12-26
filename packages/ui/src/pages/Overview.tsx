@@ -186,13 +186,13 @@ export function Overview() {
       case "safety": return <SafetyWidget {...props} />;
       case "week": return (
         <DayByDay unread={unread}
-          temps={week?.temps ?? null} week={week?.days ?? null} name={pc.name} kind={pc.kind} days={Number(o.days)} compact={compact}
+          temps={week?.temps ?? null} week={week?.days ?? null} kind={pc.kind} days={Number(o.days)} compact={compact}
           games={o.games !== false} figure={o.figure !== false} summary={o.summary !== false}
         />
       );
       case "temps": return (
         <TempsCard unread={unread}
-          temps={week?.temps ?? null} name={pc.name} kind={pc.kind} style={w.style as TempsStyle} days={Number(o.days)} compact={compact}
+          temps={week?.temps ?? null} kind={pc.kind} style={w.style as TempsStyle} days={Number(o.days)} compact={compact}
           limits={{ cpu: pc.parts?.cpu?.limit, gpu: pc.parts?.gpu?.limit }} limitGuess={pc.parts?.gpu?.limitGuess}
           show={{ idle: o.idle !== false, typical: o.typical !== false, peak: o.peak !== false }} figure={o.figure !== false} names={o.legend !== false}
           narrow={box.px < NARROW_TEMPS}

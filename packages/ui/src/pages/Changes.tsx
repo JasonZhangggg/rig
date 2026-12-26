@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { checkChange, driftLine, durationWords, fixSteps, measurable, measureChange, recipeDoes, settingStepOf, type AppliedStep, type ChangeCheck, type HistoryPoint, type Measure, type PCEvent, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
 import { namesLine, nativeNoUndo, recordRuns, RecipeCard, SetCards, StepCard, StepRecord, undoReach } from "../components/change";
+import { copy } from "../components/Menu";
 import { DetailSheet, useDetail } from "../components/DetailSheet";
 import { PageRow, PageRows, PageSection } from "../components/PageList";
 import { TURN_BACK_ON } from "../components/change/native";
@@ -75,7 +76,7 @@ export function Changes() {
   // A filter that would leave the list empty, like Undone after the last undo is redone, falls back to everything.
   useEffect(() => { if (filter !== "all" && (!list.length || data.changes.length < FILTER_AT)) setFilter("all"); }, [filter, list.length, data.changes.length]);
   return (
-    <div className={`page pg-focus ch-page${!any && !fixes.length ? " ch-is-empty" : ""}`}>
+    <div className={`page pg-focus ch-page`}>
       <div className="page-head">
         <div><h1>Changes</h1></div>
       </div>
@@ -270,7 +271,7 @@ function Waiting({ fixes, rows, reading, onReview, onOpen }: { fixes: Issue[]; r
 
 function FixSheet({ i, rows, onReview, onClose }: { i: Issue; rows?: DiffRow[]; onReview: () => void; onClose: () => void }) {
   return (
-    <DetailSheet title={i.title} line="Nothing changes until you review it and say yes" onClose={onClose} actions={<button className="btn primary" type="button" onClick={onReview}>Review</button>}>
+    <DetailSheet title={i.title} onClose={onClose} actions={<button className="btn primary" type="button" onClick={onReview}>Review</button>}>
       <p className="ch-say">{i.body}</p>
       {rows?.length ? <div className="diff-wrap"><DiffTable rows={rows} /></div> : null}
     </DetailSheet>
@@ -448,7 +449,7 @@ function useEntry(c: Change) {
   const driftState = !drifted ? "" : !left ? "You made it again after the update." : `${driftLine(drifted)} ${can ? "Open it to make it again." : `You can make it again from Rig on that ${machine}.`}`;
   const state = drifted ? driftState : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.")
     : c.status === "applied" ? (canToggle ? "" : "No undo.") : commands.length ? "Undone." : "Undone, and the old values are back.";
-  const by = `${dayLabel(c.at)}, ${clock(c.at)}. By ${c.by === "you" ? "you" : "Rig, after you said yes"}.`;
+  const by = `${dayLabel(c.at)}, ${clock(c.at)}. By ${c.by === "you" ? "you" : "Rig"}.`;
   return { commands, drifted, canToggle: client.caps.applyChanges && canToggle, redo, line: `${by} ${state}`.trim(), by, state };
 }
 
@@ -462,11 +463,14 @@ function UndoRedo({ c, canToggle, redo, onRedo, size = "btn sm ghost" }: { c: Ch
 }
 
 function Entry({ c, fresh, check, onOpen }: { c: Change; fresh: boolean; check?: ChangeCheck; onOpen: () => void }) {
-  const e = useEntry(c);
+  const e = useEntry(c), { ask, toggleChange } = useActions();
   const [redoing, setRedoing] = useState<RecipeStep[] | null>(null);
   return (
     <>
-      <PageRow title={c.title} line={<time dateTime={c.at}>{e.line}{check?.status === "trouble" ? " Windows logged trouble after it." : ""}</time>} wrap={!!e.drifted} fresh={fresh} tag={c.status === "undone" && <StatusChip status="undone" />} onOpen={onOpen}
+      <PageRow title={c.title} menu={[c.title, () => [
+          { label: "What changed", run: onOpen }, e.canToggle && { label: c.status === "applied" ? "Undo" : "Redo", run: () => void toggleChange(c.id) }, !e.canToggle && !!e.redo && { label: "Redo…", run: () => setRedoing(e.redo) },
+          { label: "Ask about it", run: () => ask(`Tell me about this change: ${c.title}. What does it do, and should I keep it?`, { fresh: true }) }, "line", { label: "Copy", run: () => copy(`${c.title}\n${e.line}`) },
+        ]]} line={<time dateTime={c.at}>{e.line}{check?.status === "trouble" ? " Windows logged trouble after it." : ""}</time>} wrap={!!e.drifted} fresh={fresh} tag={c.status === "undone" && <StatusChip status="undone" />} onOpen={onOpen}
         action={(e.canToggle || e.redo) && <UndoRedo c={c} canToggle={e.canToggle} redo={e.redo} onRedo={() => setRedoing(e.redo)} />} />
       {redoing && <RedoSheet c={c} steps={redoing} onClose={() => setRedoing(null)} />}
     </>
@@ -477,7 +481,7 @@ function Entry({ c, fresh, check, onOpen }: { c: Change; fresh: boolean; check?:
 function RedoSheet({ c, steps, onClose }: { c: Change; steps: RecipeStep[]; onClose: () => void }) {
   const why = "You chose Redo in Changes.";
   return (
-    <DetailSheet title={c.title} line="Rig reads what it's set to now. Nothing changes until you approve it." onClose={onClose}>
+    <DetailSheet title={c.title} onClose={onClose}>
       {steps.length === 1 ? <RecipeCard step={steps[0]} title={c.title} why={why} tidy onClose={onClose} />
         : <SetCards steps={steps} label={c.title} why={why} titleOf={(st) => recipeDoes(st).replace(/\.$/, "")} onClose={onClose} />}
     </DetailSheet>

@@ -197,7 +197,7 @@ export function TrendWidget(props: WidgetProps) {
           )}
         </>
       ) : (
-        <EmptyNote ghost={false}>{!series.length ? "Both lines are switched off. Turn one back on in this widget's options." : pc.online ? "The chart fills in over the next few minutes while Rig is open." : `${pc.name} is offline. The chart picks up when it's back.`}</EmptyNote>
+        <EmptyNote>{!series.length ? "Both lines are off in this widget's options" : pc.online ? "No readings yet" : `${pc.name} is offline`}</EmptyNote>
       )}
       <a className="f-link" href="#logs">See every reading<Go /></a>
     </section>
@@ -244,7 +244,7 @@ export function DrivesWidget(props: WidgetProps) {
       {lines.length ? (
         <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.temps}${opts.free}`} more={(n) => `${plural(n, "more drive")}`} onMore={open} />
       ) : (
-        <EmptyNote ghost={false}>Rig hasn't read the drives yet. How each one is holding up shows here soon.</EmptyNote>
+        <EmptyNote>The drives haven't been read yet</EmptyNote>
       )}
     </section>
   );
@@ -277,7 +277,7 @@ export function ChangesWidget(props: WidgetProps) {
       {lines.length ? (
         <RowList lines={style === "count" ? lines.slice(0, 1) : lines} fit={fixed(props)} watch={`${style}${opts.undone}${opts.who}`} more={(n) => `${n} more`} onMore={open} />
       ) : (
-        <EmptyNote ghost={false}>{changesRead !== "read" && !changes.length ? (changesRead === "failed" ? "Rig couldn't read the changes just now." : "Reading the changes…") : changes.length ? "Every change is undone. Switch on undone changes in this widget's options to see them." : "No changes yet. When Rig changes a setting for you, it shows here, and says whether it can be undone."}</EmptyNote>
+        <EmptyNote>{changesRead !== "read" && !changes.length ? (changesRead === "failed" ? "Rig couldn't read the changes just now." : "Reading the changes…") : changes.length ? "Every change is undone" : "No changes yet"}</EmptyNote>
       )}
     </section>
   );
@@ -330,7 +330,7 @@ export function EventsWidget(props: WidgetProps) {
       {events && lines.length ? (
         <RowList lines={lines} fit={fixed(props)} watch={`${style}${days}${installs}${isOld(read)}`} more={(n) => `${n} more`} onMore={open} />
       ) : events ? (
-        <EmptyNote ghost={false}>No crashes, driver resets or errors in {span}.</EmptyNote>
+        <EmptyNote>No crashes, driver resets or errors in {span}.</EmptyNote>
       ) : <ReadFailed read={read} what="the event log" />}
       {!lines.length && <a className="f-link" href="#events">Open events<Go /></a>}
     </section>
@@ -381,7 +381,7 @@ export function GamesWidget(props: WidgetProps) {
       {lines.length ? (
         <RowList lines={style === "top" ? lines.slice(1) : lines} fit={fixed(props)} watch={`${style}${range}${opts.temps}${opts.fps}${isOld(read)}`} more={(n) => `${plural(n, "more game")}`} onMore={open} />
       ) : lib ? (
-        <EmptyNote ghost={false}>No games {when}. Rig notes each game you play while it's open.</EmptyNote>
+        <EmptyNote>No games {when}</EmptyNote>
       ) : <ReadFailed read={read} what="your games" />}
     </section>
   );
@@ -413,7 +413,7 @@ export function UpgradeWidget(props: WidgetProps) {
         {lines.length ? (
           <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.why}${opts.price}${isOld(read)}`} more={(n) => `${n} more`} onMore={open} />
         ) : list ? (
-          <EmptyNote ghost={false}>{`Nothing worth upgrading on ${pc.name} right now.`}</EmptyNote>
+          <EmptyNote>{`Nothing worth upgrading on ${pc.name} right now.`}</EmptyNote>
         ) : <ReadFailed read={read} what="upgrade ideas" />}
         <a className="f-link" href="#upgrades">See upgrades<Go /></a>
       </section>
@@ -477,7 +477,7 @@ export function DriversWidget(props: WidgetProps) {
       {lines.length ? (
         <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.dates}`} more={(n) => `${n} more`} onMore={() => go("pc")} />
       ) : (
-        <EmptyNote ghost={false}>Rig shows the graphics driver and BIOS versions here once it has read them.</EmptyNote>
+        <EmptyNote>The versions haven't been read yet</EmptyNote>
       )}
       {on(opts, "ask") && found.length > 0 && <button type="button" className="f-link" onClick={() => ask(question)}>Check for updates<Go /></button>}
     </section>
@@ -537,7 +537,7 @@ export function LogsWidget(props: WidgetProps) {
       {lines.length ? (
         <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.daily}${opts.found}`} more={(n) => `${n} more`} onMore={() => { location.hash = "recorded"; }} />
       ) : (
-        <EmptyNote ghost={false}>No logs yet. Ask Rig to watch while you play, and the log shows up here.</EmptyNote>
+        <EmptyNote>No recordings yet</EmptyNote>
       )}
       {!lines.length && <a className="f-link" href="#recorded">See recordings<Go /></a>}
     </section>
@@ -566,7 +566,7 @@ export function ManualsWidget(props: WidgetProps) {
       {lines.length ? (
         <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.pages}${isOld(read)}`} more={(n) => `${n} more`} onMore={() => go("manuals")} />
       ) : manuals ? (
-        <EmptyNote ghost={false}>Rig looks up the manuals for your motherboard and graphics card. They show up here once found.</EmptyNote>
+        <EmptyNote>No manuals yet</EmptyNote>
       ) : <ReadFailed read={read} what="the manuals" />}
     </section>
   );

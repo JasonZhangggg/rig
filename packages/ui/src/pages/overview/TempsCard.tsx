@@ -199,7 +199,7 @@ function PeakStrip({ days, subject, names, series, peak }: ChartProps) {
 const charts: Record<TempsStyle, (p: ChartProps) => JSX.Element> = { caps: CapsuleChart, rows: RangeRows, big: BigNumbers };
 
 /** The week's temperatures per day. `temps` is null while history loads. */
-export function TempsCard({ unread, temps, name, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, narrow = false, kind, limits, limitGuess }: { temps: WeekTemps | null; unread?: UnreadWeek; name: string; kind?: PC["kind"]; limits?: Partial<Record<TempSubject, number>>; /** The graphics card's limit is only usual for cards like it. */ limitGuess?: boolean } & TempsOptions) {
+export function TempsCard({ unread, temps, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, narrow = false, kind, limits, limitGuess }: { temps: WeekTemps | null; unread?: UnreadWeek; kind?: PC["kind"]; limits?: Partial<Record<TempSubject, number>>; /** The graphics card's limit is only usual for cards like it. */ limitGuess?: boolean } & TempsOptions) {
   const grow = useGrowOnce(`home-temps-${style}`);
   const temp = useTemp();
   const unit = useTempUnit();
@@ -229,7 +229,7 @@ export function TempsCard({ unread, temps, name, style = "caps", days: count = 7
           {under && <p className="pl-key pl-key-caps" aria-hidden="true">{[...series].reverse().map((s) => <span key={s}><i className={marks[s]} />{columns[subject][s]}</span>)}</p>}
         </>
       ) : (
-        <EmptyNote>Rig is still learning this week. Each day's temperatures show up here once {name} has run for a while.</EmptyNote>
+        <EmptyNote>No readings yet</EmptyNote>
       ))}
     </section>
   );

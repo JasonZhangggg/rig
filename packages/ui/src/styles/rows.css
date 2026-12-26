@@ -13,7 +13,7 @@
 .row-whole > .row-opener:active::after { background: var(--sel); }
 @media (hover: hover) and (pointer: fine) { .row-whole > .row-opener:hover::after { background: var(--hover); } }
 .rows > .row-whole > .row-opener::after { inset: 0 -10px; border-radius: var(--r-sm); }
-.row-whole > :not(.row-opener, .dv-more, .lr-chev, .sr-only) :is(button, a, input, select, label), .row-whole > :is(.btn, .more-btn, .or-card, .row-card, .row-more) { position: relative; z-index: 1; }
+.row-whole > :not(.row-opener, .dv-more, .lr-chev, .sr-only) :is(button, a, input, select, label), .row-whole > :is(.btn, .more-btn, .or-card, .row-card, .row-more, .tu-ruler, .tu-under) { position: relative; z-index: 1; }
 .row-whole > :is(.dv-more, .lr-chev), .row-whole > .row-acts > .dv-more { pointer-events: none; }
 
 .rows { position: relative; list-style: none; margin: 0; padding: 0; }

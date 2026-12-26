@@ -54,7 +54,7 @@ function join(temps: WeekTemps, week: WeekEvenings | null, count: number): Day[]
  * color for a day that ran hot, the calm data color for the rest, grey for a background task. `temps` is null
  * while history loads.
  */
-export function DayByDay({ unread, temps, week, name, kind, days: count = 7, games = true, figure = true, summary = true, compact = false }: { temps: WeekTemps | null; week: WeekEvenings | null; unread?: UnreadWeek; name: string; kind?: PC["kind"] } & DayByDayOptions) {
+export function DayByDay({ unread, temps, week, kind, days: count = 7, games = true, figure = true, summary = true, compact = false }: { temps: WeekTemps | null; week: WeekEvenings | null; unread?: UnreadWeek; kind?: PC["kind"] } & DayByDayOptions) {
   const grow = useGrowOnce("home-daybyday");
   const temp = useTemp();
   const lead = useLeads();
@@ -117,7 +117,7 @@ export function DayByDay({ unread, temps, week, name, kind, days: count = 7, gam
           {m.node}
         </>
       ) : (
-        <EmptyNote>Rig is still learning this week. Each day's temperatures, and what ran on {name}, show up here soon.</EmptyNote>
+        <EmptyNote>No readings yet</EmptyNote>
       ))}
     </section>
   );

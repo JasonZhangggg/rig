@@ -245,8 +245,6 @@
 /* Live: every reading as it comes in, then the log as it's written. */
 .lv-page { --lg-gap: 24px; }
 .lv-badge { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: var(--fs); font-weight: 500; }
-.lv-badge.on { color: var(--text-2); }
-.lv-badge.on::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--good); }
 .pr-found h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; } .pr-found h2 span { font-size: var(--fs); font-weight: 400; } .pr-acts { display: flex; flex: none; align-items: center; gap: 6px; margin-right: 16px; }
 @container page (max-width: 640px) { .pr-found li:has(.pr-acts) { flex-wrap: wrap; } .pr-found .rows-card li:has(> .pr-acts) > .dv-find { flex: 1 0 100%; padding-bottom: 2px; } .pr-acts { flex-wrap: wrap; margin: 0 16px 12px 24px; } }
 .lv-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -474,8 +472,7 @@
 
 /* A recording's or a log's state: a dot and a word, no badge. Sage done, terracotta failed, red while recording. */
 .state-word { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: var(--fs); font-weight: 500; white-space: nowrap; }
-.state-word::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--text-3); }
-.state-word.ok::before { background: var(--good); }
+.state-word:is(.warn, .bad, .rec)::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--text-3); }
 .state-word:is(.warn, .bad) { color: var(--look-text); }
 .state-word:is(.warn, .bad)::before { background: var(--look); }
 .state-word.rec::before { background: var(--rec); }

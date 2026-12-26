@@ -96,7 +96,7 @@ const temps = (peaks = [78, 78, 78, 50, 74, 90, 51]): WeekTemps => ({
   peak: Math.max(...peaks),
 });
 const tempsCard = (style: "rows" | "caps" | "big", peaks?: number[]) =>
-  render(<TempsCard temps={temps(peaks)} name="Atlas" style={style} limits={{ gpu: 88 }} />).container;
+  render(<TempsCard temps={temps(peaks)} style={style} limits={{ gpu: 88 }} />).container;
 const warm = (el: Element) => el.querySelectorAll(".warm-mark").length;
 
 describe("Temperatures this week", () => {
@@ -127,7 +127,7 @@ describe("Temperatures this week", () => {
   });
 
   it("leaves each evening's hours to its bar's length and its card in Day by day", () => {
-    const c = render(<DayByDay temps={temps()} week={weekEvenings(evenings, ctx, 6)} name="Atlas" />).container;
+    const c = render(<DayByDay temps={temps()} week={weekEvenings(evenings, ctx, 6)} />).container;
     const sun = [...c.querySelectorAll<HTMLElement>(".dd-day")].find((d) => d.textContent!.includes("Counter-Strike 2"))!;
     const seen = [...sun.querySelectorAll<HTMLElement>(":scope > :not(.sr-only)")].map((e) => e.textContent).join(" ");
     expect(seen).toBe("Sun Counter-Strike 2 78°");

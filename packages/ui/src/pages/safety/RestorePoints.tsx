@@ -68,7 +68,7 @@ export function RestorePoints() {
       ) : <p className="faint rp-line">{on === false ? `No restore points: Windows makes none while System Protection is off for ${sys}.` : "No restore points yet."}</p>}
       {points.length > FIRST && <button type="button" className="f-link rp-more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${points.length}`}</button>}
       <p className="faint rp-note">
-        {can ? "Windows deletes the oldest ones by itself when their space runs out. Rig never rolls back by itself." : `Making one and rolling back work from the Rig app on ${name}.`}
+        {can ? "Windows deletes the oldest when their space runs out." : `Making one and rolling back work from the Rig app on ${name}.`}
       </p>
     </div>
   );
@@ -85,7 +85,7 @@ function Space({ r, drive }: { r: RestorePointFacts; drive: string }) {
         </div>
       )}
       <p className="rp-line"><b>{s.used}</b> <span className="faint">{s.limit}</span></p>
-      {s.full && <p className="faint rp-line">The space is nearly full, so Windows deletes the oldest restore point each time it makes a new one.</p>}
+      {s.full && <p className="faint rp-line">The space is nearly full, so each new one deletes the oldest.</p>}
     </div>
   );
 }

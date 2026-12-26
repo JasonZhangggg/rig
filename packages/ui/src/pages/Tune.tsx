@@ -4,11 +4,10 @@
 // a tile opens the tool: the startup apps list, Storage, the check-ups, or a sheet with the same card the chat shows for each step (openDetail("tune", id): "background", "power" or a kept change's id).
 
 import { lazy, Suspense, useState } from "react";
-import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, type Route, type TryTune, type TuneInput, type TuneRun, wentWrong } from "@rig/core";
+import { durationWords, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, type Route, type TryTune, type TuneInput, type TuneRun, wentWrong } from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
 import { DetailSheet, useDetail } from "../components/DetailSheet";
 import { OpenButton, OpenCard } from "../components/InPlace";
-import { Loading } from "../components/Loading";
 import { PageRow, PageRows, PageSection, PageTiles, type PageTile } from "../components/PageList";
 import { RollingNumber } from "../components/RollingNumber";
 import { netCheckQuestion } from "../components/NetCheck";
@@ -73,8 +72,8 @@ function Tuning() {
   const background = steps.length ? steps : trying.find((t) => t.tool === "backgroundApps")?.steps ?? [];
   const inUse = plans.find((p) => p.active);
   const tiles: PageTile[] = [
-    { id: "slow", label: "Slow or loud?", value: "Check what's busy or hot now", onOpen: () => set({ slowLoud: true }) },
-    { id: "net", label: netCheckQuestion(word), value: "Check the connection", onOpen: () => set({ netCheck: true }) },
+    { id: "slow", label: "Slow or loud?", value: "What's busy or hot now", onOpen: () => set({ slowLoud: true }) },
+    { id: "net", label: netCheckQuestion(word), value: "Your router and the internet", onOpen: () => set({ netCheck: true }) },
     ...(plans.length > 0 ? [{ id: "power", label: "Power plan", value: inUse?.name ?? "None in use", onOpen: () => setOpen("power") }] : []),
   ];
   const shown = kept.find((k) => k.change.id === open);
@@ -82,12 +81,11 @@ function Tuning() {
     <div className="page pg-focus tn-page">
       <TabsHead title="Tune" tabs={TABS} at="tune" />
       <div className="tn-main">
-        <p className="muted">{boot ? `${bootLine(boot)}.` : `Make ${name} faster or quieter.`}</p>
         <Suspense fallback={null}><Rulers open={line} onOpen={setLine} part={part} onShown={() => setPart(null)} /></Suspense>
         {trying.length > 0 && (
           <PageSection id="tn-try-h" title="Worth trying">
             <PageRows label="Worth trying">
-              {trying.map((t) => <PageRow key={t.tool} title={t.title} line={t.tool === "backgroundApps" && !canSet ? `${t.meta} You can do this from Rig on ${name}.` : t.meta} onOpen={tryIt(t)} goes={t.tool === "freeSpace"} />)}
+              {trying.map((t) => <PageRow key={t.tool} title={t.title} end={t.tool === "startupApps" && boot ? `${durationWords(boot.typicalDesktopMs ?? boot.typicalMs)} to ${boot.typicalDesktopMs != null ? "the desktop" : "start"}` : undefined} line={t.tool === "backgroundApps" && !canSet ? `${t.meta} You can do this from Rig on ${name}.` : t.meta} onOpen={tryIt(t)} goes={t.tool === "freeSpace"} />)}
             </PageRows>
           </PageSection>
         )}
@@ -95,7 +93,7 @@ function Tuning() {
         <Kept kept={kept} gb={memoryGb} onOpen={setOpen} onLine={setLine} />
       </div>
       {open === "background" && canSet && background.length > 0 && (
-        <DetailSheet title="Stop background apps" line="Each frees a little memory and processor time. Not now skips just that one." onClose={() => { setSteps([]); setOpen(null); }}>
+        <DetailSheet title="Stop background apps" line="Each frees a little memory and processor time" onClose={() => { setSteps([]); setOpen(null); }}>
           <SetCards steps={background} label="Stop background apps" why="You chose to stop apps running in the background." titleOf={(s) => `${recipeOf(s.id)!.title} off`} onClose={() => { setSteps([]); setOpen(null); }} />
         </DetailSheet>
       )}
@@ -108,14 +106,13 @@ function Tuning() {
 function Kept({ kept, gb, onOpen, onLine }: { kept: KeptTune[]; gb?: number; onOpen: (id: string) => void; /** Opens a setting in the list over this. */ onLine: (key: string) => void }) {
   const read = useChangesRead(), runs = useRuns(), tuned = runs.runs.filter((r) => r.kept), [shown, setShown] = useDetail("tune-run"), run = tuned.find((r) => r.key === shown);
   const back = (r: TuneRun) => { setShown(null); runs.put(wentWrong(r, Date.now())); onLine(r.key); };
+  if (!kept.length && !tuned.length && read.state !== "failed") return null;
   return (
-    <PageSection id="tn-kept-h" title="Kept, and what it gained">
+    <PageSection id="tn-kept-h" title="Kept">
       <PageRows label="Kept, and what it gained">
         {tuned.map((r) => <PageRow key={r.key} title={r.advice.title} line={`${r.typed.filter((t) => t.on).map((t) => `${t.what} ${t.to}`).slice(0, 3).join(", ")}. Set by hand, ${dateText(r.kept!, { month: "short", day: "numeric" })}`} onOpen={() => setShown(r.key)} action={<button className="btn sm ghost" type="button" aria-label={`Go back: ${r.advice.title}`} onClick={() => back(r)}>Go back</button>} />)}
         {kept.length ? kept.map((k) => <PageRow key={k.change.id} title={k.change.title} line={<Gained k={k} gb={gb} />} wrap look={k.verdict === "heavier"} onOpen={() => onOpen(k.change.id)} action={<UndoIt k={k} />} />)
-          : tuned.length ? null : read.state === "reading" ? <li className="lr-say"><Loading>Reading what you've changed…</Loading></li>
-          : read.state === "failed" ? <li className="lr-say"><ReadFailed read={read} what="the changes" /></li>
-          : <li className="lr-say">Nothing yet</li>}
+          : !tuned.length && <li className="lr-say"><ReadFailed read={read} what="the changes" /></li>}
       </PageRows>
       {run && <DetailSheet title={run.advice.title} line={`Set by hand, ${dateText(run.kept!, { month: "short", day: "numeric" })}`} onClose={() => setShown(null)}><Suspense fallback={null}><KeptRun run={run} /></Suspense></DetailSheet>}
     </PageSection>

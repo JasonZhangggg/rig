@@ -63,7 +63,7 @@ function Waiting() {
     <div className="mt sw" aria-busy="true">
       <section aria-labelledby="sw-h">
         <div className="sw-top"><h2 id="sw-h" className="mt-h">Reading sleep and wake…</h2></div>
-        <p className="sw-line" role="status">Rig is asking Windows what woke it and what keeps it awake.</p>
+        <p className="sw-line" role="status">Reading what woke it and what keeps it awake…</p>
         <div className="dv-card loading" aria-hidden="true">{lines(4)}</div>
       </section>
       <div className="sw-grid loading" aria-hidden="true"><div className="dv-card sw-wait" /><div className="dv-card">{lines(4)}</div></div>
@@ -116,7 +116,7 @@ function Read({ v, laptop, word, head, failed, onDone }: { v: SleepWakeView; lap
           {head}
         </div>
         {failed}
-        <p className="sw-line">{verdict.line}</p>
+        {verdict.tone !== "ok" && <p className="sw-line">{verdict.line}</p>}
         {causes.length > 0 && (
           <div className="dv-card rows-card todo-card">
             <OpenRows label="What wakes it or keeps it awake">
@@ -273,7 +273,7 @@ function TimersSheet({ timers, setting, laptop, on, missing, word, onClose }: { 
     <DetailSheet title="Wake timers" onClose={onClose}
       line={setting && (laptop ? `Plugged in: ${TIMER_SETTING_LABEL[setting.ac].toLowerCase()}. On battery: ${TIMER_SETTING_LABEL[setting.dc].toLowerCase()}.` : TIMER_SETTING_LABEL[setting.ac])}>
       <div className="dv-sheet">
-        <p>An app or a scheduled task can set a timer that wakes the {word} from sleep.</p>
+        <p>An app or a scheduled task can set one to wake the {word}.</p>
         {missing ? <p className="muted">Windows didn't list its wake timers.</p>
           : timers.length === 0 ? <p>None is set now.</p>
             : (
@@ -281,7 +281,7 @@ function TimersSheet({ timers, setting, laptop, on, missing, word, onClose }: { 
                 {timers.map((t, i) => <li key={`${t.name}:${i}`}><b>{t.name}</b><span>{TIMER_BY[t.kind]}{t.at ? `, ${timerWhen(t.at)}` : ""}</span></li>)}
               </ul>
             )}
-        {on ? <><div><TimersOff className="btn primary sm" /></div><p className="muted">For this power plan. Windows Update can still restart it to finish an update, outside your active hours.</p></>
+        {on ? <><div><TimersOff className="btn primary sm" /></div><p className="muted">For this power plan. Windows Update can still restart it outside your active hours.</p></>
           : timers.length > 0 && setting && <p className="muted">Wake timers are off, so {timers.length === 1 ? "it won't" : "they won't"} wake the {word}.</p>}
       </div>
     </DetailSheet>

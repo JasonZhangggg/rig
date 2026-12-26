@@ -269,12 +269,12 @@ export function testCost(req: TestRequest, kind?: PC["kind"], offs?: string): { 
       stop: "You can stop it any time.",
     };
   }
-  const work = `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm.`;
+  const work = `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}, so fans get loud.`;
   return {
     changes: "Changes nothing: no setting or file.",
     uses: offs ? `${work} ${offs}, and this may make it do it again, so save your work first.${req.target === "both" ? " Test one part at a time: the one it turns off on is where to look." : ""}`
       : `${work} Save your work first: a weak ${kind === "laptop" ? "charger or battery" : "power supply"} can turn it off.`,
-    stop: "Stop it any time. Rig also stops it by itself if a part gets hotter than it's made for.",
+    stop: "Stops by itself if a part gets hotter than it's made for.",
   };
 }
 

@@ -44,7 +44,7 @@ describe("Home charts", () => {
     const now = Date.now();
     const points: HistoryPoint[] = [{ t: now - 60_000, cpu: 44, gpu: null, busy: false }];
     const ctx = insightContext({ kind: "tower" }, now);
-    render(<TempsCard temps={weekTemps(points, ctx)} name="Atlas" />);
+    render(<TempsCard temps={weekTemps(points, ctx)} />);
     const chart = screen.getByRole("img");
     expect(chart.getAttribute("aria-label")!.match(/no readings/g)).toHaveLength(6);
     expect(chart.textContent).not.toMatch(/\b0\b|NaN/);
@@ -56,7 +56,7 @@ describe("Home charts", () => {
       { t: now - 120_000, cpu: 44, gpu: 40, busy: false },
       { t: now - 60_000, cpu: 61, gpu: 72, busy: true },
     ];
-    render(<TempsCard temps={weekTemps(points, insightContext({ kind: "tower" }, now))} name="Atlas" style="rows" />);
+    render(<TempsCard temps={weekTemps(points, insightContext({ kind: "tower" }, now))} style="rows" />);
     const chart = screen.getByRole("img");
     // From the graphics card's own idle to its peak: not the processor's idle at one end and the card's peak at the other.
     expect(chart.lastElementChild!.textContent).toMatch(/40°72°$/);

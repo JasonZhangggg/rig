@@ -18,12 +18,12 @@ describe("Temperatures this week", () => {
 
   // A day at 83° sat a step below six days at 84°, and read as a column out of line.
   it("keeps days within a couple of degrees of the hottest level with it", () => {
-    const { container } = render(<TempsCard temps={weekOf([83, 84, 84, 82, 84, 84, 84])} name="Atlas" />);
+    const { container } = render(<TempsCard temps={weekOf([83, 84, 84, 82, 84, 84, 84])} />);
     expect(drops(container)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 
   it("still sets a clearly cooler day lower", () => {
-    const { container } = render(<TempsCard temps={weekOf([84, 84, 70, 84, 84, 84, 84])} name="Atlas" />);
+    const { container } = render(<TempsCard temps={weekOf([84, 84, 70, 84, 84, 84, 84])} />);
     const lifts = drops(container);
     expect(lifts[2]).toBeGreaterThan(0);
     expect(lifts.filter((_, i) => i !== 2)).toEqual([0, 0, 0, 0, 0, 0]);
@@ -31,7 +31,7 @@ describe("Temperatures this week", () => {
 
   // The small chart drew seven bars of near equal height with no figures, which told nothing.
   it("writes each day's peak over its bar in the small chart", () => {
-    const { container } = render(<TempsCard temps={weekOf([83, 84, 84, 82, 84, 84, 84])} name="Atlas" compact />);
+    const { container } = render(<TempsCard temps={weekOf([83, 84, 84, 82, 84, 84, 84])} compact />);
     const figures = [...container.querySelectorAll(".pl-strip > span > b")].map((b) => b.textContent);
     expect(figures).toEqual(["83", "84", "84", "82", "84", "84", "84"]);
   });
@@ -40,7 +40,7 @@ describe("Temperatures this week", () => {
   it("marks a day with no readings yet in the big numbers", () => {
     const temps = weekOf([83, 84, 84, 82, 84, 84, 84]);
     temps.days[6] = { ...temps.days[6], idle: null, typical: null, peak: null } as unknown as DayTemps;
-    const { container } = render(<TempsCard temps={temps} name="Atlas" style="big" />);
+    const { container } = render(<TempsCard temps={temps} style="big" />);
     const today = container.querySelector(".pl-big-day.today")!;
     expect(today.querySelector("b")!.textContent).toBe("–");
     expect(today.textContent).toBe(today.querySelector("small")!.textContent + "–");

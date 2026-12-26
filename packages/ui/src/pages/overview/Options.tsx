@@ -144,7 +144,6 @@ export function DashOptions({ dash, onSpacing, onTone, onAppearance }: { dash: D
         </div>
       </Section>
       <Section title="Corners and density">
-        <p className="dnote">Home follows the corners, density and colors you pick in Settings, so every screen matches.</p>
         <div className="dfoot-row">
           <button type="button" className="dbtn" onClick={onAppearance}>Open Appearance settings</button>
         </div>
@@ -156,7 +155,7 @@ export function DashOptions({ dash, onSpacing, onTone, onAppearance }: { dash: D
 export function ResetConfirm({ onReset, onCancel }: { onReset: () => void; onCancel: () => void }) {
   return (
     <>
-      <p className="dnote">This puts every widget back where it started, in its first style and size.</p>
+      <p className="dnote">Every widget goes back to where and how it started. You can undo it.</p>
       <div className="dfoot-row end">
         <button type="button" className="dbtn" onClick={onCancel}>Keep my layout</button>
         <button type="button" className="dbtn primary" onClick={onReset}>Reset Home</button>

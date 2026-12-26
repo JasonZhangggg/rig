@@ -31,21 +31,12 @@
 @media (hover: hover) and (pointer: fine) { .linkish:hover { text-decoration-color: currentColor; } }
 
 /* ---------- Status, segmented buttons, dots ----------
-   A status (.chip) is a dot and a few words in its colour: sage fine, terracotta needs a look. No pill around it. */
-.chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0; border-radius: 0;
-  background: none; color: var(--text-2); font-size: var(--fs); font-weight: 500; white-space: nowrap;
-}
-.chip::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.chip.no-dot::before { display: none; }
-.chip.ok { color: var(--ok); }
-.chip.ok::before { background: var(--good-mark); }
+   A state in a few words (.chip). Most are how things should be, so they're plain grey words; only one that needs a look
+   or went wrong has a dot in its color (packages/ui/test/design-rules.test.mjs). */
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 20px; color: var(--text-3); font-size: var(--fs); font-weight: 500; white-space: nowrap; }
 .chip:is(.warn, .bad) { color: var(--text); }
-.chip.warn::before { background: var(--look); }
-.chip.bad::before { background: var(--red); }
-.chip.info { color: var(--text-2); }
-/* A state that is neither fine nor a worry, like Undone or Not now: a grey dot, so it never reads as Applied's green. */
-.chip.quiet::before { background: var(--text-3); }
+.chip:is(.warn, .bad):not(.no-dot)::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--look); }
+.chip.bad:not(.no-dot)::before { background: var(--red); }
 
 /* Words that pick (a .seg set of choices, the counts over a list, Upgrades' makers): words in a row, the
    picked one in ink and underlined, as a tab is. No track, no raised chip, no grey box, so a row of options never
@@ -286,14 +277,9 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .pal-item[aria-current="true"] .pal-text span { color: var(--text-2); }
 /* Where a row stands, as a dot and its words in their colour: no pill. */
 .pal-badge { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); font-size: var(--fs); font-weight: 500; white-space: nowrap; }
-.pal-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .pal-badge:is(.warn, .bad) { color: var(--text-2); }
-.pal-badge.warn::before { background: var(--look); }
+.pal-badge:is(.warn, .bad)::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--look); }
 .pal-badge.bad::before { background: var(--red); }
-.pal-badge.ok { color: var(--ok); }
-.pal-badge.ok::before { background: var(--good-mark); }
-.pal-badge.info { color: var(--text-2); }
-.pal-badge.muted::before { display: none; }
 .pal-empty { padding: 16px 10px 6px; color: var(--text-2); font-size: var(--fs); }
 /* What the keys do, quiet along the bottom. */
 .pal-foot { display: flex; align-items: center; gap: 18px; flex: none; height: 40px; padding: 0 18px; border-top: 1px solid var(--line); color: var(--text-3); font-size: var(--fs); }
@@ -977,9 +963,8 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 /* Facts on a card or a panel as a short list with a coloured dot each: green fine, amber worth knowing, red the one
    that matters most (the memory test's and the disk conversion's cards, BootMode, MemoryTest). */
 .gm-facts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
-.gm-facts li { position: relative; padding-left: 16px; line-height: 1.4; }
-.gm-facts li::before { content: ""; position: absolute; left: 2px; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
-.gm-facts li.is-ok::before { background: var(--good-mark); }
+.gm-facts li { position: relative; line-height: 1.4; } .gm-facts li:is(.is-warn, .is-bad) { padding-left: 16px; }
+.gm-facts li:is(.is-warn, .is-bad)::before { content: ""; position: absolute; left: 2px; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
 .gm-facts li.is-warn::before { background: var(--look); }
 .gm-facts li.is-bad::before { background: var(--red); }
 
@@ -997,8 +982,8 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .sr-opt-text .faint { font-size: var(--fs); line-height: 1.3; }
 .sr-opt:not([data-on]):not(.sr-hide) .sr-opt-text b { color: var(--text-3); }
 .sr-count { min-width: 22px; padding: 1px 7px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); font-size: var(--fs); text-align: center; }
-.sr-private { padding: 8px 6px 6px; border-radius: 10px; background: var(--good-bg); }
-.sr-private legend { float: left; width: 100%; padding: 0 4px; color: var(--good-text); }
+.sr-private { padding: 8px 6px 6px; border-radius: 10px; background: var(--surface-2); }
+.sr-private legend { float: left; width: 100%; padding: 0 4px; }
 .sr-hide { padding: 5px 6px; }
 .sr-found { color: var(--text-3); font-size: var(--fs); white-space: nowrap; }
 .sr-found.some { color: var(--good-text); font-weight: 500; }
@@ -1009,5 +994,9 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .sr-preview-head .faint { font-size: var(--fs); }
 .sr-preview { flex: 1; min-height: 320px; max-height: min(calc(56vh / var(--z)), 520px); margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); font: var(--fs)/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
 .sr-wait { display: grid; place-items: center; font: inherit; color: var(--text-3); }
-@media (hover: hover) and (pointer: fine) { .sr-opt:hover { background: var(--surface-2); } .sr-private .sr-opt:hover { background: color-mix(in srgb, var(--good) 10%, transparent); } }
+@media (hover: hover) and (pointer: fine) { .sr-opt:hover { background: var(--surface-2); } .sr-private .sr-opt:hover { background: var(--hover); } }
 @media (max-width: 760px) { .sr-body { grid-template-columns: minmax(0, 1fr); } .sr-preview { min-height: 220px; max-height: calc(40vh / var(--z)); } }
+
+/* A page or a list with nothing in it yet: what's missing, and the one thing to press. */
+.empty-page { display: grid; justify-items: start; gap: 12px; padding: 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); color: var(--text-2); }
+.empty-page p { margin: 0; }

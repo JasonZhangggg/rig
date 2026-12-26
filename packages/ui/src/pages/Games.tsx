@@ -118,7 +118,7 @@ export function Games({ range: [range, setRange], frame = (list) => list }: { ra
           </div>
         </section>
       )}
-      {library != null && <p className="faint pg-note">Rig reads temperatures only. It never touches the game, so anti-cheat has nothing to flag.</p>}
+      {library != null && <p className="faint pg-note">Rig only reads temperatures, so anti-cheat has nothing to flag.</p>}
       <GameReady />
     </div>,
   );

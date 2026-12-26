@@ -140,8 +140,7 @@ function Every({ s }: { s: Settings }) {
       <div className="tn-main">
         <div className="ws-search">
           <label className="sr-only" htmlFor={searchId}>Search settings</label>
-          <input id={searchId} className="input" type="search" aria-describedby={`${searchId}-say`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search settings, like dark mode or Copilot" maxLength={60} />
-          <p id={`${searchId}-say`} className="muted">Every change is shown to you before it's made.</p>
+          <input id={searchId} className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search settings, like dark mode or Copilot" maxLength={60} />
         </div>
         <Notes s={s} />
         {typed ? <Found search={search} s={s} onOpen={setOpen} go={go} /> : (
@@ -177,7 +176,7 @@ function Found({ search, s, onOpen, go }: { search: string; s: Settings; onOpen:
   return (
     <PageSection id="ws-found" title={`${n} match${n === 1 ? "es" : ""}`}>
       <PageRows label="Settings found">
-        {keys && <PageRow title="Pointer, keys and text size" line="Keyboards, pointer speed, how held keys repeat, and how big text and the pointer are." goes onOpen={() => go("input")} />}
+        {keys && <PageRow title="Pointer, keys and text size" line="Keyboards, pointer speed, key repeat, text and pointer size" goes onOpen={() => go("input")} />}
         {groups.flatMap((g) => g.rows.map((row) => <SettingLine key={row.recipe.id} row={row} s={s} onOpen={onOpen} />))}
         {apps.map((row) => <StoreAppLine key={row.app.package} row={row} s={s} onOpen={onOpen} />)}
         {temp && <TempLine onOpen={onOpen} />}
@@ -214,7 +213,7 @@ function Group({ id, s }: { id: string; s: Settings }) {
         <div>
           <BackToAll />
           <h1 ref={h} tabIndex={-1}>{title}</h1>
-          <p className="sub">{isApps ? "Remove one you don't use. Undo installs a fresh copy from the Store, without its own data and settings."
+          <p className="sub">{isApps ? "Undo installs a fresh copy, without its data and settings."
             : keys ? "The pointer, keys and sizes change at once, with no signing out."
               : changed ? `${changed} changed from how Windows comes.${unsure ? "" : " The rest are as Windows sets them."}` : s.read && !unsure ? "All as Windows sets them." : `What Windows is set to on ${s.pc.name}.`}</p>
         </div>
@@ -318,7 +317,7 @@ function SetSheet({ row, first, made, s, word, onClose }: { row: SetRow; first: 
   const left = first.unfit ? ` ${first.unfit} ${first.unfit === 1 ? "does" : "do"} nothing on this ${word}, so ${first.unfit === 1 ? "it's" : "they're"} left out.` : "";
   return (
     <DetailSheet title={row.set.title} onClose={onClose}
-      line={!s.read ? undefined : `${first.todo.length ? `${first.todo.length} to change, each on its own. Not now skips just that one.` : `Everything in it is set on this ${word}.`}${left}`}
+      line={!s.read ? undefined : `${first.todo.length ? `${first.todo.length} to change` : `Everything in it is set on this ${word}.`}${left}`}
       actions={made.length > 0 && s.canSet ? <button type="button" className="btn" aria-label={busy ? undefined : `Undo ${row.set.title}`} disabled={busy} onClick={() => void undo()}>{busy ? "Undoing…" : made.length === 1 ? "Undo it" : `Undo all ${made.length}`}</button> : undefined}>
       {!s.canSet ? <><ul className="ws-names">{first.todo.map((x) => <li key={x.id}>{recipeDoes(x)}</li>)}</ul><Elsewhere s={s} /></>
         : !s.read ? <p className="muted">Rig reads what they're set to now first.{s.from.state === "failed" ? " That didn't work this time, so close this and try again." : ""}</p>

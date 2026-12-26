@@ -448,7 +448,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
     return (
       <section className="f-store" data-style={style}>
         <div className="pl-head"><div><h2><a className="f-store-open" href="#pc/ssd">Storage</a></h2></div></div>
-        <EmptyNote ghost={false}>Rig hasn't read the drives yet. How full they are shows up here soon.</EmptyNote>
+        <EmptyNote>The drives haven't been read yet</EmptyNote>
       </section>
     );
   }
@@ -546,7 +546,7 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
           {t.node}
         </ul>
       ) : (
-        <EmptyNote ghost={false}>{pc.stats?.length ? "Every reading is switched off. Turn some back on in this widget's options." : `Live readings show up here once ${pc.name} reports them.`}</EmptyNote>
+        <EmptyNote>{pc.stats?.length ? "Every reading is off in this widget's options" : `Live readings show up here once ${pc.name} reports them.`}</EmptyNote>
       )}
     </section>
   );
@@ -583,7 +583,7 @@ export function PartsWidget({ style, opts, box }: WidgetProps) {
           )}
         </ul>
       ) : (
-        <EmptyNote ghost={false}>{found.length ? "Every part is switched off. Turn some back on in this widget's options." : `Rig lists each part here once it has had a look inside ${pc.name}.`}</EmptyNote>
+        <EmptyNote>{found.length ? "Every part is off in this widget's options" : "The parts haven't been read yet"}</EmptyNote>
       )}
     </section>
   );

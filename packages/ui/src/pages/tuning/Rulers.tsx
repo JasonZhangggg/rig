@@ -1,5 +1,7 @@
 // The Tune page's list: every setting worth a try on its own line from the least to the most, so what's now, what to try
 // and how far it goes are one look. A line opens into the setting itself.
+import { Loading } from "../../components/Loading";
+import { copy, menuOn } from "../../components/Menu";
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { dialOf, dialSays, dialTo, isChange, keyOf, runWords, SHUT_WORDS, type Advice, type Dial, type Setting, type SheetPart, type Tool, type ToolAt } from "@rig/core";
 import { spring } from "../../spring";
@@ -7,7 +9,7 @@ import { reducedMotion } from "../../appearance";
 import { arrows, byKeys } from "./draw";
 import { PsuAsk } from "./PsuAsk";
 import { TimingsAsk } from "./TimingsAsk";
-import { useAppSelector } from "../../state";
+import { useActions, useAppSelector } from "../../state";
 import { Quiet } from "./Quiet";
 import { useRuns, type Runs } from "./runs";
 import { AdviceStage, RiskMark } from "./Stage";
@@ -33,7 +35,7 @@ export function Rulers({ open, onOpen: setOpen, part: asked, onShown }: { open: 
     onShown?.();
   }, [asked, reading]); // eslint-disable-line react-hooks/exhaustive-deps
   // Room for the first lines, so what's under the list isn't pushed down as they come.
-  if (reading) return <div className="tu-rows is-reading ph-list loading" role="status"><span className="sr-only">Looking through your log…</span>{Array.from({ length: 6 }, (_, i) => <div key={i} className="ph" aria-hidden="true" />)}</div>;
+  if (reading) return <Loading rows={6}>Looking through your log…</Loading>;
   const list = openable(tuning.advice, runs), going = list.filter((a) => !!runs.of(keyOf(a)));
   const first = list.filter((a) => a.state === "careful" && !going.includes(a)), rest = list.filter((a) => a.state !== "careful" && !going.includes(a));
   const why = tuning.shut && SHUT_WORDS[tuning.shut];
@@ -57,19 +59,22 @@ export function Rulers({ open, onOpen: setOpen, part: asked, onShown }: { open: 
 }
 
 function Line({ a, open, onOpen, runs, events, setPsu }: { a: Advice; open: boolean; onOpen: () => void } & Pick<Parameters<typeof AdviceStage>[0], "runs" | "events" | "setPsu">) {
-  const pc = useAppSelector((c) => c.pc), id = useId(), run = runs.of(keyOf(a)), change = isChange(a) ? a : undefined, tool = change?.tool, dial = useMemo(() => dialOf(tool), [tool]);
+  const pc = useAppSelector((c) => c.pc), { ask } = useActions(), id = useId(), run = runs.of(keyOf(a)), change = isChange(a) ? a : undefined, tool = change?.tool, dial = useMemo(() => dialOf(tool), [tool]);
   // Where a person moved it, while it's still a place on the scale: the log can come in and change what the scale holds.
   const [moved, setV] = useState<number>(), [from, setFrom] = useState<ToolAt>(), v = moved !== undefined && dial?.stops.includes(moved) ? moved : dial?.start ?? 0;
   if (a.state === "waiting" && a.id === "mem.timings") return <div className="tu-line is-ask"><TimingsAsk pc={pc} need={a.need} /></div>;
   if (a.state === "waiting" && a.id === "psu.room") return <div className="tu-line is-ask"><PsuAsk onWatts={setPsu} /></div>;
   // Under way: it stands on the run's own values, which the setting under it moves.
-  const typed = run, says = tool && dial ? dialSays(tool, v) : null;
+  const typed = run, says = tool && dial ? dialSays(tool, v) : null, press = () => { if (!open && !run && tool && dial) setFrom(dialTo(tool, v)); onOpen(); };
   return (
-    <div className={`tu-line${open ? " is-open" : ""}`} data-part={a.part}>
-      <button type="button" className="tu-name" aria-expanded={open} aria-controls={id} onClick={() => { if (!open && !run && tool && dial) setFrom(dialTo(tool, v)); onOpen(); }}>
+    <div className={`tu-line row-whole${open ? " is-open" : ""}`} data-part={a.part} {...menuOn(a.title, () => [
+      { label: open ? "Close" : "Open", run: press }, { label: "Ask about it", run: () => ask(`Should I change this on ${pc.name}: ${a.title}? What would it do, and what could go wrong?`, { fresh: true }) },
+      "line", { label: "Copy", run: () => copy([a.title, says ? says.join(", ") : change?.set.map((x) => `${x.what}: ${x.now ? `${x.now} to ` : ""}${x.to}`).join("\n")].filter(Boolean).join("\n")) },
+    ])}>
+      <button type="button" className="tu-name row-opener" aria-expanded={open} aria-controls={id} onClick={press}>
         <b>{a.title}</b>
         <span>{change ? arrows(change.gain) : a.state === "waiting" ? a.need : ""}</span>
-        {change && change.risk !== "none" && <RiskMark risk={change.risk} />}
+        {change && change.risk !== "none" && change.risk !== "low" && <RiskMark risk={change.risk} />}
       </button>
       {tool && dial && !typed ? <Ruler label={a.title} tool={tool} dial={dial} v={v} onV={setV} onDone={(x) => setFrom(dialTo(tool, x))} />
         : change ? <Words set={typed ? run.typed.filter((t) => t.on).map(({ what, to }) => ({ what, to })) : change.set.slice(0, 2)} /> : <div className="tu-dash" aria-hidden="true" />}

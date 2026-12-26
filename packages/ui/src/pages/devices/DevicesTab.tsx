@@ -7,18 +7,19 @@
 // "sound:<endpoint id>", "printer:<name>", "device:<id>" or "driver:<device id>", or a card's own list: "screens",
 // "speakers", "microphones", "printers", "input", "usb", "drivers" or "old-drivers".
 
+import { copies } from "./parts";
 import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   bluetoothAddress, deviceFindings, deviceLine, deviceState, devicesSummary, displayDriverOf, findingAction, findingLabel, fixSteps, isMicrophoneId, modeWords, printerNeedsLook, printerState, soundDriverOf, tidyName, versionWords, worthKnowing,
   type Device, type DeviceDriver, type DeviceFinding, type DevicesReply, type Endpoint, type SoundFlow,
 } from "@rig/core";
-import { Icon } from "../../components/common";
+import { copy } from "../../components/Menu";
+import { OpenRow, OpenRows } from "../../components/OpenRows";
 import { DetailSheet, useDetail } from "../../components/DetailSheet";
 import { unitSheet } from "../../components/sheet";
 import { ReviewButton } from "../../components/ReviewButton";
 import { CheckAgain, ReadFailed, readValue, useHoldBack, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
-import { askPath } from "../chat/starters";
 import { useCrashRead } from "../logs/CrashCause";
 import { DeviceBody } from "./Device";
 import { useDeviceUnits, type DeviceKind } from "./deviceKinds";
@@ -96,7 +97,7 @@ export const DevicesTab = memo(function DevicesTab() {
 
   // ----- The lines of each card -----
   const flagged = new Set(found.filter((f) => !worthKnowing(f)).map((f) => f.device));
-  const lineOf = (d: Device): Line => ({ key: d.id, name: tidyName(d.name), state: deviceState(d), look: flagged.has(d.id), onOpen: () => openDevice(d) });
+  const lineOf = (d: Device): Line => ({ key: d.id, name: tidyName(d.name), state: deviceState(d), look: flagged.has(d.id), id: d.id, onOpen: () => openDevice(d) });
   const kinds = (...ks: Device["kind"][]) => devices.filter((d) => ks.includes(d.kind));
   // The PC's own Bluetooth radio comes after what's connected.
   const usb = kinds("usb", "bluetooth", "other").sort((a, b) => Number(a.kind === "bluetooth" && !bluetoothAddress(a.id)) - Number(b.kind === "bluetooth" && !bluetoothAddress(b.id)));
@@ -113,7 +114,7 @@ export const DevicesTab = memo(function DevicesTab() {
     { id: "input", title: kinds("controller").length ? "Mouse, keyboard, controller" : "Mouse and keyboard", none: "None connected.", lines: kinds("mouse", "keyboard", "controller").map(lineOf) },
     { id: "usb", title: "USB and Bluetooth", none: "Nothing connected.", lines: usb.map(lineOf) },
   ];
-  const driverLines = byRank(got?.read.devices ?? []).map((d): Line => ({ key: d.device, name: tidyName(d.name), state: versionWords(d.current), look: flagged.has(d.device), onOpen: () => openDriver(d) }));
+  const driverLines = byRank(got?.read.devices ?? []).map((d): Line => ({ key: d.device, name: tidyName(d.name), state: versionWords(d.current), look: flagged.has(d.device), id: d.device, onOpen: () => openDriver(d) }));
   const old = got ? oldLine(got.read) : null;
 
   // ----- What's open -----
@@ -164,20 +165,12 @@ export const DevicesTab = memo(function DevicesTab() {
     return a && <button type="button" className={cls} aria-haspopup="dialog" onClick={() => openFinding(f, a)}>{findingLabel(a)}…</button>;
   };
   const rows = (label: string, list: DeviceFinding[]) => list.length > 0 && (
-    <ul className="dv-found" aria-label={label}>
-      {list.map((f) => {
-        const does = button(f);
-        return (
-          <li key={f.id}>
-            <button type="button" className="dv-find" aria-haspopup="dialog" onClick={() => openFinding(f)}>
-              <span className="dv-find-text"><b>{f.title}</b><span>{f.next}</span></span>
-              {!does && <Chevron />}
-            </button>
-            {does}
-          </li>
-        );
-      })}
-    </ul>
+    <OpenRows label={label}>
+      {list.map((f) => <OpenRow key={f.id} title={f.title} line={f.next} onOpen={() => openFinding(f)} action={button(f)} menu={[f.title, () => [
+        { label: "What to do", run: () => openFinding(f) }, !!f.ask && { label: "Ask about it", run: () => ask(f.ask!, { fresh: true }) },
+        "line", ...(f.device ? copies(tidyName(f.device), f.device) : []), { label: "Copy", run: () => copy(`${f.title}\n${f.next}`) },
+      ]]} />)}
+    </OpenRows>
   );
   return (
     <div className="mt devices">
@@ -211,7 +204,7 @@ export const DevicesTab = memo(function DevicesTab() {
         )}
       </div>
       <div className="dv-foot">
-        <button type="button" className="btn ghost sm" onClick={() => ask(`Look at the devices plugged into ${pc.name}. Is anything not working as well as it could?`, { fresh: true })}><Icon d={askPath} />Ask Rig about these</button>
+        <button type="button" className="btn ghost sm" onClick={() => ask(`Look at the devices plugged into ${pc.name}. Is anything not working as well as it could?`, { fresh: true })}>Ask about these</button>
       </div>
       {open && <Detail key={open} sheet={sheetOf(open)} onClose={() => setOpen(null)} onAsk={(q) => { setOpen(null); ask(q, { fresh: true }); }} />}
     </div>
@@ -227,7 +220,7 @@ function Detail({ sheet, onClose, onAsk }: { sheet: Sheet | null; onClose: () =>
   const actions = (s.page || s.ask) && (
     <>
       {s.page && <a className="btn sm" href={`#${s.page}`}>See all its details</a>}
-      {s.ask && <button type="button" className="btn ghost sm" onClick={() => onAsk(s.ask!)}><Icon d={askPath} />Ask Rig about it</button>}
+      {s.ask && <button type="button" className="btn ghost sm" onClick={() => onAsk(s.ask!)}>Ask about it</button>}
     </>
   );
   return <DetailSheet title={s.title} line={s.line} onClose={onClose} actions={actions}>{s.body}</DetailSheet>;
