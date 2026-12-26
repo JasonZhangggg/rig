@@ -1,5 +1,5 @@
 // A screen's, network adapter's or sound device's own page, built as a part's page is: what it is and its one verdict, then its
-// readings as figures and every fact Rig has of it. Its settings stay on the Devices tab's side sheet.
+// readings as figures and every fact Rig has of it. Its settings stay on the Devices tab's pop-up.
 import { useEffect, useMemo, useRef } from "react";
 import { screenNow, type Part, type UnitFacts } from "@rig/core";
 import { ToolRow, UnitSwitch, unitSheet } from "../../components/sheet";

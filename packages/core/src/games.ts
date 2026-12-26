@@ -103,8 +103,8 @@ export function gameLibrary(points: readonly HistoryPoint[], ctx: InsightContext
   const runs = gameRuns(past, ctx.now);
 
   const games = [...new Set(runs.map((r) => r.name))].map((name): GameStats => {
-    const sessions = runs.filter((r) => r.name === name).map(({ from, to, points: run }): GameSession => {
-      return { from, to, hours: (to - from) / HOUR, typical: median(values(run, read)), peak: highest(values(run, read)), hot: ranHot(run, ctx), points: run };
+    const sessions = runs.filter((r) => r.name === name).map(({ from, to, hours, points: run }): GameSession => {
+      return { from, to, hours, typical: median(values(run, read)), peak: highest(values(run, read)), hot: ranHot(run, ctx), points: run };
     });
     const mine = sessions.flatMap((s) => s.points);
     const peakPoint = mine.reduce<HistoryPoint | null>((b, p) => (read(p) != null && (!b || read(p)! > read(b)!) ? p : b), null);

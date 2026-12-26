@@ -44,7 +44,7 @@ export interface RowProps {
   name: string;
   /** A row that shows its item somewhere else on the page, like on a chart: pressing it picks it. */
   pick?: { pressed: boolean; onPick: () => void };
-  /** The rest about it is in the side sheet: the whole line is the button that opens it. */
+  /** The rest about it is in the pop-up: the whole line is the button that opens it. */
   onOpen?: () => void;
   /** What a right click on it lists. */
   menu?: () => readonly MenuEntry[];

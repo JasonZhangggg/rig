@@ -7,7 +7,9 @@ import postcss, { type Rule } from "postcss";
 import selectorParser from "postcss-selector-parser";
 
 const stylesDir = join(dirname(fileURLToPath(import.meta.url)), "../src/styles/");
-const files = [...readFileSync(join(stylesDir, "index.css"), "utf8").matchAll(/@import "\.\/([^"]+)"/g)].map((m) => m[1]);
+/** A stylesheet's file and before it the ones it imports, in the order a browser reads them. */
+const read = (f: string): string[] => [...[...readFileSync(join(stylesDir, f), "utf8").matchAll(/^@import "(\.[^"]+)"/gm)].flatMap((m) => read(join(dirname(f), m[1]))), f];
+const files = read("index.css");
 
 interface Decl { prop: string; value: string; important: boolean }
 interface Entry { rule: Rule; media: string[]; page: string[]; order: number; decls: Decl[] }

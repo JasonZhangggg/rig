@@ -1,5 +1,5 @@
 // The motherboard's page: what it takes and its BIOS, then every slot and port with what's in it and what its link runs at,
-// what still fits, and under them everything the board says of itself. The long lists open in the side sheet. Its heat,
+// what still fits, and under them everything the board says of itself. The long lists open in the pop-up. Its heat,
 // volts and fan speeds are on Performance.
 import { useMemo } from "react";
 import { isTable, whatFits, type LaneRow } from "@rig/core";

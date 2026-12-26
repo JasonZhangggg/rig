@@ -16,7 +16,7 @@
 .chat-new, .chat-past { gap: 6px; }
 .chat-new svg, .chat-past svg { width: 15px; height: 15px; }
 
-/* ---------- Past chats: the last few on the start screen, all of them in a side sheet ----------
+/* ---------- Past chats: the last few on the start screen, all of them in a pop-up ----------
    One white card of rows with a hairline between them; the words start where the message box's do. */
 .recent-chats { display: grid; gap: 6px; }
 .recent-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 14px; }

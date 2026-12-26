@@ -21,7 +21,7 @@ A menu lists what people come for first, then ways to look, then Copy, then what
 | What | Left click | Right click |
 | --- | --- | --- |
 | A place in the list at the side | Go there | Open, Its specs, Copy what it reads now |
-| An app | Its details, at the side | Switch to, Close, Pause or Resume, Efficiency mode, Priority, Processor cores, See its processes, Open file location, Search online, Properties, Startup setting, Copy, End |
+| An app | Its details, in the pop-up | Switch to, Close, Pause or Resume, Efficiency mode, Priority, Processor cores, See its processes, Open file location, Search online, Properties, Startup setting, Copy, End |
 | The arrow before an app | Its windows and processes, under it (Right and Left on the keyboard) | The app's menu |
 | One of an app's cells (processor, memory…) | Its details, drawing that number, its processes in order of it | The app's menu |
 | One of an app's windows | The app's details | Switch to the app, Copy its title |

@@ -59,7 +59,7 @@ button.rn-chev { cursor: pointer; } .rn-chev svg { width: 16px; height: 16px; fi
 
 .detail-foot .row-menu.row-menu { opacity: 1; } .detail-foot .row-menu-at { margin: 0 auto 0 -8px; }
 
-/* ---------- A row's details, in the sheet at the side ---------- */
+/* ---------- A row's details, in the pop-up ---------- */
 .ax-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
 .ax-note { margin: 0 0 14px; color: var(--text); font-size: var(--fs); line-height: 20px; } .ax-note.is-quiet { color: var(--text-2); }
 .ax-uses { display: grid; gap: 4px; margin: 0 -8px; }

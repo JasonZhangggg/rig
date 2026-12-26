@@ -1,6 +1,6 @@
 // The Devices tab of My PC: what needs a look first, each with the one thing to do, then a small card for each kind of
 // device with a line for each one, then the drivers (packages/core/src/devices.ts, printers.ts, drivers.ts). A device
-// that works says nothing about it. Pressing a line opens its side sheet, where its settings, tests and changes are:
+// that works says nothing about it. Pressing a line opens its pop-up, where its settings, tests and changes are:
 // ./Screens.tsx, ./Sound.tsx, ./Printers.tsx, ./Drivers.tsx and ./Device.tsx for the rest.
 //
 // Another page opens one with openDetail("devices", id) (components/DetailSheet.tsx): "screen:<name>",
@@ -30,7 +30,7 @@ import { PrinterBody, printerLine } from "./Printers";
 import { ScreenBody, screenState, useScreens } from "./Screens";
 import { SoundBody, soundUse } from "./Sound";
 
-/** What a side sheet shows. */
+/** What a pop-up shows. */
 interface Sheet { title: string; line?: ReactNode; ask?: string; /** The address of its own page, with every fact Rig has of it. */ page?: string; body: ReactNode }
 
 /** A kind's devices as lines that open their own pages: every one the helper answered for, connected or not. */

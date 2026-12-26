@@ -1068,7 +1068,6 @@
   :root:not([data-motion="reduce"]) .f-blip { animation: f-blip 2.4s ease-in-out infinite; }
   :root:not([data-motion="reduce"]) .f-block { transition: translate 200ms var(--ease-out); }
 }
-.f-home[data-editing] .dg > .dw { animation: none; }
 
 /* Health as the page's ink block: the score at the top with room to stand, the words at the foot, as the lists do. */
 .dw[data-kind="health"][data-frame="tile"] .f-health:not(.f-hcard) { justify-content: flex-start; }

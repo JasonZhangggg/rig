@@ -1,4 +1,4 @@
-// A speaker's or microphone's side sheet on the Devices tab: a test first (a chime on that speaker, or a meter that moves
+// A speaker's or microphone's pop-up on the Devices tab: a test first (a chime on that speaker, or a meter that moves
 // when you talk into that microphone), then what to try when it can't be heard, Make default on Rig's usual green card
 // with Undo (packages/core/src/sound.ts), and Restart and Reinstall on a red one. The tests and the cards work only in
 // the Rig app on the PC itself. Rig can't read the volume or mute, so it asks what the person heard and says where to look.

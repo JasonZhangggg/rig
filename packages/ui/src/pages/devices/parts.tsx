@@ -1,4 +1,4 @@
-// What the Devices tab's cards and side sheets are made of: a line for each device that opens it, and in its sheet the
+// What the Devices tab's cards and pop-ups are made of: a line for each device that opens it, and in its sheet the
 // things that can be done to it, each with Rig's usual card right under it.
 
 import { useState, type ReactNode } from "react";
@@ -14,7 +14,7 @@ import { useHere } from "../logs/Recorder";
 export const Chevron = () => <svg className="dv-more" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>;
 
 /** One line of a card: a device, its state in a word or two, and a dot only when it needs a look. */
-export interface Line { key: string; name: string; state?: ReactNode; look?: boolean; /** Windows' id for it, to copy. */ id?: string; /** Opens its side sheet. */ onOpen?: () => void; /** Or its own page, by address. */ to?: string }
+export interface Line { key: string; name: string; state?: ReactNode; look?: boolean; /** Windows' id for it, to copy. */ id?: string; /** Opens its pop-up. */ onOpen?: () => void; /** Or its own page, by address. */ to?: string }
 
 /** The Copy items of a device's menu, wherever it's listed. */
 export const copies = (name: string, id?: string): MenuEntry[] => [{ label: "Copy its name", run: () => copy(name) }, !!id && { label: "Copy its hardware ID", run: () => copy(id) }];

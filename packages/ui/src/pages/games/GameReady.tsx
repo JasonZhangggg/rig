@@ -1,6 +1,6 @@
 // Ready for games, under the games on the Games page: one verdict ("Ready for games: 5 of 7"), then a row for each
 // setting that could help, with what it does for games, its value now → what Rig suggests, and its own Change. What's
-// already set, and what only suits some screens, is one row that opens the rest in the side sheet. A change goes through the machinery that owns it (packages/core/src/gameReady.ts): a catalog fix through the review
+// already set, and what only suits some screens, is one row that opens the rest in the pop-up. A change goes through the machinery that owns it (packages/core/src/gameReady.ts): a catalog fix through the review
 // sheet, a recipe or the DirectX op on Rig's card under its row. Once Rig has changed a row, the row offers Undo, from
 // the same change in Changes. Only in the Rig app on the PC itself: the website can't read these.
 

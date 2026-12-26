@@ -1,4 +1,4 @@
-// "What's wrong?": the guided check, in the side sheet. Pick a problem, answer at most two questions, watch Rig's own
+// "What's wrong?": the guided check, in the pop-up. Pick a problem, answer at most two questions, watch Rig's own
 // reads rule causes in or out, then try one thing at a time, each followed by "Did that help?". No AI until every one of
 // them has been tried, and then Ask starts with what was. The tables and the engine are in core (guides.ts, guided.ts).
 //

@@ -1,4 +1,4 @@
-// What to do about something Rig found, in the side sheet: what it means, the steps in order with a button to what Rig
+// What to do about something Rig found, in the pop-up: what it means, the steps in order with a button to what Rig
 // already has for each, and what Rig saw. No AI needed; asking Rig is the second way on. Opened from anywhere a finding,
 // an alert or an event is pressed (Home, Logs, Safety, search) with openDetail(FINDING, id):
 //   a finding's or alert's id    what to do about it

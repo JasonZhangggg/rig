@@ -152,7 +152,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
   const games = gameLibrary(week, ctx);
   // Hours played are counted from 6 AM, as Home and the Games page count the week's.
   const playFrom = playWeekFrom(ctx), playBefore = playFrom - 7 * DAY;
-  const played = (pts: readonly HistoryPoint[], now: number) => gameRuns(pts.map(asPlayed), now).reduce((n, r) => n + (r.to - r.from) / HOUR, 0);
+  const played = (pts: readonly HistoryPoint[], now: number) => gameRuns(pts.map(asPlayed), now).reduce((n, r) => n + r.hours, 0);
   const playedBefore = lastWeek.length ? played(past.filter((p) => p.t >= playBefore && p.t < playFrom), playFrom) : null;
   const hottest = highest(values(week, read)), hottestBefore = highest(values(lastWeek, read));
   const risen = restNow != null && restBefore != null && restNow - restBefore >= RESTING_RISE;

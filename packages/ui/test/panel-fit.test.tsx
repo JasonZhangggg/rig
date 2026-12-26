@@ -48,10 +48,14 @@ async function panel(part: string, units: UnitFacts[], door: string) {
 }
 
 describe("a part's panel", () => {
-  it("says an i7-9700's cores in lines, not a table of eight alike rows", async () => {
+  // One kind of core's figures ran together in wrapped lines: "Kind Core  Cores 8  Threads 8  Base 3000 MHz".
+  it("says an i7-9700's cores as rows, a name and its value on each, not a table of eight alike rows", async () => {
     const at = await panel("cpu", [i79700], "Each kind of core");
     expect(within(at).queryByRole("table")).toBeNull();
-    expect(at.querySelector('[data-table="Layout"]')!.textContent).toMatch(/Cores 1 to 8.*Threads 0 to 7.*L2 256 KB.*L3 12 MB/);
+    const facts = [...at.querySelectorAll('[data-table="Layout"] .ps-row')].map((r) => [r.querySelector("dt")!.textContent, r.querySelector("dd")!.textContent]);
+    expect(facts).toEqual(expect.arrayContaining([["Cores", "1 to 8"], ["Threads", "0 to 7"], ["L2", "256 KB"], ["L3", "12 MB"]]));
+    // The headings say enough: no sentence under them.
+    for (const h of at.querySelectorAll(".ps-big > h3")) expect(h.nextElementSibling!.tagName).toBe("DIV");
     for (const width of [472, 340]) expect(cuts(at, width)).toEqual([]);
   });
 
@@ -65,17 +69,14 @@ describe("a part's panel", () => {
     for (let i = 1; i <= 8; i++) expect(wrote[0]).toMatch(new RegExp(`^${i}\tCore\t${i - 1}\t`, "m"));
   });
 
-  it("turns a wide table into its rows, each value by its column's name", async () => {
+  it("stands a few kinds side by side, a column each, and scrolls in itself where they don't fit", async () => {
     const at = await panel("cpu", [i713700k], "Each kind of core"), layout = within(at).getByRole("table", { name: "Layout" });
-    expect(within(layout).getAllByRole("row")).toHaveLength(4);
+    expect(within(layout).getAllByRole("columnheader")).toHaveLength(4);
     const cell = within(layout).getByRole("cell", { name: "16 to 19" });
-    expect(cell.getAttribute("data-col")).toBe("Threads");
-    expect(computed(layout.querySelector("thead")!, "display", { width: 1280, page: 472 })).toBe("none");
-    expect(computed(cell.closest("tr")!, "flex-wrap", { width: 1280, page: 472 })).toBe("wrap");
-    expect(computed(cell, "content", { width: 1280, page: 472 }, "::before")).toMatch(/attr\(data-col\)/);
-    // With room it's a table, and one that still doesn't fit scrolls in itself.
-    expect(computed(layout.querySelector("thead")!, "display", { width: 1280, page: 900 })).toBeUndefined();
+    expect(cell.closest("tr")!.querySelector("th")!.textContent).toBe("Threads");
     expect(computed(layout.parentElement!, "overflow-x", { width: 1280 })).toBe("auto");
+    // What each row is stays in view as it scrolls.
+    expect(computed(cell.closest("tr")!.querySelector("th")!, "position", { width: 1280 })).toBe("sticky");
     for (const width of [900, 472, 340]) expect(cuts(at, width)).toEqual([]);
   });
 
@@ -121,9 +122,9 @@ describe("the stylesheets", () => {
     expect(bad).toEqual([]);
   });
 
-  it("give a panel's table a rule for a narrow panel", () => {
+  it("never turn a panel's table into lines of names and values run together", () => {
     const at: string[] = [];
-    postcss.parse(readFileSync(join(dir, "pages/part-sheet.css"), "utf8")).walkRules(/\.ps-data/, (r) => { if ((r.parent as AtRule).name === "container") at.push((r.parent as AtRule).params); });
-    expect(at).toContain("page (max-width: 760px)");
+    postcss.parse(readFileSync(join(dir, "pages/part-sheet.css"), "utf8")).walkRules(/\.ps-data/, (r) => { if ((r.parent as AtRule).name === "container") at.push(r.selector); });
+    expect(at).toEqual([]);
   });
 });

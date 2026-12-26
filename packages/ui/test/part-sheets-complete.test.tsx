@@ -64,7 +64,7 @@ const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
   // My PC's figures are in GHz, as a processor is sold.
   "cpu.baseMhz": ghz, "cpu.boostMhz": ghz, "cpu.tdp": (t, r) => t.includes(r.text!.replace(/ W$/, "")),
   // The version it runs at is marked in the table of every version.
-  "gpu.bus.now": (t, r) => { const [, v, lanes] = /PCIe (\d\.\d) (x\d+)/.exec(r.text!)!; return t.includes(`${v}, now`) && t.includes(lanes); },
+  "gpu.bus.now": (t, r) => { const [, v, lanes] = /PCIe (\d\.\d) (x\d+)/.exec(r.text!)!; return t.includes(`${v}, in use`) && t.includes(lanes); },
   "gpu.clock.overclock": (t, r) => /OverclockNone/.test(t) === /^None/.test(r.text!),
   // The page's table says what it can do under the same name.
   "display.hdr": (t, r) => /can't/.test(r.text!) && t.includes("None"),
@@ -82,10 +82,11 @@ const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
   "ssd.linkNow": sata, "ssd.linkMax": sata, "ssd.hours": counter, "ssd.busy": minutes, "ssd.warning": counter, "ssd.hot": counter, "ssd.crit": counter,
 };
 
-/** A row by its name, or in a run of alike rows: "Fan #2" in "Fan #1 to 4". */
-function rowSaid(text: string, name: string): boolean {
+/** A row by its name, or in a run of alike rows: "Fan #2" in "Fan #1 to 4". A name and its number may stand in cells of their own. */
+function rowSaid(said: string, called: string): boolean {
+  const joined = (s: string) => s.replace(/ (?=[#\d])/g, ""), text = joined(said), name = joined(called);
   const n = /^(.*?)(\d+)$/.exec(name);
-  return text.includes(name) || (!!n && [...text.matchAll(/(\d+) to \D*(\d+)/g)].some((m) => text.slice(0, m.index).endsWith(n[1]) && Number(m[1]) <= Number(n[2]) && Number(n[2]) <= Number(m[2])));
+  return text.includes(name) || (!!n && [...text.matchAll(/(\d+) to\D*(\d+)/g)].some((m) => text.slice(0, m.index).endsWith(n[1]) && Number(m[1]) <= Number(n[2]) && Number(n[2]) <= Number(m[2])));
 }
 
 /** The value as it stands on the page. A unit can be the column's or the line's instead. */

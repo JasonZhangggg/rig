@@ -1,6 +1,6 @@
 // The Mouse and keyboard group of Windows settings: the keyboards Windows switches between as chips with Remove, the
 // keys that switch them, pointer speed and key repeat as sliders, and text and pointer size with a live preview. Each
-// change is the `input` op (packages/core/src/inputSettings.ts) on Rig's card in the side sheet: now → after, applied the moment it's approved (no signing out), and undone from the card or Changes. Only
+// change is the `input` op (packages/core/src/inputSettings.ts) on Rig's card in the pop-up: now → after, applied the moment it's approved (no signing out), and undone from the card or Changes. Only
 // in the Rig app on the PC itself.
 
 import { useEffect, useState, type ReactNode } from "react";

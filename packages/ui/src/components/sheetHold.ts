@@ -1,4 +1,4 @@
-// Keeps the side sheet (DetailSheet) open while something in it isn't finished: a change being made or undone, or a
+// Keeps the pop-up (DetailSheet) open while something in it isn't finished: a change being made or undone, or a
 // screen change that still asks to be kept. Whatever is under way says so itself, wherever in the sheet it is.
 import { createContext, useContext, useEffect } from "react";
 

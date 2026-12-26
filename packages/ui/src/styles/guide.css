@@ -1,4 +1,4 @@
-/* "What's wrong?": the guided check in the side sheet (components/Guided.tsx), and the question it leaves on a page. */
+/* "What's wrong?": the guided check in the pop-up (components/Guided.tsx), and the question it leaves on a page. */
 .gd { display: grid; gap: 20px; }
 .gd .dv-found { margin-inline: -10px; }
 .gd .dv-find { min-height: 44px; font-size: var(--fs-lead); }
