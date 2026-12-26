@@ -9,7 +9,8 @@
 // own, as Windows shows them. Memory is what only the app uses, as Task Manager counts it.
 //
 // Processor and drive shares are over the time since the last read: the Right now view reads every two seconds; a
-// first read, or one after a long pause, waits a moment between two samples. Graphics shares come from AppGraphics.cs.
+// first read, or one after a long pause, waits a moment between two samples. Graphics shares come from AppGraphics.cs and
+// network from AppNet.cs.
 
 using System.Diagnostics;
 using System.IO.Compression;
@@ -63,6 +64,7 @@ public static class Running
                 last = Ticks(ProcTable.Read());
                 lastAt = Stopwatch.GetTimestamp();
                 graphics.Read();
+                AppNet.Read();
                 Thread.Sleep(350);
             }
             var now = ProcTable.Read();
@@ -71,6 +73,7 @@ public static class Running
             last = Ticks(now);
             lastAt = Stopwatch.GetTimestamp();
             var gpu = graphics.Read();
+            var net = AppNet.Read();
             var about = ProcTable.About(now);
             var (windows, hung) = Windows();
             var groups = GroupApps(now.Select(p => (p.Pid, p.Parent, p.Exe, p.Created, windows.TryGetValue(p.Pid, out var w) ? w.Count : 0)).ToList());
@@ -85,7 +88,7 @@ public static class Running
             {
                 var (what, state) = about[p.Pid];
                 var g = gpu?.GetValueOrDefault(p.Pid);
-                return new ProcDto(p.Pid, p.Parent > 0 ? p.Parent : null, p.Exe, what.Name, Math.Round(Cpu(p), 1), Mb(p.MemBytes), Math.Round(Disk(p), 1), null,
+                return new ProcDto(p.Pid, p.Parent > 0 ? p.Parent : null, p.Exe, what.Name, Math.Round(Cpu(p), 1), Mb(p.MemBytes), Math.Round(Disk(p), 1), net?.GetValueOrDefault(p.Pid),
                     g != null ? Math.Round(g.Share, 1) : null, g?.Engine, g is { MemBytes: > 0 } ? Mb(g.MemBytes) : null,
                     p.CommitBytes > 0 ? Mb(p.CommitBytes) : null, p.Threads, p.Handles, PriorityWords(state.Priority), Yes(state.Eco), Yes(p.Suspended), Yes(what.Admin), what.User,
                     p.Created > UnixEpochFileTime ? (p.Created - UnixEpochFileTime) / 10_000 : null, Math.Round(p.CpuTicks / 1e7, 1), what.Kind, Yes(windows.ContainsKey(p.Pid)));
@@ -110,7 +113,7 @@ public static class Running
                     main.Exe.ToLowerInvariant(), what.Name, main.Exe, also.Length > 0 ? also : null, null, g.Pids.ToArray(),
                     cpu, memMb, disk, share, titles,
                     Yes(g.Pids.Any(hung.Contains)), PriorityWords(about[main.Pid].Now.Priority), Yes(main.Session == 0),
-                    procs, what.Publisher, what.Path, null, use.Engine, use.MemBytes > 0 ? Mb(use.MemBytes) : null,
+                    procs, what.Publisher, what.Path, net != null ? Math.Round(mine.Sum(p => net.GetValueOrDefault(p.Pid)), 1) : null, use.Engine, use.MemBytes > 0 ? Mb(use.MemBytes) : null,
                     Yes(procs.Any(p => p.Eco == true)), Yes(procs.Any(p => p.Suspended == true)), Yes(procs.Any(p => p.Admin == true)));
                 apps.Add((app, cpu * 3 + memMb / 200.0 + disk / 500 + (share ?? 0) * 3));
             }
@@ -282,6 +285,7 @@ public static class Running
 
             problems.AddRange(ProcTable.SelfChecks());
             problems.AddRange(AppGraphics.SelfChecks());
+            problems.AddRange(AppNet.SelfChecks());
             Read();
             var took = new List<long>();
             var r = Read();
@@ -303,6 +307,8 @@ public static class Running
             if (host is not { Service: true, Publisher: not null, Path: not null } || Native.IsAdmin() && host.Procs.Count(p => p.User == "SYSTEM" && p.Admin == true) == 0) problems.Add($"Right now read Windows' service hosts as {host?.Publisher}, {host?.Procs.FirstOrDefault()?.User}");
             Note["unknown"] = $"{procs.Count(p => p.User == null)} with no account, {procs.Count(p => p.Kind == null)} with no kind, {procs.Count(p => p.Priority == null)} with no priority, {procs.Count(p => p.Suspended == true)} suspended, {procs.Count(p => p.Eco == true)} in efficiency mode";
             if (r.Apps.Any(a => a.Icon != null && !a.Icon.StartsWith("data:image/png;base64,iVBORw0KGgo", StringComparison.Ordinal))) problems.Add("Right now gave an icon that isn't a PNG");
+            Thread.Sleep(1000);
+            if (AppNet.Listening && Read().Apps.Any(a => a.NetKBps is not >= 0 || a.Procs.Any(p => p.NetKBps is not >= 0))) problems.Add("Right now left out what an app moves over the network");
             byte[] png = Icons.Png(2, 2, [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 0]);
             if (png.Length < 60 || png[1] != (byte)'P' || png[2] != (byte)'N' || Icons.Crc(Encoding.ASCII.GetBytes("IEND")) != 0xAE426082) problems.Add("Right now's icon encoder writes a broken PNG");
         }
