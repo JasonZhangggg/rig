@@ -30,18 +30,18 @@
 @media (hover: hover) and (pointer: fine) { :is(button, a).drv-act:hover b, .drv-all:hover { text-decoration-color: currentColor; } }
 
 /* ---------- What's on it, to scale ---------- */
-.sbar { display: flex; gap: 2px; height: 44px; margin: 0; padding: 0; border-radius: var(--r); overflow: hidden; list-style: none; }
-.sbar > * { flex: 1 1 0; min-width: 3px; padding: 0 10px; border: 0; background: var(--obj-4); color: var(--obj-ink); font: 600 13px/44px var(--font); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.sbar { display: flex; gap: 2px; height: 136px; margin: 0; padding: 0; border-radius: var(--r); overflow: hidden; list-style: none; }
+.sbar > * { flex: 1 1 0; display: flex; flex-direction: column; min-width: 3px; padding: 10px 12px; border: 0; background: var(--obj-4); color: var(--obj-ink); font: 600 13px/20px var(--font); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .sbar > :empty { padding: 0; }
 .sbar > :nth-child(1) { background: var(--obj-2); } .sbar > :nth-child(2) { background: var(--obj-3); }
-.sbar small { font-size: 13px; font-weight: 400; opacity: .9; }
+.sbar small { font-size: 13px; font-weight: 400; opacity: .9; } .sbar :is(b, small) { overflow: hidden; text-overflow: ellipsis; } .sbar b { font-weight: inherit; }
 .sbar > button { cursor: pointer; } .sbar > button[aria-disabled] { cursor: default; }
 .sbar > button:focus-visible { outline-offset: -3px; border-radius: var(--r-sm); }
 .sbar > button[aria-pressed="true"] { background: var(--accent-on-paper); color: var(--on-fill); } .sbar > button[aria-pressed="true"] small { opacity: 1; }
 .sbar > .sbar-free { background: var(--surface); color: var(--text); } .sbar-free small { color: var(--text-3); opacity: 1; } .sbar > .sbar-free.is-look { color: var(--look-text); }
 .sbar.is-scanning > button { animation: sm-scan 1.4s ease-in-out infinite alternate; }
 .sbar-in { padding-top: 4px; }
-.sbar.is-in { height: 30px; border-radius: var(--r-sm); animation: sbar-in 180ms var(--ease-out); } .sbar.is-in > * { background: var(--hi-wash); color: var(--text); font-size: 12px; font-weight: 500; line-height: 30px; } .sbar.is-in small { font-size: 12px; }
+.sbar.is-in { height: 76px; animation: sbar-in 180ms var(--ease-out); } .sbar.is-in > * { background: var(--hi-wash); color: var(--text); font-size: 12px; font-weight: 500; } .sbar.is-in small { font-size: 12px; }
 @keyframes sbar-in { from { opacity: 0; transform: translateY(-4px); } }
 
 /* ---------- Its life so far ---------- */

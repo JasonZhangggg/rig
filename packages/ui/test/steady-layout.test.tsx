@@ -34,7 +34,10 @@ async function back(to: string) {
   const e = Object.assign(new Event("navigate", { cancelable: true }), { navigationType: "traverse", destination: { url: new URL(to, location.href).href } });
   await act(async () => {
     navigation.dispatchEvent(e);
-    if (!e.defaultPrevented) history.back();
+    // It goes some time after it's asked, later on a busy machine, so this waits until it's there.
+    const there = e.defaultPrevented ? null : new Promise((r) => window.addEventListener("popstate", r, { once: true }));
+    if (there) history.back();
+    await there;
     await new Promise((r) => setTimeout(r, 30));
   });
   return e.defaultPrevented;

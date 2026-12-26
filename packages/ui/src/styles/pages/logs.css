@@ -248,6 +248,7 @@
 .lv-badge.on { color: var(--text-2); }
 .lv-badge.on::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--good); }
 .pr-found h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; } .pr-found h2 span { font-size: 13px; font-weight: 400; } .pr-acts { display: flex; flex: none; align-items: center; gap: 6px; margin-right: 16px; }
+@container page (max-width: 640px) { .pr-found li:has(.pr-acts) { flex-wrap: wrap; } .pr-found .rows-card li:has(> .pr-acts) > .dv-find { flex: 1 0 100%; padding-bottom: 2px; } .pr-acts { flex-wrap: wrap; margin: 0 16px 12px 24px; } }
 .lv-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .lv-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .lv-feed .mt-h { margin: 0; }

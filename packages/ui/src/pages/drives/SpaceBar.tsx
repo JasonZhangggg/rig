@@ -1,4 +1,4 @@
-// What's on a drive as one bar, to scale, and the biggest things in one piece of it in a second bar under it. Pressing a
+// What's on a drive as blocks, to scale, and the biggest things in one of them as blocks under it. Pressing a
 // piece shows that one's.
 import { useState } from "react";
 import { spaceText, type DriveFill, type DriveMap } from "@rig/core";
@@ -6,12 +6,12 @@ import { useTip } from "../../components/Tip";
 import { useWidth } from "./useWidth";
 import { freeOf, isFull, totalOf, usedOf } from "./StorageMap";
 
-/** A name and its size need about this many pixels; a thinner piece has the name alone, and its card says both. */
-const roomFor = (name: string, size: string) => name.length * 7.4 + size.length * 6.6 + 26;
+/** A name with its size under it needs about this many pixels; a thinner piece leaves both to its card. */
+const roomFor = (name: string, size: string) => Math.max(name.length * 7.4, size.length * 6.6) + 26;
 
 function Said({ px, name, gb }: { px: number; name: string; gb: number }) {
   const size = spaceText(gb);
-  return px > roomFor(name, size) ? <>{name} <small>{size}</small></> : px > 72 ? <>{name}</> : null;
+  return px > roomFor(name, size) ? <><b>{name}</b> <small>{size}</small></> : px > 72 ? <b>{name}</b> : null;
 }
 
 export function SpaceBar({ d }: { d: DriveMap }) {
@@ -32,7 +32,7 @@ export function SpaceBar({ d }: { d: DriveMap }) {
             <Said px={(f.gb / total) * px} name={f.label} gb={f.gb} />
           </button>
         ))}
-        <span className={`sbar-free${isFull(d) ? " is-look" : ""}`} style={{ flexGrow: free }} {...mark("Free", free)}>{(free / total) * px > 92 && <>{spaceText(free)} <small>free</small></>}</span>
+        <span className={`sbar-free${isFull(d) ? " is-look" : ""}`} style={{ flexGrow: free }} {...mark("Free", free)}>{(free / total) * px > 92 && <><b>{spaceText(free)}</b> <small>free</small></>}</span>
       </div>
       {picked && (
         <div className="sbar-in">

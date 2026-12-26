@@ -27,14 +27,14 @@ describe("The week as a story", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
   afterEach(() => cleanup());
 
-  it("opens the very entry in Events a sudden shutdown's row is about, not the top of the list", async () => {
+  it("opens the very entry in Problems a sudden shutdown's row is about, not the top of the list", async () => {
     render(<RigApp client={new DemoClient({ stops: true })} />);
     await screen.findByText(/Things to look at/i);
     await open("logs");
     const list = await screen.findByRole("list", { name: "What happened this week" });
     const stop = within(list).getAllByRole("listitem").filter((li) => /^Turned off without shutting down/.test(li.querySelector(".row-title")!.textContent!)).pop()!;
     const day = stop.querySelector("time")!.getAttribute("datetime")!;
-    fireEvent.click(within(stop).getByRole("button", { name: /^In Events/ }));
+    fireEvent.click(within(stop).getByRole("button", { name: /^In Problems/ }));
     const sheet = await screen.findByRole("dialog", { name: /Turned off without shutting down/ });
     expect(sheet.textContent).toContain(new Date(day).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }));
   });
