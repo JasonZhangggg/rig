@@ -2,15 +2,18 @@ import { pageZoom } from "../appearance";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit, pausedLabel } from "@rig/core";
 import { StageSlot, StageTools, getStage, hoverPart, isBeside, useStageHover, useWheelScrollsPage } from "../components/Stage";
-import { useApp, useTemp, useTempText, useTempUnit } from "../state";
+import { useActions, useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
 import { replaceHash } from "../nav";
 import { ManualsTab } from "../manuals/ManualsTab";
 import { pcAccents } from "../themes";
 import { issueAction } from "./shared";
 import { isPlaceholderName } from "./partNames";
+import { morePages } from "./sheets";
 import { useUpgrades } from "./upgrades/PCUpgrades";
 import { SafetyTab } from "./safety/SafetyTab";
 import { DevicesTab } from "./devices/DevicesTab";
+import { DevicePage } from "./devices/DevicePage";
+import { deviceAt } from "./devices/deviceKinds";
 import { SleepWakeTab } from "./sleep/SleepWakeTab";
 import { TestTab } from "./test/TestTab";
 import { AppsTab } from "./apps/AppsTab";
@@ -49,6 +52,7 @@ export function PCPage() {
   const ups = useUpgrades();
   const unit = useTempUnit();
   const parts = pc.parts ?? {};
+  const more = useMemo(() => morePages({ parts: pc.parts, units: pc.units }), [pc.parts, pc.units]);
   const list = Object.entries(parts);
   const view = pcViews.some(([r]) => r === ui.route) ? ui.route : "pc";
   const viewRef = useRef<HTMLDivElement>(null);
@@ -57,10 +61,10 @@ export function PCPage() {
   const stageRef = useRef<HTMLElement>(null);
   useWheelScrollsPage(stageRef, `${view}:${ui.selected ?? ""}`);
   // A picked part takes over the page: its name is the title and its readings get the room the list had.
-  const picked = view === "pc" && ui.selected && parts[ui.selected] ? ui.selected : null;
+  const picked = view === "pc" && ui.selected && (parts[ui.selected] || more[ui.selected]) ? ui.selected : null;
   // A part's address this PC doesn't have (a link or bookmark from another PC) opens the list in its place, so Back
   // doesn't return to it, and the 3D view shows the whole PC again rather than the part it last showed alone.
-  const missing = ui.route === "pc" && !!ui.selected && list.length > 0 && !parts[ui.selected];
+  const missing = ui.route === "pc" && !!ui.selected && list.length > 0 && !parts[ui.selected] && !more[ui.selected];
   useEffect(() => {
     if (!missing || !/^#pc\/./.test(location.hash)) return;
     replaceHash("pc");
@@ -83,10 +87,13 @@ export function PCPage() {
     const left = was.current;
     was.current = picked;
     if (!left || picked || (document.activeElement && document.activeElement !== document.body)) return;
-    document.querySelector<HTMLElement>(`.part-list button[data-part="${left}"]`)?.focus({ preventScroll: true });
+    document.querySelector<HTMLElement>(`.pc-side button[data-part="${left}"]`)?.focus({ preventScroll: true });
   }, [picked]);
   // A picked part has a page of its own, built the same way for every part.
   if (picked) return <PartPage id={picked} ups={ups} />;
+  // So has a screen, a network adapter and a sound device, opened from Devices.
+  const device = view === "devices" ? deviceAt(ui.sub) : null;
+  if (device) return <DevicePage key={device.kind} {...device} />;
   return (
     <PickContext.Provider value={shared}>
     <LitPart />
@@ -313,7 +320,17 @@ function PartsList() {
           {list.map(([k, v]) => { const i = issueOf(k); return <PartRow key={k} id={k} part={v} lit={lit === k} issue={i && inUnit(i.title)} />; })}
         </ul>
       )}
+      <MoreParts />
     </section>
   );
+}
+
+/** Graphics built into the processor aren't in the 3D PC, so a line under the parts opens their page. */
+function MoreParts() {
+  const { set } = useActions();
+  const parts = useAppSelector((c) => c.pc.parts, Object.is), units = useAppSelector((c) => c.pc.units, Object.is);
+  const more = Object.entries(morePages({ parts, units }));
+  if (!more.length) return null;
+  return <p className="parts-also">{more.map(([id, p]) => <button key={id} type="button" className="f-link" data-part={id} onClick={() => set({ selected: id, tab: "live" })}>{p.type}</button>)}</p>;
 }
 

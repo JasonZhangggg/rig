@@ -38,8 +38,9 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
   const taint = { now: () => tainted };
   // App windows only from the Rig app on the PC, which reads it live; the app gates them as this caller's.
   const computer = live && read ? data.computer?.({ by, chat: req.chatId ?? "device", tainted: () => taint.now(), ...(app ? { app } : {}) }) : undefined;
+  const volts = data.cardVolts?.(id);
   const ctx: ChatContext = {
-    ...base, now, events, recordings, manuals, changes,
+    ...base, now, events, recordings, manuals, changes, ...(volts ? { volts } : {}), ...(data.history ? { history: () => data.history!(id) } : {}),
     ...(typeof req.tz === "string" && req.tz.length <= 64 ? { timeZone: req.tz } : {}),
     ...(live && Array.isArray(req.probes) ? { probes: req.probes } : {}),
     ...(live && Array.isArray(req.watches) ? { watches: cleanWatches(req.watches) } : {}),

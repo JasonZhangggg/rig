@@ -57,7 +57,7 @@ The `CLOUDFLARE_API_TOKEN` secret needs Workers R2 Storage: Edit for the bucket.
 
 ## QA builds
 
-Every merge to `main` that changes more than docs builds a QA build, a test installer of what's on `main` now (`.github/workflows/ci.yml`, the `windows` and `qa` jobs). A merge that lands while one is building stops it and builds the newer `main` instead, so a batch of merges makes one build.
+Every merge to `main` that changes more than docs builds a QA build, a test installer of what's on `main` now (`.github/workflows/ci.yml`, the `windows` and `qa` jobs; the build itself is `windows.yml`). A merge that lands while one is building stops it and builds the newer `main` instead, so a batch of merges makes one build.
 
 - **Version:** the next patch with the run's number, like `0.3.10-qa.57` after `0.3.9` (`node tools/version.mjs qa 57`). Nothing is committed. A release of `0.3.10` later counts as newer than every `0.3.10-qa` build.
 - **Getting one:** open the run in Actions, CI and download **rig-qa** under Artifacts. The run's summary says the same. Artifacts are kept for 14 days.

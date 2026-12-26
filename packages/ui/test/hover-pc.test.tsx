@@ -11,6 +11,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { openSheet } = await import("./storage-sheet");
 
 const card = () => document.querySelector(".tip")?.textContent ?? null;
 /** The card a mark shows on hover; the card closes again (a scroll closes it) so the next mark's is read fresh. */
@@ -28,7 +29,7 @@ function olderHelper() {
   const view = client.view.bind(client);
   client.view = (id) => {
     const pc = view(id);
-    return { ...pc, drives: undefined, parts: { ...pc.parts, psu: { ...pc.parts!.psu, temp: 52, limit: 70 } } };
+    return { ...pc, units: undefined, drives: undefined, parts: { ...pc.parts, psu: { ...pc.parts!.psu, temp: 52, limit: 70 } } };
   };
   return client as unknown as DemoClient;
 }
@@ -53,7 +54,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe("hover cards on My PC", { timeout: 40000 }, () => {
   it("names each stretch of the temperature ribbon and its degrees", async () => {
     await show("pc");
-    await openPart(/^Graphics card/, "Heat");
+    await openPart(/^Graphics card/, "Sensors");
     const box = await screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
     const ribbon = within(box).getByRole("img");
     expect(await hover(ribbon.querySelector(".trange-band.busy")!)).toMatch(/^Usual in games\d+ to \d+°C$/);
@@ -65,17 +66,10 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
     expect(await hover(within(ribbon).getByText("Near the limit"))).toMatch(/^Near the limit\d+ to 90°C$/);
   });
 
-  it("says the load with what it means, in the page's sentence", async () => {
-    await show("pc");
-    await openPart(/^Graphics card/);
-    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l).toBeTruthy(); return l!; });
-    expect(lede.textContent).toMatch(/(mostly resting|light work|busy|working flat out) at \d+% load/);
-  });
-
   it("gives each share of a drive its size and share, and the free space its own", async () => {
     await show("pc");
     await openPart(/^Storage/);
-    const open = async (name: RegExp) => { if (screen.queryByRole("dialog")) fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); fireEvent.click((await screen.findByText(name, { selector: ".st-name" })).closest("button")!); };
+    const open = async (name: RegExp) => { if (screen.queryByRole("dialog")) fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); await openSheet(name); };
     await open(/BarraCuda/);
     const hdd = await screen.findByRole("img", { name: /^Seagate BarraCuda 4 TB: Games/ });
     expect(await hover(hdd.querySelector("i")!)).toBe("GamesSize1.7 TBShare46%");
@@ -119,18 +113,16 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
     expect(card()).toBeNull();
   });
 
-  it("says a laptop's charge in the page's sentence", async () => {
+  it("says a laptop's charge on the battery itself, first on its page", async () => {
     await show("pc", "demo-pebble");
     await openPart(/^Battery/);
-    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l).toBeTruthy(); return l!; });
-    expect(lede.textContent).toMatch(/^58% charged\./);
+    await waitFor(() => expect(document.querySelector(".lp")?.textContent).toMatch(/^58%/));
   });
 
-  it("says a temperature against its limit, and reads each share of the space bar, from an older helper", async () => {
+  it("says a temperature with its name, and reads each share of the space bar, from an older helper", async () => {
     await show("pc", undefined, olderHelper());
     await openPart(/^Power supply/);
-    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l).toBeTruthy(); return l!; });
-    expect(lede.textContent).toBe("52°C now, 18° under its 70°C limit.");
+    await waitFor(() => expect(screen.getByRole("region", { name: "Right now" }).textContent).toBe("Right nowTemperature52°C"));
     cleanup();
     await show("pc", undefined, olderHelper());
     await openPart(/^Storage/);

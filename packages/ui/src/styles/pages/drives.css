@@ -1,54 +1,27 @@
 /* Storage: the PC in 3D beside its drives, a line each, then the ways to make room, a line each. A whole line is the button
    that opens its sheet. The page is about a window tall and nothing on it sticks, so it scrolls as one. */
-.st-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; }
-.st-split > .st-stage { min-height: 256px; height: auto; }
-.fp-main .stage-card.st-stage { background: var(--surface); box-shadow: var(--shadow-card); }
 /* With one drive to list, a smaller picture is enough. */
-.st-split:has(.st-drive:only-child) > .st-stage { min-height: 200px; }
 /* The view fills what the list gives it: it never makes the row taller. */
-.st-stage .stage-slot { position: absolute; inset: 0; }
-.fp-main .card.st-card { margin: 0; padding: 0; overflow: hidden; }
-.st-drives { display: flex; flex-direction: column; height: 100%; margin: 0; padding: 0; list-style: none; }
-.st-drive { display: flex; flex-direction: column; flex: 1 0 auto; }
-.st-drive.is-quiet { flex-grow: 0; }
-:is(.st-drive, .st-ways > li, .st-opts > li) + :is(.st-drive, li) { box-shadow: inset 0 1px 0 var(--line); }
-.st-ways, .st-opts { padding: 0; list-style: none; }
+.st-opts { padding: 0; list-style: none; }
+.st-opts > li + li { box-shadow: inset 0 1px 0 var(--line); }
 
 .st-line { position: relative; display: grid; align-content: center; gap: 4px; width: 100%; flex: 1; min-height: 60px; padding: 10px 40px 10px 20px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
-.st-line.is-way { min-height: 58px; padding-block: 8px; }
 .st-line:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r); }
 @media (hover: hover) and (pointer: fine) { .st-line:hover { background: var(--hover); } .st-line:hover .st-chev { color: var(--text-2); } }
 .st-line:active { background: var(--sel); }
 @media (prefers-reduced-motion: reduce) { .st-line { transition: none; } }
 .st-chev { position: absolute; top: 50%; right: 14px; width: 18px; height: 18px; translate: 0 -50%; color: var(--data-faint); }
-.st-top, .st-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-width: 0; }
+.st-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-width: 0; }
 .st-name { min-width: 0; margin: 0; font: var(--t-title); overflow-wrap: anywhere; }
 .st-name b { font-weight: 600; }
 .st-kind { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; }
 .st-kind.is-look { color: var(--look-text); }
-.st-foot { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
-.st-foot b { font-weight: 600; color: var(--text); }
-.st-foot b.is-look { color: var(--look-text); }
-.st-quiet { flex: none; color: var(--text-3); }
-.st-why { font-size: 13px; }
 /* How it's doing: words alone while it's fine, a dot and a colour when it needs a look. */
 .st-state { flex: none; color: var(--text-3); font-size: 13px; }
 .st-state:is(.is-look, .is-bad) { font-weight: 500; color: var(--look-text); }
 .st-state:is(.is-look, .is-bad)::before { content: ""; display: inline-block; margin-right: 6px; translate: 0 -1px; width: 7px; height: 7px; border-radius: 50%; background: var(--look); }
 .st-state.is-bad { color: var(--red-text); }
 .st-state.is-bad::before { background: var(--red); }
-.st-bar { display: block; height: 8px; margin: 4px 0 3px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--data) 9%, transparent); overflow: hidden; }
-.st-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--hi); }
-.st-bar.is-full i { background: var(--look); }
-.st-fig { flex: none; font-weight: 500; }
-
-.st-room { display: grid; gap: 10px; margin-top: 4px; }
-.st-room-h { margin: 0; font: var(--t-section); }
-
-@container page (max-width: 620px) {
-  .st-split { grid-template-columns: minmax(0, 1fr); }
-  .st-split > .st-stage { min-height: 0; height: 180px; }
-}
 @media (max-width: 760px) { .st-line { min-height: 64px; padding-left: 16px; } }
 
 /* A sheet's body: sections, each under a small heading, ruled apart by space alone. */
@@ -194,11 +167,6 @@
 .mr-steps > p { margin: 0; font-size: 14px; line-height: 1.45; }
 .mr-steps-head { font-weight: 500; }
 .mr-steps .f-link { justify-self: start; }
-
-/* A new drive that isn't set up: its line, with the one way forward under it. */
-.ds-new { display: grid; gap: 4px; padding: 14px 20px 16px; font-size: 14px; }
-.ds-new > .btn { justify-self: start; margin-top: 8px; }
-.ds-line { margin: 0; max-width: 60ch; font-size: 13px; line-height: 1.45; }
 
 /* The dialog's choices: letter and name side by side, the two file systems as tiles, and the drive as File Explorer
    will show it, so the result is seen before the card. */

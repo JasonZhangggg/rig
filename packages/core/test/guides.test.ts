@@ -103,7 +103,7 @@ describe("what's wrong", () => {
 
   it("stops the device that woke it, by Windows' own name for it", async () => {
     const f = await factsOf("demo-atlas"), [c] = guideCauses(guideOf("sleep")!, f, { what: "wakes" });
-    expect(c.title).toMatch(/I225-V wakes it$/);
+    expect(c.title).toMatch(/2.5GbE Family Controller wakes it$/);
     const name = (c.step.do as { step: { op: { device: string } } }).step.op.device;
     expect((f.sleep as SleepWakeView).devices.map((d) => d.name)).toContain(name);
   });

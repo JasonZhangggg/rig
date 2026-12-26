@@ -47,4 +47,4 @@ For anything the person sees on Windows, run `pnpm desktop` and check the real w
 - Change the version only with `pnpm version:set X`, so every file agrees.
 - Words on screen are plain and short, say what happened and what to do next, and never blame the person.
 - Tests check what someone using Rig would see, not internals. A bug fix comes with a test that fails without it.
-- CI runs `check` on every pull request and every push to `main`. The Windows job runs in every release, or by hand: `gh workflow run ci.yml --ref <branch>`.
+- CI runs `check` on every pull request and every push to `main`. The Windows build and its tests run in every release and QA build, or by hand on a branch, without the Linux checks its pull request already runs: `gh workflow run windows.yml --ref <branch>`.

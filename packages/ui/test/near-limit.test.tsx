@@ -34,6 +34,7 @@ describe("the graphics card's close-up", { timeout: 20000 }, () => {
     location.hash = "pc";
     render(<RigApp client={new Changed(change)} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Graphics card/ }, { timeout: 10000 }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Ports" }, { timeout: 10000 }));
     const core = await screen.findByLabelText(/^Core: /, {}, { timeout: 10000 });
     return { group: within(core.closest("li, section")! as HTMLElement), core };
   }
@@ -101,7 +102,7 @@ describe("a card whose limit Rig only guessed", { timeout: 20000 }, () => {
     location.hash = "pc";
     render(<RigApp client={new Changed((pc) => cardAt(89)(guess(pc)))} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Graphics card/ }, { timeout: 10000 }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Heat" }, { timeout: 10000 }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Sensors" }, { timeout: 10000 }));
     const box = await screen.findByRole("region", { name: "Temperature" });
     expect(box.classList.contains("is-hot")).toBe(false);
     expect(box.querySelector(".is-hot")).toBeNull();

@@ -47,6 +47,8 @@ export const SYNC_SEND_ALL = 409;
 export interface SyncReply {
   identity: Identity;
   identityAt?: string;
+  /** The server keeps the parts' facts (view.units) an upload leaves out. Missing on servers from before it did: they go up every time. */
+  keepsUnits?: true;
   /** Recordings asked for on the web that this PC should start, and ones it should stop. */
   recordings?: { start: RecordingRequest[]; stop: string[] };
 }

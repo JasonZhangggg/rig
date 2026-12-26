@@ -34,6 +34,8 @@
 .trange-ticks .is-lo { left: 0; transform: none; }
 .trange-ticks .is-hi { right: 0; transform: none; }
 .trange-zones { height: 32px; }
+/* On a phone the last ones would run into each other: the limit and its zone stay, the rest is in their cards. */
+@media (max-width: 760px) { .trange-ticks .is-hi { visibility: hidden; } .trange-zone.warm { color: transparent; } }
 .trange-zone { position: absolute; top: 0; box-sizing: border-box; padding: 7px 0 0; color: var(--text-2); font-size: 12px; font-weight: 500; line-height: 1.2; text-align: center; white-space: nowrap; }
 /* Each zone's span line stops short of the next, so the words read as stretches rather than one rule. */
 .trange-zone::before { content: ""; position: absolute; top: 0; left: 3px; right: 3px; border-top: 1px solid var(--line-strong); }

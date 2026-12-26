@@ -247,9 +247,9 @@ describe("nothing old is called live or fine", () => {
     expect(screen.getByText(/^Rig couldn't read the manuals again just now/)).toBeTruthy();
   }, 30_000);
 
-  it("the Heat tab doesn't say it's still learning when the week couldn't be read", async () => {
+  it("the Sensors tab doesn't say it's still learning when the week couldn't be read", async () => {
     await open("pc/cpu", (c) => c.failing.add("history"));
-    fireEvent.click(await screen.findByRole("tab", { name: "Heat" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Sensors" }));
     expect(await screen.findByText(/^Rig couldn't read this week's history\./)).toBeTruthy();
     expect(main()).not.toContain("once it has a few hours of readings");
   }, 30_000);
@@ -292,9 +292,9 @@ describe("readings that stopped", () => {
 
   it("a part of a PC that's off says its readings are the last ones, never now", async () => {
     await open("pc/cpu", (c) => { c.as = (pc) => ({ ...pc, online: false, lastSync: new Date(Date.now() - 3 * 36e5).toISOString() }); });
-    await waitFor(() => expect(document.querySelector(".part-lede")!.textContent).toMatch(/^\d+°C at the last reading/));
+    await screen.findByRole("region", { name: "At the last reading" });
     expect(document.querySelector(".part-status")!.textContent).toBe("Last seen 3 hours ago");
-    expect(document.querySelector(".part-head")!.textContent + document.querySelector(".part-lede")!.textContent).not.toMatch(/\bnow\b/);
+    expect(document.querySelector(".part-head")!.textContent).not.toMatch(/\bnow\b/);
   }, 30_000);
 
   it("gives the date once the weekday alone could be last week's", () => {

@@ -8,6 +8,8 @@ import { boardModel, coolers } from "./build";
 import { driveName } from "./driveName";
 import { andList, sharesWords, type ManualFacts, type ManualLine } from "./manualFacts";
 import { socketOf } from "./socket";
+import { cpuDraw } from "./advice/watts";
+import { factOf, unitsOf } from "./sheet/sheet";
 
 export type ShopCategory = "memory" | "storage" | "gpu" | "cpu" | "cooler" | "fans" | "psu";
 
@@ -243,6 +245,22 @@ export function withManual(f: HardwareFacts, manual?: ManualFacts | null): Hardw
     ...f,
     board: { ...f.board, manual, m2Slots, maxRamGb: manual.maxMemoryGb?.value ?? f.board.maxRamGb },
     memory: counted ? { ...f.memory, slotsTotal: counted.value.length, slotsPage: counted.page } : f.memory,
+  };
+}
+
+/**
+ * The draw by the limits Rig read on this desktop, in place of the usual figure for such parts: a 65 W processor isn't
+ * counted as 105 W because its name isn't listed above, nor a card Rig doesn't know as 200 W.
+ */
+export function withReadLimits(f: HardwareFacts, units: PC["units"]): HardwareFacts {
+  if (f.laptop) return f;
+  const read = cpuDraw(unitsOf(units, "cpu")[0]), limit = factOf(unitsOf(units, "gpu").find((u) => u.main), "gpu.limit.power");
+  const cpu = read && (read.from === "limit" || !cpuWatts.some(([r]) => r.test(f.cpu.name))) ? read.watts : f.draw.cpu;
+  const known = !!f.gpu && typeof limit === "number" && limit > 0, gpu = known ? limit : f.draw.gpu;
+  const { gpuGuessed, ...draw } = f.draw;
+  return {
+    ...f, cpu: { ...f.cpu, watts: cpu }, gpu: f.gpu && { ...f.gpu, watts: gpu },
+    draw: { ...draw, cpu, gpu, total: cpu + gpu + draw.rest, ...(gpuGuessed && !known ? { gpuGuessed } : {}) },
   };
 }
 

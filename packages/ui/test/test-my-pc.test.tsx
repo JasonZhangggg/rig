@@ -178,7 +178,7 @@ describe("the Test tab", () => {
     expect(setup.getByText(/so save your work first\.$/)).toBeTruthy();
   });
 
-  it("is opened from Tune and from each drive's sheet on Storage", { timeout: 20_000 }, async () => {
+  it("is opened from Tune and from each drive on Storage", { timeout: 20_000 }, async () => {
     location.hash = "tune";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
@@ -189,7 +189,6 @@ describe("the Test tab", () => {
     location.hash = "pc/ssd";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click((await screen.findByText(/990 PRO 2 TB/, { selector: ".st-name" })).closest("button")!);
     const link = await screen.findByRole("link", { name: /^Test the speed of .*990 PRO/ });
     expect(link.getAttribute("href")).toBe("#test");
   });

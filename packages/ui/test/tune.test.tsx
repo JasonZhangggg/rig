@@ -261,7 +261,7 @@ describe("Tune", () => {
 
   it("reads as a laptop's on the demo laptop, with its one power plan", async () => {
     await show(new DemoClient(), "demo-comet");
-    expect(card(/^Kept, and what it gained/).getByText(/^Nothing yet\..*your laptop gained\.$/)).toBeTruthy();
+    expect(card(/^Kept, and what it gained/).getByText("Nothing yet")).toBeTruthy();
     expect(card("Checks and power").getByText("Is it my laptop or my internet?")).toBeTruthy();
     press(card("Checks and power"), "Power plan");
     expect(sheet("Power plan").getByText("It's the only plan on this laptop")).toBeTruthy();

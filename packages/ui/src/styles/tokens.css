@@ -120,6 +120,14 @@
   --game-c: #6E6E73; --game-c-ink: #FFFFFF;
   --game-more: #C7C7CC; --game-more-ink: #000000;
 
+  /* A part drawn on its page: a dark object on Rig's paper, the same in both themes but for a step in tone. 0 is its
+     deepest (a fan's well), 1 the board, 2 to 4 what stands on it, lighter as it rises. --obj-hi is work or power on it,
+     blue as every "now" is. Words on it are --obj-ink. Gold is a slot's edge, copper a heat pipe, die the
+     silicon, trace a copper run under the paint. */
+  --obj-0: #17171A; --obj-1: #232326; --obj-2: #303034; --obj-3: #414146; --obj-4: #5A5A60; --obj-5: #8E8E93;
+  --obj-line: rgba(255, 255, 255, .15); --obj-ink: #F5F5F7; --obj-ink-2: #B4B4BA; --obj-hi: #2997FF; --obj-look: #D68A2C;
+  --gold: #A98B4C; --copper: #8A6A4A; --obj-die: #3C4654; --obj-trace: rgba(255, 255, 255, .13);
+
   /* Glass: a panel that floats over the 3D PC or beside it, frosted white. Its fill alone meets contrast for every
      text color, so it reads the same where blur isn't drawn. The blur is small and on few layers. */
   --glass: rgba(255, 255, 255, .86);
@@ -276,6 +284,7 @@
    is already dark before the app starts. --raised and --primary-hover exist only here: in light the rules that read
    them fall back to what light always had. */
 :root[data-theme="dark"] {
+  --obj-0: #101012; --obj-1: #242428; --obj-2: #323237; --obj-3: #45454B; --obj-4: #606067;
   --ground: #000000;
   --brand-text: #2997FF;
   --band: #2C2C2E;

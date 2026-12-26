@@ -93,7 +93,7 @@ describe("Converting the system disk to GPT, from the BIOS tab", () => {
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     // The Boot mode row has the tab's one filled button, which opens the steps.
     const how = await screen.findByRole("button", { name: "See how to switch" }, { timeout: 4000 });
-    expect(document.querySelectorAll("#main .btn.primary")).toHaveLength(1);
+    expect(how.closest('[role="tabpanel"]')!.querySelectorAll(".btn.primary")).toHaveLength(1);
     fireEvent.click(how);
     const boot = await screen.findByRole("dialog", { name: "Switch to UEFI" });
     expect(within(boot).getByText("System disk: MBR")).toBeTruthy();
@@ -137,6 +137,7 @@ describe("Windows' memory test, from the memory page", () => {
     let answer!: (e: PCEvent[]) => void;
     vi.spyOn(client, "events").mockReturnValue(new Promise((r) => { answer = r; }));
     await openPart(/^Memory/, client);
+    fireEvent.click(await screen.findByRole("tab", { name: "Test" }));
     const test = await section("Memory test");
     within(test).getByText("Checking…");
     await act(async () => answer([]));
@@ -145,6 +146,7 @@ describe("Windows' memory test, from the memory page", () => {
 
   it("restarts to test on the red card with a minute and Cancel, then shows the result as a green chip", async () => {
     await openPart(/^Memory/);
+    fireEvent.click(await screen.findByRole("tab", { name: "Test" }));
     const test = await section("Memory test");
     expect(within(test).getByText("Not tested yet")).toBeTruthy();
     const button = within(test).getByRole("button", { name: "Test memory…" });
@@ -168,6 +170,7 @@ describe("Windows' memory test, from the memory page", () => {
 
   it("sets the test for the next restart, says so, and takes it off with Undo", async () => {
     await openPart(/^Memory/);
+    fireEvent.click(await screen.findByRole("tab", { name: "Test" }));
     const test = await section("Memory test");
     fireEvent.click(within(test).getByRole("button", { name: "Test memory…" }));
     await within(dialog()).findByText("This changes how Windows starts once: the next restart runs Windows' memory test first.");
@@ -184,6 +187,7 @@ describe("Windows' memory test, from the memory page", () => {
       event(now - 3600e3, "Microsoft-Windows-MemoryDiagnostics-Results", 1202, "errors"),
       event(now - 2 * 864e5, "Microsoft-Windows-WER-SystemErrorReporting", 1001, "The computer has rebooted from a bugcheck. The bugcheck was: 0x0000001a (0x0)."),
     ]));
+    fireEvent.click(await screen.findByRole("tab", { name: "Test" }));
     const test = await section("Memory test");
     expect((await within(test).findByText("Windows found memory errors")).className).toBe("chip bad");
     expect(within(test).getByRole("note").textContent).toBe("A blue screen in the last month points at memory (0x1A MEMORY_MANAGEMENT). A memory test is the first check.");

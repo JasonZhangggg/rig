@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { codeHelp, codeIn, problemsFor, eventTitle, findChats, gameLibrary, insightContext, machineWord, memoryGbOf, settingGroups, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PCEvent, type Route, type Upgrade } from "@rig/core";
-import { useApp, useTemp, useUI } from "../state";
+import { codeHelp, codeIn, problemsFor, eventTitle, findChats, gameLibrary, insightContext, machineWord, memoryGbOf, settingGroups, sheetOf, unitsOf, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PC, type PCEvent, type Route, type Upgrade } from "@rig/core";
+import { useApp, useTemp, useTempText, useUI } from "../state";
 import { lastOnly } from "../heatWords";
 import { focusSection, introOf, settingsSections } from "../pages/settings/sections";
 import { clock, customWord, kindWord, minutes, shortDay, stateWord, whenRan } from "../pages/logs/words";
@@ -19,8 +19,11 @@ import { netCheckQuestion } from "./NetCheck";
 import { dateText } from "../dateText";
 import { gameSlug } from "../pages/Games";
 import { hours } from "../pages/games/words";
+import { deviceKinds, unitSlugs, useDeviceUnits } from "../pages/devices/deviceKinds";
 import { useHomeIssues, useOpenIssue } from "../pages/overview/widgets";
 import { useScrollFade } from "./scrollFade";
+import { morePages, sheetPages } from "../pages/sheets";
+import { tunedParts } from "../pages/tuning/useTuning";
 
 /** What a page is about, so a search in a person's own words finds it. */
 const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
@@ -71,6 +74,15 @@ const partNames = (id: string, type: string) => {
   const of = `${id} ${type}`.toLowerCase();
   const hits = partWords.filter(([re]) => re.test(of));
   return { alias: hits.map(([, a]) => a).join(" "), keys: hits.map(([, , k]) => k).join(" ") };
+};
+
+/** What each part's Tuning tab is about, by page. */
+const TUNING: Record<string, { title: string; sub: string; keys: string }> = {
+  ram: { title: "Tune memory", sub: "Timings and speed to try, with the test", keys: "ram memory timings tighter cl cas latency trcd trp xmp expo docp speed mhz mt/s" },
+  gpu: { title: "Tune the graphics card", sub: "Fan curve, power limit and undervolt", keys: "gpu graphics card undervolt undervolting voltage power limit fan curve memory clock afterburner frame cap quieter cooler" },
+  cpu: { title: "Tune the processor", sub: "Power limits, clocks and undervolting", keys: "cpu processor undervolt power limit pl1 pl2 pbo curve optimizer turbo boost multiplier" },
+  fans: { title: "Tune the fans", sub: "Curves from this PC's own log", keys: "fans fan curve quieter silent noise loud pump pwm dc smart fan" },
+  motherboard: { title: "Tune the BIOS", sub: "Resizable BAR and what else helps", keys: "bios motherboard resizable bar rebar above 4g csm soc voltage" },
 };
 
 /** Words that say nothing about what's meant: a search leaves them out, so "is my drive failing" looks for "drive failing". */
@@ -182,6 +194,28 @@ export function canRunGame(q: string): string | null {
   return m ? m[1].trim() : null;
 }
 
+const FACTS = 4;
+/**
+ * The parts' facts named by every word typed, an exact name first. A few: the find box on the part's page has them all.
+ * `to` is the page of a screen, a network adapter, a sound device or Windows, which aren't in the parts list.
+ */
+export function factsFound(pc: Pick<PC, "parts" | "units">, q: string): { key: string; part: string; unit: string; fact: string; label: string; text: string; deep?: string; to?: string }[] {
+  const said = q.trim().toLowerCase().replace(/\brebar\b/g, "resizable bar"), words = wordsOf(said);
+  if (said.length < 3 || !words.length) return [];
+  const more = morePages(pc);
+  const all = Object.entries(sheetPages).flatMap(([part, d]) => {
+    const units = unitsOf(pc.units, d.sheet), device = part in deviceKinds, slugs = device ? unitSlugs(units) : null;
+    const listed = device || part === "windows" || !!pc.parts?.[part] || !!more[part];
+    // The page opens on the main graphics chip, so it's the one whose facts are offered.
+    return (!listed ? [] : part === "gpu" ? units.slice(0, 1) : units).flatMap((u) => sheetOf(u).groups.flatMap((g) => g.rows.flatMap((r) => {
+      const own = wordsOf(r.label), to = slugs ? `devices/${part}/${slugs.get(u.id)}` : part === "windows" ? "windows/about" : undefined;
+      return r.text !== undefined && !r.serial && words.every((w) => own.some((o) => o.startsWith(w)))
+        ? [{ key: `${u.id}:${r.id}`, part, unit: u.name, fact: `${u.id}|${r.id}`, label: r.label, text: r.text, ...(g.deep ? { deep: `${u.id}|${g.id}` } : {}), ...(to ? { to } : {}), exact: r.label.toLowerCase() === said }] : [];
+    })));
+  });
+  return all.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, FACTS).map(({ exact: _, ...f }) => f);
+}
+
 // Ctrl K search across the PC: parts, past chats, Windows events, changes, games, upgrades and recordings, plus "Ask Rig".
 // Only there while it's open, so it isn't drawn again on every reading while it's closed.
 export function Palette() {
@@ -192,9 +226,10 @@ function OpenPalette() {
   const fade = useScrollFade<HTMLDivElement>();
   const ctx = useApp();
   const { ui, pc, data, set, go, ask, client, openRecording, openChat, chatWords } = ctx;
-  const temp = useTemp();
+  const temp = useTemp(), inUnit = useTempText();
   const { open: looks } = useHomeIssues();
   const openIssue = useOpenIssue();
+  const screens = useDeviceUnits("screen"), network = useDeviceUnits("network"), sound = useDeviceUnits("sound");
   const [extra, setExtra] = useState<{ games: Game[]; played: GameStats[]; upgrades: Upgrade[]; events: PCEvent[]; chats: ChatWords[] }>({ games: [], played: [], upgrades: [], events: [], chats: [] });
   useEffect(() => {
     if (!ui.palette) return;
@@ -289,6 +324,7 @@ function OpenPalette() {
     for (const g of settingGroups(null, { kind: pc.kind, memoryGb: memoryGbOf(pc), os: pc.os, cpu: pc.parts?.cpu?.name })) for (const { recipe: r } of g.rows) {
       items.push({ id: `w-${r.id}`, kind: "windows", title: r.title, sub: `In Windows settings, ${g.title}`, keys: `${r.when} ${typeof r.does === "string" ? r.does : Object.values(r.does).join(" ")}`, searchOnly: true, run: () => { openDetail("windows", r.id); open("windows"); } });
     }
+    if (pc.units?.some((u) => u.part === "windows")) items.push({ id: "w-about", kind: "windows", title: "About this Windows", sub: "Version, build, Secure Boot, VBS, page file and timers", keys: "windows version build edition vbs hvci memory integrity virtualization hyper-v page file pagefile hpet timer whea hardware errors iommu vt-d uptime installed", searchOnly: true, run: () => { close(); location.hash = "windows/about"; } });
     items.push({ id: "w-apps", kind: "windows", title: "Apps that come with Windows", sub: "Remove the ones you don't use", keys: "uninstall remove delete app apps program bloatware store", searchOnly: true, run: () => { close(); location.hash = "windows/apps"; } });
     for (const [id, p] of Object.entries(pc.parts ?? {})) {
       items.push({
@@ -299,6 +335,23 @@ function OpenPalette() {
         run: () => open("pc", { selected: id, tab: "live" }),
       });
     }
+    for (const [id, p] of Object.entries(morePages(pc))) items.push({ id: `p-${id}`, kind: "parts", title: p.name, sub: p.type, keys: `${id} ${p.type} specs`, searchOnly: true, run: () => open("pc", { selected: id, tab: "live" }) });
+    // Each part's Tuning tab, by what people would tune on it.
+    const tuned = tunedParts(pc);
+    for (const [id, { title, sub, keys }] of Object.entries(TUNING)) if (pc.parts?.[id] && tuned.has(sheetPages[id].sheet)) items.push({ id: `t-${id}`, kind: "parts", title, sub, keys: `${keys} tuning tune tweak overclock overclocking oc advice try`, searchOnly: true, run: () => open("pc", { selected: id, tab: "tuning" }) });
+    // One fact by its name, with its value: "vbios", "rops", "resizable bar". Its page opens on it.
+    for (const f of factsFound(pc, q)) items.push({
+      id: `f-${f.key}`, kind: "parts", title: f.label, sub: `${inUnit(f.text)}, ${f.unit}`, hit: true, searchOnly: true,
+      // One word is more often a part, a page or a problem than a line on a page: "gpu", "smart", "temperature".
+      ...(wordsOf(q).length > 1 ? {} : { rank: 1 }),
+      run: () => { if (f.deep) openDetail(`sheet-${f.part}`, f.deep); else openDetail(`fact-${f.part}`, f.fact); if (f.to) { close(); location.hash = f.to; } else open("pc", { selected: f.part, tab: "specs" }); },
+    });
+    // Screens, network adapters and sound devices, which have pages of their own under Devices.
+    for (const [kind, what, keys, list] of [
+      ["screen", "Screen", "monitor display screen refresh rate hz hdr edid panel resolution g-sync freesync vrr specs", screens],
+      ["network", "Network adapter", "network lan nic adapter mac address link specs", network],
+      ["sound", "Sound device", "sound audio speakers headphones microphone sample rate codec specs", sound],
+    ] as const) for (const { unit, to } of list) items.push({ id: `d-${kind}-${unit.id}`, kind: "parts", title: unit.name, sub: what, keys: kind === "network" ? `${keys} ${/wi-?fi|wireless|802\.11/i.test(unit.name) ? "wifi wi-fi wireless" : "ethernet cable"}` : keys, searchOnly: true, run: () => { close(); location.hash = to; } });
     // Past chats by anything said in them, found by the chat search, so they always count as a match.
     for (const f of findChats(extra.chats, q)) items.push({ id: `chat-${f.chat.id}`, kind: "chats", title: f.chat.title, sub: f.snippet, hit: true, searchOnly: true, run: () => { void openChat(f.chat.id); close(); } });
     items.push(...eventItems);
