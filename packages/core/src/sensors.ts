@@ -51,7 +51,7 @@ export interface Core {
 }
 
 /** "P-Core #3" → ["P-", 3]; the prefix keeps Intel's performance and efficient cores apart, as each is counted from 1. */
-const coreKey = (name: string) => {
+export const coreKey = (name: string) => {
   const m = name.match(/(?:^|\s)([PE]-)?Core #(\d+)/i);
   return m ? { key: `${(m[1] ?? "").toUpperCase()}${m[2]}`, kind: (m[1] ?? "").toUpperCase(), n: Number(m[2]) } : null;
 };

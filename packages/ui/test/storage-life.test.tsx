@@ -60,13 +60,12 @@ describe("finding a value of another drive", { timeout: 20_000 }, () => {
 });
 
 describe("what's on a drive", { timeout: 20_000 }, () => {
-  it("is one bar to scale, the biggest piece opened under it until another is pressed", async () => {
+  it("is blocks to press, the biggest one open beside them until another is pressed", async () => {
     await open();
     const bar = within(screen.getByRole("group", { name: /^What's on / }));
     const files = bar.getByRole("button", { name: /^Your files, / }), games = bar.getByRole("button", { name: /^Games, / });
     expect(files.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("list", { name: "Biggest in Your files" })).toBeTruthy();
-    expect(parseFloat(files.style.flexGrow)).toBeGreaterThan(parseFloat(games.style.flexGrow));
     fireEvent.click(games);
     expect(screen.getByRole("list", { name: "Biggest in Games" }).textContent).toContain("Baldur's Gate 3");
   });

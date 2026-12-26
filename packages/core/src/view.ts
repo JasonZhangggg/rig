@@ -78,6 +78,7 @@ function partOf(s: Sensor, laptop: boolean, gpu: true | string | undefined): str
     case "storage": return "ssd";
     case "battery": return "battery";
     case "psu": return "psu";
+    case "network": return "network";
     default: return null;
   }
 }
@@ -335,12 +336,12 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const reading = (x: Sensor, part: string): Reading[] => {
     if (x.value == null || isSetting(x) || unplugged(x, coolest)) return [];
     const top = Math.max(x.max ?? -Infinity, dayMax[x.id] ?? -Infinity, x.value);
-    const unit = x.hw === "storage" ? (drives.size > 1 ? sensorDrive(x.hwName) : undefined) : x.hw === "gpu" && inv.gpus.length > 1 ? x.hwName : undefined;
+    const unit = x.hw === "storage" ? (drives.size > 1 ? sensorDrive(x.hwName) : undefined) : x.hw === "network" || (x.hw === "gpu" && inv.gpus.length > 1) ? x.hwName : undefined;
     return [{ id: x.id, part, name: x.hw === "storage" && unit ? `${unit} ${x.name}` : sensorName(x), type: x.type, value: x.value, min: x.min ?? null, max: top, ...(x.text ? { text: x.text } : {}), ...(unit ? { unit } : {}) }];
   };
   const readings: Reading[] = sensors.flatMap((x) => {
     const part = partOf(x, laptop, own);
-    return part && parts[part] ? reading(x, part) : [];
+    return part && (parts[part] || part === "network") ? reading(x, part) : [];
   });
   // The other graphics chip's, for the graphics page's switch. `readings` stays the card's alone.
   const otherReadings: Reading[] = sensors.flatMap((x) => (x.hw === "gpu" && partOf(x, laptop, own) == null ? reading(x, "gpu").map((r) => ({ unit: x.hwName, ...r })) : []));

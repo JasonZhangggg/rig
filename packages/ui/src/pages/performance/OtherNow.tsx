@@ -1,6 +1,6 @@
 // The motherboard, a drive, the fans, the power supply and the battery now, each in the shape of the processor's page: a few
 // figures, one chart that can draw any of its main sensors, and those sensors since Rig opened. All from its sensor rows.
-import { batteryWord, formatTemp, sensorWords, type Part, type SensorRow } from "@rig/core";
+import { batteryWord, FAIR_SIGNAL, formatTemp, sensorWords, WEAK_SIGNAL, type Part, type SensorRow } from "@rig/core";
 import { MiniTable, useSensorWords, useTraces, type TableRow } from "../../components/sheet";
 import { useApp, useTempUnit } from "../../state";
 import { lastOnly } from "../../heatWords";
@@ -8,7 +8,7 @@ import { RAILS, railWords } from "../board/rails";
 import { useFans } from "../fans/useFans";
 import { Charts, metricOf } from "../simple/Charts";
 import { Figs, type Fig } from "../simple/pieces";
-import type { Place } from "./places";
+import { byteRate, type Place } from "./places";
 
 /** What a page draws: its figures, and the sensors its chart and table are about, under the names they have here. */
 interface Shown { figs: (Fig | false | undefined)[]; charts: { row: SensorRow; name?: string }[]; first?: string }
@@ -17,7 +17,7 @@ interface Shown { figs: (Fig | false | undefined)[]; charts: { row: SensorRow; n
 const MOST = 5;
 
 export function OtherNow({ place, part, rows, simple }: { place: Place; part: Part; rows: readonly TableRow[]; simple: boolean }) {
-  const Of = place.part === "ssd" ? DriveNow : place.part === "fans" ? FansNow : place.part === "psu" ? SupplyNow : place.part === "battery" ? BatteryNow : BoardNow;
+  const Of = place.part === "ssd" ? DriveNow : place.part === "fans" ? FansNow : place.part === "psu" ? SupplyNow : place.part === "battery" ? BatteryNow : place.part === "network" ? NetworkNow : BoardNow;
   return <Of part={part} rows={rows.filter((r) => r.reading?.value != null)} simple={simple} place={place} />;
 }
 interface Props { part: Part; rows: SensorRow[]; simple: boolean; place: Place }
@@ -82,6 +82,17 @@ function BoardNow({ rows, simple, place }: Props) {
     // Volts that are off come first, so the line of figures never leaves them out.
     figs: [...off, ...temps.map((r): Fig => ({ name: r.label, ...heat(r.reading!.value!) })), ...fine].slice(0, MOST),
     charts: [...temps.map((row) => ({ row })), ...volts],
+  }} />;
+}
+
+function NetworkNow({ rows, simple, place }: Props) {
+  const one = (id: string) => under(rows, `network.now.${id}`)[0], at = (id: string) => one(id)?.reading?.value ?? undefined, signal = at("signal");
+  // Internet plans are sold in megabits, so a speed says that too.
+  const speed = (name: string, v: number | undefined): Fig | false => v !== undefined && { name, ...byteRate(v), under: `${(v * 8 / 1e6).toLocaleString("en-US", { maximumFractionDigits: v < 1.25e6 ? 1 : 0 })} Mb/s` };
+  const total = (name: string, id: string): Fig | false => { const r = one(id)?.reading, [value, unit] = r ? sensorWords(r).split(" ") : []; return !!value && { name, value, unit, under: "since startup" }; };
+  return <Page place={place} simple={simple} shown={{
+    figs: [speed("Download", at("down")), speed("Upload", at("up")), signal !== undefined && { name: "Signal", value: Math.round(signal), unit: "%", look: signal < WEAK_SIGNAL, under: signal < WEAK_SIGNAL ? "Weak" : signal < FAIR_SIGNAL ? "Fair" : "Strong" }, total("Downloaded", "received"), total("Uploaded", "sent")],
+    charts: ["down", "up", "signal"].flatMap((id) => { const row = one(id); return row ? [{ row }] : []; }),
   }} />;
 }
 

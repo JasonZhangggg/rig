@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from "react";
 import { groupRunning, memText, rateText, RUNNING_EVERY_MS, shareText, type AppProcessAction, type RunningApp, type RunningRead, type RunningSort } from "@rig/core";
 import { ReadFailed, readValue, useRead } from "../../reads";
-import { useActions, useStillPC, useUI } from "../../state";
+import { useActions, useAppSelector, useStillPC, useUI } from "../../state";
 import { pointerLed, useKept } from "../../nav";
 import { Loading } from "../../components/Loading";
 import { useHere } from "../logs/Recorder";
@@ -56,6 +56,8 @@ export function Apps() {
   const { set } = useActions();
   const pc = useStillPC();
   const ui = useUI();
+  // With sensors of its own the network has its own place in the list.
+  const hasNet = useAppSelector((c) => !!c.pc.readings?.some((r) => r.part === "network"), Object.is);
   const { can, from } = useRunning();
   const read = readValue(from), again = from.again;
   const live = useFresh(from.state === "read" ? from.at : 0, LIVE_MS);
@@ -106,7 +108,7 @@ export function Apps() {
 
   if (!can) return <p className="rn-away muted">{`This shows what each app on ${pc.name} is using now. It needs the Rig app open on ${pc.name}.`}</p>;
   if (!read) return from.state === "failed" ? <ReadFailed read={from} what="what's running" /> : <Loading rows={5} shape="event">Reading what's running…</Loading>;
-  const background = ordered(grouped!.background), few = !allBackground, net = netWords(read.totals);
+  const background = ordered(grouped!.background), few = !allBackground, net = hasNet ? null : netWords(read.totals);
   return (
     <section className="rn" aria-labelledby="rn-apps-h">
       <div className="rn-cols">

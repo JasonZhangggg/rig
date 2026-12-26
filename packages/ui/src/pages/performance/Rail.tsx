@@ -29,7 +29,7 @@ export function Rail({ at, places }: { at: At; places: readonly Place[] }) {
   const items: { id: At; to: string; name: string; line: string; mark: ReactNode }[] = [
     ...(can || at === "apps" ? [{ id: "apps", to: "running", name: "Apps", line: apps === undefined ? "" : `${apps} running`, mark: <Mark d={ICONS.apps} /> }] : []),
     { id: "whole", to: "logs", name: `Whole ${word}`, line: sensors ? `${sensors} sensors` : "", mark: <Mark d={ICONS.whole} /> },
-    ...places.map((p) => ({ id: p.id, to: `performance/${p.id}`, name: p.name, line: p.line, mark: traces && <Thumb points={p.lead && traces.get(p.lead.id)?.points} top={p.top ?? 100} type={p.lead?.type} /> })),
+    ...places.map((p) => ({ id: p.id, to: `performance/${p.id}`, name: p.name, line: p.line, mark: traces && <Thumb points={p.lead && traces.get(p.lead.id)?.points} top={p.top ?? (p.least && Math.max(p.least, ...(p.lead ? traces.get(p.lead.id)?.points ?? [] : []).map((x) => (x.v ?? 0) * 1.1))) ?? 100} type={p.lead?.type} /> })),
     { id: "games", to: "games", name: "Games", line: played === undefined ? "" : played > 0 ? `${Math.round(played * 10) / 10} h this week` : "None this week", mark: <Mark d={ICONS.games} /> },
     { id: "recorded", to: "recorded", name: "Recordings", line: under ? "Recording now" : saved.length ? `${saved.length} saved` : "None yet", mark: <Mark d={ICONS.recorded} /> },
   ], here = items.find((i) => i.id === at);

@@ -1,6 +1,6 @@
 // The processor's cores: side by side as they are now, or each with its average and highest since Rig opened.
 import { useMemo, useState } from "react";
-import { coreSensors, coresNow, formatTemp, type CoreNow, type Reading, type SensorRow, type UnitFacts } from "@rig/core";
+import { coreSensors, coresMore, coresNow, formatTemp, type CoreNow, type CoresMore, type Reading, type SensorRow, type UnitFacts } from "@rig/core";
 import { MiniTable, SensorDetail, useSensorWords } from "../../components/sheet";
 import { useApp, useTempUnit } from "../../state";
 import { cpuHotFrom } from "../../heatWords";
@@ -41,18 +41,21 @@ export function Cores({ unit }: { unit?: UnitFacts }) {
 }
 
 type Row = { label: string; of: (Reading[] | undefined)[] };
-/** Each core's own sensors, and which of them the table draws in full: a core with two threads has a load for each, which the other sensors keep. */
-export function useCoreSensors(unit: UnitFacts | undefined): { rows: Row[]; drawn: ReadonlySet<string> } {
+export interface CoreRows { rows: Row[]; more: CoresMore; drawn: ReadonlySet<string> }
+/** Each core's own sensors, and all those the two tables of cores speak for, which the list of the rest leaves out. */
+export function useCoreSensors(unit: UnitFacts | undefined): CoreRows {
   const readings = useCpuReadings();
   return useMemo(() => {
     const cores = coreSensors(unit, readings), rows = cores.map((c) => ({ label: c.label, of: [c.load.length ? c.load : undefined, c.clock && [c.clock], c.temp && [c.temp]] }));
-    return { rows, drawn: new Set(rows.flatMap((r) => r.of.flatMap((s) => (s?.length === 1 ? [s[0].id] : [])))) };
+    const more = coresMore(unit, readings);
+    return { rows, more, drawn: new Set([...rows.flatMap((r) => r.of.flatMap((s) => (s?.length === 1 ? [s[0].id] : []))), ...more.ids]) };
   }, [unit, readings]);
 }
 
-/** Every core with its usage, clock and temperature: now, on average and at the highest. A figure now opens its sensor. */
-export function EveryCore({ rows, sensors }: { rows: Row[]; /** The part's sensors, for what one means. */ sensors: readonly SensorRow[] }) {
-  const { stats, last, traces } = useSensorWords(), degrees = useTempUnit(), [open, setOpen] = useState<string | null>(null);
+const asRow = (r: Reading): SensorRow => ({ id: r.id, label: r.name, reading: r });
+/** Every core with its usage, clock and temperature: now, on average and at the highest. Under them what else each core says, now. A figure now opens its sensor. */
+export function EveryCore({ cores: { rows, more }, sensors }: { cores: CoreRows; /** The part's sensors, for what one means. */ sensors: readonly SensorRow[] }) {
+  const { stats, last, traces, say: write, unit } = useSensorWords(), degrees = useTempUnit(), [open, setOpen] = useState<string | null>(null);
   const cols = [0, 1, 2].filter((i) => rows.some((r) => r.of[i])), picked = open ? sensors.find((s) => s.reading?.id === open) : undefined;
   if (!rows.length || !cols.length) return null;
   const names = ["Usage, %", "Clock, GHz", `Temperature, ${degrees === "f" ? "°F" : "°C"}`], short = ["usage", "clock", "temperature"];
@@ -74,6 +77,16 @@ export function EveryCore({ rows, sensors }: { rows: Row[]; /** The part's senso
             })}</tr>
           ))}</tbody>
         </table>
+        {more.cols.length > 0 && (
+          <table className="ps-table pf-each" aria-label="More of each core">
+            <thead><tr><td />{more.cols.map((name, i) => { const r = more.rows.flatMap((x) => x.of[i])[0], u = r && unit(asRow(r)); return <th key={name} scope="col">{name}{u && `, ${u}`}</th>; })}</tr></thead>
+            <tbody>{more.rows.map((r) => (
+              <tr key={r.label}><th scope="row">{r.label}</th>{r.of.map((of, i) => (
+                <td key={more.cols[i]}>{of.length ? of.map((x) => { const v = write(asRow(x), x.value); return <button key={x.id} type="button" aria-haspopup="dialog" aria-label={`${r.label} ${more.cols[i].toLowerCase()}, ${v}`} onClick={() => setOpen(x.id)}>{v}</button>; }) : "–"}</td>
+              ))}</tr>
+            ))}</tbody>
+          </table>
+        )}
       </div>
       {picked && <SensorDetail row={picked} onClose={() => setOpen(null)} />}
     </section>

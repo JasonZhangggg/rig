@@ -1,5 +1,5 @@
 // A part now, on Performance: its figures and its chart, and the switch between Simple and every sensor it has.
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Reading, UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
@@ -67,6 +67,22 @@ describe("Simple and Full", { timeout: 20_000 }, () => {
     cleanup();
     await open("cpu", undefined, null);
     expect(at("Simple")).toBe("true");
+  });
+
+  it("lists each core's sensors once, and opens a full chart of the one pressed", async () => {
+    await open("cpu", undefined, null);
+    const cores = within(screen.getByRole("table", { name: "Every core" })).getAllByRole("rowheader").length;
+    const more = screen.getByRole("table", { name: "More of each core" });
+    expect(within(more).getAllByRole("rowheader")).toHaveLength(cores);
+    const listed = [...document.querySelectorAll(".ps-st [data-sensor]")].map((r) => r.querySelector("button")!.textContent!);
+    expect(listed.length).toBeGreaterThan(5);
+    expect(listed.filter((n) => /Core #\d/.test(n))).toEqual([]);
+    // No line of its own on a row: a sensor's chart is as large as a part's.
+    expect(document.querySelector(".ps-st svg")).toBeNull();
+    fireEvent.click(within(more).getAllByRole("button")[0]);
+    const sheet = await screen.findByRole("dialog");
+    within(sheet).getByRole("region", { name: "Last 5 minutes" });
+    expect(sheet.textContent).toMatch(/Since Rig openedLowest.+Average.+Highest/);
   });
 
   it("is only for what a part reads now", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coresBusy, coresNow, coresOf, turboSteps, type CoreNow, type Reading } from "../src";
+import { coresBusy, coresMore, coreSensors, coresNow, coresOf, turboSteps, type CoreNow, type Reading } from "../src";
 import { cpuUnits } from "../src/demo/units/cpu";
 import { i713700k, i79700, r5600x } from "./fixtures/units/cpu";
 
@@ -29,6 +29,30 @@ describe("the processor's cores", () => {
     const at = (label: string) => coresNow(i713700k, hybrid()).find((c) => c.label === label);
     expect(at("P-core 3")).toMatchObject({ load: 60, mhz: 5002, temp: 42 });
     expect(at("E-core 8")).toMatchObject({ load: 23, mhz: 3915, temp: 55 });
+  });
+
+  it("gives the rest of each core's sensors a column a kind, and its clock once", () => {
+    const n = [1, 2], rs = [
+      ...n.flatMap((i) => [r(`l${i}`, `CPU Core #${i}`, "load", 50), r(`t${i}`, `Core #${i}`, "temperature", 60), r(`s${i}`, `Core #${i}`, "clock", 3900), r(`c${i}`, `Core #${i} Clock`, "clock", 3823.4),
+        r(`e${i}`, `Core #${i} (Effective)`, "clock", 2300 + i), r(`m${i}`, `Core #${i} Multiplier`, "factor", 39), r(`v${i}`, `Core #${i}`, "voltage", 1.05), r(`d${i}`, `Core #${i} Distance to TjMax`, "temperature", 40)]),
+      r("ae", "Cores (Average Effective)", "clock", 2301), r("cv", "CPU Core", "voltage", 1.1),
+    ];
+    // What it ran at is the clock. The step it's set to is one moment of that, so it's in neither table and still among what they speak for.
+    expect(coreSensors(undefined, rs).map((c) => c.clock?.id)).toEqual(["c1", "c2"]);
+    const more = coresMore(undefined, rs);
+    expect(more.cols).toEqual(["Multiplier", "Effective clock", "Voltage asked for", "Left to its limit"]);
+    expect(more.rows[1]).toEqual({ label: "Core 2", of: [["m2"], ["e2"], ["v2"], ["d2"]].map((ids) => ids.map((id) => rs.find((x) => x.id === id))) });
+    expect(new Set(more.ids)).toEqual(new Set(["m", "e", "v", "d", "s"].flatMap((k) => n.map((i) => `${k}${i}`))));
+    // Without a multiplier, the step has a column.
+    expect(coresMore(undefined, rs.filter((x) => x.type !== "factor")).cols[0]).toBe("Set to");
+  });
+
+  it("keeps a mixed processor's sensors on their own cores, two threads side by side", () => {
+    const more = coresMore(i713700k, [...hybrid(), r("p3", "P-Core #3 (Effective)", "clock", 1), r("e3", "E-Core #3 (Effective)", "clock", 2)]);
+    const at = (label: string, col: string) => more.rows.find((x) => x.label === label)!.of[more.cols.indexOf(col)].map((x) => x.value);
+    expect(at("P-core 3", "Each thread")).toEqual([40, 80]);
+    expect(at("E-core 3", "Each thread")).toEqual([]);
+    expect([at("P-core 3", "Effective clock"), at("E-core 3", "Effective clock")]).toEqual([[1], [2]]);
   });
 
   it("counts a mixed processor's cores once, though its loads and clocks are named apart", () => {

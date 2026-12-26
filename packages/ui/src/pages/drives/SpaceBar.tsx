@@ -1,44 +1,53 @@
-// What's on a drive as blocks, to scale, and the biggest things in one of them as blocks under it. Pressing a
-// piece shows that one's.
+// What's on a drive as blocks sized by what fills it, with what's free beside them. The biggest things in the pressed
+// block are a list next to it.
 import { useState } from "react";
 import { spaceText, type DriveFill, type DriveMap } from "@rig/core";
 import { useTip } from "../../components/Tip";
 import { useWidth } from "./useWidth";
 import { freeOf, isFull, totalOf, usedOf } from "./StorageMap";
+import { treemap } from "./treemap";
 
-/** A name with its size under it needs about this many pixels; a thinner piece leaves both to its card. */
-const roomFor = (name: string, size: string) => Math.max(name.length * 7.4, size.length * 6.6) + 26;
+/** As high as its blocks need to be near square, within reason. */
+const highOf = (px: number) => Math.round(Math.min(320, Math.max(220, px * 0.54)));
+const GAP = 2;
+/** The least a block needs for its size with its name under it, by a size as long as "39 GB". */
+const LABEL = { w: 68, h: 50 };
 
-function Said({ px, name, gb }: { px: number; name: string; gb: number }) {
-  const size = spaceText(gb);
-  return px > roomFor(name, size) ? <><b>{name}</b> <small>{size}</small></> : px > 72 ? <b>{name}</b> : null;
+/** A size with its name under it, as much of them as the block has room for. The rest is on its card. */
+function Said({ w, h, name, size }: { w: number; h: number; name: string; size: string }) {
+  if (w > Math.max(size.length * 11, name.length * 6.8) + 22 && h > 62) return <><b className="is-big">{size}</b><small>{name}</small></>;
+  return w > size.length * 8.5 + 22 && h >= LABEL.h - GAP ? <><b>{size}</b><small>{name}</small></> : null;
 }
 
 export function SpaceBar({ d }: { d: DriveMap }) {
   const [chosen, setOn] = useState<string | null>(null), { ref, px } = useWidth<HTMLDivElement>(), tip = useTip();
-  const total = totalOf(d), free = freeOf(d), pieces = d.fills.filter((f) => f.kind !== "free" && f.gb > 0);
+  const total = totalOf(d), free = freeOf(d), pieces = d.fills.filter((f) => f.kind !== "free" && f.gb > 0).sort((a, b) => b.gb - a.gb);
   if (!(total > 0) || !d.volumes.length) return null;
   const share = (gb: number) => { const p = (gb / total) * 100; return p < 1 ? "Under 1%" : `${Math.round(p)}%`; };
   // The biggest piece is open until another is pressed.
   const picked = pieces.find((f) => f.label === chosen && f.top?.length) ?? pieces.find((f) => f.top?.length);
   const mark = (name: string, gb: number) => tip.on({ title: name, rows: [{ name: "Size", value: spaceText(gb) }, { name: "Share", value: share(gb) }] });
-  const inside = picked ? kidsOf(picked) : [];
+  const high = highOf(px), used = px * (1 - free / total), boxes = treemap(pieces.map((f) => f.gb), used, high, LABEL);
+  // Before it's measured, and where nothing measures it, the blocks still stand there to be pressed.
+  const at = (i: number) => { const b = boxes.find((x) => x.i === i); return b && { left: b.x, top: b.y, width: Math.max(2, b.w - (b.x + b.w < used - 1 || free > 0 ? GAP : 0)), height: Math.max(2, b.h - (b.y + b.h < high - 1 ? GAP : 0)) }; };
   return (
-    <div ref={ref}>
-      <div className={`sbar${d.scanning ? " is-scanning" : ""}`} role="group" aria-label={`What's on ${d.model}`}>
-        {pieces.map((f) => (
-          <button key={f.kind + f.label} type="button" style={{ flexGrow: f.gb }} aria-label={`${f.label}, ${spaceText(f.gb)}`} {...(f.top?.length ? { "aria-pressed": f === picked } : { "aria-disabled": true })}
-            {...mark(f.label, f.gb)} onClick={() => f.top?.length && setOn(f.label)}>
-            <Said px={(f.gb / total) * px} name={f.label} gb={f.gb} />
-          </button>
-        ))}
-        <span className={`sbar-free${isFull(d) ? " is-look" : ""}`} style={{ flexGrow: free }} {...mark("Free", free)}>{(free / total) * px > 92 && <><b>{spaceText(free)}</b> <small>free</small></>}</span>
+    <div className="smap-row">
+      <div ref={ref} className={`smap${d.scanning ? " is-scanning" : ""}`} style={{ height: high }} role="group" aria-label={`What's on ${d.model}`}>
+        {pieces.map((f, i) => {
+          const box = at(i);
+          return (
+            <button key={f.kind + f.label} type="button" style={box} aria-label={`${f.label}, ${spaceText(f.gb)}`} {...(f.top?.length ? { "aria-pressed": f === picked } : { "aria-disabled": true })}
+              {...mark(f.label, f.gb)} onClick={() => f.top?.length && setOn(f.label)}>
+              {box && <Said w={box.width} h={box.height} name={f.label} size={spaceText(f.gb)} />}
+            </button>
+          );
+        })}
+        {free > 0 && <span className={`smap-free${isFull(d) ? " is-look" : ""}`} style={{ left: used }} {...mark("Free", free)}><Said w={px - used} h={high} name="Free" size={spaceText(free)} /></span>}
       </div>
       {picked && (
-        <div className="sbar-in">
-          <ul key={picked.label} className="sbar is-in" aria-label={`Biggest in ${picked.label}`}>
-            {inside.map((k) => <li key={k.name} style={{ flexGrow: k.gb }} {...mark(k.name, k.gb)}><Said px={(k.gb / picked.gb) * px} name={k.name} gb={k.gb} /><span className="sr-only">{k.name}, {spaceText(k.gb)}</span></li>)}
-          </ul>
+        <div className="smap-in">
+          <h4>{`Biggest in ${picked.label}`}</h4>
+          <ul aria-label={`Biggest in ${picked.label}`}>{kidsOf(picked).map((k) => <li key={k.name}><span>{k.name}</span> <b>{spaceText(k.gb)}</b></li>)}</ul>
         </div>
       )}
       {tip.node}

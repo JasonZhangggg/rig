@@ -12,15 +12,17 @@ import { rangePart, TempRange } from "../TempRange";
 import { Cores, EveryCore, useCoreSensors } from "./Cores";
 import { OtherNow } from "./OtherNow";
 import { PartHead } from "./PartHead";
-import { partOfPlace, type Place } from "./places";
+import { netUnits, partOfPlace, type Place } from "./places";
 
 /** The parts with figures and a chart of their own. */
 const OWN = new Set(["cpu", "gpu", "ram"]);
 
 export function PartNow({ place }: { place: Place }) {
-  const { pc } = useApp(), part = partOfPlace(pc, place), sheet = useUnits(place.part), def = sheet.def, view = useView();
+  const { pc } = useApp(), part = partOfPlace(pc, place), read = useUnits(place.part), def = read.def, view = useView(), net = place.part === "network";
+  // Only an adapter that's connected has anything to show here.
+  const sheet = useMemo(() => { if (!net) return read; const units = netUnits(pc); return { ...read, units, unit: units.find((u) => u.id === read.unit?.id) ?? units[0] }; }, [net, read, pc]);
   // The part as the rest of Rig has it is its main unit; another graphics chip picked over the name has its own sensors.
-  const main = !def?.turns || !sheet.unit || sheet.unit === sheet.units[0];
+  const main = !def?.turns || !sheet.unit || (!net && sheet.unit === sheet.units[0]);
   const all = useSensorRows(place.part, part, main ? undefined : sheet.unit), { drive } = place;
   const rows = useMemo((): TableRow[] => (drive ? unitSensorRows(pc, drive) : all), [pc, drive, all]), live = rows.some((r) => r.reading?.value != null);
   // Before the helper's first answers, or with an older one, a part has its sensors and no facts.
@@ -41,7 +43,7 @@ export function PartNow({ place }: { place: Place }) {
       {!live ? <p className="muted pf-none">{part.asleep ? "Asleep to save power, so there's nothing to read." : pc.unitsReading ? `Reading the ${place.name.toLowerCase()}…` : "No readings come from it right now."}</p> : (
         <>
           {OWN.has(place.part) ? <SimplePage id={place.part} part={part} sheet={def!.sheet} unit={unit} units={def!.turns || !sheet.units.length ? [unit] : sheet.units} main={main} /> : <OtherNow place={place} part={part} rows={rows} simple={simple} />}
-          {place.id === "cpu" && (simple ? <Cores unit={unit} /> : <EveryCore rows={cores.rows} sensors={rows} />)}
+          {place.id === "cpu" && (simple ? <Cores unit={unit} /> : <EveryCore cores={cores} sensors={rows} />)}
           {!simple && range && <section className="pf-range"><div className="sp-h"><h2>Where it usually sits</h2><span>This week</span></div><TempRange part={{ ...part, temp: part.temp!, limit: (place.id === "cpu" && slowsAt(unit)) || part.limit! }} id={range} /></section>}
           {!simple && <SensorTable id={place.part} place={place.id} title={place.id === "cpu" && cores.rows.length ? "Other sensors" : "Every sensor"} rows={rows} apart={place.id === "cpu" ? cores.drawn : undefined} hot={hot} />}
         </>

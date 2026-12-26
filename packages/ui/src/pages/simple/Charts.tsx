@@ -40,7 +40,7 @@ const KINDS: Partial<Record<SensorType, Drawn>> = {
   fan: { unit: "rpm", say: whole, from: 0 }, power: { unit: "W", say: whole, from: 0, least: 10 }, clock: { unit: "MHz", say: (v) => mhzDigits(v), least: 400 },
   voltage: { unit: "V", say: digits(3), least: 0.1 }, current: { unit: "A", say: digits(1), from: 0, least: 1 }, data: { unit: "GB", say: digits(1), from: 0 },
   throughput: { unit: "MB/s", as: (v) => v / 1e6, say: digits(1), from: 0, least: 1 }, energy: { unit: "Wh", as: (v) => v / 1000, say: digits(1) }, timespan: { unit: "h", as: (v) => v / 3600, say: digits(1), from: 0 },
-  flow: { unit: "L/h", say: whole, from: 0 }, noise: { unit: "dBA", say: whole }, factor: { unit: "", say: digits(1) },
+  humidity: { unit: "%", say: whole, from: 0, to: 100 }, frequency: { unit: "Hz", say: digits(1) }, conductivity: { unit: "µS/cm", say: whole }, flow: { unit: "L/h", say: whole, from: 0 }, noise: { unit: "dBA", say: whole }, factor: { unit: "", say: digits(1) },
 };
 const heat = (unit: TempUnit): Drawn => ({ unit: unit === "f" ? "°F" : "°C", as: unit === "f" ? (c) => c * 1.8 + 32 : undefined, say: whole, least: unit === "f" ? 72 : 40, ticks: 6 });
 

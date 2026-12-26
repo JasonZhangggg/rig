@@ -17,7 +17,11 @@ export interface Place {
   model?: string;
   /** The sensor behind its small line, and where that line's scale ends. */
   lead?: Reading;
+  /** `least`: it has no most, so its scale is as high as its last five minutes went, and at least this. */
   top?: number;
+  least?: number;
+  /** Rig keeps nothing of it from before. */
+  nowOnly?: true;
 }
 
 const pct = (v: number | null | undefined) => (v == null ? "" : `${Math.round(v)}%`);
@@ -34,9 +38,9 @@ export function placeFor(places: readonly Place[], id: string | null | undefined
   return places.find((p) => p.id === want) ?? (want === "ssd" ? places.find((p) => p.drive?.main) ?? places.find((p) => p.part === "ssd") : want.startsWith("drive-") ? places.find((p) => p.id === "ssd") : undefined);
 }
 
-/** Graphics built into the processor, with no card, aren't one of the PC's parts, so they get one here. */
+/** Graphics built into the processor, with no card, and the network aren't among the PC's parts, so they get one here. */
 export const partOfPlace = (pc: Pick<PC, "parts" | "units">, p: Place): Part =>
-  pc.parts?.[p.part] ?? { name: unitsOf(pc.units, "gpu")[0]?.name || p.name, type: p.name, modelSource: "generic", specs: [], manual: [] };
+  pc.parts?.[p.part] ?? { name: (p.part === "network" ? p.lead?.unit : unitsOf(pc.units, "gpu")[0]?.name) || p.name, type: p.name, modelSource: "generic", specs: [], manual: [] };
 
 /** The part or drive an address names when Rig gets no readings from it, by its own name. */
 export function silentName(pc: Pick<PC, "parts" | "units" | "drives">, id: string): string | undefined {
@@ -75,8 +79,16 @@ export function placesOf(pc: Pick<PC, "kind" | "parts" | "units" | "readings" | 
     const lead = first(of("battery"), "level", /^charge level$/i), state = pc.battery?.state;
     out.push({ id: "battery", part: "battery", filed: "battery", name: "Battery", line: both(pct(pc.battery?.level ?? lead?.value), state ? batteryWord[state].toLowerCase() : ""), lead, top: 100 });
   }
+  const nets = netUnits(pc), down = of("network").filter((r) => r.name === "Download Speed"), lead = down.find((r) => r.unit === nets[0]?.name) ?? down[0];
+  if (lead) out.push({ id: "network", part: "network", filed: "network", name: "Network", line: `↓ ${Object.values(byteRate(lead.value!)).join(" ")}`, lead, least: 1e6, nowOnly: true });
   return out;
 }
+
+/** The network adapters that give readings now: the connected ones. The one the PC's traffic goes through is first. */
+export const netUnits = (pc: Pick<PC, "units" | "readings">): UnitFacts[] => unitsOf(pc.units, "network").filter((u) => pc.readings?.some((r) => r.part === "network" && r.unit === u.name && r.value != null));
+
+/** Bytes a second: "1.9" and "MB/s". */
+export const byteRate = (bytes: number) => (bytes >= 1e6 ? { value: (bytes / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }), unit: "MB/s" } : { value: String(Math.round(bytes / 1e3)), unit: "KB/s" });
 
 function drivePlaces(pc: Parameters<typeof placesOf>[0], heat: (c: number | null | undefined) => string): Place[] {
   const one = (id: string, name: string, rs: Reading[], drive?: UnitFacts, model?: string): Place[] => {

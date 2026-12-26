@@ -4,6 +4,7 @@
 import type { Inventory, Sensor, Snapshot } from "../telemetry";
 import { cpuLimit, mainDrive } from "../limits";
 import { activityAt, weekFor, type Activity } from "./schedule";
+import { demoLine } from "./units/network";
 import { demoBattery, type DemoBattery } from "./battery";
 
 /**
@@ -310,6 +311,16 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
     extra("memory", "Total Memory", "data", "Page File Used", totalGb * 0.04 + load * 0.6);
     extra("memory", "Total Memory", "data", "Page File Total", pageGb);
     extra("memory", "Total Memory", "load", "Page File", ((totalGb * 0.04 + load * 0.6) / pageGb) * 100);
+    // What the connected network adapter moves: a page or a song now and then, a download in a burst.
+    const line = demoLine(inv.machine.id);
+    if (line) {
+      const burst = Math.max(0, wobble(t, 41_000, 1) + wobble(t + 900, 13_000, 0.7) - 0.75), down = 180_000 + (wobble(t, 5200, 1) + 1) * 260_000 + burst * 31e6, up = 24_000 + (wobble(t + 77, 4100, 1) + 1) * 30_000 + burst * 6e5;
+      extra("network", line.name, "throughput", "Download Speed", down);
+      extra("network", line.name, "throughput", "Upload Speed", up);
+      extra("network", line.name, "data", "Data Downloaded", line.got);
+      extra("network", line.name, "data", "Data Uploaded", line.sent);
+      if (line.signal !== undefined) extra("network", line.name, "level", "Signal", Math.round(line.signal + wobble(t, 9000, 2)));
+    }
     // DDR5 sticks have a thermometer each. Soldered memory has none.
     // Numbered by the stick's place on the bus: a pair in the second and fourth slots is 1 and 3.
     if (!laptop) inv.memory.modules.forEach((_, i) => add("memory", "DDR5 memory", "temperature", `DIMM #${i * 2 + 1}`, 41 + load * 9 + i, undefined, `memory/dimm/${i * 2 + 1}`));

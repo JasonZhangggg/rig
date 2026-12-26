@@ -53,3 +53,14 @@ const units: Record<DemoPc, () => UnitFacts[]> = {
   }, [[no("It's built into the processor or chipset, or doesn't say"), "bus busMax"]])],
 };
 export const networkUnits = (pc: DemoPc): UnitFacts[] => units[pc]();
+
+const lines = new Map<string, { name: string; got: number; sent: number; signal?: number } | null>();
+/** The adapter a demo PC is on the network with, by its machine id, for its live sensors (simulate.ts). */
+export function demoLine(machine: string) {
+  let line = lines.get(machine);
+  if (line === undefined) {
+    const u = units[machine.replace("demo-", "") as DemoPc]?.().find((x) => x.facts["network.state"] === true), f = u?.facts ?? {}, gb = (v: unknown) => Number(v) / 2 ** 30;
+    lines.set(machine, line = u ? { name: u.name, got: gb(f["network.received"]), sent: gb(f["network.sent"]), ...(typeof f["network.signal"] === "number" ? { signal: f["network.signal"] } : {}) } : null);
+  }
+  return line;
+}

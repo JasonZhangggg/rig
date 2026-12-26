@@ -1,0 +1,7 @@
+[
+  {"id": "network.now.down", "label": "Download", "type": "throughput", "match": "^Download Speed$", "what": "Everything coming in, from the internet and your own network. Internet plans are sold in megabits: 1 MB/s is 8 Mb/s."},
+  {"id": "network.now.up", "label": "Upload", "type": "throughput", "match": "^Upload Speed$", "what": "Everything going out."},
+  {"id": "network.now.signal", "label": "Signal", "type": "level", "match": "^Signal$", "what": "How strong the Wi-Fi is here. Under 50% it slows down."},
+  {"id": "network.now.received", "label": "Downloaded", "type": "data", "match": "^Data Downloaded$", "what": "Since the adapter last started, which is usually when the PC did."},
+  {"id": "network.now.sent", "label": "Uploaded", "type": "data", "match": "^Data Uploaded$", "what": "Since the adapter last started, which is usually when the PC did."}
+]

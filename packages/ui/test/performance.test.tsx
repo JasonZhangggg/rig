@@ -47,6 +47,26 @@ describe("Performance's list", { timeout: 30_000 }, () => {
     for (const name of [...seen].reverse().slice(1)) { await back(); expect(here()).toEqual([name]); }
   });
 
+  it("has the network now, by the adapter in use, and says why its past isn't there", async () => {
+    await open("performance/cpu"); pick("Week");
+    await press("Network");
+    expect(list().find((a) => a.querySelector("b")!.textContent === "Network")!.querySelector("small")!.textContent).toMatch(/^↓ [\d.]+ [MK]B\/s$/);
+    // The adapter with no cable or network isn't one to pick here.
+    expect(screen.getByRole("heading", { level: 2, name: "Realtek Gaming 2.5GbE Family Controller" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: /^Which network/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "See its specs" }).getAttribute("href")).toBe("#devices/network/realtek-gaming-2-5gbe-family-controller");
+    expect(screen.getByRole("region", { name: "Now" }).textContent).toMatch(/^Download[\d.]+[MK]B\/s[\d.]+ Mb\/sUpload.+Downloaded17.2GB/);
+    screen.getByRole("region", { name: "Download, last 5 minutes" });
+    expect(time()).toBe("Now");
+    expect((screen.getByRole("radio", { name: "Week" }) as HTMLButtonElement).title).toBe("Rig keeps no record of the network");
+    // The week is still picked for the parts that have one.
+    await press("Processor");
+    expect(time()).toBe("Week");
+    // So the apps' page doesn't say it again.
+    await press("Apps");
+    expect((await screen.findByText(/processes in all/)).textContent).not.toContain("Network");
+  });
+
   it("answers the older addresses", async () => {
     await open("running");
     for (const [hash, name] of [["running", "Apps"], ["logs", "Whole PC"], ["history", "Whole PC"], ["games", "Games"], ["recorded", "Recordings"], ["performance/ssd", "Drive C:"], ["performance/board", "Motherboard"]] as const) { await go(hash); expect(here(), hash).toEqual([name]); }

@@ -223,7 +223,7 @@
 /* ---------- Sensors: each reading with its lowest, average, highest and last five minutes ---------- */
 .ps-sensors { padding: 0; overflow: clip; }
 .ps-st { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
-.ps-st col { width: 11%; } .ps-st col:first-child { width: auto; } .ps-st col.now { width: 15%; } .ps-st col.trace { width: 27%; }
+.ps-st col { width: 14%; } .ps-st col:first-child { width: auto; } .ps-st col.now { width: 20%; }
 .ps-st :is(th, td) { padding: 4px 0; font-weight: 400; text-align: right; white-space: nowrap; }
 .ps-st :is(th, td):first-child { padding-left: 20px; text-align: left; }
 .ps-st :is(th, td):last-child { padding-right: 20px; }
@@ -242,14 +242,10 @@
 .ps-st-row::after { content: ""; position: absolute; inset: 0; }
 .ps-st-nar { display: none; }
 .ps-st-none { padding: 16px 20px; margin: 0; }
-.ps-spark { display: block; width: 100%; height: 20px; }
-.ps-spark.is-tall { height: 120px; margin: 8px 0 0; }
-.ps-spark path { fill: none; stroke: var(--data-quiet); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.ps-spark .a { fill: var(--data-soft); stroke: none; }
-.ps-spark-td { padding-left: 24px !important; }
-.ps-strip { display: flex; gap: 1px; height: 8px; border-radius: 2px; overflow: hidden; }
-.ps-strip i { flex: 1; background: var(--s-track); } .ps-strip i.on { background: var(--data-quiet); } .ps-strip i.hot { background: var(--look); }
-.ps-figs { display: flex; gap: 32px; margin: 16px 0; }
+.ps-in-h { margin: 20px 0 8px; font: 600 13px/20px var(--font); }
+/* A sensor's chart in the side panel, whose title says what it reads now. */
+.sp.ps-chart { --sp-h: 250px; --ground: var(--surface); margin-top: 16px; padding: 0; } .ps-chart .sp-in { grid-template-columns: 44px minmax(0, 1fr); } .ps-chart .sp-ends { display: none; }
+.ps-figs { display: flex; gap: 32px; margin: 0 0 16px; }
 .ps-figs dt { color: var(--text-3); font-size: 12px; } .ps-figs dd { margin: 0; font: 600 semi-condensed 20px/24px var(--font); font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) { .ps-st tbody tr:not(.g):hover > * { background: var(--hover); } }
 /* On a phone a sensor is its name and now, the rest in a line under the name. */

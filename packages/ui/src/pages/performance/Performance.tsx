@@ -53,7 +53,7 @@ export function Performance() {
       <div className="page-head pf-head">
         <h1>Performance</h1>
         <div className="pf-acts">
-          {when && <TimeSwitch at={time.span} nowOnly={at === "apps"} onPick={(span) => setTime({ span, sensors: time.sensors })} />}
+          {when && <TimeSwitch at={time.span} nowOnly={at === "apps" ? "Rig only sees what apps use now" : place?.nowOnly && "Rig keeps no record of the network"} onPick={(span) => setTime({ span, sensors: time.sensors })} />}
           {at === "games" && <button type="button" className="btn ghost sm" onClick={() => set({ canRun: "" })}>{CAN_RUN_ASK}</button>}
           <RecordMenu reason={REASON} />
         </div>
@@ -66,6 +66,6 @@ export function Performance() {
   );
   if (at === "games") return ui.sub ? <Games range={games} frame={frame} /> : frame(<Games range={games} />);
   if (silent) return frame(<><div className="pf-title"><div><h2>{silent}</h2></div></div><p className="muted pf-none">No readings come from it.</p></>);
-  return frame(place ? time.span === "5m" ? <PartNow place={place} /> : <PartPast place={place} time={time} onTime={change} />
+  return frame(place ? time.span === "5m" || place.nowOnly ? <PartNow place={place} /> : <PartPast place={place} time={time} onTime={change} />
     : at === "whole" ? <WholePC time={time} onTime={change} /> : at === "recorded" ? <RecordingsView /> : <Apps />);
 }

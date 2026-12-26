@@ -69,7 +69,7 @@ export function BigChart({ title, menu, unit, points, now, nowWords = "now", say
   const vs = known.map((p) => p.v), stats: [string, number][] = vs.length > 1 ? [["Lowest", Math.min(...vs)], ["Average", vs.reduce((a, b) => a + b, 0) / vs.length], ["Highest", Math.max(...vs)]] : [];
   const fig = (v: number) => `${say(v)}${/^[%°]/.test(unit) ? "" : " "}${unit}`, moment = at ?? { t: end, v: now };
   return (
-    <section className="sp-chart" aria-label={`${title}, last 5 minutes`}>
+    <section className="sp-chart" aria-label={title === "Last 5 minutes" ? title : `${title}, last 5 minutes`}>
       <div className="sp-h">{menu ?? <h2>{title}</h2>}<span>{unit}</span>{at ? <output>{fig(at.v)} <small>{agoWords(end - at.t)}</small></output> : stats.length > 0 && <dl className="sp-stats">{stats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{say(v)}</dd></div>)}</dl>}</div>
       <div className="sp-in">
         <div className="sp-y" aria-hidden="true">{ticks.map((t) => <span key={t} style={{ top: high(y(t)) }}>{Number(t.toFixed(2)).toLocaleString("en-US", { minimumFractionDigits: ticks.every((n) => Number.isInteger(n)) ? 0 : 1, useGrouping: unit !== "MHz" })}</span>)}</div>

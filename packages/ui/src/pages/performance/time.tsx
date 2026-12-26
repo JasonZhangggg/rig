@@ -17,11 +17,11 @@ export interface Time {
 
 const SPANS: [Span, string][] = [["5m", "Now"], ["1h", "Hour"], ["night", "Last night"], ["day", "Day"], ["week", "Week"], ["month", "Month"]];
 
-export function TimeSwitch({ at, onPick, nowOnly }: { at: Span; onPick: (s: Span) => void; /** The page has nothing kept from before. */ nowOnly?: boolean }) {
+export function TimeSwitch({ at, onPick, nowOnly }: { at: Span; onPick: (s: Span) => void; /** The page has nothing kept from before, and why. */ nowOnly?: string }) {
   const on = nowOnly ? "5m" : at, first = SPANS.some(([k]) => k === on) ? on : "5m";
   return (
     <div className="sp-switch pf-when" role="radiogroup" aria-label="When" onKeyDown={arrowKeys("radio")}>
-      {SPANS.map(([k, word]) => <button key={k} type="button" role="radio" aria-checked={on === k} tabIndex={first === k ? 0 : -1} disabled={nowOnly && k !== "5m"} title={nowOnly && k !== "5m" ? "Rig only sees what apps use now" : undefined} onClick={() => onPick(k)}>{word}</button>)}
+      {SPANS.map(([k, word]) => <button key={k} type="button" role="radio" aria-checked={on === k} tabIndex={first === k ? 0 : -1} disabled={!!nowOnly && k !== "5m"} title={nowOnly && k !== "5m" ? nowOnly : undefined} onClick={() => onPick(k)}>{word}</button>)}
     </div>
   );
 }

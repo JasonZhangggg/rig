@@ -70,10 +70,14 @@ function WayOut({ chain, reading: r }: { chain: ChainNode[]; reading: NetworkRea
 /** What the figures over the rows say already. */
 const SAID = ["network.speed", "network.speedMax", "network.band", "network.channel"];
 
+/** How strong the Wi-Fi is this moment, and what has gone through. */
+const MOVES = ["network.signal", "network.strength", "network.received", "network.sent"];
+
 export function NetworkSheet(props: SheetProps) {
-  const { unit } = props, check = useCheck(unit), r = check.reading, chain = useMemo(() => r && networkChain(r), [r]);
+  const { pc } = useApp(), { unit } = props, check = useCheck(unit), r = check.reading, chain = useMemo(() => r && networkChain(r), [r]);
   // With no link there's no figure for how fast it could be, so its row says that.
-  const said = factOf(unit, "network.speed") === undefined ? SAID.slice(2) : SAID;
+  // What moves stands on Performance, where it's live. A helper that doesn't read it yet leaves it here, as it was.
+  const live = pc.readings?.some((r) => r.part === "network"), said = [...(factOf(unit, "network.speed") === undefined ? SAID.slice(2) : SAID), ...(live ? MOVES : [])];
   return (
     <PartSheet {...props} readings={[]}>
       <div className="lp">

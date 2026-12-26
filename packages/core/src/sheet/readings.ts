@@ -14,6 +14,7 @@ import ssd from "./readings/ssd.json";
 import fans from "./readings/fans.json";
 import battery from "./readings/battery.json";
 import psu from "./readings/psu.json";
+import network from "./readings/network.json";
 
 /** A sort of chip that has sensors of its own, or a reason of its own for lacking one. A name can be several: "Intel UHD Graphics 770" is intel and builtin. */
 export type ChipSort = "nvidia" | "amd" | "intel" | "builtin" | "laptop" | "rtx50";
@@ -46,7 +47,7 @@ export interface ReadingDef {
   own?: boolean;
 }
 
-export const partReadings = { gpu, cpu, ram, motherboard, ssd, fans, battery, psu } as unknown as Partial<Record<SheetPart, ReadingDef[]>>;
+export const partReadings = { gpu, cpu, ram, motherboard, ssd, fans, battery, psu, network } as unknown as Partial<Record<SheetPart, ReadingDef[]>>;
 export const readingDefs = (part: SheetPart): ReadingDef[] => partReadings[part] ?? [];
 
 /** A definition as it stands for a chip of this name. */
@@ -92,6 +93,7 @@ export function unitReadings(pc: Pick<PC, "readings" | "otherReadings" | "units"
   if (unit.part === "gpu") return [...all, ...(pc.otherReadings ?? [])].filter((r) => r.part === "gpu" && (!r.unit || sameChip(r.unit, unit.name)));
   if (unit.part === "motherboard") return all.filter((r) => r.part === "motherboard" || r.part === "board");
   const mine = all.filter((r) => r.part === unit.part);
+  if (unit.part === "network") return mine.filter((r) => r.unit === unit.name);
   if (unit.part !== "ssd") return mine;
   // One drive's sensors in a PC with several stay that drive's: never its heat as another's. Where their number is no
   // drive's of this PC, they're the one Windows starts from.
