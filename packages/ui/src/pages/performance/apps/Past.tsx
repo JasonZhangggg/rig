@@ -23,8 +23,8 @@ const say = (k: Key, v: number) => (k === "cpuS" || k === "frontS" ? cpuTimeText
 export function Past({ time, onTime, q, here, running, onEscape }: { time: Time; onTime: (t: Partial<Time>) => void; q: string; here: Here; running: readonly RunningApp[]; onEscape: () => void }) {
   const { client } = useActions(), s = useStretch(time, onTime), span = useRef(s);
   span.current = s;
-  // The stretch's end moves with the clock, so it's named by what was picked and read again once a minute.
-  const read = useRead<AppsUsedRead | null>(`appsUsed:${s.key}`, client.appsUsed && ((id) => client.appsUsed!(id, span.current.from, span.current.to)), { onChange: false, everyMs: 60_000 });
+  // The stretch's end moves with the clock, so it's named by what was picked. Windows adds to its record once an hour.
+  const read = useRead<AppsUsedRead | null>(`appsUsed:${s.key}`, client.appsUsed && ((id) => client.appsUsed!(id, span.current.from, span.current.to)), { onChange: false, everyMs: 600_000 });
   const [sort, onSort] = useSort("past", { by: "cpuS", up: false }), used = read.state === "read" ? read.value : undefined, sum = (k: Key) => used?.apps.reduce((n, a) => n + (a[k] ?? 0), 0) ?? 0;
   const cols: Col[] = NAMES.filter(([k]) => used?.apps.some((a) => a[k] !== undefined)).map(([id, name]) => ({ id, name, all: say(id, sum(id)), wide: id === "frontS" ? 158 : id === "cpuS" ? 108 : 92 }));
   const columns = useColumns("past", cols, NAMES.slice(0, 5).map(([k]) => k)), hold = useHold(false, `${sort.by}${sort.up}`), title = <StretchHead of={{ ...s, source: "" }} />;

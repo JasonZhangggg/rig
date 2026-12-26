@@ -74,6 +74,8 @@ export interface RunningApp {
   exe: string;
   /** Other programs grouped under it, like Steam's web helper. Lower case. */
   also?: string[];
+  /** One of Rig's own processes under another program's name: Rig's window is drawn by Windows' web view. */
+  rig?: boolean;
   /** Its icon as Windows shows it, a PNG data address, when the helper could read one. */
   icon?: string;
   /** Its processes, the one with the window first. */
@@ -132,9 +134,9 @@ const EXPLORER = /^explorer\.exe$/i;
 /** What Rig may do with an app: end it and change its priority, only restart it (File Explorer), or nothing. */
 export type RunningKind = "app" | "explorer" | "windows" | "rig" | "service";
 
-export function runningKind(app: Pick<RunningApp, "exe" | "also" | "service">): RunningKind {
+export function runningKind(app: Pick<RunningApp, "exe" | "also" | "service" | "rig">): RunningKind {
   const names = [app.exe, ...(app.also ?? [])];
-  if (names.some((n) => RIG_OWN.test(n))) return "rig";
+  if (app.rig || names.some((n) => RIG_OWN.test(n))) return "rig";
   if (names.some((n) => WINDOWS_OWN.test(n))) return "windows";
   if (EXPLORER.test(app.exe)) return "explorer";
   if (app.service) return "service";
@@ -173,6 +175,11 @@ export interface AppProcessOp {
   to?: Priority;
   /** `cores` only: the processor cores it may use, by number from 0. Every core is all of them. */
   cores?: number[];
+  /**
+   * When the newest of `pids` started, milliseconds since epoch. Windows gives an ended process's number to a new one, so a
+   * process that started after this isn't the one that was picked, and is left alone. Missing where nothing says when they started.
+   */
+  since?: number;
 }
 
 const EXE = /^[a-z0-9][a-z0-9 ._()+\-]{0,78}\.exe$/i;
@@ -228,6 +235,10 @@ function canonical(raw: Record<string, unknown>): AppProcessOp | string {
     const cores = Array.isArray(raw.cores) ? [...new Set(raw.cores as unknown[])] : [];
     if (!cores.length || cores.some((c) => !Number.isInteger(c) || (c as number) < 0 || (c as number) > 63)) return "cores must list processor cores by number, 0 to 63.";
     op.cores = (cores as number[]).sort((a, b) => a - b);
+  }
+  if (raw.since !== undefined) {
+    if (typeof raw.since !== "number" || !Number.isInteger(raw.since) || raw.since <= 0 || raw.since > 8.64e15) return "since must be a time, in whole milliseconds.";
+    op.since = raw.since;
   }
   return op;
 }
@@ -363,8 +374,9 @@ export const appProcessRule: NativeRule<AppProcessOp> = {
 };
 
 /** The step for one app and action, from a Right now row. */
-export function appStep(app: Pick<RunningApp, "exe" | "also" | "pids">, action: AppProcessAction, set: Pick<AppProcessOp, "to" | "cores"> = {}): { kind: "native"; op: AppProcessOp } {
-  return { kind: "native", op: { name: "appProcess", action, exe: app.exe, ...(app.also?.length ? { also: app.also } : {}), pids: app.pids.slice(0, MAX_PIDS), ...set } };
+export function appStep(app: Pick<RunningApp, "exe" | "also" | "pids" | "procs">, action: AppProcessAction, set: Pick<AppProcessOp, "to" | "cores"> = {}): { kind: "native"; op: AppProcessOp } {
+  const starts = app.procs?.map((p) => p.started), since = starts?.length && starts.every((s) => s !== undefined) ? { since: Math.floor(Math.max(...(starts as number[]))) } : {};
+  return { kind: "native", op: { name: "appProcess", action, exe: app.exe, ...(app.also?.length ? { also: app.also } : {}), pids: app.pids.slice(0, MAX_PIDS), ...set, ...since } };
 }
 
 // ----- The read, as it comes from the helper -----

@@ -61,7 +61,7 @@ import { cleanInput, type InputRead } from "./inputSettings";
 import { gameReadyScript, parseGameReady, schedulingOf, type GameReadyRead } from "./gameReady";
 import { sleepWakeView, type SleepWakeView } from "./sleepWake";
 import { cleanRunning, type RunningRead } from "./running";
-import { cleanAppsUsed, cleanLook, cleanServices, cleanUsers, cleanStartup, type AppLook, type AppShow, type AppsUsedRead, type PCService, type PcUser, type StartupEntry } from "./appMore";
+import { readAppsUsed, cleanLook, cleanServices, cleanUsers, cleanStartup, type AppLook, type AppShow, type AppsUsedRead, type PCService, type PcUser, type StartupEntry } from "./appMore";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestState, type TestRequest, type TestView, type TestsOff } from "./pcTest";
 import { TestRunner } from "./testRun";
@@ -1169,7 +1169,7 @@ export class LocalClient implements RigClient {
   async services(id: string): Promise<PCService[]> { return cleanServices(await this.appsRead(id, "services")); }
   async startupEntries(id: string): Promise<StartupEntry[]> { return cleanStartup(await this.appsRead(id, "startup")); }
   async pcUsers(id: string): Promise<PcUser[]> { return cleanUsers(await this.appsRead(id, "users")); }
-  async appsUsed(id: string, from: number, to: number): Promise<AppsUsedRead | null> { return cleanAppsUsed(await this.appsRead(id, "used", { from, to })); }
+  async appsUsed(id: string, from: number, to: number): Promise<AppsUsedRead | null> { return readAppsUsed(() => this.appsRead(id, "used", { from, to })); }
   async showApp(id: string, show: AppShow, pid?: number): Promise<void> { await this.appsRead(id, "show", { show, pid }); }
 
   /** Windows' event log, plus what the background recorder caught: power events, and anything Windows has since dropped. */

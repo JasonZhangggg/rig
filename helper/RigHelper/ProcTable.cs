@@ -179,7 +179,8 @@ static unsafe class ProcTable
             }
             finally { if (h != IntPtr.Zero) CloseHandle(h); }
         }
-        if (known.Count > list.Count + 200)
+        // One or two asked about on their own say nothing of what else still runs.
+        if (list.Count > 20 && known.Count > list.Count + 200)
         {
             var here = list.Select(p => (p.Pid, p.Created)).ToHashSet();
             foreach (var gone in known.Keys.Where(k => !here.Contains(k)).ToList()) known.Remove(gone);

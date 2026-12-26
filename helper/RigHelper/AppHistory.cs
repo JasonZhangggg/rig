@@ -55,6 +55,32 @@ public static class AppHistory
         }
     }
 
+    static readonly object asking = new();
+    static Task<JsonNode?>? job;
+    static string asked = "";
+    static long answered;
+
+    /// `Read`, away from the helper's one line of answers: a first read can take many seconds, and the readings, the apps and
+    /// any change waiting behind it would stand still. `{ reading: true }` until it's done, and the app asks again.
+    public static JsonNode? Ask(JsonNode? p, string? owner)
+    {
+        string key = $"{owner}|{Json.Num(p?["from"], 0)}|{Json.Num(p?["to"], double.MaxValue)}";
+        lock (asking)
+        {
+            bool mine = job != null && asked == key && (!job.IsCompleted || Stopwatch.GetElapsedTime(answered) < Again);
+            if (!mine)
+            {
+                // One at a time: another stretch waits for the one being read.
+                if (job is { IsCompleted: false }) return new JsonObject { ["reading"] = true };
+                var what = p?.DeepClone();
+                asked = key;
+                job = Task.Run(() => { try { return Read(what, owner); } finally { answered = Stopwatch.GetTimestamp(); } });
+            }
+            try { return job!.Wait(300) ? job.Result?.DeepClone() : new JsonObject { ["reading"] = true }; }
+            catch (AggregateException e) { job = null; throw new RigException($"Windows' record of what apps used can't be read: {e.InnerException?.Message}"); }
+        }
+    }
+
     // ----- The copy -----
 
     static string? Copy()
@@ -319,6 +345,13 @@ public static class AppHistory
             catch (Exception e) when (e is EsentException or IOException or UnauthorizedAccessException) { said = $"{how}; {e.Message}"; }
             Running.Note["usedSnapshot"] = $"{said}, in {clock.Elapsed.TotalSeconds:0.0} s";
         }
+        // As the app asks: at once with "reading", then with the same answer.
+        clock.Restart();
+        JsonNode? asks = Ask(null, null);
+        long longest = clock.ElapsedMilliseconds;
+        while (asks?["reading"] != null && clock.Elapsed < Budget) { Thread.Sleep(200); long at = clock.ElapsedMilliseconds; asks = Ask(null, null); longest = Math.Max(longest, clock.ElapsedMilliseconds - at); }
+        if (asks?["apps"]?.AsArray().Count is not > 0) yield return "Windows' record was read, and asking for it as the app does gave nothing";
+        if (longest > 5000) yield return $"asking for Windows' record held the helper for {longest} ms";
         lock (gate) Drop();
         if (Directory.Exists(dir)) yield return "the copy of Windows' record was left behind";
     }

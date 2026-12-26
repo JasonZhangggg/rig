@@ -24,6 +24,8 @@ describe("ending an app and its priority", () => {
     expect(at({ action: "priority", to: "High", cores: [1] })).toEqual({ name: "appProcess", action: "priority", exe: "chrome.exe", pids: [100], to: "High" });
     expect(at({ action: "priority", to: "Realtime" })).toBe("to must be High, Above normal, Normal, Below normal or Idle.");
     expect(at({ action: "cores", cores: [3, 0, 1, 1] })).toMatchObject({ cores: [0, 1, 3] });
+    expect(at({ action: "end", since: 1000 })).toMatchObject({ since: 1000 });
+    for (const since of ["1000", -1, 1.5, null]) expect(at({ action: "end", since })).toBe("since must be a time, in whole milliseconds.");
     for (const cores of [[], [-1], [64], ["1"], undefined]) expect(at({ action: "cores", cores })).toBe("cores must list processor cores by number, 0 to 63.");
     expect(at({ action: "eco", to: "High" })).toEqual({ name: "appProcess", action: "eco", exe: "chrome.exe", pids: [100] });
     expect(at({ action: "pause", exe: "svchost.exe" })).toMatch(/part of Windows itself/);

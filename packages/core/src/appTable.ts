@@ -125,10 +125,10 @@ export const rowWords = (r: AppRow): (string | number | undefined)[] => isProc(r
 /** Every process on the PC, each with its app. */
 export const procsOf = (apps: readonly RunningApp[]): AppProc[] => apps.flatMap((app) => (app.procs ?? []).map((p) => ({ ...p, app })));
 /** One process as an app of its own, for what Rig does about one. */
-export const procApp = (p: AppProc): RunningApp => ({ ...p.app, key: String(p.pid), name: p.name ?? p.exe, exe: p.exe, also: undefined, pids: [p.pid], procs: [p], windows: p.window ? p.app.windows : [], hung: p.window && p.app.hung, priority: p.priority, eco: p.eco, suspended: p.suspended });
+export const procApp = (p: AppProc): RunningApp => ({ ...p.app, rig: runningKind(p.app) === "rig" || undefined, key: String(p.pid), name: p.name ?? p.exe, exe: p.exe, also: undefined, pids: [p.pid], procs: [p], windows: p.window ? p.app.windows : [], hung: p.window && p.app.hung, priority: p.priority, eco: p.eco, suspended: p.suspended });
 
 /** A process and all it started that still runs, itself first, or why Rig can't end them together. Null when it started nothing. */
-export function startedBy(procs: readonly AppProc[], pid: number): { exe: string; also: string[]; pids: number[] } | string | null {
+export function startedBy(procs: readonly AppProc[], pid: number): Pick<RunningApp, "exe" | "pids" | "procs"> & { also: string[] } | string | null {
   const first = procs.find((p) => p.pid === pid);
   if (!first) return null;
   const found = [first];
@@ -139,8 +139,8 @@ export function startedBy(procs: readonly AppProc[], pid: number): { exe: string
   }
   if (found.length < 2) return null;
   const also = [...new Set(found.map((p) => p.exe.toLowerCase()))].filter((e) => e !== first.exe.toLowerCase());
-  if (found.some((p) => runningKind({ exe: p.exe, service: p.app.service }) !== "app") || appRefusal("end", first.exe, also)) return "It started part of Windows";
-  return also.length > 8 ? "It started too many kinds of program" : { exe: first.exe, also, pids: found.map((p) => p.pid) };
+  if (found.some((p) => runningKind(procApp(p)) !== "app") || appRefusal("end", first.exe, also)) return "It started part of Windows";
+  return also.length > 8 ? "It started too many kinds of program" : { exe: first.exe, also, pids: found.map((p) => p.pid), procs: found };
 }
 
 // ----- Services -----

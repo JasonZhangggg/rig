@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  appStep, checkStep, columnText, columnTotal, columnValue, cpuTimeText, findApp, finds, inOrder, procApp, procsOf, rowWords, serviceOff, serviceStartStep, serviceStep, startedBy, startupOff, statusWord,
+  appStep, checkStep, columnText, columnTotal, columnValue, cpuTimeText, findApp, finds, inOrder, procApp, procsOf, readAppsUsed, rowWords, runningKind, serviceOff, serviceStartStep, serviceStep, startedBy, startupOff, statusWord,
   type HelperStep, type PCService, type RunningApp, type RunningProc,
 } from "../src";
 import { DemoClient } from "../src/demo";
@@ -58,7 +58,7 @@ describe("what a process started", () => {
   const of = (procs: RunningProc[], o: Partial<RunningApp> = {}) => procsOf([app(procs, o)]);
   it("is all of it, itself first, and never a process that only took an old one's number", () => {
     const procs = of([proc({ pid: 10, started: 100 }), proc({ pid: 11, parent: 10, started: 200, exe: "b.exe" }), proc({ pid: 12, parent: 11, started: 300 }), proc({ pid: 13, parent: 10, started: 50 }), proc({ pid: 14, started: 10 })]);
-    expect(startedBy(procs, 10)).toEqual({ exe: "a.exe", also: ["b.exe"], pids: [10, 11, 12] });
+    expect(startedBy(procs, 10)).toMatchObject({ exe: "a.exe", also: ["b.exe"], pids: [10, 11, 12] });
     expect(startedBy(procs, 14)).toBeNull();
     expect(startedBy(procs, 99)).toBeNull();
   });
@@ -69,6 +69,18 @@ describe("what a process started", () => {
     const [, second] = of([proc({ pid: 10, window: true }), proc({ pid: 11, name: "Helper", priority: "High", eco: true })], { hung: true, windows: ["One"] });
     expect(procApp(second)).toMatchObject({ name: "Helper", pids: [11], windows: [], priority: "High", eco: true });
     expect(procApp(second).hung).toBeFalsy();
+  });
+  it("is Rig when it belongs to Rig, whatever its own program is called", () => {
+    const [, view] = of([proc({ pid: 10, exe: "rig.exe" }), proc({ pid: 11, exe: "msedgewebview2.exe" })], { exe: "rig.exe" });
+    expect(runningKind(procApp(view))).toBe("rig");
+    expect(runningKind(procApp(of([proc({ pid: 12, exe: "msedgewebview2.exe" })])[0]))).toBe("app");
+  });
+  it("is picked with when it started, so another on the same number later isn't it", () => {
+    const list = of([proc({ pid: 10, started: 100 }), proc({ pid: 11, started: 250 })]);
+    expect(appStep(list[0].app, "end").op.since).toBe(250);
+    expect(appStep(procApp(list[0]), "pause").op).toEqual({ name: "appProcess", action: "pause", exe: "a.exe", pids: [10], since: 100 });
+    // Not said when even one of them doesn't say.
+    expect(appStep(of([proc({ pid: 10, started: 100 }), proc({ pid: 11 })])[0].app, "end").op.since).toBeUndefined();
   });
 });
 
@@ -158,5 +170,15 @@ describe("the demo PC", () => {
     expect(await c.pcUsers(id)).toMatchObject([{ name: "Demo", me: true }]);
     const day = await c.appsUsed(id, Date.now() - 864e5, Date.now());
     expect(day!.apps.find((a) => a.key === "chrome.exe")!.cpuS).toBeGreaterThan(60);
+  });
+});
+
+describe("what apps used before", () => {
+  it("is asked for again until Windows' record is read", async () => {
+    const answers = [{ reading: true }, { reading: true }, { from: 1, to: 2, apps: [{ key: "a.exe", name: "A", cpuS: 3 }] }];
+    expect((await readAppsUsed(async () => answers.shift(), 0))?.apps.map((a) => [a.name, a.cpuS])).toEqual([["A", 3]]);
+    expect(answers).toEqual([]);
+    expect(await readAppsUsed(async () => null, 0)).toBeNull();
+    await expect(readAppsUsed(async () => ({ reading: true }), 0, 3)).rejects.toThrow("too long");
   });
 });

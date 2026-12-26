@@ -135,3 +135,13 @@ export function cleanAppsUsed(raw: unknown): AppsUsedRead | null {
   if (from === undefined || to === undefined || !Array.isArray(r.apps)) return null;
   return { from, to, apps: list(r.apps).flatMap((a) => { const key = text(a.key), name = text(a.name, 80); return key && name ? [only<AppUsed>({ key, name, exe: text(a.exe, 90), icon: png(a.icon), cpuS: n(a.cpuS) ?? 0, frontS: n(a.frontS), readMb: n(a.readMb) ?? 0, writeMb: n(a.writeMb) ?? 0, downMb: n(a.downMb) ?? 0, upMb: n(a.upMb) ?? 0 })] : []; }) };
 }
+
+/** Windows' record of what apps used. A first read takes a while and the helper gets on with everything else meanwhile, so it's asked again until it's done. */
+export async function readAppsUsed(ask: () => Promise<unknown>, everyMs = 1000, tries = 120): Promise<AppsUsedRead | null> {
+  for (let i = 0; i < tries; i++) {
+    const raw = await ask();
+    if (obj(raw).reading !== true) return cleanAppsUsed(raw);
+    await new Promise((r) => setTimeout(r, everyMs));
+  }
+  throw new Error("Windows' record of what apps used took too long to read.");
+}

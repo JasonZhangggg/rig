@@ -69,6 +69,8 @@ function Views({ time, onTime }: { time: Time; onTime: (t: Partial<Time>) => voi
   const seen = useRef({ apps: new Map<string, RunningApp>(), procs: new Map<number, AppProc>() });
   for (const a of apps) seen.current.apps.set(a.key, a);
   for (const p of procs) seen.current.procs.set(p.pid, p);
+  // The process whose details are open. Windows gives an ended one's number to another, which isn't this one.
+  const held = useRef<{ of: number; proc?: AppProc }>({ of: 0 });
 
   const startupOf = (a: Pick<RunningApp, "exe">) => (client.startupEntries ? startup.list?.find((s) => exeOf(s)?.toLowerCase() === a.exe.toLowerCase()) : undefined);
   const here: Here = {
@@ -81,10 +83,17 @@ function Views({ time, onTime }: { time: Time; onTime: (t: Partial<Time>) => voi
   const runs = (s: { path?: string; command?: string }) => { const exe = exeOf(s)?.toLowerCase(); return exe ? apps.find((a) => a.exe.toLowerCase() === exe) : undefined; };
 
   const sheet = (): React.ReactNode => {
+    if (open?.kind !== "proc") held.current = { of: 0 };
     if (!open || past) return null;
     if (open.kind === "service") { const s = readValue(services)?.find((x) => x.name === open.name); return s && <ServiceSheet key={s.name} service={s} here={here} canOpen={procs.some((p) => p.pid === s.pid)} ask={ask} onAsk={setAsk} onClose={close} onDone={() => { services.again(); again(); }} />; }
     if (open.kind === "startup") { const s = startup.list?.find((x) => x.name === open.name); return s && <StartupSheet key={s.name} entry={s} running={runs(s)} here={here} switches={switches} onClose={close} />; }
-    if (open.kind === "proc") { const now = procs.find((p) => p.pid === open.pid), p = now ?? seen.current.procs.get(open.pid); return p && <AppSheet key={p.pid} open={open} app={p.app} proc={p} procs={procs} ended={!now} here={here} ask={ask} onAsk={setAsk} onClose={close} onDone={again} />; }
+    if (open.kind === "proc") {
+      const live = procs.find((p) => p.pid === open.pid);
+      if (held.current.of !== open.pid) held.current = { of: open.pid, proc: live ?? seen.current.procs.get(open.pid) };
+      const now = live && live.started === held.current.proc?.started ? live : undefined, p = now ?? held.current.proc;
+      if (now) held.current.proc = now;
+      return p && <AppSheet key={p.pid} open={open} app={p.app} proc={p} procs={procs} ended={!now} here={here} ask={ask} onAsk={setAsk} onClose={close} onDone={again} />;
+    }
     const now = apps.find((a) => a.key === open.key), a = now ?? seen.current.apps.get(open.key);
     return a && <AppSheet key={a.key} open={open} app={a} procs={procs} ended={!now} here={here} ask={ask} onAsk={setAsk} onClose={close} onDone={again} />;
   };

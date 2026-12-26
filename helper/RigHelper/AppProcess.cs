@@ -128,11 +128,39 @@ sealed class AppProcessStep : INativeStep
             if (cores.Count == 0) throw new RigException("cores must list processor cores by number, 0 to 63.");
             kept["cores"] = new JsonArray(cores.Select(x => (JsonNode)JsonValue.Create(x)).ToArray());
         }
+        if (op["since"] is JsonNode since)
+        {
+            double d = since.GetValueKind() == System.Text.Json.JsonValueKind.Number ? Json.Num(since, -1) : -1;
+            if (d != Math.Floor(d) || d is <= 0 or > 8.64e15) throw new RigException("since must be a time, in whole milliseconds.");
+            kept["since"] = (long)d;
+        }
         return new NativeCheck(kept, a.Tier, why, []);
     }
 
     static string Exe0(JsonObject op) => Text(op, "exe");
     static string Title(JsonObject op) { string n = Exe0(op); return n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? n[..^4] : n; }
+
+    /// The web view that draws Rig's own window, by process id: ending or pausing it would take Rig, and its Undo, away.
+    static HashSet<int> RigViews()
+    {
+        var by = new Dictionary<int, Proc>();
+        foreach (var p in ProcTable.Read()) by[p.Pid] = p;
+        return by.Values.Where(p => p.Exe.Equals(WebView, StringComparison.OrdinalIgnoreCase) && Under(p)).Select(p => p.Pid).ToHashSet();
+        bool Under(Proc p)
+        {
+            for (int i = 0; i < 16 && by.TryGetValue(p.Parent, out var up) && up.Created <= p.Created; i++, p = up) if (RigOwn.IsMatch(up.Exe)) return true;
+            return false;
+        }
+    }
+    const string WebView = "msedgewebview2.exe";
+
+    /// Whether a process started after `since`: another one, on a process id that was given out again.
+    static bool Newer(Process p, double since)
+    {
+        if (since <= 0) return false;
+        try { return new DateTimeOffset(p.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds() > since + 1; }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { return false; }
+    }
 
     /// The op's processes that still run one of its programs, in this session, Windows' own and Rig's left out. In op order.
     internal static List<Process> Mine(JsonObject op)
@@ -140,6 +168,8 @@ sealed class AppProcessStep : INativeStep
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Exe0(op) };
         if (op["also"] is JsonArray also) foreach (var n in also) if (n is JsonValue v && v.TryGetValue(out string? s)) names.Add(s);
         int session = Process.GetCurrentProcess().SessionId;
+        double since = Json.Num(op["since"], 0);
+        var rig = names.Contains(WebView) ? RigViews() : [];
         var list = new List<Process>();
         foreach (var n in op["pids"] as JsonArray ?? [])
         {
@@ -151,7 +181,7 @@ sealed class AppProcessStep : INativeStep
             bool ok;
             try { ok = !p.HasExited && p.SessionId == session && names.Contains(exe) && !WindowsOwn.IsMatch(exe) && !RigOwn.IsMatch(exe); }
             catch (Exception e) when (e is Win32Exception or InvalidOperationException) { ok = p.SessionId == session && names.Contains(exe) && !WindowsOwn.IsMatch(exe) && !RigOwn.IsMatch(exe); }
-            if (ok) list.Add(p); else p.Dispose();
+            if (ok && !rig.Contains(pid) && !Newer(p, since)) list.Add(p); else p.Dispose();
         }
         return list;
     }
@@ -341,7 +371,15 @@ sealed class AppProcessStep : INativeStep
                     var paused = Paused(mine);
                     var change = mine.Where(p => paused.Contains(p.Id) == (action == "resume")).ToList();
                     if (change.Count == 0) return new JsonObject { ["was"] = new JsonObject() };
-                    return Each(op, change, $"{action} {Title(op)}", p => With<JsonNode>(p, SuspendResume, h => (action == "pause" ? NtSuspendProcess(h) : Resume(p, h)) >= 0 ? 1 : null));
+                    if (action == "pause") return Each(op, change, $"pause {Title(op)}", p => With<JsonNode>(p, SuspendResume, h => NtSuspendProcess(h) >= 0 ? 1 : null));
+                    // Only one that really goes on counts as resumed, since Undo pauses those again. Windows holds a Store app
+                    // still by itself while it's in the background, and only opening it lets it go on.
+                    bool let = false;
+                    var back = new JsonObject();
+                    foreach (var p in change)
+                        if (With<int?>(p, SuspendResume, h => Resume(p, h)) >= 0) { let = true; if (Goes(p)) back[Key(p)] = 1; }
+                    if (back.Count == 0) throw new RigException(let ? $"Windows itself pauses {Title(op)} while it's in the background. Open it, and it goes on." : $"Windows didn't let Rig resume {Title(op)}: it runs as administrator.");
+                    return new JsonObject { ["was"] = back };
                 }
                 default:
                     throw new RigException(ActionWords);
@@ -363,6 +401,13 @@ sealed class AppProcessStep : INativeStep
         int said = NtResumeProcess(h);
         for (int i = 0; i < 8 && said >= 0 && Paused([p]).Count > 0; i++) said = NtResumeProcess(h);
         return said;
+    }
+
+    /// Whether it goes on, given a moment for Windows to wake it.
+    static bool Goes(Process p)
+    {
+        for (int i = 0; i < 8; i++) { if (Paused([p]).Count == 0) return true; Thread.Sleep(50); }
+        return false;
     }
 
     static string Key(Process p) => p.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -541,6 +586,10 @@ sealed class AppProcessStep : INativeStep
             step.Undo(lower, back);
             if (step.Preview(lower) != "ping.exe: priority Normal") problems.Add($"appProcess's undo left the priority at \"{step.Preview(lower)}\"");
             JsonObject With(string action, string key, JsonNode value) => step.Check(new JsonObject { ["name"] = OpName, ["action"] = action, ["exe"] = "PING.EXE", ["pids"] = new JsonArray(test.Id), [key] = value }).Op;
+            // Picked before this one started, on the same process id: another process, so it's left alone.
+            double began = new DateTimeOffset(test.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds();
+            foreach (var (since, reads) in new[] { (began, "running"), (began - 60_000, "not running") })
+                if (step.Preview(With("end", "since", since)) != $"ping.exe: {reads}") problems.Add($"appProcess, for a process that was picked {began - since} ms before it started, read \"{step.Preview(With("end", "since", since))}\"");
             int cores = Environment.ProcessorCount;
             // Each change, what it reads before and after, and that Undo brings the first back.
             foreach (var (op, was, now) in new[]

@@ -29,11 +29,11 @@ export interface Here {
 const BY_HAND = "To do it yourself: press Ctrl+Shift+Esc to open Task Manager and right-click the app. End task and Efficiency mode are there; Go to details has Set priority and Set affinity.";
 const PRIORITY_ACTION: Partial<Record<Priority, AppProcessAction>> = { "Below normal": "lower", Normal: "normal" };
 
-export const askApp = (app: Pick<RunningApp, "exe" | "also" | "pids">, action: AppProcessAction, set?: Pick<AppProcessOp, "to" | "cores">): Ask => ({ step: appStep(app, action, set), title: APP_PROCESS_WORDS[action].title(appTitle(app.exe)), own: BY_HAND });
+export const askApp = (app: Pick<RunningApp, "exe" | "also" | "pids" | "procs">, action: AppProcessAction, set?: Pick<AppProcessOp, "to" | "cores">): Ask => ({ step: appStep(app, action, set), title: APP_PROCESS_WORDS[action].title(appTitle(app.exe)), own: BY_HAND });
 /** Below normal and Normal have words of their own, and an older helper knows those two alone. */
-export const askPriority = (app: Pick<RunningApp, "exe" | "also" | "pids">, to: Priority) => { const own = PRIORITY_ACTION[to]; return own ? askApp(app, own) : askApp(app, "priority", { to }); };
+export const askPriority = (app: Pick<RunningApp, "exe" | "also" | "pids" | "procs">, to: Priority) => { const own = PRIORITY_ACTION[to]; return own ? askApp(app, own) : askApp(app, "priority", { to }); };
 
-export const askCores = (app: Pick<RunningApp, "exe" | "also" | "pids">, cores: number[]) => askApp(app, "cores", { cores });
+export const askCores = (app: Pick<RunningApp, "exe" | "also" | "pids" | "procs">, cores: number[]) => askApp(app, "cores", { cores });
 
 /** Why Rig won't end or change it, in a menu's few words. */
 export const LEFT_ALONE: Record<Exclude<RunningKind, "app">, string> = { windows: "Part of Windows", rig: "This is Rig", service: "It's a Windows service", explorer: "Your taskbar and desktop" };

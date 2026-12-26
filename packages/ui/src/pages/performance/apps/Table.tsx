@@ -1,7 +1,7 @@
 // The one table every view of Apps is drawn with, the way Task Manager's works: a heading that stays, a click on it sorts and
 // another turns the order round, its right click picks the columns. A press anywhere on a row opens it, a right click or the
 // row's ⋯ lists what can be done, and the arrow keys, Enter, Delete, a letter and Ctrl+C do from the keyboard what the pointer does.
-import { memo, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { copy, MenuButton, menuOn, RowMenu, type MenuEntry } from "../../../components/Menu";
 import { pointerLed, useKept } from "../../../nav";
 import { setPrefs, usePrefs, prefs } from "./prefs";
@@ -62,7 +62,9 @@ export function useColumns<C extends Col>(view: string, all: readonly C[], first
  */
 export function useHold(open: boolean, sort: string) {
   const [over, setOver] = useState(false), [keyed, setKeyed] = useState(false), frozen = useRef<{ sort: string; at: Map<string, number> } | null>(null);
-  const still = open || over || keyed;
+  const box = useRef<Element | null>(null), still = open || over || keyed;
+  // A focused row that goes with its process says nothing as it leaves.
+  useEffect(() => { if (keyed && !box.current?.contains(document.activeElement)) setKeyed(false); });
   if (!still || frozen.current?.sort !== sort) frozen.current = null;
   return {
     /** The list as it was when it was last free to move. What's new since comes last. */
@@ -74,7 +76,7 @@ export function useHold(open: boolean, sort: string) {
     },
     on: {
       onPointerEnter: () => setOver(true), onPointerLeave: () => setOver(false),
-      onFocus: () => setKeyed(!pointerLed()), onBlur: (e: FocusEvent) => { if (!e.currentTarget.contains(e.relatedTarget)) setKeyed(false); },
+      onFocus: (e: FocusEvent) => { box.current = e.currentTarget; setKeyed(!pointerLed()); }, onBlur: (e: FocusEvent) => { if (!e.currentTarget.contains(e.relatedTarget)) setKeyed(false); },
     },
   };
 }
