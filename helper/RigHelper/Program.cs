@@ -36,6 +36,8 @@ public static class Program
 
         // RigHelper.exe --selftest out.json: reads everything once and writes it to a file.
         // Used by CI on a Windows runner, and handy for checking a PC by hand.
+        // --only makes one part of it (CI runs the parts side by side): "reads", or "commands", "screen" or "act" of the
+        // command runner's checks, or the checks with those words in their name.
         if (Arg(args, "--selftest") is string outFile)
         {
             // The self-test never runs the real bcdedit, mbr2gpt or shutdown for the boot ops: only their stand-ins.
@@ -43,6 +45,15 @@ public static class Program
             // CI's runner may have User Account Control off. The self-test stands in Windows' usual values, and checks that
             // approval refuses the turned-down ones (CommandSelfTest).
             Commands.TestOnlyUac = n => n switch { "EnableLUA" => 1, "ConsentPromptBehaviorAdmin" => 5, "PromptOnSecureDesktop" => 1, _ => null };
+            string? only = Arg(args, "--only");
+            if (only is not (null or "reads"))
+            {
+                var (made, wrong) = CommandSelfTest.Run(only);
+                var part = new JsonObject { ["commands"] = made, ["screen"] = new JsonObject { ["bench"] = ScreenSelfTest.Bench.DeepClone() } };
+                if (wrong.Count > 0) part["checks"] = new JsonObject { ["error"] = string.Join("; ", wrong) };
+                await File.WriteAllTextAsync(outFile, part.ToJsonString(new JsonSerializerOptions(Json.Options) { WriteIndented = true }));
+                return wrong.Count > 0 ? 1 : 0;
+            }
             using var hw0 = new Sensors(extra: true);
             var h = new Handler(hw0);
             var all = new JsonObject();
@@ -165,11 +176,14 @@ public static class Program
                 if (Processes.GpuReads != reads) problems.Add($"the recorder's app list read the graphics counters {Processes.GpuReads - reads} more times within five minutes");
             }
             // The general command runner last: it runs PowerShell many times, and the checks above count on timing.
-            var (commandChecks, commandProblems) = CommandSelfTest.Run();
-            all["commands"] = commandChecks;
-            // How long looking at a window takes (ScreenSelfTest.SeeBench), for the record; it fails nothing.
-            all["screen"] = new JsonObject { ["bench"] = ScreenSelfTest.Bench.DeepClone() };
-            problems.AddRange(commandProblems);
+            if (only == null)
+            {
+                var (commandChecks, commandProblems) = CommandSelfTest.Run();
+                all["commands"] = commandChecks;
+                // How long looking at a window takes (ScreenSelfTest.SeeBench), for the record; it fails nothing.
+                all["screen"] = new JsonObject { ["bench"] = ScreenSelfTest.Bench.DeepClone() };
+                problems.AddRange(commandProblems);
+            }
             // Protections that come back on by themselves, through a service installed for the test.
             var (revertChecks, revertProblems) = RevertSelfTest.Run();
             all["reverts"] = revertChecks;

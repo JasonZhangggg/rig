@@ -18,6 +18,10 @@ inputs:
     description: Where the app looks for updates, stable or qa. A QA build only ever asks the qa channel.
     required: false
     default: stable
+  selftest:
+    description: Run the helper's self-test here too, while the app builds. windows.yml runs it in jobs of its own.
+    required: false
+    default: "true"
   qa-build:
     description: A QA build's number. The app is then built as the next patch's QA build, like 0.3.10-qa.57 after 0.3.9.
     required: false
@@ -77,6 +81,7 @@ runs:
     # The self-test takes about five minutes and needs only the helper, so it runs while the app
     # builds. Its result is checked before the install test, which it mustn't overlap.
     - name: Start the helper self-test (reads parts, settings and sensors once)
+      if: inputs.selftest == 'true'
       shell: pwsh
       run: |
         $run = '$p = Start-Process helper-out/RigHelper.exe -ArgumentList "--selftest", "selftest.json" -Wait -PassThru; Set-Content selftest.exit $p.ExitCode'
@@ -155,6 +160,7 @@ runs:
         echo "setup=$out" >> "$GITHUB_OUTPUT"
 
     - name: Helper self-test result
+      if: inputs.selftest == 'true'
       shell: pwsh
       run: |
         $deadline = (Get-Date).AddMinutes(20)
@@ -165,7 +171,7 @@ runs:
         Get-Content selftest.json -ErrorAction SilentlyContinue
         if ((Get-Content selftest.exit).Trim() -ne "0") { throw "Helper self-test failed" }
     - uses: actions/upload-artifact@v4
-      if: always()
+      if: always() && inputs.selftest == 'true'
       with: { name: helper-selftest, path: selftest.json, if-no-files-found: ignore, overwrite: true }
 
     - name: Install with Rig Setup, check PawnIO and the helper, then uninstall
