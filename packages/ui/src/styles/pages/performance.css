@@ -76,5 +76,5 @@
 @media (max-width: 760px) {
   /* The phone's top bar names the page already. */
   .pf-head { padding: 12px 0 0; } .pf-head > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .pf-acts { width: 100%; justify-content: space-between; } .pf-when button { height: 36px; padding: 0 7px; font-size: 13px; }
+  .pf-acts { width: 100%; justify-content: space-between; gap: 8px 4px; } .pf-when button { height: 36px; padding: 0 5px; font-size: 13px; }
 }
