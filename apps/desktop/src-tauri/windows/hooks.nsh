@@ -87,13 +87,13 @@
     WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" '"$INSTDIR\rig-setup.exe" --uninstall'
     WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   !endif
-  ; Rig's setup window asks for admin rights itself (/RIGSETUP, apps/setup/src/work.rs): Windows' prompt then comes up in
+  ; Rig's setup window asks for admin rights itself (/HELPERLATER, apps/setup/src/work.rs): Windows' prompt then comes up in
   ; front of the window, and the window knows what it's waiting on.
   Push $R8
   Push $R9
   ${GetParameters} $R8
   ClearErrors
-  ${GetOptions} $R8 "/RIGSETUP" $R9
+  ${GetOptions} $R8 "/HELPERLATER" $R9
   ${If} ${Errors}
     DetailPrint "Setting up Rig's background recorder and PawnIO..."
     ExecShellWait "runas" "$INSTDIR\RigHelper.exe" '--install-recorder --helper-task --app-dir "$INSTDIR" --pawnio "$INSTDIR\pawnio\PawnIO_setup.exe"' SW_HIDE

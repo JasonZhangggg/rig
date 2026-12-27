@@ -148,8 +148,9 @@ pub fn install(exe: &Path, p: &Payload, tmp: &Path, before: Option<&Installed>, 
     let fresh = before.is_none() && sys::folder_size(&dir) == 0;
 
     let mut cmd = Command::new(&installer);
-    // The hook leaves the part with admin rights to this window (windows/hooks.nsh).
-    cmd.args(["/S", "/RIGSETUP"]);
+    // The hook leaves the part with admin rights to this window (windows/hooks.nsh). NSIS reads any flag that starts with
+    // one of its own as that one: a /R... opens Rig as the installer ends.
+    cmd.args(["/S", "/HELPERLATER"]);
     // An update keeps the person's shortcuts as they left them.
     if before.is_some() {
         cmd.arg("/UPDATE");

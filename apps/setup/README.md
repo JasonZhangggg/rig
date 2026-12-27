@@ -16,8 +16,8 @@ updates) exactly as they are.
   Tauri's NSIS installer appended, then `{"version","size"}` and a trailer
   (`src/payload.rs`). `node tools/setup.mjs pack` writes it. Setup shows a
   welcome (fresh install, update or reinstall), extracts the installer to the
-  temp folder, runs it with `/S /RIGSETUP` (and `/UPDATE` over an existing copy), shows
-  progress from the folder filling up, and ends on Open Rig. With `/RIGSETUP` the
+  temp folder, runs it with `/S /HELPERLATER` (and `/UPDATE` over an existing copy), shows
+  progress from the folder filling up, and ends on Open Rig. With `/HELPERLATER` the
   installer's hook leaves the part that needs admin rights (the recorder, PawnIO, the
   helper's task) to this window, so Windows' prompt comes up in front of it.
 - **Uninstall.** The installer copies plain `rig-setup.exe` into Rig's folder
