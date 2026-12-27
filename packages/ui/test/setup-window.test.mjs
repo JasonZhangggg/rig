@@ -104,6 +104,50 @@ describe("Rig Setup", () => {
     }
   });
 
+  // The X was switched off while setup worked, so a setup that hung couldn't be closed.
+  it("closes at any time: at once, or after one question while Rig is half installed", () => {
+    const { w, doc } = open();
+    const sent = [];
+    w.ipc = { postMessage: (m) => sent.push(JSON.parse(m).type) };
+    const x = doc.getElementById("x");
+    w.rig.preview("welcome");
+    x.click();
+    expect(sent.splice(0)).toEqual(["close"]);
+
+    w.rig.preview("working");
+    expect(x.disabled).toBe(false);
+    x.click();
+    expect(sent).toEqual([]);
+    expect(doc.querySelector(".foot").textContent).toContain("Rig may not open until you run setup again.");
+    doc.getElementById("stay").click();
+    expect(sent.splice(0)).toEqual(["stay"]);
+    expect(doc.getElementById("stop")).toBeNull();
+    x.click();
+    doc.getElementById("stop").click();
+    expect(sent.splice(0)).toEqual(["stop"]);
+
+    // Rig is in place and only the recorder is left: nothing to ask.
+    w.rig.preview("done");
+    w.rig.preview("recorder");
+    x.click();
+    expect(sent.splice(0)).toEqual(["stop"]);
+
+    // It came whole while the question was up.
+    w.rig.preview("done");
+    w.rig.preview("working");
+    x.click();
+    w.rig.preview("recorder");
+    expect(doc.getElementById("stop")).toBeNull();
+  });
+
+  it("says when a step takes long, and what to do when the recorder didn't finish", () => {
+    const { w, doc } = open();
+    w.rig.preview("recorder");
+    expect(doc.querySelector(".step").textContent).toContain("Rig is installed, so you can close this window.");
+    w.rig.preview("recorder-unfinished");
+    expect(doc.querySelector("main").textContent).toContain("Restart the PC, then run this setup again.");
+  });
+
   // Install was a capsule beside the app's rounded-rectangle buttons.
   it("draws every button as a rounded rectangle, like the app's", () => {
     const css = readFileSync(file, "utf8").match(/<style>([\s\S]*?)<\/style>/)[1];

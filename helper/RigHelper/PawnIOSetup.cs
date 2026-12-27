@@ -64,7 +64,7 @@ public static class PawnIOSetup
     static int Run(string exe, string args)
     {
         using var p = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true })!;
-        if (!p.WaitForExit(TimeSpan.FromMinutes(2))) { try { p.Kill(); } catch { } return -1; }
+        if (!p.WaitForExit(TimeSpan.FromMinutes(2))) { try { p.Kill(entireProcessTree: true); } catch { } return -1; }
         return p.ExitCode;
     }
 }

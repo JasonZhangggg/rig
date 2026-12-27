@@ -124,6 +124,7 @@ public static class Program
             problems.AddRange(Pace.SelfChecks());
             problems.AddRange(Aside.SelfChecks());
             problems.AddRange(RecentReadings.SelfChecks());
+            problems.AddRange(SetupLimit.SelfChecks());
             problems.AddRange(InputStep.SelfChecks());
             problems.AddRange(DirectxStep.SelfChecks());
             problems.AddRange(Audio.SelfChecks());
@@ -211,12 +212,16 @@ public static class Program
         // And --helper-task, so the same prompt sets up the task that starts the helper with no prompt when Rig opens.
         if (args.Contains("--install-recorder"))
         {
-            if (Native.IsAdmin() && Arg(args, "--pawnio") is string pawnSetup) PawnIOSetup.Install(pawnSetup, RecorderSetup.SetupLog);
+            Action<string> log = RecorderSetup.SetupLog;
+            SetupLimit.Begin("setting up", log);
+            if (Native.IsAdmin() && Arg(args, "--pawnio") is string pawnSetup) { SetupLimit.Doing("checking PawnIO", log); PawnIOSetup.Install(pawnSetup, log); }
+            if (args.Contains("--helper-task")) SetupLimit.Doing("adding the helper's task", log);
             if (args.Contains("--helper-task")) HelperTask.Install(Arg(args, "--app-dir"), RecorderSetup.SetupLog);
             return RecorderSetup.Install(Arg(args, "--app-dir"));
         }
         if (args.Contains("--uninstall-recorder"))
         {
+            SetupLimit.Begin("removing", RecorderSetup.SetupLog);
             bool last = !RecorderSetup.OtherInstalls(Arg(args, "--app-dir")).Any();
             if (Native.IsAdmin() && Arg(args, "--pawnio") is string pawnSetup && last)
                 PawnIOSetup.Uninstall(pawnSetup, RecorderSetup.SetupLog);

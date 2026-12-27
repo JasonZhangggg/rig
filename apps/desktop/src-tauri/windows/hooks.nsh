@@ -81,13 +81,26 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  DetailPrint "Setting up Rig's background recorder and PawnIO..."
-  ExecShellWait "runas" "$INSTDIR\RigHelper.exe" '--install-recorder --helper-task --app-dir "$INSTDIR" --pawnio "$INSTDIR\pawnio\PawnIO_setup.exe"' SW_HIDE
+  ; Before the prompt, so Rig is whole and can be uninstalled whatever becomes of what follows.
   !if /FileExists "${RIG_SETUP_EXE}"
     File "/oname=$INSTDIR\rig-setup.exe" "${RIG_SETUP_EXE}"
     WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" '"$INSTDIR\rig-setup.exe" --uninstall'
     WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   !endif
+  ; Rig's setup window asks for admin rights itself (/RIGSETUP, apps/setup/src/work.rs): Windows' prompt then comes up in
+  ; front of the window, and the window knows what it's waiting on.
+  Push $R8
+  Push $R9
+  ${GetParameters} $R8
+  ClearErrors
+  ${GetOptions} $R8 "/RIGSETUP" $R9
+  ${If} ${Errors}
+    DetailPrint "Setting up Rig's background recorder and PawnIO..."
+    ExecShellWait "runas" "$INSTDIR\RigHelper.exe" '--install-recorder --helper-task --app-dir "$INSTDIR" --pawnio "$INSTDIR\pawnio\PawnIO_setup.exe"' SW_HIDE
+  ${EndIf}
+  ClearErrors
+  Pop $R9
+  Pop $R8
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL

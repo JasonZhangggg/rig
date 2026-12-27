@@ -204,6 +204,15 @@ jobs:
           Start-Sleep 5
           if (Get-Service RigRecorder -ErrorAction SilentlyContinue) { throw "RigRecorder is still installed after uninstall" }
           if (Test-Path "$env:ProgramFiles/Rig/Recorder/RigRecorder.exe") { throw "The recorder's program is still there" }
+      # Setup over the last release while it's open, with one thing after another that doesn't answer.
+      - name: Setup never stands still
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern "Rig-Setup-*-x64.exe" --dir older
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't get the last release" }
+          ./.github/actions/windows-installer/stuck.ps1 -Older (Get-ChildItem older/*.exe)[0].FullName -Setup "${{ steps.build.outputs.setup }}"
 
   # Sends a QA build to installed QA copies once it and the checks pass. Stable
   # copies ask another address, so they never see it.

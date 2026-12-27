@@ -3,6 +3,9 @@
 //! window.ipc.postMessage; the window answers with rig.show(view).
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tao::dpi::{LogicalSize, PhysicalPosition};
@@ -13,6 +16,7 @@ use tao::window::{Icon, Theme, WindowBuilder};
 use wry::{WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 
 use crate::args::{self, Mode};
+use crate::log::Log;
 use crate::payload::{self, Payload};
 use crate::progress::Step;
 use crate::version;
@@ -40,7 +44,12 @@ struct View {
     rig_open: bool,
     progress: f64,
     step: Step,
+    /// The step has gone on for longer than usual.
+    slow: bool,
+    /// Rig itself is in place, so closing the window leaves nothing half done.
+    placed: bool,
     recorder_off: bool,
+    recorder_unfinished: bool,
     wiped: bool,
     error: String,
     /// Try again can work: false when this setup has no installer inside it.
@@ -49,9 +58,12 @@ struct View {
 
 enum Msg {
     Page(String),
-    Progress(Step, f64),
-    Installed(Result<work::Done, String>),
-    Uninstalled(Result<bool, String>),
+    Progress(Step, f64, bool),
+    Placed,
+    Installed(Result<work::Recorder, work::Failed>),
+    Uninstalled(Result<bool, work::Failed>),
+    /// The person closed the window while it worked, and the work has had its time to stop.
+    Leave,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +74,13 @@ struct Ask {
     desktop: bool,
     #[serde(default)]
     wipe: bool,
+}
+
+fn why(e: work::Failed) -> String {
+    match e {
+        work::Failed::Why(text) => text,
+        work::Failed::Stopped => String::new(),
+    }
 }
 
 fn temp(prefix: &str) -> PathBuf {
@@ -157,7 +176,10 @@ fn window(kind: Kind, exe: &Path) -> i32 {
         rig_open: false,
         progress: 0.0,
         step: Step::Files,
+        slow: false,
+        placed: false,
         recorder_off: false,
+        recorder_unfinished: false,
         wiped: false,
         error: String::new(),
         retry: true,
@@ -225,6 +247,10 @@ fn window(kind: Kind, exe: &Path) -> i32 {
 
     let exe = exe.to_path_buf();
     let mut busy = false;
+    let stop = Arc::new(AtomicBool::new(false));
+    let log = Arc::new(Log::open());
+    // Windows' own ways to close (Alt+F4, the taskbar) ask in the page first, and close the second time even if it's stuck.
+    let mut asked = false;
     let push = |webview: &wry::WebView, v: &View| {
         let _ = webview.evaluate_script(&format!("rig.show({})", serde_json::to_string(v).unwrap_or_default()));
     };
@@ -238,22 +264,38 @@ fn window(kind: Kind, exe: &Path) -> i32 {
         };
         match event {
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } if !busy => leave(flow, 1),
-            Event::UserEvent(Msg::Progress(step, p)) => {
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+                if asked {
+                    let _ = proxy.send_event(Msg::Page(r#"{"type":"stop"}"#.into()));
+                } else {
+                    asked = true;
+                    let _ = webview.evaluate_script("rig.leave()");
+                }
+            }
+            Event::UserEvent(Msg::Leave) => leave(flow, if view.placed { 0 } else { 1 }),
+            Event::UserEvent(Msg::Placed) => view.placed = true,
+            Event::UserEvent(Msg::Installed(Err(work::Failed::Stopped)) | Msg::Uninstalled(Err(work::Failed::Stopped))) => leave(flow, 1),
+            Event::UserEvent(Msg::Progress(step, p, slow)) => {
                 view.step = step;
                 view.progress = p;
+                view.slow = slow;
                 push(&webview, &view);
             }
             Event::UserEvent(Msg::Installed(r)) => {
                 busy = false;
+                if stop.load(Ordering::SeqCst) {
+                    return leave(flow, if view.placed { 0 } else { 1 });
+                }
                 match r {
-                    Ok(done) => {
+                    Ok(recorder) => {
                         view.screen = "done";
                         view.progress = 1.0;
-                        view.recorder_off = done.recorder_off;
+                        view.recorder_off = recorder == work::Recorder::Off;
+                        view.recorder_unfinished = recorder == work::Recorder::Unfinished;
                     }
                     Err(e) => {
                         view.screen = "error";
-                        view.error = e;
+                        view.error = why(e);
                     }
                 }
                 push(&webview, &view);
@@ -270,7 +312,7 @@ fn window(kind: Kind, exe: &Path) -> i32 {
                     }
                     Err(e) => {
                         view.screen = "error";
-                        view.error = e;
+                        view.error = why(e);
                     }
                 }
                 push(&webview, &view);
@@ -304,6 +346,19 @@ fn window(kind: Kind, exe: &Path) -> i32 {
                         let _ = window.drag_window();
                     }
                     "minimize" => window.set_minimized(true),
+                    "stop" if busy => {
+                        stop.store(true, Ordering::SeqCst);
+                        // The work ends within a moment. If it's stuck too, the window closes all the same.
+                        let proxy = proxy.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(Duration::from_secs(3));
+                            let _ = proxy.send_event(Msg::Leave);
+                        });
+                        window.set_visible(false);
+                    }
+                    // Finished between the question and the answer.
+                    "stop" => leave(flow, if view.screen == "done" { 0 } else { 1 }),
+                    "stay" => asked = false,
                     "close" if !busy => leave(flow, if view.screen == "done" { 0 } else { 1 }),
                     "open" if !busy => {
                         let dir = sys::installed().map_or_else(sys::default_dir, |i| i.dir);
@@ -318,12 +373,12 @@ fn window(kind: Kind, exe: &Path) -> i32 {
                         view.step = Step::Files;
                         push(&webview, &view);
                         let (exe, p, tmp, before, proxy) = (exe.clone(), p.clone(), tmp.clone(), installed.clone(), proxy.clone());
+                        let (stop, log, hwnd) = (stop.clone(), log.clone(), window.hwnd());
                         let desktop = ask.desktop;
                         std::thread::spawn(move || {
-                            let tell = proxy.clone();
-                            let r = work::install(&exe, &p, &tmp, before.as_ref(), desktop, move |s, v| {
-                                let _ = tell.send_event(Msg::Progress(s, v));
-                            });
+                            let say = |s, v, slow| { let _ = proxy.send_event(Msg::Progress(s, v, slow)); };
+                            let placed = || { let _ = proxy.send_event(Msg::Placed); };
+                            let r = work::install(&exe, &p, &tmp, before.as_ref(), desktop, hwnd, placed, &work::Talk { say: &say, stop: &stop, log: &log });
                             let _ = proxy.send_event(Msg::Installed(r));
                         });
                     }
@@ -335,11 +390,10 @@ fn window(kind: Kind, exe: &Path) -> i32 {
                         view.step = Step::Removing;
                         push(&webview, &view);
                         let (dir, proxy, wipe) = (dir.clone(), proxy.clone(), ask.wipe);
+                        let (stop, log) = (stop.clone(), log.clone());
                         std::thread::spawn(move || {
-                            let tell = proxy.clone();
-                            let r = work::uninstall(&dir, wipe, move |s, v| {
-                                let _ = tell.send_event(Msg::Progress(s, v));
-                            });
+                            let say = |s, v, slow| { let _ = proxy.send_event(Msg::Progress(s, v, slow)); };
+                            let r = work::uninstall(&dir, wipe, &work::Talk { say: &say, stop: &stop, log: &log });
                             let _ = proxy.send_event(Msg::Uninstalled(r.map(|_| wipe)));
                         });
                     }

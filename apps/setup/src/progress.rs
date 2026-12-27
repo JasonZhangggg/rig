@@ -9,6 +9,8 @@ use serde::Serialize;
 #[serde(rename_all = "lowercase")]
 pub enum Step {
     Files,
+    /// The Rig that was open is still closing.
+    Closing,
     Permission,
     Recorder,
     Finishing,
@@ -23,6 +25,8 @@ pub struct Look {
     pub files: f64,
     /// Windows' permission prompt is up.
     pub prompt: bool,
+    /// Rig is open: its files wait until it has closed.
+    pub open: bool,
     /// Seconds since the last change of step.
     pub since: f64,
 }
@@ -45,6 +49,9 @@ impl Tracker {
     pub fn install() -> Self { Tracker { step: Step::Files, progress: 0.03, removing: false, prompted: false } }
     pub fn uninstall() -> Self { Tracker { step: Step::Removing, progress: 0.03, removing: true, prompted: false } }
 
+    /// Rig is in place, and what's left needs admin rights: Windows' prompt, then the recorder.
+    pub fn rights(self) -> Self { Tracker { progress: self.progress.max(0.72), prompted: true, ..self } }
+
     /// Takes one look and says where the bar is.
     pub fn look(&mut self, l: Look) -> (Step, f64) {
         let next = if l.prompt {
@@ -54,6 +61,8 @@ impl Tracker {
             if self.prompted { Step::Cleaning } else { Step::Removing }
         } else if self.prompted {
             Step::Recorder
+        } else if l.open {
+            Step::Closing
         } else if l.files >= 1.0 {
             Step::Finishing
         } else {
@@ -62,6 +71,7 @@ impl Tracker {
         let f = l.files.clamp(0.0, 1.0);
         let target = match next {
             Step::Files | Step::Removing => 0.03 + 0.67 * f,
+            Step::Closing => 0.03 + 0.4 * creep(l.since, 10.0),
             Step::Finishing => 0.70 + 0.25 * creep(l.since, 3.0),
             Step::Permission => self.progress.max(0.72),
             Step::Recorder | Step::Cleaning => 0.78 + 0.18 * creep(l.since, 4.0),
@@ -81,6 +91,7 @@ mod tests {
         let mut t = Tracker::install();
         let mut last = 0.0;
         let looks = [
+            (0.1, false, Step::Closing),
             (0.2, false, Step::Files),
             (0.9, false, Step::Files),
             (1.0, false, Step::Finishing),
@@ -88,7 +99,7 @@ mod tests {
             (1.0, false, Step::Recorder),
         ];
         for (files, prompt, want) in looks {
-            let (step, p) = t.look(Look { files, prompt, since: 1.0 });
+            let (step, p) = t.look(Look { files, prompt, open: want == Step::Closing, since: 1.0 });
             assert_eq!(step, want);
             assert!(p >= last && p < 1.0, "{p} after {last}");
             last = p;
@@ -98,15 +109,23 @@ mod tests {
     #[test]
     fn an_uninstall_says_removing_then_tidying_after_the_prompt() {
         let mut t = Tracker::uninstall();
-        assert_eq!(t.look(Look { files: 0.5, prompt: false, since: 0.0 }).0, Step::Removing);
-        assert_eq!(t.look(Look { files: 0.5, prompt: true, since: 0.0 }).0, Step::Permission);
-        assert_eq!(t.look(Look { files: 0.5, prompt: false, since: 0.0 }).0, Step::Cleaning);
+        assert_eq!(t.look(Look { files: 0.5, prompt: false, open: false, since: 0.0 }).0, Step::Removing);
+        assert_eq!(t.look(Look { files: 0.5, prompt: true, open: false, since: 0.0 }).0, Step::Permission);
+        assert_eq!(t.look(Look { files: 0.5, prompt: false, open: false, since: 0.0 }).0, Step::Cleaning);
+    }
+
+    #[test]
+    fn with_rig_in_place_it_says_the_recorder_even_before_the_prompt() {
+        let mut t = Tracker::install().rights();
+        let (step, p) = t.look(Look { files: 1.0, prompt: false, open: false, since: 0.0 });
+        assert_eq!(step, Step::Recorder);
+        assert!(p >= 0.72);
     }
 
     #[test]
     fn a_long_wait_never_fills_the_bar() {
         let mut t = Tracker::install();
-        let (_, p) = t.look(Look { files: 1.0, prompt: false, since: 600.0 });
+        let (_, p) = t.look(Look { files: 1.0, prompt: false, open: false, since: 600.0 });
         assert!(p < 1.0);
     }
 }

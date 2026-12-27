@@ -10,6 +10,8 @@ mod version;
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
+mod log;
+#[cfg(windows)]
 mod sys;
 #[cfg(windows)]
 mod work;
