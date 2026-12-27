@@ -89,7 +89,7 @@
 
   /* Readings: graphite ink for every chart, meter, share and usual range, as a drawing's bars are inked. --data-mark is
      its shade for words and figures, --data-soft its light wash for what's secondary. Status hues are for the
-     exceptions only. */
+     exceptions only, and a bar that fills as work gets done is --hi. */
   --data: #3A3A3C; --data-mark: #1D1D1F; --data-soft: color-mix(in srgb, var(--data) 14%, transparent);
   /* Data has three greys, each a step lighter: the lead ink above (gaming, typical, the one series), the quiet series
      (idle, resting, desktop, the second series) and the faint one (background tasks, "other", the third series). */

@@ -26,7 +26,7 @@
 :root {
   --font: "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* The values of packages/ui/src/styles/tokens.css: a light grey ground, a white panel, Rig's blue for the one main
-     button, a switch that's on and the focus ring, graphite for the progress bar, green for done, red for needs a look
+     button, a switch that's on, the progress bar and the focus ring, green for done, red for needs a look
      and for what can't be undone. */
   --ground: #F5F5F7;
   --surface: #FFFFFF;
@@ -38,8 +38,6 @@
   --text-3: #5D5D5D;
   --accent: #0071E3; --accent-text: #FFFFFF;
   --brand-text: #0071E3;
-  --primary: #0D0D0D;
-  --primary-text: #FFFFFF;
   --focus: var(--accent);
   --good: #1B9670;
   --look: #DC3426; --look-text: #B0211A;
@@ -54,7 +52,7 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
 }
-/* Windows in dark mode: the app's dark tokens. The blue lightens and the bar turns light. */
+/* Windows in dark mode: the app's dark tokens. The blue lightens. */
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #000000;
@@ -67,8 +65,6 @@
     --text-3: #A8A8AD;
     --accent: #2997FF; --accent-text: #000000;
     --brand-text: #2997FF;
-    --primary: #F5F5F7;
-    --primary-text: #1D1D1F;
     --good: #4FD1A5;
     --look: #FF6B60; --look-text: #FF6B60;
     --red: #EC7B6F; --red-text: #F5A096; --on-red: #111111;
@@ -140,7 +136,7 @@ button.row:focus-visible { outline-offset: -2px; border-radius: calc(var(--r) - 
 
 .meter { height: 6px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
 /* The fill is always full width and slides in from the left, so the bar moves on the GPU and keeps its round end. */
-.meter i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transform: translateX(-100%); transition: transform .4s var(--ease-out); }
+.meter i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform: translateX(-100%); transition: transform .4s var(--ease-out); }
 .step { margin-top: 14px; display: grid; gap: 2px; }
 .step b { font-size: 14px; font-weight: 500; }
 .step small { color: var(--text-3); font-size: 13px; }

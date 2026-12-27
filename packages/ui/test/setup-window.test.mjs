@@ -91,6 +91,19 @@ describe("Rig Setup", () => {
     expect(css.split("prefers-color-scheme: dark")[1]).not.toMatch(/--paper:/);
   });
 
+  // The bar was black in the setup window, and in some places in the app, and blue in the rest of Rig.
+  it("draws every bar that fills as work gets done in Rig's blue", () => {
+    const css = readFileSync(file, "utf8").match(/<style>([\s\S]*?)<\/style>/)[1];
+    expect(css).toMatch(/\.meter i \{[^}]*background: var\(--accent\)/);
+    const page = (name) => readFileSync(join(dirname(file), `../../../packages/ui/src/styles/${name}.css`), "utf8");
+    for (const [name, sel] of [["pages/logs", ".rec-progress .bar i"], ["pages/logs", ".rl-bar i"], ["pages/manuals", ".mn-progress .bar i"], ["pages/chat", ".plan-meter i.m-now"],
+      ["pages/drives", ".mr-arriving"], ["pages/test", ".pt-progress i"], ["pages/lively-tuning", ".tu-bar i"], ["waiting", ".dl-bar i"], ["shell", ".fp-ring circle + circle"]]) {
+      const found = [];
+      postcss.parse(page(name)).walkRules((r) => { if (r.selector === sel) r.walkDecls(/^(background|stroke)$/, (d) => { found.push(d.value); }); });
+      expect(found, sel).toEqual(["var(--hi)"]);
+    }
+  });
+
   // Install was a capsule beside the app's rounded-rectangle buttons.
   it("draws every button as a rounded rectangle, like the app's", () => {
     const css = readFileSync(file, "utf8").match(/<style>([\s\S]*?)<\/style>/)[1];

@@ -456,7 +456,7 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .plan-meter { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; height: 5px; }
 .plan-meter i { border-radius: var(--r-pill); background: var(--line); }
 .plan-meter i.m-done { background: var(--good-mark); }
-.plan-meter i.m-now { background: var(--text); }
+.plan-meter i.m-now { background: var(--hi); }
 .plan-meter i.m-warn { background: var(--look); }
 .plan-meter i.m-bad { background: var(--red); }
 .plan-meter i.m-next { background: var(--line); }

@@ -22,7 +22,7 @@
 .mn-confirm { display: flex; flex-direction: column; gap: 10px; font-size: var(--fs); }
 .mn-progress { display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: var(--fs); }
 .mn-progress .bar { height: 6px; }
-.mn-progress .bar i { background: var(--data-mark); transition: transform 200ms linear; }
+.mn-progress .bar i { background: var(--hi); transition: transform 200ms linear; }
 
 /* The title, with a three-dots menu for replacing or removing the manual. */
 .mn-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

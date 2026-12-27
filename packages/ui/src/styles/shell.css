@@ -114,7 +114,7 @@
 .fp-setup-row { display: flex; align-items: center; gap: 6px; font-size: var(--fs); color: var(--text-3); }
 .fp-ring { width: 14px; height: 14px; flex: none; fill: none; stroke-width: 3.5; }
 .fp-ring circle:first-child { stroke: var(--band); }
-.fp-ring circle + circle { stroke: var(--text); }
+.fp-ring circle + circle { stroke: var(--hi); }
 /* A step done or skipped fills the ring on to the next count rather than jumping. */
 @media (prefers-reduced-motion: no-preference) { .fp-ring circle + circle { transition: stroke-dasharray 300ms var(--ease-out); } }
 .fp-skip,
