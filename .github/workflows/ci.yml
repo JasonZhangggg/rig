@@ -116,9 +116,14 @@ jobs:
           name: rig-windows-installer
           path: ${{ steps.build.outputs.installer }}
       - uses: actions/upload-artifact@v4
+        id: setup
         with:
           name: rig-windows-setup
           path: ${{ steps.build.outputs.setup }}
+      # Straight to the file: the run's own list of files is at the bottom, and a rerun of one check can leave it out.
+      - name: Link the setup on the run's page
+        shell: bash
+        run: echo "[Download Rig Setup](${{ steps.setup.outputs.artifact-url }}) (sign in to GitHub first)" >> "$GITHUB_STEP_SUMMARY"
       - name: Give the QA build's files their names
         if: steps.qa.outputs.version
         shell: bash
