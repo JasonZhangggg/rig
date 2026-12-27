@@ -1,5 +1,5 @@
 // How warm a part got this week, and where it usually sits in games and at rest.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { usualRange, type HistoryPoint } from "@rig/core";
@@ -29,7 +29,8 @@ describe("Temperature range", { timeout: 40000 }, () => {
   it("says how warm the graphics card got this week and where it usually sits", async () => {
     const box = await openPart("gpu", new AtTheLimit());
     // Atlas's card hit 90°C in Cyberpunk this week, at the 90°C it's made to run up to: in words, not only in red.
-    expect(box.textContent).toMatch(/Hottest90°C, yesterday, at its limit/);
+    // The week's readings come in after the box itself.
+    await waitFor(() => expect(box.textContent).toMatch(/Hottest90°C, yesterday, at its limit/), { timeout: 25000 });
     expect(box.textContent).toMatch(/Usual in games\d+ to \d+°C, \d+° to spare/);
     expect(box.textContent).toMatch(/Usual at rest\d+ to \d+°C/);
   });
