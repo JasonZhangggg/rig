@@ -14,8 +14,9 @@ function Said({ px, name, gb }: { px: number; name: string; gb: number }) {
   return px > roomFor(name, size) ? <>{name} <small>{size}</small></> : px > 72 ? <>{name}</> : null;
 }
 
-export function SpaceBar({ d }: { d: DriveMap }) {
-  const [chosen, setOn] = useState<string | null>(null), { ref, px } = useWidth<HTMLDivElement>(), tip = useTip();
+/** `pick`: what's in a piece is said beside the bar, so which one is open is kept there and the second bar stays out. */
+export function SpaceBar({ d, pick }: { d: DriveMap; pick?: { label: string | null; on: (label: string) => void } }) {
+  const [own, setOwn] = useState<string | null>(null), chosen = pick ? pick.label : own, setOn = pick?.on ?? setOwn, { ref, px } = useWidth<HTMLDivElement>(), tip = useTip();
   const total = totalOf(d), free = freeOf(d), pieces = d.fills.filter((f) => f.kind !== "free" && f.gb > 0);
   if (!(total > 0) || !d.volumes.length) return null;
   const share = (gb: number) => { const p = (gb / total) * 100; return p < 1 ? "Under 1%" : `${Math.round(p)}%`; };
@@ -34,7 +35,7 @@ export function SpaceBar({ d }: { d: DriveMap }) {
         ))}
         <span className={`sbar-free${isFull(d) ? " is-look" : ""}`} style={{ flexGrow: free }} {...mark("Free", free)}>{(free / total) * px > 92 && <>{spaceText(free)} <small>free</small></>}</span>
       </div>
-      {picked && (
+      {picked && !pick && (
         <div className="sbar-in">
           <ul key={picked.label} className="sbar is-in" aria-label={`Biggest in ${picked.label}`}>
             {inside.map((k) => <li key={k.name} style={{ flexGrow: k.gb }} {...mark(k.name, k.gb)}><Said px={(k.gb / picked.gb) * px} name={k.name} gb={k.gb} /><span className="sr-only">{k.name}, {spaceText(k.gb)}</span></li>)}

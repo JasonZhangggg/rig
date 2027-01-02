@@ -4,12 +4,15 @@
 import { none, type Built, type VisualData, type VisualInput, type VisualKind } from "./data";
 import { beforeAfter } from "./beforeAfter";
 import { days } from "./days";
+import { drive } from "./drive";
+import { events } from "./events";
 import { gameSession } from "./game";
 import { games } from "./games";
 import { partsNow } from "./partsNow";
 import { readings } from "./stretch";
+import { table } from "./table";
 
-export const VISUAL_KINDS: readonly VisualKind[] = [gameSession, readings, beforeAfter, games, days, partsNow];
+export const VISUAL_KINDS: readonly VisualKind[] = [gameSession, readings, beforeAfter, games, days, partsNow, events, drive, table];
 
 /** Builds the visual Claude asked for, or says why it can't. Never throws: data that can't be read is a reason too. */
 export async function buildVisual(input: VisualInput, d: VisualData): Promise<Built> {

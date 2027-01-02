@@ -32,4 +32,18 @@ describe("the demo's drawn answers", () => {
     expect(visuals).toEqual([]);
     expect(text).toMatch(/Rig didn't see valorant running/);
   });
+
+  it.each([
+    ["What happened before it crashed?", "events"], ["What did my PC log this week?", "events"], ["What changed this month?", "events"], ["What's filling up my C: drive?", "space"],
+    ["List my drives", "table"], ["Show me my memory sticks", "table"], ["What screens do I have and how fast do they run?", "table"], ["Which drivers are old?", "table"], ["Show all my temperatures", "table"], ["Show me my fans", "table"],
+  ])("answers %s with words and a drawing", async (q, kind) => {
+    const { text, visuals } = await ask(q);
+    expect(visuals.map((v) => v.kind)).toEqual([kind]);
+    expect(text).toMatch(/^\S.*\.$/);
+    expect(text).not.toMatch(/undefined|NaN|null/);
+  });
+
+  it("says why there's nothing to draw for a drive that isn't there", async () => {
+    expect(await ask("What's filling up my F: drive?")).toMatchObject({ text: "This PC has no F: drive.", visuals: [] });
+  });
 });
