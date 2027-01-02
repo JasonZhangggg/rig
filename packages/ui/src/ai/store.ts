@@ -40,8 +40,8 @@ export function blockOf(s: Pick<AiState, "mode" | "status">): AiBlock | null {
   if (s.mode === null) return { kind: "unpicked" };
   if (s.mode === "mcp") return { kind: "mcp" };
   const st = s.status[s.mode];
-  // Not checked yet: let it try. The AI says plainly if it can't.
-  return !st || st.state === "ready" ? null : { kind: "not-ready", status: st };
+  // Not checked yet, or the check couldn't tell: let it try. The AI says plainly if it can't.
+  return !st || st.state === "ready" || st.state === "error" ? null : { kind: "not-ready", status: st };
 }
 
 /** Whether a way can be chosen as it stands: MCP any time, Claude Code once it's ready, the API key once it checked out. */
@@ -92,7 +92,8 @@ export class AiStore {
       status = e instanceof AiUnavailable && "state" in e.status ? e.status : errorStatus(mode, e);
     }
     if (this.runs[mode] !== run) return status;
-    this.patch((s) => ({ checking: s.checking.filter((m) => m !== mode), ...(status ? { status: { ...s.status, [mode]: status } } : {}) }));
+    // A check that couldn't tell changes nothing an earlier one did tell: a sign-in under way keeps its steps on screen.
+    this.patch((s) => ({ checking: s.checking.filter((m) => m !== mode), ...(status && !(status.state === "error" && s.status[mode]) ? { status: { ...s.status, [mode]: status } } : {}) }));
     return status;
   }
 

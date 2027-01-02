@@ -1,6 +1,7 @@
 // Choosing how Rig's AI runs: the picker on first open, each way's live setup, Settings, Ask in Claude and the website.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import type { AiStatus } from "@rig/core";
 import { createDemoAi, DEMO_CLAUDE_CODE_PATH, DemoClient, type DemoAiOptions } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({
@@ -159,6 +160,48 @@ describe("the AI picker", () => {
 
     fireEvent.click(within(fix).getByRole("button", { name: "Choose how it runs" }));
     expect(await picker()).toBeTruthy();
+  });
+
+  it("sends the question when Rig couldn't check Claude Code, instead of holding it", async () => {
+    const ai = createDemoAi(fast);
+    await ai.host.setMode("claude-code");
+    ai.ai.status = async () => ({ mode: "claude-code", state: "error", message: "Rig couldn't check Claude Code on this PC. It didn't answer within 20 seconds." });
+    const client = new DemoClient();
+    client.shelf.delay = 0;
+    render(<RigApp client={client} host={{ ai }} />);
+    await go("chat");
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    fireEvent.change(box, { target: { value: "Why is it loud?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(await screen.findByText("Why is it loud?", { selector: ".bubble" })).toBeTruthy();
+    expect(screen.queryByText(/Your question waits below/)).toBeNull();
+  });
+
+  it("keeps the sign-in steps and the waiting question when one check can't tell, and sends it once signed in", async () => {
+    const ai = createDemoAi(fast);
+    await ai.host.setMode("claude-code");
+    let now: AiStatus = { mode: "claude-code", state: "signed-out", version: "2.1.358" };
+    ai.ai.status = async () => now;
+    const client = new DemoClient();
+    client.shelf.delay = 0;
+    render(<RigApp client={client} host={{ ai }} />);
+    await go("chat");
+    expect(await screen.findByText("Not signed in yet")).toBeTruthy();
+    const box = screen.getByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "Why is it loud?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(await screen.findByText(/Your question waits below/)).toBeTruthy();
+
+    const check = async () => { await act(async () => { window.dispatchEvent(new Event("focus")); await new Promise((r) => setTimeout(r, 30)); }); };
+    now = { mode: "claude-code", state: "error", message: "It didn't answer within 20 seconds." };
+    await check();
+    expect(screen.getByText("Not signed in yet")).toBeTruthy();
+    expect(screen.queryByText("Why is it loud?", { selector: ".bubble" })).toBeNull();
+
+    now = { mode: "claude-code", state: "ready", version: "2.1.358" };
+    await check();
+    expect(await screen.findByText("Why is it loud?", { selector: ".bubble" })).toBeTruthy();
   });
 
   it("sends a put-off question by itself once a way is set, and clears it from the box", async () => {
