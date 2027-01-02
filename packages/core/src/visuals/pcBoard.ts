@@ -9,7 +9,7 @@ export type ReadLayout = (maker: string, model: string) => Promise<BoardLayout |
 export async function pcBoard(view: PC, readLayout?: ReadLayout): Promise<BoardShape | null> {
   const mb = view.parts?.motherboard;
   if (!mb || view.kind === "laptop") return null;
-  const of = (boardLayout?: Omit<BoardShape, "source">) => resolveBuild({ board: { manufacturer: mb.maker ?? "", product: mb.model ?? "" }, ...(boardLayout ? { boardLayout } : {}) }).board;
+  const of = (boardLayout?: Omit<BoardShape, "source">) => resolveBuild({ board: { manufacturer: mb.maker ?? "", product: mb.model ?? "" }, memory: { slotsTotal: view.board?.memorySlots, modules: [] }, ...(boardLayout ? { boardLayout } : {}) }).board;
   const own = of();
   const read = own.source !== "detected" && mb.maker && mb.model ? await readLayout?.(mb.maker, mb.model).catch(() => null) : null;
   return withDriveSlots(read ? of(layoutFromReading(read)) : own, view.board?.drives ?? []);

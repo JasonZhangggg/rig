@@ -49,7 +49,7 @@ export const VISUAL_FIELDS = {
   part: { type: "string", description: "A part by its id in the PC block." },
   of: { type: "string", description: "What to count or list. The choices are with each kind." },
   drive: { type: "string", description: "A drive's letter, like C." },
-  place: { type: "string", description: "A slot, connector or header: its printed name (M2_2, CPU_FAN) or plain words." },
+  place: { type: "string", description: "A slot, connector, header, port or screen: its printed name (M2_2, CPU_FAN) or plain words." },
   add: { type: "string", enum: ["memory", "storage", "graphics"], description: "The kind of part to find a place for." },
   incident: { type: "string", description: "An incident's ref in the PC block, like i2." },
   change_id: { type: "string", description: "A change's id in rigChanges." },
