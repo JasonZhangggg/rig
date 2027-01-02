@@ -25,6 +25,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 const THREE = await import("three");
 const { createScene } = await import("../src/scene");
 const { GI } = await import("../src/gi/volume");
+const { firstHit } = await import("../src/rays3d");
 const { resolveBuild } = await import("@rig/core");
 const { DemoClient } = await import("@rig/core/demo");
 const { sceneTheme } = await import("../src/themes");
@@ -107,7 +108,7 @@ describe("the 3D PC's light", () => {
     it(`stays off ${name}'s board and walls, so no bright stripes or hard shadows fall across them`, async () => {
       await draw({ ...LIQUID, picks }, (scene, parts, shape) => {
         const key = scene.children.find((o) => o instanceof THREE.DirectionalLight && o.castShadow) as ThreeModule.DirectionalLight;
-        const to = key.position.clone().sub(key.target.position).normalize(), ray = new THREE.Raycaster();
+        const to = key.position.clone().sub(key.target.position).normalize(), ray = new THREE.Ray();
         const casters: ThreeModule.Mesh[] = [];
         scene.traverseVisible((o) => { if (o instanceof THREE.Mesh && o.castShadow) casters.push(o); });
         const H = shape.case.h / 100, D = shape.case.d / 100;
@@ -116,7 +117,7 @@ describe("the 3D PC's light", () => {
         const lit: string[] = [];
         for (let y = 1; y < H - 0.03; y += 0.12) for (let z = -D / 2 + 0.05; z < D / 2 - 0.05; z += 0.12) {
           ray.set(new THREE.Vector3(board.min.x - 0.001, y, z), to);
-          if (!ray.intersectObjects(casters, false).length) lit.push(`${y.toFixed(2)}, ${z.toFixed(2)}`);
+          if (!firstHit(casters, ray)) lit.push(`${y.toFixed(2)}, ${z.toFixed(2)}`);
         }
         expect(lit).toEqual([]);
       });
@@ -129,8 +130,8 @@ describe("the 3D PC's light", () => {
       const lit = parts.map(matOf).filter((m) => m.isMeshStandardMaterial && m.emissive.r + m.emissive.g + m.emissive.b > 0 && m.emissiveIntensity > 0);
       expect(lit.filter((m) => !m.userData.lamp)).toEqual([]);
       for (const m of lit) {
-        expect(m.emissive.getHexString()).toBe("eef3ff");
-        expect(m.emissiveIntensity).toBeLessThan(1);
+        expect(m.emissive.getHexString()).toBe("c2d6ff");
+        expect(m.emissiveIntensity).toBeLessThanOrEqual(1);
       }
     });
   });
@@ -161,7 +162,7 @@ describe("the back of the 3D PC", () => {
   for (const [name, input] of [["a radiator over the rear fan's place", LIQUID], ["an air cooler", { ...LIQUID, cooler: undefined }], ["a Lian Li O11", { ...LIQUID, picks: { case: "lianli-o11-evo" } }]] as const) {
     it(`lets no bright slit or disc of the page through, seen through the glass, with ${name}`, async () => {
       await draw(input, (_s, parts, shape) => {
-        const W = shape.case.w / 100, H = shape.case.h / 100, D = shape.case.d / 100, ray = new THREE.Raycaster(), to = new THREE.Vector3();
+        const W = shape.case.w / 100, H = shape.case.h / 100, D = shape.case.d / 100, ray = new THREE.Ray(), to = new THREE.Vector3();
         // The card's bracket has vents of its own that do show the page.
         const card = new THREE.Box3(); for (const p of parts) if (p.userData.part === "gpu") card.expandByObject(p);
         // The pane itself doesn't hide what's behind it, and the grille's steel is mostly holes. What's by the back hides most
@@ -174,7 +175,7 @@ describe("the back of the 3D PC", () => {
             if (y > card.min.y && y < card.max.y) continue;
             to.set(x, y, -D / 2 + 0.01).sub(eye).normalize();
             ray.set(eye, to);
-            if (!ray.intersectObjects(byBack, false).length && !ray.intersectObjects(hides, false).length) through.push(`${x.toFixed(2)}, ${y.toFixed(2)}`);
+            if (!firstHit(byBack, ray) && !firstHit(hides, ray)) through.push(`${x.toFixed(2)}, ${y.toFixed(2)}`);
           }
         }
         expect(through).toEqual([]);

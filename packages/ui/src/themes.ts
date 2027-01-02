@@ -16,8 +16,8 @@ export const sceneTheme: SceneTheme = {
   hemi: 0.16, key: 3.0, rim: 0.7, fill: 0.22, edgeLight: 0, blackLevel: 0.026, darkCaseBlack: 0.012, exposure: 1.1, transparent: true, shadow: 0.62, edge: "#8E8E93", edgeOpacity: 0.35,
   glow: 0, glowBlend: "normal", interior: 1.5, darkCaseFill: 1.5, finish: "real", inkLight: { hemi: 0.75, key: 1.8, rim: 0.6 },
   pageLight: { hemi: 0.72, key: 2.2, fill: 0.55, exposure: 1.0 },
-  inside: { sky: { top: 0.55, side: 0.36, floor: 0.22, key: { dir: [-0.62, 0.72, 0.31], cos: 0.88, glow: 15 } }, strip: 70, gain: 0.84 }, finishing: { shade: 0.9, bloom: 0, toe: 0.3 }, gleam: 0.12, fall: 0.06, faces: [0.94, 0.78, 0.8, 1.6], lines: [0, 0.35, 0.24],
-  lamps: { color: "#eef3ff", glow: 0.95, blades: 0.3 },
+  inside: { sky: { top: 0.55, side: 0.36, floor: 0.22, key: { dir: [-0.62, 0.72, 0.31], cos: 0.88, glow: 15 } }, strip: 70, gain: 0.8 }, finishing: { shade: 0.9, bloom: 0, toe: 0.3 }, gleam: 0.07, fall: 0.06, faces: [0.94, 0.78, 0.86, 1.6], lines: [0, 0.35, 0.36],
+  lamps: { color: "#c2d6ff", glow: 1.0, blades: 0.18 },
 };
 
 /** The same PC at night: the same white case in a dark room, lit by its own lights. */
@@ -30,8 +30,8 @@ export const sceneThemeDark: SceneTheme = {
   // The room is dark: an edge light draws the case's outline, and most of the light is the PC's own, from inside.
   hemi: 0.05, key: 0.3, rim: 3, fill: 0.05, edgeLight: 0, blackLevel: 0.022, darkCaseBlack: undefined, exposure: 1, shadow: 0.85, edge: "#6A6A6E", edgeOpacity: 0.3,
   glow: 0, glowBlend: "normal", interior: 2.2, darkCaseFill: 1.4, inkLight: { hemi: 1.05, key: 1.7, rim: 0.8 }, pageLight: undefined,
-  inside: { sky: { top: 0.05, side: 0.03, floor: 0.02, key: { dir: [-0.8, 0.5, 0.33], cos: 0.8, glow: 0.5 } }, strip: 84, tint: "#f3f6ff", gain: 1.1 }, finishing: { shade: 0.9, bloom: 0.45, toe: 0.1 }, gleam: 0.08, pool: 0.36, fall: 0.5, outside: "#dfe0e3", faces: [1.9, 1.35, 0.9, 1.5], lines: [1, 0, 0.14],
-  lamps: { color: "#c3d5ff", glow: 2.4, blades: 0.9 },
+  inside: { sky: { top: 0.05, side: 0.03, floor: 0.02, key: { dir: [-0.8, 0.5, 0.33], cos: 0.8, glow: 0.5 } }, strip: 84, tint: "#f3f6ff", gain: 1.1 }, finishing: { shade: 0.9, bloom: 0.45, toe: 0.1 }, gleam: 0.05, pool: 0.36, fall: 0.5, outside: "#e2e7f1", faces: [1.9, 1.35, 0.9, 1.5], lines: [1, 0, 0.3],
+  lamps: { color: "#cfddff", glow: 2.4, blades: 0.9 },
 };
 
 /** The 3D look in the theme and colors picked in Settings, Appearance. Heat follows the status colors. */

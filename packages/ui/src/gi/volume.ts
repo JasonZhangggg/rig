@@ -273,6 +273,12 @@ export const giFragment = (reach: number) => `
 		// wide enough to draw, or a hose turns grey and a thin blade breaks into dots.
 		float turn = length( fwidth( nonPerturbedNormal ) ), tight = smoothstep( 22.0, 40.0, turn / max( length( fwidth( wp ) ), 1e-5 ) ) * ( 1.0 - smoothstep( 0.4, 0.9, turn ) );
 		reflectedLight.directDiffuse += giLines.z * k * tight * saturate( 0.1 + 0.9 * wn.y - 0.5 * wn.x ) * ( 0.25 + 0.75 * L.rgb );
+		#ifndef USE_MAP
+		// A broad soft light up in front of the glass: a gradient down each black face, so a cooler, a card and a stick of memory have
+		// a shape against the board, which is printed (USE_MAP) and keeps its matte black.
+		float black = 1.0 - smoothstep( 0.05, 0.25, dot( diffuseColor.rgb, vec3( 0.3333 ) ) ), front = saturate( dot( wn, vec3( - 0.78, 0.5, 0.37 ) ) );
+		reflectedLight.directDiffuse += giLines.z * 0.12 * k * black * front * ( 0.15 + 0.85 * smoothstep( - 0.1, 0.16, rd.y ) ) * ( 0.3 + 0.7 * min( L.rgb, vec3( 1.5 ) ) );
+		#endif
 		reflectedLight.indirectSpecular *= mix( 1.0, open, k );
 		reflectedLight.directSpecular = mix( reflectedLight.directSpecular, hot, k );
 	} else if ( giFallBy > 0.0 || giOut.g < 1.0 ) {
@@ -283,7 +289,7 @@ export const giFragment = (reach: number) => `
 			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ) * mix( 1.0, 0.28 + 1.5 * q.z * q.z, giLines.x ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y ) * ( wn.z < 0.0 ? 1.25 : mix( 1.0, 1.4 - q.x, giLines.x ) );
 			float up_ = wn.y > 0.0 ? giFaces.x * ( 1.08 - 0.34 * q.x ) : 0.7;
 			fall *= ( sq.x * side_ + sq.y * up_ + sq.z * front_ ) * ( 1.0 - giLines.y * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.5 ) );
-			float bevel = smoothstep( 0.03, 0.2, 1.0 - max( abs( wn.x ), max( abs( wn.y ), abs( wn.z ) ) ) ) * saturate( 0.25 + wn.y + 0.35 * abs( wn.z ) ) * ( 1.0 - smoothstep( 0.45, 0.95, length( fwidth( nonPerturbedNormal ) ) ) );
+			float bevel = smoothstep( 0.03, 0.2, 1.0 - max( abs( wn.x ), max( abs( wn.y ), abs( wn.z ) ) ) ) * saturate( 0.25 + wn.y + 0.35 * abs( wn.z ) ) * ( 1.0 - smoothstep( 0.3, 0.7, length( fwidth( nonPerturbedNormal ) ) ) );
 			reflectedLight.directDiffuse += giFaces.w * bevel * BRDF_Lambert( vec3( 0.1 + 0.9 * dot( diffuseColor.rgb, vec3( 0.3333 ) ) ) );
 		}
 		reflectedLight.directDiffuse *= fall; reflectedLight.indirectDiffuse *= fall; reflectedLight.indirectSpecular *= mix( vec3( 1.0 ), fall, 0.6 );

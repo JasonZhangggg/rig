@@ -54,7 +54,7 @@ function walnut() {
  * Fine round holes in rows set off by half a hole, as an alpha map (white is steel), and how wide one tile of it is. At a
  * few pixels a hole its smaller copies blend it into an even satin tone; up close each hole is round and clean.
  */
-const HOLE_PITCH = 0.066, ROW = Math.sqrt(3) / 2;
+const HOLE_PITCH = 0.08, ROW = Math.sqrt(3) / 2;
 /**
  * Gives a repeating print its own smaller copies, each faded toward the print's mean by `keep` (flat once that runs out).
  * Plainly halved, rows of holes two or three pixels apart stay crisp dots that crawl as the PC turns.
@@ -80,10 +80,10 @@ function fineMesh() {
     g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
     g.fillStyle = "#000";
     const p = w / 4;
-    for (let row = -1; row <= 4; row++) for (let k = -1; k <= 4; k++) { g.beginPath(); g.ellipse((k + (row % 2 ? 0.75 : 0.25)) * p, (row + 0.5) * p, p * 0.34, (p * 0.34) / ROW, 0, 0, Math.PI * 2); g.fill(); }
+    for (let row = -1; row <= 4; row++) for (let k = -1; k <= 4; k++) { g.beginPath(); g.ellipse((k + (row % 2 ? 0.75 : 0.25)) * p, (row + 0.5) * p, p * 0.36, (p * 0.36) / ROW, 0, 0, Math.PI * 2); g.fill(); }
   }, { data: true });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  settle(t, 0.62, [1, 0.8, 0.34, 0.05]);
+  settle(t, 0.58, [1, 0.94, 0.5, 0.08]);
   // Less sharpening along a slant than other prints get: the front is mostly seen at one, where crisp rows crawl as it turns.
   t.anisotropy = 6;
   return { tex: t, w: HOLE_PITCH * 4, h: HOLE_PITCH * 4 * ROW };
@@ -91,11 +91,11 @@ function fineMesh() {
 /** The steel's thickness at each hole: light on its lower lip, shade on its upper one. The same tile as fineMesh. */
 function lips() {
   const t = canvasTex("case-mesh-lips", 128, 128, (g, w, h) => {
-    g.fillStyle = "#ebebeb"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#f6f6f6"; g.fillRect(0, 0, w, h);
     const p = w / 4;
     g.lineWidth = p * 0.12;
     for (let row = -1; row <= 4; row++) for (let k = -1; k <= 4; k++) for (const [tone, from, to] of [["#ffffff", 0.1, 0.9], ["#c6c7c9", 1.2, 1.8]] as const) {
-      g.strokeStyle = tone; g.beginPath(); g.ellipse((k + (row % 2 ? 0.75 : 0.25)) * p, (row + 0.5) * p, p * 0.38, (p * 0.38) / ROW, 0, from * Math.PI, to * Math.PI); g.stroke();
+      g.strokeStyle = tone; g.beginPath(); g.ellipse((k + (row % 2 ? 0.75 : 0.25)) * p, (row + 0.5) * p, p * 0.4, (p * 0.4) / ROW, 0, from * Math.PI, to * Math.PI); g.stroke();
     }
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
