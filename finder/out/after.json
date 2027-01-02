@@ -1,0 +1,18 @@
+{
+ "pageTop": 51,
+ "focus": "Find a connector",
+ "boardHover": "Front panel headerJFP1",
+ "afterEscape": {
+  "list": 0,
+  "manual": 1,
+  "focus": "Show on your board"
+ },
+ "picked": "USB 2 headerJUSB1",
+ "midInside": [
+  12,
+  552,
+  640,
+  682,
+  700
+ ]
+}
