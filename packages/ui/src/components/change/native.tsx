@@ -768,7 +768,7 @@ const runInstaller: NativePart<RunInstallerOp> = {
 
 const safeMode: NativePart<SafeModeOp> = {
   does: (op) => (op.on ? SAFE_MODE_WORDS.tierOn : SAFE_MODE_WORDS.tierOff),
-  title: (op) => (op.on ? "Turns on Safe Mode at the next start" : "Turns off Safe Mode at the next start"),
+  title: (op) => (op.on ? "Turns on Safe Mode, until it's turned off" : "Turns off Safe Mode at the next start"),
   where: () => [{ label: "Setting", value: "How Windows starts at the next restart" }],
   changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
   more: (op, read, _pcName, _look, word = "PC") => (
@@ -779,7 +779,7 @@ const safeMode: NativePart<SafeModeOp> = {
     </>
   ),
   red: (op, word = "PC") => (op.on
-    ? { kind: "lowers", words: { head: `This makes your ${word} start in Safe Mode.`, chip: "Changes how Windows starts", word: "safe" }, undo: "Yes. Undo makes Windows start as usual again, from Rig while Windows runs as usual, or from System Configuration in Safe Mode.", noUndo: false }
+    ? { kind: "lowers", words: { head: `This makes your ${word} start in Safe Mode every time, until it's turned off.`, chip: "Changes how Windows starts", word: "safe" }, undo: "Yes. Undo makes Windows start as usual again, from Rig while Windows runs as usual, or from System Configuration in Safe Mode.", noUndo: false }
     : { kind: "lowers", words: { head: "This makes Windows start as usual again.", chip: "Changes how Windows starts", word: "usual" }, undo: "Yes. Undo sets Safe Mode for the next start again.", noUndo: false }),
   confirm: (op, read) => (op.on && firmwareSealed(read) ? recoveryKey : null),
   done: (op, _result, _look, undone) => (undone ? null : (

@@ -86,9 +86,15 @@ const inside = (name: string) => (/^[A-Z][a-z]+( [a-z]+)*$/.test(name) ? name[0]
 /** "Turn off game recording", for a setting that goes on or off. */
 const askFor = (name: string, to?: string) => (to === "Off" || to === "On" ? `Turn ${to.toLowerCase()} ${inside(name)}` : null);
 
+/** What a service's new start asks for. It doesn't start or stop it now. */
+const STARTS: Record<string, (name: string) => string> = {
+  Disabled: (n) => `Stop the ${n} service from starting`, Manual: (n) => `Start the ${n} service only when it's needed`, Automatic: (n) => `Start the ${n} service with Windows`,
+};
+
 /** What a command asks for, from what it writes where Rig can prove that, and from the commands Rig found where it can't. */
 function commandAsk(cmd: Command, commands: FoundCommand[], word: string): string {
   const [one, ...more] = writtenValues(cmd) ?? [];
+  if (one?.touch.kind === "service") return STARTS[one.to](one.touch.name);
   const name = one && settingName(one.touch);
   if (!one || more.length) return askTitle(headline(cmd, commands, word)).replace(/^Change a registry value$/, "Change one setting");
   return (name && askFor(name, settingValue(one.touch, one.to))) ?? `Change ${name ? inside(name) : "one setting"}`;

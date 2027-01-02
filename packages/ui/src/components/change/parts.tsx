@@ -165,7 +165,7 @@ export function ValueRows({ rows, label, max = 4 }: { rows: ValueRow[]; label: s
             {r.before !== undefined && r.after !== undefined
               ? <><span className="vr-was" title={r.before}>{clip(r.before, 60)}</span><span className="vr-arrow" aria-hidden="true"> → </span><span className="sr-only"> changes to </span><b title={r.after}>{clip(r.after, 60)}</b></>
               : r.after !== undefined ? <>changes to <b title={r.after}>{clip(r.after, 60)}</b></>
-              : r.before !== undefined && <><b title={r.before}>{clip(r.before, 60)}</b> now</>}
+              : r.before !== undefined && <>now <b title={r.before}>{clip(r.before, 60)}</b></>}
           </li>
         );
       })}
@@ -220,13 +220,13 @@ export function ScriptFold({ label, text, open }: { label: string; text: string;
   );
 }
 
-/** Every script of one command: what reads, what changes and what puts it back. */
-export function Scripts({ cmd, open }: { cmd: { read: string; run: string; undo?: string | null }; open?: boolean }) {
+/** Every script of one command: what reads, what changes and what puts it back. Without `read`, only the ones that change something. */
+export function Scripts({ cmd, open, read = true }: { cmd: { read: string; run: string; undo?: string | null }; open?: boolean; read?: boolean }) {
   return (
     <div className="cc-folds">
       <ScriptFold label="Change script" text={cmd.run} open={open} />
       {cmd.undo ? <ScriptFold label="Undo script" text={cmd.undo} open={open} /> : null}
-      <ScriptFold label="Read script" text={cmd.read} />
+      {read && <ScriptFold label="Read script" text={cmd.read} />}
     </div>
   );
 }

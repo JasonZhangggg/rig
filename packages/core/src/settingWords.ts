@@ -3,7 +3,7 @@
 // letter: anything else in it, and the card says only what the script shows.
 
 import type { Command, Touch } from "./change";
-import { RECIPES, registryCommand, registryWord, type Recipe, type RegistryType } from "./shorthand";
+import { RECIPES, registryCommand, registryWord, serviceCommand, type Recipe, type RegistryType } from "./shorthand";
 import { managedGuard } from "./shorthands/policy";
 
 interface Known { title: string; words: Record<string, string>; /** The recipe's own reading of a value, like one bit of it. */ read?: (v: string) => string | undefined }
@@ -50,12 +50,19 @@ const SET = /^Set-ItemProperty -LiteralPath '(HKCU|HKLM):\\((?:[^']|'')+)' -Name
 const TYPES: Record<string, RegistryType> = { DWord: "dword", QWord: "qword", String: "string", ExpandString: "expandString" };
 const unquote = (s: string) => s.replaceAll("''", "'");
 
+const START = /^Set-Service -Name '([A-Za-z0-9_.$-]+)' -StartupType (Automatic|Manual|Disabled)$/;
+
 /**
- * The registry values a command writes, by key and name, when the whole change script is Rig's own registry or policy
+ * What a command writes, by key and name, when the whole change script is Rig's own registry, policy or service
  * shorthand. Null when it holds anything Rig didn't write, since then what it ends up writing is only the script's to say.
  */
 export function writtenValues(cmd: Command): { touch: Touch; to: string }[] | null {
   const run = cmd.run.startsWith(`${managedGuard}\n`) ? cmd.run.slice(managedGuard.length + 1) : cmd.run;
+  const start = START.exec(run);
+  if (start) {
+    const made = serviceCommand({ name: start[1], startType: start[2].toLowerCase() });
+    return typeof made === "string" || made.run !== run ? null : [{ touch: made.touches[0], to: start[2] }];
+  }
   const out: { touch: Touch; to: string }[] = [];
   const again: string[] = [];
   for (const line of run.split("\n")) {

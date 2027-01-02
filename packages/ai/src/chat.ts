@@ -384,7 +384,7 @@ const registrySchema = {
     name: { type: "string", description: "The value's name; \"\" for the key's default value." },
     type: { type: "string", enum: ["dword", "qword", "string", "expandString", "multiString"] },
     value: { anyOf: [{ type: "integer" }, { type: "string" }, { type: "array", items: { type: "string" } }], description: "A whole number for dword (0 to 4294967295) and qword, text for string and expandString, a list of text for multiString." },
-    does: { type: "string", description: "One plain sentence on what this does for the person, for someone who doesn't know the registry. Shown on the card as yours." },
+    does: { type: "string", description: "One plain sentence on what this does for the person, for someone who doesn't know the registry, and anything they'd lose by it, like \"Stops Windows recording your games, so you can't save clips with Game Bar.\" Shown on the card as yours." },
   },
   required: ["key", "name", "type", "value"],
 };
@@ -395,7 +395,7 @@ const serviceSchema = {
   properties: {
     name: { type: "string", description: "The service's name (like Spooler), not its display name." },
     startType: { type: "string", enum: ["automatic", "automaticDelayed", "manual", "disabled"] },
-    does: { type: "string", description: "One plain sentence on what this does for the person, for someone who doesn't know Windows services. Shown on the card as yours." },
+    does: { type: "string", description: "One plain sentence on what this does for the person, for someone who doesn't know Windows services, and anything they'd lose by it. Shown on the card as yours." },
   },
   required: ["name", "startType"],
 };
@@ -961,7 +961,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
     input_schema: {
       type: "object",
       properties: {
-        title: { type: "string", description: "Short card title: the result in plain words, like \"Turn off 3 startup apps\" or \"Turn off game recording\", never the command." },
+        title: { type: "string", description: "Short card title: the result in plain words, like \"Turn off 3 startup apps\" or \"Turn off game recording\", never the command. With several steps, what they do together, like \"Stop the Game Bar pop-up\", not the first step's words." },
         why: { type: "string", description: "One sentence on why this helps with what they asked." },
         steps: {
           type: "array", minItems: 1, maxItems: 8,

@@ -8,7 +8,7 @@ import { DownloadDone, keptBy } from "./DownloadDone";
 import { DownloadProgress, isDownload } from "./DownloadProgress";
 import { ElsewhereFoot, lookOf, OutsideText, touchRow, useBusy, useStale, type Look, type Ready } from "./look";
 import { knownNative, nativeDoes, nativeOf, nativeOwnDoes } from "./native";
-import { Claim, CommandList, Fact, Printed, Scripts, TouchList, ValueRows, type ValueRow } from "./parts";
+import { Claim, CommandList, Fact, Pre, Printed, Scripts, TouchList, ValueRows, type ValueRow } from "./parts";
 import { AlsoChanged, AppliedRead, ownPairs, readLabelOf, TechFold, UndoBar, Undone } from "./Result";
 import { Settle, showAboveDock } from "./Settle";
 import type { StepCardProps } from "./StepCard";
@@ -178,10 +178,11 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
       </dl>
       {look.caution && <p className="callout warn"><strong>Read first:</strong> {look.caution}</p>}
       <TechFold label={t.helper!.kind === "command" ? "What runs" : "Details"} open={live || red || undefined}>
-        {look.folds(live || red)}
+        {cmd ? <Scripts cmd={cmd} open={live || red} read={false} /> : look.folds()}
         <MoreFold open={red || t.helper!.kind !== "command"} bare={t.helper!.kind !== "command"}>
           {(cmd ? cmd.touches.some(touchWhere) : rows.length > 0) && <Fact label={look.whatLabel}>{look.what(ready)}</Fact>}
           {look.facts(ready)}
+          {cmd && <Fact label="How Rig reads it" id={`${id}-read`}><Pre text={cmd.read} labelledBy={`${id}-read`} /></Fact>}
         </MoreFold>
       </TechFold>
       {t.again && <p className="cc-note" role="status">{t.again}</p>}
@@ -200,8 +201,8 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
           )}
           <div className="cs-foot" ref={foot} tabIndex={live ? -1 : undefined} {...(live ? { role: "group", "aria-label": "Apply this change?" } : {})}>
             <Stages at={live ? 1 : 0}>
-              {making ? (look.admin ? "If Windows asks for permission, choose Yes." : "Making the change, then reading it back to check.")
-                : live ? `${apply} makes this change on ${p.pcName}.${look.admin ? " Windows asks for permission first." : ""}${p.more && p.nth ? ` Then step ${p.nth + 1} opens.` : ""}`
+              {making ? (look.admin ? "If Windows asks for permission, choose Yes." : "Making the change, then checking it.")
+                : live ? `${look.admin ? "This makes the change now, once Windows has your permission." : "This makes the change now."}${p.more && p.nth ? ` Step ${p.nth + 1} comes after.` : ""}`
                   : `Next you see ${seen}. Nothing changes yet.`}
             </Stages>
             <div className="cs-acts">
@@ -221,7 +222,7 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
 /** Under what runs: the places it changes, the commands Rig found and what it read. Open where nothing else is there. */
 function MoreFold({ open, bare, children }: { open: boolean; bare: boolean; children: ReactNode }) {
   if (bare) return <>{children}</>;
-  return <details className="cc-fold cs-found" open={open || undefined}><summary>What Rig found in it</summary><div className="cs-more">{children}</div></details>;
+  return <details className="cc-fold cs-found" open={open || undefined}><summary>More details</summary><div className="cs-more">{children}</div></details>;
 }
 
 /** The values that read differently now, in plain words. */
@@ -249,7 +250,7 @@ function Ran({ p, t }: { p: ChatStepProps; t: Told }) {
     <>
       {found ? found.node : gone || a.result.stopped ? null : (
         <div className="cs-result" role="status">
-          {!p.nth && <p className="cs-worked"><Tick />{rows.length ? "It worked. Rig read it back to check." : native?.part.done || native?.part.nothing ? "It ran." : "It ran, and nothing reads differently."}</p>}
+          {!p.nth && <p className="cs-worked"><Tick />{rows.length ? "It worked. Rig checked it afterwards." : native?.part.done || native?.part.nothing ? "It ran." : "It ran, and nothing reads differently."}</p>}
           <ValueRows rows={rows} label="What changed" max={8} />
         </div>
       )}
@@ -315,7 +316,7 @@ function No({ p, t }: { p: ChatStepProps; t: Told }) {
         <p className="cs-next">You can still do this yourself.</p>
         <div className="cs-acts">
           {p.onSkip && <button className="btn ghost sm" type="button" onClick={p.onSkip}>Skip</button>}
-          <button className="btn sm primary" type="button" onClick={p.onSteps}>Show me the steps</button>
+          <button className="btn sm" type="button" onClick={p.onSteps}>Show me the steps</button>
         </div>
       </div>
     </>
@@ -402,7 +403,7 @@ const MARK: Partial<Record<StepStand, string>> = { done: "is-done", failed: "is-
 /** One step on the track. Only the one that's next is open to decide on; one that ran keeps its result in view. */
 function TrackStep({ p, stand, now }: { p: ChatStepProps & { nth: number }; stand: StepStand; now: boolean }) {
   const t = useTold(p);
-  const word = stand === "skipped" ? { text: "Skipped", tone: "quiet" as const } : (stand === "open" && !now) || stand === "done" ? undefined : t.status;
+  const word = stand === "skipped" ? { text: "Skipped", tone: "quiet" as const } : (stand === "open" && !now) || stand === "done" || stand === "failed" ? undefined : t.status;
   const shown = now || stand === "done" || stand === "failed" || stand === "refused" || (stand === "undone" && !!p.outcome);
   return (
     <li className={`cs-step ${MARK[stand] ?? (now ? "is-now" : "is-quiet")}`} aria-current={now ? "step" : undefined}>
@@ -453,7 +454,7 @@ export function ChatTrack({ proposal: p, stepProps, at, canApply, onDecline, onU
   const undone = stands.filter((s) => s === "undone").length;
   const last = bad ? stands.indexOf(bad) + 1 : 0;
   const sum = open >= 0 ? null : bad ? [ran && `${count(ran, n)} before it worked.`, last < n && `Nothing after step ${last} ran.`].filter(Boolean).join(" ") || null
-    : ran ? `${count(ran, n)} worked. Rig read ${ran === 1 ? "it" : "them"} back to check.` : undone ? null : `Nothing changed.`;
+    : ran ? `${count(ran, n)} worked. Rig checked ${ran === 1 ? "it" : "them"} afterwards.` : undone ? null : `Nothing changed.`;
   return (
     <section ref={box} className="proposal step-card cs-card cs-scope" aria-label={p.title} tabIndex={-1}>
       <div className="cs-head"><h3>{p.title}</h3>{open >= 0 ? <span className="cs-place">{status.text}</span> : <StatusWord s={status} />}</div>
@@ -463,10 +464,10 @@ export function ChatTrack({ proposal: p, stepProps, at, canApply, onDecline, onU
           <TrackStep key={i} stand={stands[k]} now={k === open} p={{ ...propsOf(i), nth: k + 1, more: stands.slice(k + 1).includes("open"), undoBelow: !!onUndoAll }} />
         ))}
       </ol>
-      {canApply && open >= 0 && (
+      {canApply && stands.filter((s) => s === "open").length > 1 && open >= 0 && (
         <div className="cs-end">
           <p>{ran ? "The steps you've applied stay as they are." : "Each step asks you first."}</p>
-          <button className="btn ghost sm" type="button" disabled={working} onClick={onDecline}>{ran ? "Stop here" : "Not now"}</button>
+          <button className="btn ghost sm" type="button" disabled={working} onClick={onDecline}>{ran ? "Skip the rest" : "Skip all"}</button>
         </div>
       )}
       {canApply && open < 0 && ran > 0 && onUndoAll && (
