@@ -216,7 +216,8 @@ export const giFragment = (reach: number) => `
 		// The door's own edges stand in front of the strips beside them, and get next to none of their light.
 		float door = mix( 0.15, 1.0, smoothstep( 0.0, 0.03, lo.x ) ); L.rgb *= door; lean *= door;
 		float m = dot( L.rgb, vec3( 1.0 / 3.0 ) );
-		vec3 flat_ = L.rgb * giFacing( m, lean, wn ) * material.diffuseColor;
+		// A wall gets a little less than what faces up, and a ceiling less again, so the faces of a white box stay apart in tone.
+		vec3 flat_ = L.rgb * giFacing( m, lean, wn ) * material.diffuseColor * ( 0.76 + 0.26 * wn.y );
 		vec3 wv = normalize( cameraPosition - wp ), rd = reflect( - wv, wn );
 		// What the room's reflection loses to the walls round it, and a soft highlight from where most of the light is.
 		float open = clamp( m * giFacing( m, lean, rd ) * 1.1, 0.0, 1.0 );

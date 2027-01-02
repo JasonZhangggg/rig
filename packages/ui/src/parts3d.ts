@@ -101,7 +101,7 @@ export function lookShader(m: THREE.Material) {
       #include <opaque_fragment>`)
       // Holes too small to draw one by one melt into an even sheet sooner than the screen's own sampling would have them: left
       // to that, mesh draws waves and stripes that crawl as the PC turns.
-      .replace("#include <alphamap_fragment>", "#ifdef USE_ALPHAMAP\ndiffuseColor.a *= texture2D(alphaMap, vAlphaMapUv, 0.5).g;\n#endif");
+      .replace("#include <alphamap_fragment>", "#ifdef USE_ALPHAMAP\ndiffuseColor.a *= texture2D(alphaMap, vAlphaMapUv, 0.35).g;\n#endif");
   };
   m.customProgramCacheKey = () => "rig-edge";
 }
@@ -168,9 +168,10 @@ function glassShader(m: THREE.MeshStandardMaterial, op: number) {
         vec3 side = abs(face.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
         float far = 14.0 / max(0.12, dot(back, face));
         vec3 on = at + back * far;
-        float s = dot(on, side) + on.y * 0.8, band = mod(s + 9.0, 22.0);
-        // Broad and soft, and only high on the pane: lower down it would stand between the eye and the parts.
-        float lit = smoothstep(0.0, 4.0, band) * (1.0 - smoothstep(5.0, 9.5, band)) * smoothstep(0.45, 1.0, at.y / gleamTop);
+        float s = dot(on, side) + on.y * 0.8, band = mod(s + 9.0, 22.0), w = fwidth(s) * 1.5 + 0.04;
+        // A tall softbox and the thin gap beside it, clear-edged, strongest at the pane's top and gone by its middle: the parts
+        // stay as dark as they are everywhere else.
+        float lit = (smoothstep(0.0, w, band) * (1.0 - smoothstep(2.6, 2.6 + w, band)) + smoothstep(3.0, 3.0 + w, band) * (1.0 - smoothstep(3.5, 3.5 + w, band))) * smoothstep(0.42, 1.05, at.y / gleamTop);
         float graze = pow(1.0 - saturate(dot(-away, face)), 3.0);
         outgoingLight += gleam * lit * (1.0 + 4.0 * graze) * saturate(diffuseColor.a / glassBase);
       }

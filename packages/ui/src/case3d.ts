@@ -54,7 +54,7 @@ function walnut() {
  * Fine round holes in rows set off by half a hole, as an alpha map (white is steel), and how wide one tile of it is. At a
  * few pixels a hole its smaller copies blend it into an even satin tone; up close each hole is round and clean.
  */
-const HOLE_PITCH = 0.034, ROW = Math.sqrt(3) / 2;
+const HOLE_PITCH = 0.05, ROW = Math.sqrt(3) / 2;
 /**
  * Gives a repeating print its own smaller copies, each faded toward the print's mean by `keep` (flat once that runs out).
  * Plainly halved, rows of holes two or three pixels apart stay crisp dots that crawl as the PC turns.
@@ -83,9 +83,9 @@ function fineMesh() {
     for (let row = -1; row <= 4; row++) for (let k = -1; k <= 4; k++) { g.beginPath(); g.ellipse((k + (row % 2 ? 0.75 : 0.25)) * p, (row + 0.5) * p, p * 0.34, (p * 0.34) / ROW, 0, 0, Math.PI * 2); g.fill(); }
   }, { data: true });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  settle(t, 0.62, [1, 1, 0.8, 0.35]);
+  settle(t, 0.62, [1, 0.9, 0.5, 0.1]);
   // Less sharpening along a slant than other prints get: the front is mostly seen at one, where crisp rows crawl as it turns.
-  t.anisotropy = 2;
+  t.anisotropy = 6;
   return { tex: t, w: HOLE_PITCH * 4, h: HOLE_PITCH * 4 * ROW };
 }
 /** A honeycomb of thin steel, for fan openings. */
@@ -144,7 +144,7 @@ function folded(line: [number, number][], y0: number, y1: number) {
 function meshFront(kit: Kit, geo: THREE.BufferGeometry, color: string) {
   const g = new THREE.Group();
   // The case's own colour, much darker, so its holes read darker than the steel round them in any theme.
-  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.3), { op: 0.88, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
+  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.2), { op: new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }).l > 0.5 ? 0.9 : 0.6, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
   filter.position.z = -0.012;
   // Little light gets in through mesh and filter: without this the gaps round the front fans drew stripes on the board.
   filter.castShadow = true;

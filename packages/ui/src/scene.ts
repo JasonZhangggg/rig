@@ -172,7 +172,7 @@ const PCIE1 = { u: 42, v: 156, w: 89, h: 7 }, CARD_UP = 0.05;
 const CARD_Z = 0.1, CARD_IN = 0.042;
 
 /** How much more light a part shown alone is given, on top of the theme's. */
-const ALONE = 0.3;
+const ALONE = 0.6;
 /** How far the lowest drive's underside in the bay under the shroud stands over the case's floor. */
 const BAY_GAP = 0.022;
 
@@ -312,7 +312,7 @@ export function createScene(
   /** Sets how the studio's light falls off: down the PC, and across a part shown alone, from its corner nearest the light. */
   function fallOver() {
     const alone = fade.kept && fade.kept !== "case" ? fade.t : 0, by = theme().fall ?? 0;
-    GI.giFallBy.value = by + (0.62 - by) * alone;
+    GI.giFallBy.value = by + (0.72 - by) * alone;
     if (alone < 0.5) { GI.giFall.value.set(0, 1 / Math.max(1, inside.box.max.y), 0, 0); overOf = ""; return; }
     const key = `${root.uuid} ${fade.kept}`;
     if (overOf !== key) {
@@ -783,6 +783,8 @@ export function createScene(
       // In the case's frame, as the case's own fans are placed: the cooler isn't in the scene yet.
       if (mount.where === "top") { cool.updateMatrixWorld(true); radBox = new THREE.Box3().setFromObject(rad); }
     }
+    // Its pump hangs under its radiator, so it isn't shown from above.
+    cool.userData.hangs = !!parts.radiator;
     add(cool, "cpu", [-0.9, 1.75, 0]);
 
     // Memory sticks in the slots that hold them, as tall as the kit really is
@@ -1367,6 +1369,8 @@ export function createScene(
     const board = alone && id === "motherboard" && state.pc?.kind === "tower";
     // Face on is the board's alone: parts that stand on it, like the memory, would be seen by their edge from there.
     side = board ? dir.clone() : null;
+    // Any other part alone is seen from a little above, so it shows its top as well as its side.
+    if (alone && !board && dir.y < 0.4 && !mine.some((e) => e.obj.userData.hangs)) { dir.y = 0; dir.normalize().multiplyScalar(Math.sqrt(1 - 0.16)).setY(0.4); }
     if (board) dir = faceOn(_box, dir);
     // In the head's small picture there's no close-up to match, so the board is framed like any other part.
     const solo = alone && (!board || stageH < 200) ? soloFrame(_sphere, dir) : null;
