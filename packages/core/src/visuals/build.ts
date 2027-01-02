@@ -2,10 +2,14 @@
 // data. A new kind is a row here; a new look is a drawing in types.ts and its view in the chat.
 
 import { none, type Built, type VisualData, type VisualInput, type VisualKind } from "./data";
+import { beforeAfter } from "./beforeAfter";
+import { days } from "./days";
 import { gameSession } from "./game";
+import { games } from "./games";
+import { partsNow } from "./partsNow";
 import { readings } from "./stretch";
 
-export const VISUAL_KINDS: readonly VisualKind[] = [gameSession, readings];
+export const VISUAL_KINDS: readonly VisualKind[] = [gameSession, readings, beforeAfter, games, days, partsNow];
 
 /** Builds the visual Claude asked for, or says why it can't. Never throws: data that can't be read is a reason too. */
 export async function buildVisual(input: VisualInput, d: VisualData): Promise<Built> {

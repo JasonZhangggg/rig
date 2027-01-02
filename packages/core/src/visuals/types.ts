@@ -66,7 +66,13 @@ export interface PairsVisual extends Base {
 export interface BarsVisual extends Base {
   kind: "bars";
   unit: FigureUnit;
-  rows: { name: string; v: number; of?: number; guess?: true; says?: string; lead?: true }[];
+  rows: {
+    name: string; v: number; of?: number; guess?: true; says?: string; lead?: true;
+    /** What it read most of the time, where `v` is its highest. */
+    usual?: number;
+    /** At or past its limit, and not as it's built to run: the one row in the needs-a-look color. */
+    look?: true;
+  }[];
 }
 
 /** One column per day, or per start of Windows. A day with no reading is null, which isn't zero. */

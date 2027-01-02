@@ -18,7 +18,7 @@ const point: Check = (v) => Array.isArray(v) && v.length > 1 && v.length < 8 && 
 const DRAWINGS: Record<Drawing, Check> = {
   lines: has({ unit: str, lines: list(has({ name: str, high: or(num, null), usual: or(num, null) }), 6), points: list(point, 2000), "limit?": has({ v: num }), "peak?": has({ t: num, v: num }), "marks?": list(has({ t: num, label: str })), "gaps?": list(span), "spans?": list(span) }),
   pairs: has({ unit: str, was: str, now: str, rows: list(has({ name: str, was: num, now: num })) }),
-  bars: has({ unit: str, rows: list(has({ name: str, v: num, "of?": num, "says?": str })) }),
+  bars: has({ unit: str, rows: list(has({ name: str, v: num, "of?": num, "usual?": num, "says?": str })) }),
   columns: has({ unit: str, each: str, cols: list(has({ t: num, v: or(num, null) })), "lead?": num }),
   events: has({ rows: list(has({ t: num, title: str, "says?": str, "times?": num })) }),
   space: has({ total: num, free: num, parts: list(has({ name: str, gb: num, "top?": list(has({ name: str, gb: num })) })) }),
