@@ -109,7 +109,7 @@
 .viz-table :is(th, td):first-child { padding-left: 0; }
 .viz-table thead th { padding-top: 0; color: var(--text-3); font: var(--t-label); vertical-align: bottom; }
 .viz-table tbody tr { border-top: 1px solid var(--line); }
-.viz-table tbody th { overflow-wrap: anywhere; }
+.viz-table tbody th { overflow-wrap: break-word; }
 .viz-table .is-fig { text-align: right; }
 .viz-table td.is-fig { white-space: nowrap; }
 .viz-table td { color: var(--text-2); }
