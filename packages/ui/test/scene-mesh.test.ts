@@ -13,7 +13,7 @@ vi.mock("three", async (real) => {
     info = { render: { triangles: 0, calls: 0 }, autoReset: true, reset() {} };
     debug = { checkShaderErrors: false };
     constructor() { return new Proxy(this, { get: (t, k) => (k in t ? t[k as keyof FakeRenderer] : () => {}) }); }
-    render(scene: ThreeModule.Scene) { seen.scene = scene; }
+    render(scene: ThreeModule.Scene) { if (scene.name !== "finish") seen.scene = scene; }
   }
   class FakePMREM { fromScene() { return { texture: new THREE.Texture() }; } dispose() {} }
   return { ...THREE, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePMREM };

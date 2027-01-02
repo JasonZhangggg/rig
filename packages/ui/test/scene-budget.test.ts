@@ -42,6 +42,7 @@ vi.mock("three", async (real) => {
       return new Proxy(this, { get: (t, k) => (k in t ? t[k as keyof FakeRenderer] : () => {}) });
     }
     render(scene: ThreeModule.Scene, camera: ThreeModule.Camera) {
+      if (scene.name === "finish") return;
       if (this.info.autoReset) this.info.reset();
       if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
       if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();

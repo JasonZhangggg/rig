@@ -2,7 +2,7 @@
 // inside, one of how much light is at each point and one of which way it comes from, and a flat one of the shadow on
 // the floor. Until the first bake comes back, a plain guess stands in: brighter toward the glass.
 import * as THREE from "three";
-import type { Baked, BakeJob, FloorSpec, Grid, Sky, Soup } from "./bake";
+import type { Baked, BakeJob, FloorSpec, Grid, Lamp, Sky, Soup } from "./bake";
 
 /** What every material that takes the baked light shares. The PC view sets it while it draws (scene.ts). */
 export const GI = {
@@ -33,10 +33,13 @@ export interface LightVolume { light: THREE.Data3DTexture; lean: THREE.Data3DTex
 export const volumeOf = (b: Pick<Baked, "light" | "lean">, grid: Grid): LightVolume => ({ light: picture(b.light, grid.n), lean: picture(b.lean, grid.n), grid });
 
 /** A stand-in until the bake is back: light coming in through the glass (-x), dimmer away from it. */
-export function guess(grid: Grid, sky: Sky): LightVolume {
+export function guess(grid: Grid, sky: Sky, lamps: Lamp[] = []): LightVolume {
+  // The lamps' light, spread over the walls it falls on: bright at the top, where most of them are.
+  const [W, H, D] = [0, 1, 2].map((a) => grid.max[a] - grid.min[a]), walls = 2 * (W * H + W * D + H * D);
+  const sent = lamps.reduce((a, l) => a + (4 * Math.hypot(...l.u) * Math.hypot(...l.v) * (l.glow[0] + l.glow[1] + l.glow[2])) / 3, 0) / walls;
   const n: Grid["n"] = [4, 4, 4], light = new Float32Array(256), lean = new Float32Array(256);
   for (let i = 0; i < 64; i++) {
-    const x = (i % 4) / 3, y = (Math.floor(i / 4) % 4) / 3, v = sky.side * (0.85 - 0.4 * x) * (0.7 + 0.3 * y);
+    const x = (i % 4) / 3, y = (Math.floor(i / 4) % 4) / 3, v = sky.side * (0.85 - 0.4 * x) * (0.7 + 0.3 * y) + sent * (0.5 + y);
     light.set([v, v, v, 0.4], i * 4); lean.set([-0.4 * v, 0.2 * v, 0.05 * v, 0], i * 4);
   }
   return volumeOf({ light, lean }, { ...grid, n });

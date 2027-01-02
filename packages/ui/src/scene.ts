@@ -664,7 +664,7 @@ export function createScene(
     ];
     // What takes the case's own light: everything between its panels' inner faces, never along one (AO_REACH), as far back
     // as the tray's face.
-    inside.box.set(new THREE.Vector3(-W / 2 + 0.027, cs.floor + 0.005, -D / 2 + 0.02), new THREE.Vector3(cs.surf + 0.07, H - 0.06, D / 2 - 0.035));
+    inside.box.set(new THREE.Vector3(-W / 2 + 0.027, cs.floor + 0.0075, -D / 2 + 0.02), new THREE.Vector3(cs.surf + 0.07, H - 0.06, D / 2 - 0.035));
     // Light strips tucked behind the door's frame, along its top and down its front edge. Real ones are there; the view doesn't draw them.
     const strip = th.inside?.strip ?? 0, white = (k: number): Vec3 => [k, k, k];
     inside.lamps = [
@@ -1015,7 +1015,6 @@ export function createScene(
     const grid: Grid = { min, max, n: [0, 1, 2].map((a) => (none ? 2 : Math.max(2, Math.round((max[a] - min[a]) / cell) + 1))) as Grid["n"] };
     GI.giGain.value = look.gain;
     inside.volume?.light.dispose(); inside.volume?.lean.dispose();
-    inside.volume = none ? null : guess(grid, look.sky);
     const turning = new Set(state.rotors.map((r) => r.rotor));
     // A fan with lit blades lights the case as a glowing disc would, from both its sides.
     const lamps = [...inside.lamps];
@@ -1028,6 +1027,7 @@ export function createScene(
         lamps.push({ at: [0, 1, 2].map((i) => m[12 + i] + 0.13 * m[8 + i]) as Vec3, u: [0, 1, 2].map((i) => m[i] * k) as Vec3, v: [0, 1, 2].map((i) => m[4 + i] * k) as Vec3, glow: [c.r, c.g, c.b].map((x) => x * th.lamps!.blades * 5) as Vec3 });
       }
     }
+    inside.volume = none ? null : guess(grid, look.sky, lamps);
     const soup = soupOf(root, LOOK.blackLevel.value, (o) => turning.has(o) || !!o.userData.shade);
     baker.start({ soup, lamps, sky: look.sky, grid, floor, rays: 0, bounces: 3 }, [20, 180]);
   }

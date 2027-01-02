@@ -15,7 +15,7 @@ vi.mock("three", async (real) => {
     debug = { checkShaderErrors: false };
     toneMapping = 0;
     constructor() { seen.renderer = this; return new Proxy(this, { get: (t, k) => (k in t ? t[k as keyof FakeRenderer] : () => {}) }); }
-    render(scene: ThreeModule.Scene) { seen.scene = scene; }
+    render(scene: ThreeModule.Scene) { if (scene.name !== "finish") seen.scene = scene; }
   }
   class FakePMREM { fromScene() { return { texture: new THREE.Texture() }; } dispose() {} }
   return { ...THREE, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePMREM };
@@ -126,7 +126,7 @@ describe("the 3D PC's light", () => {
       // The frosted covers over what may be a light (marked `lamp`, for a view that lights its PC) keep to a trace of plain
       // white: frosted plastic, not a light that's on. Nothing else glows.
       const lit = parts.map(matOf).filter((m) => m.emissive.r + m.emissive.g + m.emissive.b > 0 && m.emissiveIntensity > 0);
-      expect(lit.filter((m) => m.userData.lamp !== true)).toEqual([]);
+      expect(lit.filter((m) => !m.userData.lamp)).toEqual([]);
       for (const m of lit) {
         expect(m.emissive.getHexString()).toBe("ffffff");
         expect(m.emissiveIntensity).toBeLessThanOrEqual(0.12);

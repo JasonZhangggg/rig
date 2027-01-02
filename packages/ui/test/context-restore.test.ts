@@ -21,6 +21,7 @@ vi.mock("three", async (real) => {
       return new Proxy(this, { get: (t, k) => (k in t ? t[k as keyof FakeRenderer] : () => {}) });
     }
     render(scene: ThreeModule.Scene) {
+      if (scene.name === "finish") return;
       const shadows = this.shadowMap.enabled && (this.shadowMap.autoUpdate || this.shadowMap.needsUpdate);
       this.shadowMap.needsUpdate = false;
       this.frames.push({ env: scene.environment, shadows });

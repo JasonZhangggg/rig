@@ -15,6 +15,7 @@ vi.mock("three", async (real) => {
     debug = { checkShaderErrors: false };
     constructor() { return new Proxy(this, { get: (t, k) => (k in t ? t[k as keyof FakeRenderer] : () => {}) }); }
     render(scene: ThreeModule.Scene, camera: ThreeModule.Camera) {
+      if (scene.name === "finish") return;
       if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
       if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
       gl.last = { scene, camera };

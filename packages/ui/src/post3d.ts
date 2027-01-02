@@ -104,7 +104,7 @@ export interface Finish {
 export function createFinish(renderer: THREE.WebGLRenderer): Finish {
   const quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)));
   quad.frustumCulled = false;
-  const stage = new THREE.Scene(); stage.add(quad); stage.matrixWorldAutoUpdate = false;
+  const stage = new THREE.Scene(); stage.name = "finish"; stage.add(quad); stage.matrixWorldAutoUpdate = false;
   const cam = new THREE.Camera();
   const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
   const depth = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
