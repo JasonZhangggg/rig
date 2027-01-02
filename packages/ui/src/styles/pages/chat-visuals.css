@@ -58,6 +58,7 @@
 .viz-pairs .viz-limit .bar-row span { grid-column: 2; justify-self: end; font-size: 12px; }
 
 .viz-cols { font-size: 13px; }
+.viz-cols .viz-free { margin-bottom: 14px; }
 .viz-cols-lead { margin: 0 0 6px; color: var(--text-3); white-space: nowrap; }
 .viz-cols-lead > span { position: relative; left: var(--x); display: inline-block; transform: translateX(calc(-1 * var(--x))); }
 .viz-cols-lead b { color: var(--text); font-weight: 600; }
@@ -176,7 +177,7 @@
 .viz-page-sheet { position: absolute; }
 .viz-page canvas { display: block; background: var(--paper); }
 .viz-page[data-state="opening"] canvas { visibility: hidden; }
-.viz-page-ring { position: absolute; box-sizing: content-box; margin: -6px -10px; padding: 4px 8px; border: 2px solid var(--accent-on-paper); border-radius: 6px; }
+.viz-page-ring { position: absolute; box-sizing: content-box; margin: -5px -7px; padding: 3px 5px; border: 2px solid var(--accent-on-paper); border-radius: 6px; }
 .viz-page-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); font-size: 13px; }
 .viz-page-none { margin: 0; color: var(--text-2); }
 
