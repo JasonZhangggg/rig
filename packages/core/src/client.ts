@@ -453,6 +453,8 @@ export interface RigClient {
   addManualFile(machineId: string, target: ManualTarget, file: { name: string; bytes: number }): Promise<Manual>;
   /** The PDF of a found manual, downloaded through Rig's server. Throws for an added file (only the device it was added on has it). */
   manualFile(machineId: string, manualId: string): Promise<ArrayBuffer>;
+  /** The same PDF when this client has it without a download, else null. Only the demo does: it makes its manuals itself. */
+  manualAtHand?(machineId: string, manualId: string): Promise<ArrayBuffer | null>;
   /** Saves the text read from each page and the diagram pages found, so search and the chat can use them. */
   saveManualPages(machineId: string, manualId: string, pages: ManualPage[], diagrams: ManualDiagram[]): Promise<Manual>;
   /** Searches the PC's manuals (or one of them). Best matches first, at most `limit` (default 20). */

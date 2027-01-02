@@ -6,6 +6,7 @@
 // and Chrome before 140 don't have, and pages never drew there. The legacy build
 // carries its own fill-ins for them, in the worker too.
 
+import { ringFor, type Ring } from "./onPage";
 import { clampPages, joinTextItems, MANUAL_MAX_PAGES, type ManualPage } from "@rig/core";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist/legacy/build/pdf.mjs";
 
@@ -125,6 +126,15 @@ export async function renderPage(bytes: ArrayBuffer, n: number, canvas: HTMLCanv
     page.cleanup();
   }
   return { pageCount: doc.numPages, height: base.height * scale };
+}
+
+/** Page n's height for its width, and where a name is printed on it, as shares of the page. */
+export async function lookAtPage(bytes: ArrayBuffer, n: number, find?: string): Promise<{ ratio: number; ring: Ring | null }> {
+  const doc = await open(bytes);
+  const page = await doc.getPage(Math.min(Math.max(1, n), doc.numPages));
+  const view = page.getViewport({ scale: 1 });
+  const items = find ? (await page.getTextContent()).items.flatMap((it) => ("str" in it ? [it] : [])) : [];
+  return { ratio: view.height / view.width, ring: find ? ringFor(items, find, (x, y) => { const [px, py] = view.convertToViewportPoint(x, y); return [px / view.width, py / view.height]; }) : null };
 }
 
 /** True when an error is a drawing that was replaced by a newer one, not a real failure. */

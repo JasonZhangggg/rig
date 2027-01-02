@@ -9,6 +9,9 @@ const obj = (v: unknown): v is Raw => !!v && typeof v === "object" && !Array.isA
 const num: Check = (v) => typeof v === "number" && Number.isFinite(v);
 const str: Check = (v) => typeof v === "string" && v.length <= 400;
 const or = (c: Check, other: unknown): Check => (v) => v === other || c(v);
+const one = (...of: string[]): Check => (v) => of.includes(v as string);
+/** Pins along a header: small, as the drawing makes one of each. */
+const count: Check = (v) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= 40;
 const list = (c: Check, max = 400): Check => (v) => Array.isArray(v) && v.length <= max && v.every(c);
 /** An object with these fields; `?` at the end of a name means it may be missing. */
 const has = (fields: Record<string, Check>): Check => (v) => obj(v) && Object.entries(fields).every(([k, c]) => (k.endsWith("?") ? v[k.slice(0, -1)] === undefined || c(v[k.slice(0, -1)]) : c(v[k])));
@@ -22,9 +25,9 @@ const DRAWINGS: Record<Drawing, Check> = {
   columns: has({ unit: str, each: str, cols: list(has({ t: num, v: or(num, null) })), "lead?": num }),
   events: has({ rows: list(has({ t: num, title: str, "says?": str, "times?": num })) }),
   space: has({ total: num, free: num, parts: list(has({ name: str, gb: num, "top?": list(has({ name: str, gb: num })) })) }),
-  board: has({ board: has({ w: num, h: num, form: str, source: str, items: list(has({ id: str, kind: str, label: str, u: num, v: num, w: num, h: num })) }), spots: list(str), label: str }),
-  pins: has({ cols: num, rows: num, pins: list(has({ n: num, name: or(str, null) })) }),
-  ports: has({ ports: list(has({ kind: str, name: str, state: str, "holds?": str })) }),
+  board: has({ board: has({ w: num, h: num, form: one("atx", "matx", "itx", "eatx"), source: str, items: list(has({ id: str, name: str, kind: str, label: str, u: num, v: num, w: num, h: num, "pins?": has({ cols: count, rows: count }) })) }), spots: list(str), label: str }),
+  pins: has({ cols: count, rows: count, pins: list(has({ n: num, name: or(str, null) })) }),
+  ports: has({ ports: list(has({ kind: str, name: str, state: one("used", "free", "maybe", "unknown"), "count?": num, "holds?": str })) }),
   page: has({ manualId: str, page: num, "find?": str }),
   table: has({ head: list(str, 8), rows: list(list(str, 8)), "figures?": list(num, 8), "lead?": num }),
 };

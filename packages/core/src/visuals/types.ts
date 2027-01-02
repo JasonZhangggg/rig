@@ -119,7 +119,18 @@ export interface PinsVisual extends Base {
 /** A row of plugs on the back of the PC, with what's in them. */
 export interface PortsVisual extends Base {
   kind: "ports";
-  ports: { kind: string; name: string; /** What's in it, when Windows says. */ holds?: string; state: "used" | "free" | "maybe" | "unknown"; pick?: true }[];
+  ports: {
+    /** The plug's shape: "hdmi", "dp", "usb-c", "usb"... */
+    kind: string;
+    name: string;
+    /** How many of it, when they're drawn as one. */
+    count?: number;
+    /** What's in it, when Windows says. With "maybe", what may be: Windows doesn't say which of several it's in. */
+    holds?: string;
+    state: "used" | "free" | "maybe" | "unknown";
+    /** The one the answer is about. Every one of a "maybe" row, when it's in one of those. */
+    pick?: true;
+  }[];
 }
 
 /** One page of a manual Rig has read. The screen draws it from the PDF on this device. */

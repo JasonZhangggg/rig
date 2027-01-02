@@ -32,7 +32,11 @@ export const playAsks: readonly VisualAsk[] = [
   {
     asks: /(temps?|temperatures?|readings?).*(last night|yesterday|today|last 24 hours|this week|past week)/,
     doing: "Reading the last day's log",
-    show: (q, d) => (/week/.test(q) ? { what: "readings", from: new Date(d.now - 7 * 864e5).toISOString() } : { what: "readings" }),
+    show: (q, d) => {
+      const today = new Date(d.now).setHours(0, 0, 0, 0), yesterday = new Date(today).setDate(new Date(today).getDate() - 1);
+      if (/week/.test(q)) return { what: "readings", from: new Date(d.now - 7 * 864e5).toISOString() };
+      return /yesterday|last night/.test(q) ? { what: "readings", from: new Date(yesterday).toISOString(), to: new Date(today).toISOString() } : { what: "readings" };
+    },
     says: heatSays,
   },
 ];

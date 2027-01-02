@@ -11,6 +11,7 @@ export const VISUAL_RULES = `Showing things:
 - Don't use it for a yes or no, one figure, a how-to with nothing to look at, or to decorate. One visual answers most questions; at most ${VISUALS_MAX} in an answer, and only when each answers a different part of it.
 - Call it before you write the answer, and read what it says it drew: those are the figures to use. Then lead with the point in one to three short sentences, like "Your graphics card stayed cool, 74°C at its hottest and 19° under its limit." Don't describe the picture, list the figures it already shows, or repeat its title.
 - You choose what it shows, never a figure in it. When it says there is no data, tell the person that plainly and why (Rig or its background recorder wasn't running, the game wasn't seen), and answer from what there is. Never fill in figures yourself, and never draw a chart or a made-up picture out of text characters.
+- Where something goes on the motherboard is board, and which pins a wire goes on is pins: Rig marks the spot itself. Use manual_page when they ask for the manual or its page, or when board or pins says it doesn't have this board's own layout and the manual has been read. For a job with several steps, show the spot and give the steps with show_steps.
 - A Markdown table is for a comparison show_visual doesn't have, like two things you read about on the web.`;
 
 export const visualTool: Anthropic.Beta.BetaTool = {

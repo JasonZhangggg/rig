@@ -55,7 +55,7 @@ function rows(v: Visual, w: Words, f: (x: number, unit: FigureUnit) => string): 
     case "space": return [`${f(v.free, "gb")} free of ${f(v.total, "gb")}`, ...v.parts.map((p) => `${p.name}: ${f(p.gb, "gb")}${p.top?.length ? ` (${p.top.map((t) => `${t.name} ${f(t.gb, "gb")}`).join(", ")})` : ""}`)];
     case "board": return [`Marked on the board: ${v.label}`];
     case "pins": return v.pins.flatMap((p) => (p.name ? [`Pin ${p.n}: ${p.name}${p.lit ? " (marked)" : ""}`] : []));
-    case "ports": return v.ports.map((p) => `${p.name}${p.pick ? " (marked)" : ""}: ${p.holds ?? { used: "in use", free: "free", maybe: "maybe in use", unknown: "Rig can't see what's in it" }[p.state]}`);
+    case "ports": return v.ports.map((p) => `${p.name}${p.count ? `, ${p.count} of them` : ""}${p.pick ? " (marked)" : ""}: ${p.holds ? `${p.state === "maybe" ? "maybe " : ""}${p.holds}` : { used: "in use", free: "free", maybe: "maybe in use", unknown: "Rig can't see what's in it" }[p.state]}`);
     case "page": return [`Page ${v.page}${v.find ? `, with ${v.find} ringed` : ""}`];
     case "table": return tableRows(v, w);
   }
