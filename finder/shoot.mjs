@@ -77,10 +77,9 @@ await Promise.all([
   }),
 ]);
 await step("slots", async () => {
-  if (name !== "after") return;
   const p = await open(wide, { board: "b650", hash: "#pc/motherboard" }); await p.getByRole("tab", { name: "Slots" }).click(); await p.waitForTimeout(500);
   for (const t of ["Fan headers", "Front panel, USB, audio and lighting"]) await p.getByRole("button", { name: t }).click();
-  await p.waitForTimeout(300); await p.screenshot({ path: `${out}/slots-b650.png`, fullPage: true });
+  await p.waitForTimeout(300); await p.screenshot({ path: `${out}/${name}-slots-b650.png`, fullPage: true });
 });
 await step("big", async () => {
   // Text at 150%, as the app's Largest or a person's own browser zoom.
