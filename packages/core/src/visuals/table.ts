@@ -43,6 +43,14 @@ function drives(d: VisualData): Made | string {
 function memory(d: VisualData): Made | string {
   const inv = d.inventory, sticks = inv?.memory.modules ?? [];
   const size = (mb: number) => `${Math.round(mb / 1024)} GB`, speed = (m?: (typeof sticks)[number]) => (m?.speedMhz ? `${transferRate(m.speedMhz, m.partNumber)} MT/s` : "");
+  const board = d.view.board?.memory ?? [];
+  if (!inv && board.length) {
+    const total = d.view.board!.memorySlots;
+    return {
+      title: "Memory", ...(total && total >= board.length ? { sub: `${board.length} of ${total} slots used` } : {}), head: ["Stick", "Made by", "Size", "Speed"], figures: [2, 3],
+      rows: board.map((m, i) => [m.slot ? shortSlot(m.slot) : `Stick ${i + 1}`, [m.maker, partNumberOf(m.partNumber)].filter(Boolean).join(" ") || "Not reported", `${m.gb} GB`, m.mts ? `${m.mts} MT/s` : ""]), open: { kind: "part", part: "ram" },
+    };
+  }
   if (!inv || !sticks.length) return `Windows didn't tell Rig which memory this ${machineWord(d.view.kind)} has.`;
   const open = { kind: "part", part: "ram" } as const, soldered = solderedMemory(inv);
   // Windows can list memory on the board as eight small modules. None of them is a stick.
@@ -153,7 +161,6 @@ function build(input: VisualInput, d: VisualData): Built {
 export const table: VisualKind = {
   what: "table",
   answers: "List my drives. Show me my memory sticks. What screens do I have and how fast do they run? How fast are my fans? Show all my temperatures right now. Which drivers are old? (A list of what's in the PC now. For temperatures over time use readings, for what fills one drive use drive.)",
-  fields: ["of"],
   takes: "of: drives, memory, screens, fans, temps or drivers (graphics drivers and the BIOS).",
   build,
 };

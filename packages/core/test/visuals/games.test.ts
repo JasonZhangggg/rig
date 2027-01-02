@@ -19,9 +19,9 @@ const month = [
 describe("games side by side", () => {
   it("puts the hottest first, each against the card's limit, with what it mostly was", async () => {
     const { v } = await shown({ what: "games", of: "heat" }, await pcData({ points: month }));
-    expect(v.title).toBe("Graphics card at its hottest, by game");
+    expect(v.title).toBe("Graphics card, hottest by game");
     expect(v.rows).toEqual([
-      { name: "Cyberpunk 2077", v: 86, of: 90, usual: 80, lead: true },
+      { name: "Cyberpunk 2077", v: 86, of: 90, usual: 80, look: true, says: "near the limit", lead: true },
       { name: "Counter-Strike 2", v: 70, of: 90, usual: 66 },
       { name: "League of Legends", v: 64, of: 90, usual: 60 },
     ]);

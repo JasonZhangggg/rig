@@ -18,12 +18,12 @@ describe("the demo's answers from its history", () => {
   it.each([
     ["Did turning off Widgets free memory?", "pairs", "Memory in use"],
     ["Is it running hotter since the driver update?", "pairs", "Graphics card temperature"],
-    ["Which game runs hottest?", "bars", "Graphics card at its hottest, by game"],
+    ["Which game runs hottest?", "bars", "Graphics card, hottest by game"],
     ["What do I play most?", "bars", "Hours played, by game"],
     ["How much did I play this week?", "columns", "Hours played each day"],
     ["Is it getting hotter lately?", "columns", "Graphics card, hottest each day"],
     ["Is it starting slower?", "columns", "Time to reach the desktop, each start"],
-    ["Are my temps OK right now?", "bars", "Temperatures against each part's limit"],
+    ["Are my temps OK right now?", "bars", "Temperatures now"],
   ])("draws %s", async (q, kind, title) => {
     const { text, visuals } = await ask(q);
     expect(visuals).toHaveLength(1);
@@ -33,9 +33,8 @@ describe("the demo's answers from its history", () => {
 
   it("counts the month's crashes", async () => {
     const { text, visuals: [v] } = await ask("How often has it crashed this month?");
-    if (v?.kind !== "columns") throw new Error(text);
-    expect(v.cols).toHaveLength(30);
-    expect(text.toLowerCase()).toContain(figure(v.cols.reduce((n, c) => n + (c.v ?? 0), 0), "times"));
+    if (v?.kind !== "events") throw new Error(text);
+    expect(text.toLowerCase()).toContain(figure(v.rows.length, "times"));
   });
 
   it.each([

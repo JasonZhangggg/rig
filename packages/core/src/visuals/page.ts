@@ -41,7 +41,6 @@ async function build(input: VisualInput, d: VisualData): Promise<Built> {
 export const manualPage: VisualKind = {
   what: "manual_page",
   answers: "Show me the page in my manual about something. What does the manual's own drawing look like? When they only want to know where something is or which pin is which, use board or pins instead.",
-  fields: ["manual_id", "page", "find"],
   takes: "manual_id and page: the page search_manuals or the PC block's diagrams give. find: a name printed on that page to ring, like F_PANEL, exactly as printed. Leave it out for the whole page.",
   build,
 };

@@ -24,7 +24,7 @@ export function Space({ v }: { v: SpaceVisual }) {
         {v.parts.map((p) => (
           <li key={p.name} className={p === open ? "is-lead" : undefined}>
             <span>{p.name}</span><b className="num">{spaceText(p.gb)}</b>
-            {p === open && <small>{p.top!.map((t) => `${t.name} ${spaceText(t.gb)}`).join(", ")}</small>}
+            {p === open && <small>{p.top!.map((t) => `${t.name} ${spaceText(t.gb).replace(" ", "\u00a0")}`).join(", ")}</small>}
           </li>
         ))}
       </ul>

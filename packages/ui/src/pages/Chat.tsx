@@ -284,6 +284,7 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean, area: RefObje
 const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: { m: ChatMessage; last: boolean; fresh: boolean; board: BoardLinks | null; chatId: string | null; shown: ReadonlySet<string> }) {
   const inUnit = useTempText();
   const unit = useTempUnit();
+  const visuals = useMemo(() => cleanVisuals(m.visuals), [m.visuals]);
   const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
   if (m.report) return <ReportLine text={m.text} fresh={fresh} />;
@@ -298,7 +299,6 @@ const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: 
   const done = !m.pending;
   const read = [...(m.sources ?? []).map((x) => x.url), ...(m.links ?? []).map((l) => l.url)];
   const pages = pagesOf(m.sources);
-  const visuals = useMemo(() => cleanVisuals(m.visuals), [m.visuals]);
   // Words fade in only in an answer watched arriving: one already under way when Ask opens shows as it stands.
   return (
     <div className={`msg claude${last ? " is-last" : ""}${isNew}`}>

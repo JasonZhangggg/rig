@@ -1,4 +1,4 @@
-// One page of a manual, drawn from the PDF on this device: close up around the name asked about, else the whole page.
+// One page of a manual, drawn from the PDF on this device: from a little above the name asked about, else the whole page.
 // Nothing is downloaded to draw it. Pressing it opens the manual there.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PageVisual } from "@rig/core";
@@ -8,27 +8,27 @@ import { closePdf, isCancelled, lookAtPage, renderPage } from "../../../manuals/
 import { openManual } from "../../../manuals/viewerState";
 import { useActions, useStillPC } from "../../../state";
 
-/** How tall a whole page and a close-up may be. */
-const WHOLE = 460, CLOSE = 360;
-/** A page narrower than this has words too small to read, so a close-up in a narrow chat shows part of its width instead. */
-const READABLE = 640;
+/** How tall a page may be. */
+const TALL = 480;
+/** Where the name stands in a page too tall to show whole: what it heads is under it. */
+const RING_AT = 0.25;
 /** An A4 page's height for its width. Room is kept for one before the page is read, and a shorter page stands in it. */
 const A4 = 1.414;
 
 interface Sheet { w: number; h: number; x: number; y: number; ring: Ring | null }
 const within = (v: number, most: number) => (most < 0 ? most / 2 : Math.min(most, Math.max(0, v)));
 
-/** The page's size and how far it's moved in its frame, so the ring stands in the middle. */
+/** The page's size and how far it's moved in its frame. With a name to show it fills the width, and never loses its sides. */
 export function sheetFor(width: number, height: number, ratio: number, ring: Ring | null): Sheet {
-  const w = ring ? Math.max(width, READABLE) : Math.min(width, height / ratio), h = w * ratio;
-  return { w, h, ring, x: within(ring ? (ring.x + ring.w / 2) * w - width / 2 : 0, w - width), y: within(ring ? (ring.y + ring.h / 2) * h - height / 2 : 0, h - height) };
+  const w = ring ? width : Math.min(width, height / ratio), h = w * ratio;
+  return { w, h, ring, x: within(0, w - width), y: within(ring ? (ring.y + ring.h / 2) * h - height * RING_AT : 0, h - height) };
 }
 
 export function Page({ v }: { v: PageVisual }) {
   const { client } = useActions(), pc = useStillPC();
   const frame = useRef<HTMLButtonElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0), [sheet, setSheet] = useState<Sheet | null>(null), [state, setState] = useState<"opening" | "drawn" | "away" | "failed">("opening");
-  const height = v.find ? CLOSE : Math.round(Math.min(WHOLE, width * A4)) || WHOLE;
+  const height = Math.round(Math.min(TALL, width * A4)) || TALL;
 
   useLayoutEffect(() => {
     const el = frame.current;

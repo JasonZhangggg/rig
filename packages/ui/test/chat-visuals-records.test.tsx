@@ -38,7 +38,7 @@ describe("bars", () => {
   it("runs each to the limit, named once, and never past the end", () => {
     const card = show(heat), rows = within(card).getAllByRole("listitem");
     within(card).getByText("90°C limit");
-    expect(rows[0].textContent).toBe("Cyberpunk 2077mostly 84°C92°C");
+    expect(rows[0].textContent).toBe("Cyberpunk 207784°C typical92°C");
     expect(rows.map(reach)).toEqual(["100.0%", "50.0%"]);
     expect(rows[0].className).toBe("is-look");
   });

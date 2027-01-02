@@ -120,7 +120,6 @@ async function build(input: VisualInput, d: VisualData): Promise<Built> {
 export const portRow: VisualKind = {
   what: "ports",
   answers: "Which port is my monitor in? Is my screen plugged into the graphics card or the motherboard? Which port should I use for 144 Hz? What ports are on the back?",
-  fields: ["of", "place"],
   takes: "of: graphics for the graphics card's ports, back for the motherboard's, fastest for the one to use for a high refresh rate. Leave it out to show the ports the screen is in. place: a screen's name, or a kind of port like HDMI, to mark.",
   build,
 };

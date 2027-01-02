@@ -21,13 +21,13 @@ async function build(input: VisualInput, d: VisualData): Promise<Built> {
   const rows: BarsVisual["rows"] = heat
     ? lib.games.flatMap((g) => (g.peak == null ? [] : [{
       name: g.name, v: g.peak, of: lib.limit, ...guess, ...(g.typical == null ? {} : { usual: g.typical }),
-      ...(g.peak >= lib.limit && g.notes.some((n) => n.kind === "near-limit") ? { look: true as const } : {}),
+      ...(g.notes.some((n) => n.kind === "near-limit") ? { look: true as const, says: "near the limit" } : {}),
     }])).sort((a, b) => b.v - a.v)
     : lib.games.flatMap((g) => (tenth(g.hours) > 0 ? [{ name: g.name, v: tenth(g.hours) }] : []));
   if (!rows.length) return none(heat ? "Rig saw which games were played, but has no temperatures from them." : "Rig saw a game running, but for less than a few minutes.");
   const left = rows.length - ROWS, part = readingName(lib.subject, d.view.kind === "laptop");
   const visual: BarsVisual = {
-    kind: "bars", title: heat ? `${part} at its hottest, by game` : "Hours played, by game", span: { from: points[0].t, to: d.now }, unit: heat ? "temp" : "hours",
+    kind: "bars", title: heat ? `${part}, hottest by game` : "Hours played, by game", span: { from: points[0].t, to: d.now }, unit: heat ? "temp" : "hours",
     rows: rows.slice(0, ROWS).map((r, i) => (i ? r : { ...r, lead: true as const })),
     ...(left > 0 ? { note: `${left} more ${left === 1 ? "game" : "games"} ${heat ? "ran cooler" : "played less"}.` } : {}),
     open: appLink({ kind: "page", page: "games" }),
@@ -38,7 +38,6 @@ async function build(input: VisualInput, d: VisualData): Promise<Built> {
 export const games: VisualKind = {
   what: "games",
   answers: "Which game runs hottest? What do I play most? (Games against each other. For one game, use game_session; for hours day by day, use days.)",
-  fields: ["of", "from"],
   takes: "of: heat (how hot the graphics card got in each, or the processor without one, against its limit; heat isn't load) or hours (the default). from: a start within the last 30 days; leave out for all 30.",
   build,
 };

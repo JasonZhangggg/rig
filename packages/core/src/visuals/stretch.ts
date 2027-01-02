@@ -7,6 +7,7 @@ import { none, textOf, timeOf, type Built, type VisualData, type VisualInput, ty
 import { incidentOf } from "./incidentRef";
 import { MEASURES, gapsIn, isMeasure, lineOf, peakOf, readStretch, readingName, thin } from "./readings";
 import type { LinesVisual } from "./types";
+import { weightOf } from "./weight";
 import { visualText } from "./words";
 
 const DAY = 864e5;
@@ -29,7 +30,7 @@ async function build(input: VisualInput, d: VisualData): Promise<Built> {
   if (to - from > 30 * DAY) return none("Rig keeps readings for 30 days, so it can't show a longer stretch.", "Ask for at most 30 days.");
   const span = { from, to }, measure = isMeasure(input.measure) ? input.measure : "temperature";
   const range = d.now - from <= DAY ? "24h" : d.now - from <= 7 * DAY ? "7d" : "30d";
-  const points = await readStretch(d, span, await d.history(range));
+  const read = await readStretch(d, span, await d.history(range)), { points } = read;
   const words = stretchWords(from, to, d.timeZone, d.now);
   if (points.length < 2) return none(`Rig has no readings from ${words}: neither Rig nor its background recorder was running then, or the PC was off.`);
   const all: readonly HistoryKey[] = MEASURES[measure].keys, one = all.length > 1 && (input.part === "cpu" || input.part === "gpu") ? CHIP[input.part] : undefined;
@@ -37,13 +38,16 @@ async function build(input: VisualInput, d: VisualData): Promise<Built> {
   if (!keys.length) return none(`Rig has readings from ${words}, but none of ${measure}.`);
   const lead = keys[keys.length - 1], laptop = d.view.kind === "laptop", limits = limitsOf(d.view);
   const limit = lead === "gpu" ? { v: limits.gpu, guess: limits.gpuGuess } : lead === "cpu" ? { v: limits.cpu, guess: limits.cpuGuess } : undefined;
-  const marks = d.events.filter((e) => TROUBLE.includes(e.kind) && e.t >= from && e.t <= to).slice(0, MARKS).reverse().map((e) => ({ t: e.t, label: eventTitle(e) }));
+  // The worst of them: a blue screen keeps its mark however many apps crashed after it.
+  const trouble = d.events.filter((e) => TROUBLE.includes(e.kind) && e.t >= from && e.t <= to), unmarked = trouble.length - MARKS;
+  const marks = [...trouble].sort((a, b) => weightOf(b) - weightOf(a)).slice(0, MARKS).sort((a, b) => a.t - b.t).map((e) => ({ t: e.t, label: eventTitle(e) }));
   const peak = peakOf(points, lead), gaps = to - from <= 2 * DAY ? gapsIn(points, span) : [];
   const part = one !== undefined ? textOf(input.part) : PART[measure];
   const visual: LinesVisual = {
-    kind: "lines", title: TITLE[measure], span, unit: MEASURES[measure].unit, lines: keys.map((k) => lineOf(points, k, readingName(k, laptop), k === lead)), points: thin(points, keys),
+    kind: "lines", title: TITLE[measure], span, unit: MEASURES[measure].unit, lines: keys.map((k) => lineOf(read, k, readingName(k, laptop), k === lead)), points: thin(read, keys),
     ...(limit?.v ? { limit: { v: limit.v, ...(limit.guess ? { guess: true as const } : {}) } } : {}),
     ...(peak ? { peak } : {}), ...(marks.length ? { marks } : {}), ...(gaps.length ? { gaps } : {}),
+    ...(unmarked > 0 ? { note: `${unmarked} more ${unmarked === 1 ? "problem was" : "problems were"} logged in this time.` } : {}),
     open: appLink({ kind: "logs", from: Math.round(from), to: Math.round(Math.max(to, from + HISTORY_WINDOW_MS)), ...(part ? { part } : {}) }),
   };
   return { visual, says: visualText(visual, d) };
@@ -53,7 +57,6 @@ const TITLE = { temperature: "Temperatures", usage: "How hard it worked", fans: 
 export const readings: VisualKind = {
   what: "readings",
   answers: "What were my temperatures last night? Was the PC busy this morning? What did the readings look like before it crashed? (When no game is named. To ask how hot something got on a day, too.)",
-  fields: ["from", "to", "incident", "measure", "part"],
   takes: "from, to: the stretch, anywhere in the last 30 days, which is as far back as Rig keeps readings. Leave both out for the last 24 hours. incident: the ref of a crash or shutdown instead, for the 2 hours before it. measure: temperature (default), usage, fans, memory, drive (its temperature) or motherboard. part: cpu or gpu for one of them alone. Crashes and driver resets in the stretch are marked by themselves.",
   build,
 };

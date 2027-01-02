@@ -1,4 +1,4 @@
-// "Are my temps OK right now?": each part's temperature against its own limit, the one closest to its limit first.
+// "Are my temps OK right now?": each part's temperature against its own limit, the one furthest along to its limit first, as the bars show it.
 
 import { appLink } from "../appLink";
 import { HOT_MARGIN } from "../limits";
@@ -18,12 +18,12 @@ async function build(_input: unknown, d: VisualData): Promise<Built> {
   if (d.now - at > HISTORY_WINDOW_MS) return none(`Rig's last reading of this ${laptop ? "laptop" : "PC"} is from ${moment(at, d)}, so it can't say how its temperatures are right now.`);
   const parts = partByPart(d.view, await d.history("7d"), d.now).rows.filter((r) => READS[r.id]);
   const hot = parts.flatMap((r) => (r.unit === "temp" && r.now != null ? [{ ...r, now: r.now }] : []));
-  const rows = hot.flatMap((r) => (r.limit == null ? [] : [{ ...r, limit: r.limit }])).sort((a, b) => a.limit - a.now - (b.limit - b.now));
+  const rows = hot.flatMap((r) => (r.limit == null ? [] : [{ ...r, limit: r.limit }])).sort((a, b) => b.now / b.limit - a.now / a.limit);
   if (!rows.length) return none("Rig has no temperature readings from this PC right now.");
   const missing = parts.filter((r) => (r.id === "cpu" || r.id === "gpu") && r.now == null).map((r) => name(r.id).toLowerCase());
   const asleep = laptop && missing.includes(name("gpu").toLowerCase());
   const visual: BarsVisual = {
-    kind: "bars", title: "Temperatures against each part's limit", sub: moment(at, d), unit: "temp",
+    kind: "bars", title: "Temperatures now", sub: moment(at, d), unit: "temp",
     rows: rows.map((r, i) => ({
       name: name(r.id), v: r.now, of: r.limit,
       // A drive's limit is the usual one for its kind, not read from the drive.
@@ -36,13 +36,12 @@ async function build(_input: unknown, d: VisualData): Promise<Built> {
   };
   const [first] = rows, room = first.limit - first.now, bare = hot.filter((r) => r.limit == null);
   const warm = rows.filter((r) => r.state === "hot" || r.state === "slowing").map((r) => name(r.id));
-  return { visual, says: `${visualText(visual, d)}\nClosest to its limit: ${name(first.id)}, ${room > 0 ? `${room}° under` : room === 0 ? "at it" : `${-room}° over`}. ${warm.length ? `Running hot, within ${HOT_MARGIN}° of its limit or past it: ${warm.join(", ")}.` : "None is running hot."}${bare.length ? ` Rig has no limit for: ${bare.map((r) => `${name(r.id)} ${figure(r.now, "temp")}`).join(", ")}.` : ""}` };
+  return { visual, says: `${visualText(visual, d)}\nFurthest along to its limit: ${name(first.id)}, ${room > 0 ? `${room}° under` : room === 0 ? "at it" : `${-room}° over`}. ${warm.length ? `Running hot, within ${HOT_MARGIN}° of its limit or past it: ${warm.join(", ")}.` : "None is running hot."}${bare.length ? ` Rig has no limit for: ${bare.map((r) => `${name(r.id)} ${figure(r.now, "temp")}`).join(", ")}.` : ""}` };
 }
 
 export const partsNow: VisualKind = {
   what: "parts_now",
   answers: "Are my temps OK right now? How hot is everything? (This moment only. For earlier today or last night, use readings.)",
-  fields: [],
   takes: "nothing else.",
   build,
 };

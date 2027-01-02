@@ -48,9 +48,9 @@ export function visualText(v: Visual, w: Words = {}): string {
 function rows(v: Visual, w: Words, f: (x: number, unit: FigureUnit) => string): string[] {
   switch (v.kind) {
     case "lines": return lineRows(v, w, f);
-    case "pairs": return v.rows.map((r) => `${r.name}: ${f(r.was, v.unit)} ${v.was.toLowerCase()}, ${f(r.now, v.unit)} ${v.now.toLowerCase()}`);
+    case "pairs": return [...(v.of && v.unit === "temp" ? [`Limit: ${v.of.guess ? "about " : ""}${f(v.of.v, v.unit)}`] : []), ...v.rows.map((r) => `${r.name}: ${f(r.was, v.unit)} ${v.was.toLowerCase()}, ${f(r.now, v.unit)} ${v.now.toLowerCase()}`)];
     case "bars": return v.rows.map((r) => `${r.name}: ${f(r.v, v.unit)}${r.of == null ? "" : ` of ${r.guess ? "about " : ""}${f(r.of, v.unit)}`}${r.usual == null ? "" : `, ${f(r.usual, v.unit)} most of the time`}${r.says ? `, ${r.says}` : ""}`);
-    case "columns": return v.cols.map((c) => `${v.each === "day" ? day(c.t, w) : moment(c.t, w)}: ${c.v == null ? "no readings" : c.v === 0 && v.unit === "times" ? "none" : f(c.v, v.unit)}`);
+    case "columns": return [...(v.sum == null ? [] : [`In all: ${f(v.sum, v.unit)}`]), ...v.cols.map((c) => `${v.each === "day" ? day(c.t, w) : moment(c.t, w)}: ${c.v == null ? "no readings" : c.v === 0 && v.unit === "times" ? "none" : f(c.v, v.unit)}`)];
     case "events": return v.rows.map((r) => `${moment(r.t, w)}: ${r.title}${r.times && r.times > 1 ? `, ${r.times} times` : ""}${r.says ? `. ${r.says}` : ""}`);
     case "space": return [`${f(v.free, "gb")} free of ${f(v.total, "gb")}`, ...v.parts.map((p) => `${p.name}: ${f(p.gb, "gb")}${p.top?.length ? ` (${p.top.map((t) => `${t.name} ${f(t.gb, "gb")}`).join(", ")})` : ""}`)];
     case "board": return [`Marked on the board: ${v.label}`];

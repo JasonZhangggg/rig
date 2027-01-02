@@ -51,14 +51,14 @@ describe("a drive's space", () => {
   it("says what's free and lists the parts, with the largest one's biggest things named", () => {
     const c = card(v);
     expect(c.querySelector(".viz-free")!.textContent).toBe("300 GB free of 930 GB");
-    expect(parts(c)).toEqual(["Your files400 GBVideos 300 GB, Downloads 60 GB", "Games180 GB", "Everything else50 GB"]);
+    expect(parts(c)).toEqual(["Your files400 GBVideos 300\u00a0GB, Downloads 60\u00a0GB", "Games180 GB", "Everything else50 GB"]);
     expect(c.querySelector(".viz-free .is-look")).toBeNull();
   });
 
   it("names another part's biggest things when it's pressed in the bar", () => {
     const c = card(v);
     fireEvent.click(within(c).getByRole("button", { name: "Games, 180 GB" }));
-    expect(parts(c)).toEqual(["Your files400 GB", "Games180 GBStarfield 125 GB", "Everything else50 GB"]);
+    expect(parts(c)).toEqual(["Your files400 GB", "Games180 GBStarfield 125\u00a0GB", "Everything else50 GB"]);
     expect(within(c).getByRole("button", { name: "Games, 180 GB" }).getAttribute("aria-pressed")).toBe("true");
   });
 

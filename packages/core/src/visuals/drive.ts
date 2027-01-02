@@ -50,7 +50,6 @@ function build(input: VisualInput, d: VisualData): Built {
 export const drive: VisualKind = {
   what: "drive",
   answers: "What's filling up my C: drive? How full is my drive? (One drive and what takes its space. To list every drive, use table.)",
-  fields: ["drive"],
   takes: "drive: its letter, like C. Leave out for the fullest one.",
   build,
 };

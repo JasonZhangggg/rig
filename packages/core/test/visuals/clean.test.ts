@@ -16,4 +16,13 @@ describe("visuals in a saved chat", () => {
     expect(cleanVisuals([{ at: 0, visual: { kind: "hologram", title: "New" } }, { at: 0, visual: { kind: "lines", title: "Half" } }, { at: "x", visual: good.visual }, good, null])).toEqual([good]);
     expect(cleanVisuals(undefined)).toEqual([]);
   });
+
+  it.each([
+    ["a list with nothing in it", { kind: "events", title: "x", rows: [] }],
+    ["a time no date can hold", { kind: "events", title: "x", rows: [{ t: 1e20, title: "x" }] }],
+    ["a graph with no lines", { kind: "lines", title: "x", unit: "temp", lines: [], points: [[0, 1], [1, 2]] }],
+    ["a unit from a newer Rig", { kind: "columns", title: "x", unit: "watts", each: "day", cols: [{ t: 0, v: 1 }] }],
+  ])("leaves out %s, which would stop the page drawing", (_what, visual) => {
+    expect(cleanVisuals([{ at: 0, visual }])).toEqual([]);
+  });
 });

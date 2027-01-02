@@ -3,17 +3,17 @@
 // how many it left out.
 
 import { appLink, stretchWords } from "../appLink";
-import { describeChange } from "../changes";
 import type { Change } from "../client";
 import { CRASH_AFTER_DAYS } from "../drivers";
 import type { IncidentKind } from "../incidents";
 import { machineWord } from "../machineWord";
-import { isBlueScreen, stopNote } from "../oneEach";
-import { eventTitle, isServiceChange, type PCEvent } from "../recordings";
+import { stopNote } from "../oneEach";
+import { eventTitle, type PCEvent } from "../recordings";
 import { changeTitle } from "./changeTitle";
 import { none, textOf, timeOf, type Built, type VisualData, type VisualInput, type VisualKind } from "./data";
 import { incidentOf } from "./incidentRef";
 import type { EventsVisual, Span } from "./types";
+import { installed, powerOf, weightOf } from "./weight";
 import { visualText } from "./words";
 
 const MIN = 6e4, H = 60 * MIN, DAY = 24 * H;
@@ -28,19 +28,6 @@ const RESTART = 10 * MIN, INSTALL = 2 * MIN;
 /** One row to be. `weight`: how much it matters, highest first. `entries`: how many things in the log it stands for. */
 interface Thing { t: number; title: string; says?: string; weight: number; entries: number; times: number; event?: PCEvent; power?: "up" | "down" | "both"; change?: true }
 
-/** Windows starting or shutting down, apart from sleep and the charger, which happen all day. */
-const powerOf = (e: PCEvent): "up" | "down" | null =>
-  /^microsoft-windows-kernel-general$/i.test(e.source) ? (e.id === 12 ? "up" : e.id === 13 ? "down" : null) : /^user32$/i.test(e.source) && e.id === 1074 ? "down" : null;
-/** An install or update Windows names. One it only half describes ("Something was installed") tells a person nothing. */
-const installed = (e: PCEvent) => e.kind === "change" && !isServiceChange(e) && (!!describeChange(e) || (/windowsupdateclient/i.test(e.source) && e.id === 20) || (/^msiinstaller$/i.test(e.source) && e.id === 1034));
-
-function weightOf(e: PCEvent): number {
-  if (isBlueScreen(e) || e.kind === "shutdown" || (e.kind === "hardware" && e.level !== "warning")) return 5;
-  if (e.kind === "driver" || e.kind === "disk" || e.kind === "hardware") return 4;
-  if (installed(e)) return 3;
-  if (e.kind === "crash") return 2;
-  return powerOf(e) ? 1 : 0;
-}
 const TROUBLE = new Set<PCEvent["kind"]>(["crash", "driver", "hardware", "shutdown", "disk"]);
 
 const fromEvent = (e: PCEvent): Thing => {
@@ -101,8 +88,7 @@ function build(input: VisualInput, d: VisualData): Built {
     span = { from: at - BEFORE, to: at + AFTER };
   } else if (input.at !== undefined) {
     at = timeOf(input.at);
-    if (at === undefined) return none("Rig couldn't tell which moment was meant.", "at must be ISO 8601 with the UTC offset, like nowISO.");
-    if (at > d.now) return none("That time hasn't happened yet.", "at must be in the past.");
+    if (at === undefined || at > d.now) return none("That time hasn't happened yet.", "at must be in the past.");
     title = "Around that time";
     span = { from: at - BEFORE, to: at + AFTER };
     const t = at, near = d.events.filter((e) => TROUBLE.has(e.kind) && e.t >= span.from && e.t <= span.to);
@@ -114,11 +100,11 @@ function build(input: VisualInput, d: VisualData): Built {
   }
   span.to = Math.min(span.to, d.now);
 
-  let { things, all } = inside(d, span, changesOnly), back = "";
+  let { things, all } = inside(d, span, changesOnly), back = "", wider = false;
   if (moment && !things.some((x) => x.t < moment.t)) {
     const wide = { from: moment.t - REACH, to: span.to }, further = inside(d, wide, changesOnly);
-    if (further.things.some((x) => x.t < moment.t)) { span = wide; ({ things, all } = further); back = `Nothing that matters was logged in the 2 hours before it, so this goes back ${CRASH_AFTER_DAYS} days.`; }
-    else back = `Nothing else that matters was logged in the ${CRASH_AFTER_DAYS} days before it.`;
+    if (further.things.some((x) => x.t < moment.t)) { span = wide; ({ things, all } = further); wider = true; back = "Nothing stands out in the 2 hours before it."; }
+    else back = `Nothing else stands out in the ${CRASH_AFTER_DAYS} days before it.`;
   }
   const words = stretchWords(span.from, span.to, d.timeZone, d.now);
   if (!things.length) {
@@ -132,9 +118,11 @@ function build(input: VisualInput, d: VisualData): Built {
   const kept = new Set([...rows].sort((a, b) => Number(b === lead) - Number(a === lead) || b.weight - a.weight || Math.abs(a.t - focus) - Math.abs(b.t - focus)).slice(0, MOST));
   const left = all - [...kept].reduce((n, x) => n + x.entries, 0);
   const note = [back, left > 0 && leftWords(left, rows.length > kept.size)].filter(Boolean).join(" ");
+  const shown = rows.filter((x) => kept.has(x));
   const visual: EventsVisual = {
-    kind: "events", title, span,
-    rows: rows.filter((x) => kept.has(x)).map((x) => ({ t: x.t, title: x.title, ...(x.says ? { says: x.says } : {}), ...(x.times > 1 ? { times: x.times } : {}), ...(x === lead ? { lead: true as const } : {}) })),
+    // Looked back further, the stretch is what was found in it: three days over two rows of one evening would only puzzle.
+    kind: "events", title, span: wider ? { from: shown[0].t, to: shown[shown.length - 1].t } : span,
+    rows: shown.map((x) => ({ t: x.t, title: x.title, ...(x.says ? { says: x.says } : {}), ...(x.times > 1 ? { times: x.times } : {}), ...(x === lead ? { lead: true as const } : {}) })),
     ...(note ? { note } : {}),
     open: moment ? appLink({ kind: "event", t: moment.t, source: moment.source, id: moment.id }) : appLink({ kind: "page", page: "events" }),
   };
@@ -144,7 +132,6 @@ function build(input: VisualInput, d: VisualData): Built {
 export const events: VisualKind = {
   what: "events",
   answers: "What happened before it crashed? What did my PC log last night? What changed this week? (A list of what happened, in order. For temperatures over the same time, use readings.)",
-  fields: ["incident", "at", "from", "to", "of"],
   takes: "one of: incident, the ref of a crash, reset or shutdown, for what came before it (without one, look up when it happened first); at, a moment, for the 2 hours before it and 30 minutes after; or from and to, a stretch (default the last 24 hours). of: changes, for only installs, updates and what Rig changed.",
   build,
 };

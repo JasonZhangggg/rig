@@ -67,8 +67,6 @@ export interface VisualKind {
   what: string;
   /** The questions it answers, for Claude. */
   answers: string;
-  /** The fields it reads. */
-  fields: readonly VisualField[];
   /** What they pick here, for Claude. */
   takes: string;
   build(input: VisualInput, d: VisualData): Promise<Built> | Built;

@@ -1,6 +1,6 @@
 // One column a day, or a start of Windows. Only the one to look at first and the two ends are named; the rest read
-// under the pointer or the arrow keys. A day Rig knows nothing of is a pale strip the plot's whole height, so it never
-// passes for a day with none.
+// under the pointer or the arrow keys. A day with none has no column; one Rig knows nothing of has a faint stub, and
+// that's said under the plot.
 import type { CSSProperties } from "react";
 import { figure, type ColumnsVisual } from "@rig/core";
 import { useMarks } from "../../../components/Tip";
@@ -17,13 +17,16 @@ export function Columns({ v }: { v: ColumnsVisual }) {
   const m = useMarks({ n, tip: (i) => ({ title: says(v.cols[i].v), note: v.each === "day" ? day(i) : `${day(i)}, ${clock(v.cols[i].t)}` }) });
   const lead = v.lead == null ? undefined : v.cols[v.lead];
   if (!n) return null;
+  // As tall as the lead is as much the answer as the lead.
+  const tied = lead?.v != null && v.cols.filter((c) => c.v === lead.v).length > 1;
   return (
     <div className="viz-cols">
+      {v.sum != null && <p className="viz-free"><b className="num">{cap(figure(v.sum, v.unit, unit))}</b> in all</p>}
       {/* The label keeps the same place along its own width as its column has along the chart, so it never runs off an end. */}
-      {lead?.v != null && <p className="viz-cols-lead" style={{ "--x": `${((v.lead! + 0.5) / n) * 100}%` } as CSSProperties}><span><b className="num">{says(lead.v)}</b> {day(v.lead!)}</span></p>}
+      {lead?.v != null && !tied && <p className="viz-cols-lead" style={{ "--x": `${((v.lead! + 0.5) / n) * 100}%` } as CSSProperties}><span><b className="num">{says(lead.v)}</b> {day(v.lead!)}</span></p>}
       <div className="viz-plot" role="img" aria-label={v.title} {...m.groupProps}>
         {v.cols.map((c, i) => (
-          <span key={i} className={c.v == null ? "is-unknown" : i === v.lead ? "is-lead" : undefined} {...m.mark(i)}>
+          <span key={i} className={c.v == null ? "is-unknown" : lead?.v != null && c.v === lead.v ? "is-lead" : undefined} {...m.mark(i)}>
             <i style={c.v == null ? undefined : share(c.v, top)} />
           </span>
         ))}

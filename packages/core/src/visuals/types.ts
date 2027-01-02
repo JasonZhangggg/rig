@@ -53,10 +53,11 @@ export interface LinesVisual extends Base {
   gaps?: Span[];
 }
 
-/** Two figures per row, then and now. */
+/** Two figures per row, then and now. `of`: what the bars run up to, so a small change looks as small as it is. */
 export interface PairsVisual extends Base {
   kind: "pairs";
   unit: FigureUnit;
+  of?: { v: number; guess?: true };
   /** What the two figures are: "Before", "After". */
   was: string; now: string;
   rows: { name: string; was: number; now: number; lead?: true }[];
@@ -83,6 +84,8 @@ export interface ColumnsVisual extends Base {
   cols: { t: number; v: number | null }[];
   /** The column to look at first, by its place. */
   lead?: number;
+  /** Every column together, where adding them up means something. */
+  sum?: number;
 }
 
 /** What happened, in order, oldest first. */

@@ -16,11 +16,18 @@ function pairSays(v: Visual): string {
   return `${verdict} ${r.name}, ${v.title[0].toLowerCase()}${v.title.slice(1)} was mostly ${figure(r.was, v.unit)} before and ${figure(r.now, v.unit)} since.`;
 }
 
+/** "Sunday, December 27 and Friday, January 1 were the longest, at 4.5 hours each." */
+function longest(v: Visual, most: number): string {
+  const days = v.kind === "columns" ? v.cols.filter((c) => c.v === most).map((c) => dayText(c.t)) : [];
+  return `${days.join(" and ")} ${days.length > 1 ? "were" : "was"} the longest, at ${figure(most, "hours")}${days.length > 1 ? " each" : ""}.`;
+}
+
 function dayCount(v: Visual): string {
+  if (v.kind === "events") return `${v.rows.length === 1 ? "Once" : sentence(figure(v.rows.length, "times"))} in the last 30 days. ${v.rows.length > 1 ? "The latest" : "It"} was on ${dayText(v.rows.at(-1)!.t)}.`;
   const top = v.kind === "columns" && v.lead != null ? v.cols[v.lead] : undefined;
   if (v.kind !== "columns" || top?.v == null) return "";
   const all = v.cols.reduce((n, c) => n + (c.v ?? 0), 0);
-  if (v.unit === "hours") return `You played about ${figure(Math.round(all * 10) / 10, "hours")} in the last ${v.cols.length} days. ${dayText(top.t)} was the longest, at ${figure(top.v, "hours")}.`;
+  if (v.unit === "hours") return `You played about ${figure(Math.round(all * 10) / 10, "hours")} in the last ${v.cols.length} days. ${longest(v, top.v)}`;
   return `${sentence(figure(all, "times"))} in the last ${v.cols.length} days, counting blue screens and sudden shutdowns. ${all > 1 ? "The latest" : "It"} was on ${dayText([...v.cols].reverse().find((c) => c.v)!.t)}.`;
 }
 
@@ -75,7 +82,7 @@ export const recordAsks: readonly VisualAsk[] = [
       const r = v.kind === "bars" ? v.rows[0] : undefined;
       if (v.kind !== "bars" || !r) return "";
       const room = r.of == null ? 0 : r.of - r.v;
-      return `${r.name}. It reached ${figure(r.v, v.unit)}${room > 0 ? `, ${room}° under the limit` : ", which is the limit"}${r.usual == null ? "" : `, and sat around ${figure(r.usual, v.unit)} most of the time`}.`;
+      return `${r.name}. It reached ${figure(r.v, v.unit)}${room > 0 ? `, ${room}° under the limit` : ", which is the limit"}.${r.look ? " That's close enough to be worth checking." : ""}`;
     },
   },
   {
@@ -115,8 +122,7 @@ export const recordAsks: readonly VisualAsk[] = [
     says: (v) => {
       const r = v.kind === "bars" ? v.rows[0] : undefined;
       if (v.kind !== "bars" || r?.of == null) return "";
-      const room = r.of - r.v;
-      return `${v.rows.some((x) => !x.guess && !x.says && x.of != null && x.of - x.v <= HOT_MARGIN) ? "Mostly, but one is running hot." : "Yes, they're fine."} The ${r.name.toLowerCase()} is closest to its limit, at ${figure(r.v, v.unit)}${room > 0 ? ` with ${room}° to go` : ""}.`;
+      return `${v.rows.some((x) => !x.guess && !x.says && x.of != null && x.of - x.v <= HOT_MARGIN) ? "Mostly, but one is running hot." : "Yes, they're fine."} The ${r.name.toLowerCase()} is the furthest along to its limit, at ${figure(r.v, v.unit)} of ${r.guess ? "about " : ""}${figure(r.of, v.unit)}.`;
     },
   },
 ];
