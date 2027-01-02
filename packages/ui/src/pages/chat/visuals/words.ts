@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Span } from "@rig/core";
 import { dateText } from "../../../dateText";
 import { timeRange } from "../../games/words";
@@ -12,8 +13,14 @@ export function dayName(t: number, now = Date.now()): string {
   return ago === 0 ? "Today" : ago === 1 ? "Yesterday" : dateText(t, { weekday: "short", month: "short", day: "numeric" });
 }
 
-/** When something is from: "Yesterday, 8:10 – 9:55 PM", or its days when it runs over more than a night. */
+/** When something is from: "Yesterday, 8:10 – 9:55 PM", a whole day by its name, or its days when it runs over more than a night. */
 export function when(s: Span, now = Date.now()): string {
+  const long = s.to - s.from > 20 * 36e5;
+  if (long && s.from === dayStart(s.from) && s.to <= dayStart(s.from + 1.1 * DAY)) return dayName(s.from, now);
   if (s.to - s.from > 1.5 * DAY) return `${dateText(s.from, { month: "short", day: "numeric" })} to ${dayStart(s.to) === dayStart(now) ? "today" : dateText(s.to, { month: "short", day: "numeric" })}`;
+  if (long) return `${dayName(s.from, now)}, ${clock(s.from)} to ${dayName(s.to, now).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}, ${clock(s.to)}`;
   return `${dayName(s.from, now)}, ${timeRange(s.from, s.to)}`;
 }
+
+/** How much of its track a bar fills, as the custom property the stylesheet reads. Never past the end. */
+export const share = (v: number, of: number) => ({ "--w": `${of > 0 ? Math.min(100, Math.max(0, (v / of) * 100)).toFixed(1) : 0}%` }) as CSSProperties;

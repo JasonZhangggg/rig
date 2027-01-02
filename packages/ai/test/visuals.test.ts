@@ -25,7 +25,17 @@ describe("show_visual", () => {
   it("draws nothing for a game Rig never saw, and tells Claude why", async () => {
     const t = await chatSetup([{ tool: show({ what: "game_session", game: "valorant" }) }, { text: "Rig didn't see it." }], { history });
     expect(of(await t.live(ask("How hot did Valorant run?")), "visual")).toEqual([]);
-    expect(lastToolResults(t.seen[1])).toMatch(/Nothing was shown\. Rig saw no game called \\"valorant\\"/);
+    expect(lastToolResults(t.seen[1])).toMatch(/Nothing was shown\. Rig didn't see valorant running/);
+  });
+
+  it("takes an incident's ref to mean the one the PC block gives it", async () => {
+    const t = await chatSetup([{ tool: show({ what: "events", incident: "i2" }) }, { text: "Here." }], { events: [
+      { t: start, log: "System", source: "Display", id: 4101, level: "warning", message: "", kind: "driver" },
+      { t: start - 90 * MIN, log: "System", source: "Microsoft-Windows-WER-SystemErrorReporting", id: 1001, level: "error", message: "", kind: "crash" },
+    ] });
+    const [{ visual }] = of(await t.live(ask("What happened before it crashed?")), "visual");
+    expect(JSON.stringify(t.seen[0].system)).toMatch(/\\"ref\\":\\"i2\\",\\"at\\":\\"[^"]+\\",\\"kind\\":\\"blueScreen/);
+    expect(visual).toMatchObject({ kind: "events", title: "Around the blue screen" });
   });
 
   it(`stops at ${VISUALS_MAX} in an answer`, async () => {

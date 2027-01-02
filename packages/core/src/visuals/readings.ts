@@ -41,7 +41,7 @@ export async function readStretch(d: VisualData, span: Span, history: readonly H
   const drive = mainDriveSensor(d.view);
   const fine = logs.flatMap((l) => {
     const at = drive ? l?.sensors?.findIndex((s) => s.id === drive) ?? -1 : -1;
-    return (l?.samples ?? []).filter((s) => s.t >= span.from && s.t <= span.to).map((s) => fromSample(s, at));
+    return (l?.samples ?? []).filter((s) => s.t >= span.from && s.t < span.to).map((s) => fromSample(s, at));
   }).sort((a, b) => a.t - b.t);
   if (fine.length <= coarse.length) return coarse.map(fromHistory);
   const out = fine.map((p) => ({ ...p }));

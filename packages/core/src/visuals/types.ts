@@ -66,7 +66,13 @@ export interface PairsVisual extends Base {
 export interface BarsVisual extends Base {
   kind: "bars";
   unit: FigureUnit;
-  rows: { name: string; v: number; of?: number; guess?: true; says?: string; lead?: true }[];
+  rows: {
+    name: string; v: number; of?: number; guess?: true; says?: string; lead?: true;
+    /** What it read most of the time, where `v` is its highest. */
+    usual?: number;
+    /** At or past its limit, and not as it's built to run: the one row in the needs-a-look color. */
+    look?: true;
+  }[];
 }
 
 /** One column per day, or per start of Windows. A day with no reading is null, which isn't zero. */
@@ -82,7 +88,7 @@ export interface ColumnsVisual extends Base {
 /** What happened, in order, oldest first. */
 export interface EventsVisual extends Base {
   kind: "events";
-  rows: { t: number; title: string; says?: string; tone?: "look" | "rig"; /** It happened this many times in a row; `t` is the first. */ times?: number; lead?: true }[];
+  rows: { t: number; title: string; says?: string; /** It happened this many times in a row; `t` is the first. */ times?: number; /** The moment asked about. Exactly one. */ lead?: true }[];
 }
 
 /** One drive's space. Parts are largest first; `top` is the biggest things in one. */
@@ -113,7 +119,18 @@ export interface PinsVisual extends Base {
 /** A row of plugs on the back of the PC, with what's in them. */
 export interface PortsVisual extends Base {
   kind: "ports";
-  ports: { kind: string; name: string; /** What's in it, when Windows says. */ holds?: string; state: "used" | "free" | "maybe" | "unknown"; pick?: true }[];
+  ports: {
+    /** The plug's shape: "hdmi", "dp", "usb-c", "usb"... */
+    kind: string;
+    name: string;
+    /** How many of it, when they're drawn as one. */
+    count?: number;
+    /** What's in it, when Windows says. With "maybe", what may be: Windows doesn't say which of several it's in. */
+    holds?: string;
+    state: "used" | "free" | "maybe" | "unknown";
+    /** The one the answer is about. Every one of a "maybe" row, when it's in one of those. */
+    pick?: true;
+  }[];
 }
 
 /** One page of a manual Rig has read. The screen draws it from the PDF on this device. */

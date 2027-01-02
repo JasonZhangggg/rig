@@ -30,10 +30,10 @@ export interface VisualData {
 }
 
 /**
- * A visual and what it says in figures, for Claude to write its words around; or why there isn't one, in plain words,
- * which Claude passes on.
+ * A visual and what it says in figures, for Claude to write its words around; or why there isn't one, in words the
+ * person can read as they are. `hint` is for Claude alone: what it could ask for instead.
  */
-export type Built = { visual: Visual; says: string } | { none: string };
+export type Built = { visual: Visual; says: string } | { none: string; hint?: string };
 
 /**
  * The fields a call can hold, each meaning the same thing whatever it shows. All of them pick something Rig has; none
@@ -49,7 +49,7 @@ export const VISUAL_FIELDS = {
   part: { type: "string", description: "A part by its id in the PC block." },
   of: { type: "string", description: "What to count or list. The choices are with each kind." },
   drive: { type: "string", description: "A drive's letter, like C." },
-  place: { type: "string", description: "A slot, connector or header: its printed name (M2_2, CPU_FAN) or plain words." },
+  place: { type: "string", description: "A slot, connector, header, port or screen: its printed name (M2_2, CPU_FAN) or plain words." },
   add: { type: "string", enum: ["memory", "storage", "graphics"], description: "The kind of part to find a place for." },
   incident: { type: "string", description: "An incident's ref in the PC block, like i2." },
   change_id: { type: "string", description: "A change's id in rigChanges." },
@@ -74,7 +74,7 @@ export interface VisualKind {
   build(input: VisualInput, d: VisualData): Promise<Built> | Built;
 }
 
-export const none = (why: string): Built => ({ none: why });
+export const none = (why: string, hint?: string): Built => ({ none: why, ...(hint ? { hint } : {}) });
 export const textOf = (v: unknown, max = 80): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 /** A time Claude wrote: ISO 8601 with an offset. Undefined when it isn't one. */
 export function timeOf(v: unknown): number | undefined {

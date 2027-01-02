@@ -20,8 +20,8 @@ const CHIP = { cpu: 0, gpu: 1 } as const;
 
 async function build(input: VisualInput, d: VisualData): Promise<Built> {
   const to = Math.min(timeOf(input.to) ?? d.now, d.now), from = timeOf(input.from) ?? to - DAY;
-  if (from >= to) return none("from must be before to, and both in the past.");
-  if (to - from > 30 * DAY) return none("At most 30 days at once: Rig keeps ten-minute readings for a month.");
+  if (from >= to) return none("That time hasn't happened yet.", "from must be before to, and both in the past.");
+  if (to - from > 30 * DAY) return none("Rig keeps readings for 30 days, so it can't show a longer stretch.", "Ask for at most 30 days.");
   const span = { from, to }, measure = isMeasure(input.measure) ? input.measure : "temperature";
   const range = d.now - from <= DAY ? "24h" : d.now - from <= 7 * DAY ? "7d" : "30d";
   const points = await readStretch(d, span, await d.history(range));

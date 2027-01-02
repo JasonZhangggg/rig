@@ -7,7 +7,7 @@ const lead = (v: LinesVisual) => v.lines.find((l) => l.lead)!;
 function heatSays(v: Visual): string {
   if (v.kind !== "lines") return "";
   const l = lead(v), under = v.limit && l.high != null ? v.limit.v - l.high : undefined;
-  return `${under != null && under <= 3 ? "It ran hot." : "They were fine."} Your ${l.name.toLowerCase()} reached ${c(l.high!)} at its hottest and sat around ${c(l.usual!)} most of the time${under == null ? "." : under > 0 ? `, ${under}° under its limit.` : ", which is its limit."}`;
+  return `${under != null && under <= 3 ? "It ran hot." : "They were fine."} Your ${l.name.toLowerCase()} reached ${c(l.high!)} at its hottest${under == null ? "" : under > 0 ? `, ${under}° under its limit` : ", which is its limit"}, and sat around ${c(l.usual!)} most of the time.`;
 }
 
 const GAMES = /league|counter-?strike|cs ?2|cyberpunk|baldur'?s gate|bg3|valorant/;
@@ -32,7 +32,11 @@ export const playAsks: readonly VisualAsk[] = [
   {
     asks: /(temps?|temperatures?|readings?).*(last night|yesterday|today|last 24 hours|this week|past week)/,
     doing: "Reading the last day's log",
-    show: (q, d) => (/week/.test(q) ? { what: "readings", from: new Date(d.now - 7 * 864e5).toISOString() } : { what: "readings" }),
+    show: (q, d) => {
+      const today = new Date(d.now).setHours(0, 0, 0, 0), yesterday = new Date(today).setDate(new Date(today).getDate() - 1);
+      if (/week/.test(q)) return { what: "readings", from: new Date(d.now - 7 * 864e5).toISOString() };
+      return /yesterday|last night/.test(q) ? { what: "readings", from: new Date(yesterday).toISOString(), to: new Date(today).toISOString() } : { what: "readings" };
+    },
     says: heatSays,
   },
 ];
