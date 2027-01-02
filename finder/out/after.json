@@ -7,7 +7,17 @@
   "manual": 1,
   "focus": "Show on your board"
  },
+ "pageAfterPressOnWords": "4",
+ "escapeAfterPressOnWords": {
+  "list": 0,
+  "manual": 1
+ },
  "picked": "USB 2 headerJUSB1",
+ "tabs": [
+  "Close",
+  "Find a connector",
+  "Close"
+ ],
  "midInside": [
   12,
   552,
