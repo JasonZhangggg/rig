@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { laneSpeed, manualPageFor, planKinds, planUpgrade, rearPanel, specLine, sharesOf, type BoardCheck, type BoardItem, type BoardShape, type DriveRow, type HeatSpot, type PlanKind, type RearPortUse, type SlotUse, type UsageGroup } from "@rig/core";
+import { byUse, laneSpeed, manualPageFor, planKinds, planUpgrade, rearPanel, specLine, sharesOf, type BoardCheck, type BoardItem, type BoardShape, type DriveRow, type HeatSpot, type PlanKind, type RearPortUse, type SlotUse, type UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { Close } from "../../components/common";
 import { useManuals } from "../../manuals/useManuals";
@@ -34,19 +34,13 @@ function driveTip(id: string, board: BoardShape): TipContent | null {
   return speed || shared ? { title: item.label, rows: speed ? [{ name: "Speed", value: speed }] : [], note: shared || undefined } : null;
 }
 
-/** What a header on the board is for, in a word, before the code printed beside it ("Front USB (JUSB3)"). */
+/** What a header on the board is for, in a word. */
 const headerWords: [RegExp, string][] = [[/USB/, "Front USB"], [/audio/i, "Audio"], [/RGB/, "Lights"], [/front panel/i, "Power button"], [/speaker/i, "Speaker"]];
 const kindWord = (label: string) => headerWords.find(([r]) => r.test(label))?.[1];
-/**
- * A header's cell: its kind and the code printed beside it ("Front USB (JUSB3)"). A typical board's headers have no
- * printed code, so they read by kind alone, with the USB version where the label gives it ("Front USB 3").
- */
-function headerText(s: SlotUse) {
-  const kind = kindWord(s.label);
-  if (!kind) return s.name || s.label;
-  if (s.name) return `${kind} (${s.name})`;
-  const usb = kind === "Front USB" ? /USB (\d)/.exec(s.label)?.[1] : undefined;
-  return usb ? `${kind} ${usb}` : kind;
+/** A header's row: what it's for, with the kind of USB ("Front USB 3"), then its printed code. A typical board's headers have no code. */
+function HeaderWords({ s }: { s: SlotUse }) {
+  const kind = kindWord(s.label) ?? s.label, usb = kind === "Front USB" && /USB([ -])(\d|C)/.exec(s.label);
+  return <><span>{kind}{usb && `${usb[1]}${usb[2]}`}</span>{s.name && <small>{s.name}</small>}</>;
 }
 
 /** How near the drawing's positions are, in a person's words, from where Rig got them. */
@@ -168,6 +162,8 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
   const pickedItem = picked && board.items.find((i) => i.id === picked.id);
   const lit = pointed != null && ids.includes(pointed);
   // Expansion slots list the free ones too: how fast each is, is what someone adding a card looks for.
+  // Every fan and header on a board is a long list, so those go in the order people look for them, not the drawing's.
+  const slots = g.key === "fan" || g.key === "headers" ? byUse(board.items).flatMap((i) => g.slots.find((s) => s.id === i.id) ?? []) : g.slots;
   const items = g.bySlot ? g.slots.filter((s) => (s.state === "used" && s.what && g.key !== "power") || (g.key === "pcie" && speedOf(s.name))) : [];
   const count = g.used !== undefined && g.total !== undefined
     ? <span className="num bu-count">{g.used} of {g.total}{g.key === "fan" ? " spinning" : " in use"}</span>
@@ -187,17 +183,17 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
     <Fold id={`bu-${g.key}`} title={g.title} count={count} open={open} onToggle={onToggle} lit={lit} all
       onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
       cells={g.slots.length > 0 && (
-        <div className="bu-cells">
-          {g.slots.map((s) => {
+        <div className={g.key === "headers" ? "bu-lines" : "bu-cells"}>
+          {slots.map((s) => {
             const tip = t.on(slotTip(s, !!g.bySlot, board));
             return (
-              <button key={s.id} type="button" className={`bu-cell is-${g.bySlot ? s.state : "unknown"}${s.state === "used" && checks.some((c) => c.items.includes(s.id)) ? " is-slow" : ""}${pointed === s.id ? " is-lit" : ""}`}
+              <button key={s.id} type="button" className={g.key === "headers" ? `bu-line${pointed === s.id ? " is-lit" : ""}` : `bu-cell is-${g.bySlot ? s.state : "unknown"}${s.state === "used" && checks.some((c) => c.items.includes(s.id)) ? " is-slow" : ""}${pointed === s.id ? " is-lit" : ""}`}
                 aria-label={`${s.label}${s.name && s.name !== s.label ? ` (${s.name})` : ""}: ${g.bySlot ? stateName[s.state] : "Rig can't tell which"}${s.what ? `, ${s.what}` : ""}. Show on the board`}
                 onPointerEnter={(e) => { boardStage.hover([s.id]); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
                 onPointerDown={tip.onPointerDown}
                 onFocus={(e) => { boardStage.hover([s.id]); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
                 onClick={() => showOnBoard(s.id)}>
-                {g.key === "headers" ? headerText(s) : s.name || s.label}
+                {g.key === "headers" ? <HeaderWords s={s} /> : s.name || s.label}
               </button>
             );
           })}

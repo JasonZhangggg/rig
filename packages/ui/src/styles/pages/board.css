@@ -71,6 +71,13 @@
 @media (hover: hover) and (pointer: fine) {
   .bu-cell:hover { outline: 2px solid var(--text); outline-offset: 2px; }
 }
+/* Headers: a row each, what it's for and its printed code, as a board has a dozen and Windows sees into none of them. */
+.bu-lines { display: grid; margin: 0 -8px; }
+.bu-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 30px; padding: 5px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 400 13px/20px var(--font); text-align: left; cursor: pointer; }
+.bu-line small { flex: none; color: var(--text-3); font-size: 12px; letter-spacing: .02em; }
+.bu-line.is-lit, .bu-line:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .bu-line:hover { background: var(--hover); } }
+.bu-lines .bu-slot { margin: 6px 8px; }
 /* The board's warm spots: plain cells, the reading quieter than the name. One that runs warm takes heat's orange outline. */
 .bu-cell.is-heat .num { color: var(--text-3); }
 .bu-cell.is-heat.is-warm { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--hot); }
@@ -226,7 +233,7 @@
   .board-stage, .board-stage canvas { touch-action: pan-y !important; }
   .bu-cells { gap: 8px; }
   .bu-cell { min-height: 36px; }
-  .bu-drive { min-height: 44px; }
+  .bu-drive, .bu-line { min-height: 44px; align-items: center; }
 }
 
 /* The slot or header picked on the board: a card under its group's cells, with its manual page and a box to ask about it. */
