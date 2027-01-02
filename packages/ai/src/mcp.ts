@@ -5,7 +5,7 @@
 //   tool session and their cards go into that answer's stream.
 
 import type { AiMode, ChatEvent, McpActivity, McpPeer } from "@rig/core";
-import { GRAPHICS_DRIVER_RULE, activityFor, describePC, runRead, runTool, toolDefinitions, type ChatContext, type ToolSession } from "./chat";
+import { GRAPHICS_DRIVER_RULE, activityFor, describePC, noteOutside, runRead, runTool, toolDefinitions, type ChatContext, type ToolSession } from "./chat";
 import type { ResultBlock } from "./computer";
 
 /** A Claude Code run's own tool session, which calls from its peer are answered in. */
@@ -149,7 +149,7 @@ export class McpServer {
   /** A call from Rig's own Claude Code run, in that answer's tool session. */
   private async runCall(run: RunTools, name: string, args: object, toolUseId: string | undefined): Promise<CallResult> {
     // Without the call's place in the stream, Rig can't tell what Claude read before it, so it counts as outside text.
-    if (!toolUseId || !(await run.wrote(toolUseId))) run.s.tainted = true;
+    if (!toolUseId || !(await run.wrote(toolUseId))) noteOutside(run.s, "unknown");
     return this.outcome(name, args, run.ctx, run.s, run.emit, run.now);
   }
 
@@ -179,7 +179,7 @@ export class McpServer {
     if (name === "propose_script") return done(text("Rig shows a script for approval only in its own chat. Use add_custom_log, or tell the person to ask in Rig.", true), "Rig only shows scripts in its own chat");
     if (name === "propose_plan") return done(text("Rig shows a plan only in its own chat. Propose one change at a time with propose_change, or tell the person to ask in Rig.", true), "Rig only shows plans in its own chat");
     const s: ToolSession = {
-      tainted: true, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(prior?.downloads ?? []), looks: prior?.looks ?? [], question: "", round: 0, resumes: 0,
+      tainted: true, outside: ["unknown"], proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(prior?.downloads ?? []), looks: prior?.looks ?? [], question: "", round: 0, resumes: 0,
       ...(prior?.screen ? { screen: prior.screen } : {}),
     };
     this.sessions.set(peerId, s);

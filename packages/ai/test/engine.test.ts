@@ -7,7 +7,7 @@ import {
   outsideNotice, type McpHost, type McpPeer, type PcRead, type RigAi,
 } from "@rig/core";
 import { createRigAi } from "../src/engine";
-import { SEAL } from "../src/context";
+import { SEAL, sealFor } from "../src/context";
 import { anthropic, ask, atlas, host, memoryData, of, said } from "./harness";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
@@ -322,7 +322,7 @@ describe("your own Claude Code", () => {
     expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
     expect(JSON.stringify(fake.answers)).toContain("This chat has read outside text");
     expect(of(events, "activity").map((e) => e.text)).toContain("Searching the web for “clean up old installers”");
-    expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+    expect(of(events, "seal")).toEqual([{ type: "seal", seal: sealFor(["web"]) }]);
   });
 
   it("offers a download only for an address on a page Claude Code read in this answer", async () => {

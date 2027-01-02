@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  checkRows, helperStep, isRestart, itemState, itemTitle, machineWord, nativeRows, nextIndex, progress, togetherRun, undoOrder,
+  checkRows, helperStep, isRestart, itemState, itemTitle, machineWord, nativeRows, nextIndex, outsideNotice, progress, togetherRun, undoOrder,
   type ChangeItem, type CheckItem, type ChatMessage, type DiffRow, type ItemState, type Plan, type PlanItem,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
@@ -143,7 +143,7 @@ export function PlanCard({ m }: { m: ChatMessage & { plan: Plan } }) {
       <div className="plan-meter" role="img" aria-label={`${done} of ${total} steps done`}>
         {p.items.map((i, k) => <i key={k} className={METER_CLASS[meterTone(p, i, k === next && open)]} />)}
       </div>
-      {p.tainted && <p className="cc-note cc-outside">This was suggested after reading outside text, like a web page. Check each step is what you asked for.</p>}
+      {p.tainted && <p className="cc-note cc-outside">{outsideNotice(p.outside, "plan")}</p>}
       {open && greens > 1 && (p.status === "waiting" || p.status === "running") && canApply && (
         <div className="plan-mode" role="radiogroup" aria-label="How to approve">
           <button type="button" role="radio" aria-checked={!p.together} className={!p.together ? "on" : undefined} onClick={() => void go({ kind: "together", on: false })}>One step at a time</button>
@@ -174,14 +174,14 @@ export function PlanCard({ m }: { m: ChatMessage & { plan: Plan } }) {
                 {isRestart(i) && (now || st === "restarting") && <AfterRestartLine />}
                 {/* The next step opens its own card, the same card it would have alone. */}
                 {now && i.kind === "change" && !inRun && i.step.kind !== "fix" && typeof helperStep(i.step) !== "string" && (
-                  <StepCard step={i.step} preview={i.preview} outcome={i.outcome} pcName={pc.name} word={word} canApply={canApply} tainted={p.tainted}
+                  <StepCard step={i.step} preview={i.preview} outcome={i.outcome} pcName={pc.name} word={word} canApply={canApply} tainted={p.tainted} outside={p.outside}
                     place={`Step ${k + 1} of ${total}`}
                     onRead={() => go({ kind: "read", index: k })} onApply={() => go({ kind: "apply", index: k })}
                     onUndo={(force) => go({ kind: "undo", index: k, force })} onDecline={() => go({ kind: "decline" })}
                     onSteps={() => ask("Show me the steps to do this myself.")} />
                 )}
                 {!now && st === "restarting" && i.kind === "change" && i.step.kind !== "fix" && (
-                  <StepCard step={i.step} preview={i.preview} outcome={i.outcome} pcName={pc.name} word={word} canApply={canApply} tainted={p.tainted}
+                  <StepCard step={i.step} preview={i.preview} outcome={i.outcome} pcName={pc.name} word={word} canApply={canApply} tainted={p.tainted} outside={p.outside}
                     onRead={() => {}} onApply={() => {}} onUndo={(force) => go({ kind: "undo", index: k, force })} onDecline={() => go({ kind: "decline" })} onSteps={() => {}} />
                 )}
                 {now && st === "cancelled" && canApply && (

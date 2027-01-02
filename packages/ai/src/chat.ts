@@ -22,7 +22,7 @@ import { loadSdk, sdkError } from "./sdk";
 import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   appLink, describeProbes, describeRecording, eventTitle, isActive, limitsOf, manualLink, stretchWords, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
-  adviceForAsk, logOf, tuningOf, weekLogs, type CardVolts, type HistoryPoint, appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, RECYCLE_MAX, canonicalRecipe, recipeMisfit, memoryGbOf, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
+  adviceForAsk, logOf, tuningOf, weekLogs, type CardVolts, type HistoryPoint, appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, RECYCLE_MAX, canonicalRecipe, recipeMisfit, memoryGbOf, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, outsideKinds, readOutside, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type OutsideKind, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
   MANAGED_WORDS, writesPolicy,
   RECIPE_SETS, restorePointsForModel, factsForAsk, groupForAsk, sheetParts,
   taskCommand, TASKS_TO_TURN_OFF, STORE_APPS,
@@ -99,10 +99,10 @@ export interface ChatContext {
   /** Why the app on this PC can't do live reads, when the question came from it but neither `pause` nor `readNow` is given. */
   readsOff?: string;
   /**
-   * Signs a finished answer's text, whether the chat has read outside text by then, and where the answer is: the chat and
-   * which question it answers. Missing when the server has no secret to sign with.
+   * Signs a finished answer's text, what kinds of outside text the chat has read by then (none: clean), and where the
+   * answer is: the chat and which question it answers. Missing when the server has no secret to sign with.
    */
-  seal?: (text: string, tainted: boolean, at: SealAt) => Promise<string>;
+  seal?: (text: string, read: OutsideKind[], at: SealAt) => Promise<string>;
   /** The Rig app on this PC can show and run command steps. Only then does propose_change take them. */
   commandSteps?: boolean;
   /** The Rig app on this PC can show recipe steps. Older ones get the command a recipe compiles to. */
@@ -132,6 +132,8 @@ export interface Progress {
   round: number;
   /** This chat has read outside text. Sticky. */
   tainted: boolean;
+  /** What kinds it read (ToolSession.outside). */
+  outside?: OutsideKind[];
   messages: Anthropic.Beta.BetaMessageParam[];
   /** Tool results already made in the round that stopped. */
   results: Anthropic.Beta.BetaToolResultBlockParam[];
@@ -161,6 +163,8 @@ export interface Turn {
   history: ChatRequest["messages"];
   /** An earlier answer in this chat read outside text, from the history's seals. */
   tainted?: boolean;
+  /** What kinds it read, from the same seals. */
+  outside?: OutsideKind[];
   /** Going on after the PC's reads: the verified progress and what each read found. */
   resume?: { progress: Progress; results: PcReadResult[] };
   /** The chat's id, from the app. */
@@ -1757,15 +1761,26 @@ async function readTuning(input: Record<string, unknown>, ctx: ChatContext): Pro
   return { content: `Rig's advice for this PC. Give these values, not others, with the risk, the test and the way back. Rig sets none of it itself; the part's Tuning tab has the steps.\n${unfence(adviceForAsk(advice, shut, part))}` };
 }
 
-/** Whether a tool call's result is free text someone else wrote. Reading one taints the chat. */
-export function taints(name: string, input: unknown): boolean {
+/** What kind of free text someone else wrote a tool call's result is, or null when it isn't any. Reading one taints the chat. */
+export function taints(name: string, input: unknown): OutsideKind | null {
+  if (name === "search_manuals") return "manual";
+  if (name === "read_recording") return "recording";
   // Window titles, trees and pictures are the apps' words, and every step in an app starts from one of them.
-  if (name === "search_manuals" || name === "read_recording" || isAppTool(name)) return true;
-  if (name === "read_timeline") return (input as { text?: unknown } | null)?.text === true;
-  if (name !== "read_pc") return false;
+  if (isAppTool(name)) return "app";
+  if (name === "read_timeline") return (input as { text?: unknown } | null)?.text === true ? "log" : null;
+  if (name !== "read_pc") return null;
   const spec = checkRead(input);
-  return typeof spec !== "string" && readTaints(spec);
+  return typeof spec !== "string" && readTaints(spec) ? readOutside(spec) : null;
 }
+
+/** Marks the session as having read outside text of this kind. The one way it's marked once it has begun. */
+export function noteOutside(s: Pick<ToolSession, "tainted" | "outside">, kind: OutsideKind): void {
+  s.outside = [...new Set([...outsideOf(s), kind])];
+  s.tainted = true;
+}
+
+/** What kinds of outside text the session has read: none when it isn't tainted, and "unknown" when nothing says. */
+export const outsideOf = (s: Pick<ToolSession, "tainted" | "outside">): OutsideKind[] => (s.tainted ? outsideKinds(s.outside) : []);
 
 /**
  * What one answer has done with Rig's tools so far, or one MCP session over many calls. Rig's own code decides with it
@@ -1773,8 +1788,10 @@ export function taints(name: string, input: unknown): boolean {
  * recording per answer; a screen step only from a look Rig made.
  */
 export interface ToolSession {
-  /** Has read outside text. Sticky. */
+  /** Has read outside text. Sticky. Everything Rig decides goes by this. */
   tainted: boolean;
+  /** What kinds of text that was, only for what the person is told. Read it with `outsideOf`, add to it with `noteOutside`. */
+  outside?: OutsideKind[];
   proposed: boolean;
   recorded: boolean;
   added: { logs: number; scripts: number };
@@ -1828,7 +1845,8 @@ function stepLinks(raw: unknown, s: ToolSession): MakerLink[] | string {
  */
 export async function runTool(name: string, raw: unknown, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>, now: Date): Promise<ToolOutcome> {
   const input = (raw ?? {}) as Record<string, unknown>;
-  if (taints(name, input)) s.tainted = true;
+  const outside = taints(name, input);
+  if (outside) noteOutside(s, outside);
   switch (name) {
     case "show_steps": {
       const steps = Array.isArray(input.steps) ? input.steps.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, 10) : [];
@@ -1897,7 +1915,7 @@ function takeReads(reads: PcRead[], got: PcReadResult[], s: ToolSession, ctx: Ch
   for (const r of reads) {
     const res = r.kind === "screen" ? got.find((x) => x.id === r.id) : undefined;
     if (!res?.ok) continue;
-    if (!res.look?.clean) s.tainted = true;
+    if (!res.look?.clean) noteOutside(s, "app");
     if (res.look && isLook(res.look)) s.looks = [...s.looks, res.look].slice(-8);
   }
   return reads.map((r) => fenceRead(r, got.find((x) => x.id === r.id), ctx.view.name, chipsOf(ctx)));
@@ -1932,8 +1950,8 @@ async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, em
     // Apps from before steps read the fixes from `calls`.
     ...(calls.length === checked.steps.length ? { calls } : {}),
     ...(looks.length ? { looks } : {}),
-    // The card says outside text was read before this was suggested, and a red card says that is why it asks for its word.
-    ...(s.tainted ? { tainted: true } : {}),
+    // The card says what outside text was read before this was suggested, and a red card says that is why it asks for its word.
+    ...(s.tainted ? { tainted: true, outside: outsideOf(s) } : {}),
     ...(ctx.by ? { by: ctx.by } : {}),
   };
   s.proposed = true;
@@ -1991,8 +2009,9 @@ export function checkPlan(input: { title?: unknown; why?: unknown; steps?: unkno
 /** One plan card, from propose_plan. It counts as the answer's one card. */
 async function proposePlan(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>): Promise<ToolOutcome> {
   if (s.proposed) return failed("Only one card per answer. Mention the other idea in words.");
-  const plan = checkPlan(input, ctx, s.tainted, s.looks, s.seen, s.downloads);
-  if (typeof plan === "string") return failed(plan);
+  const checked = checkPlan(input, ctx, s.tainted, s.looks, s.seen, s.downloads);
+  if (typeof checked === "string") return failed(checked);
+  const plan = { ...checked, ...(checked.tainted ? { outside: outsideOf(s) } : {}) };
   s.proposed = true;
   for (const i of plan.items) if (i.kind === "change" && i.step.kind === "native" && i.step.op.name === "download") s.downloads.add(i.step.op.url);
   await emit({ type: "plan", plan });
@@ -2169,7 +2188,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
   await loadSdk();
   const { history, resume } = turn;
   const p: Progress = resume?.progress ?? {
-    round: 0, tainted: !!turn.tainted, messages: toMessages(history, ctx.timeZone), results: [], reads: [],
+    round: 0, tainted: !!turn.tainted, ...(turn.outside ? { outside: turn.outside } : {}), messages: toMessages(history, ctx.timeZone), results: [], reads: [],
     proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, text: "", sources: [],
     question: [...history].reverse().find((m) => m.from === "you")?.text ?? "", resumes: 0, downloads: turn.downloads ?? [],
     ...(turn.chat ? { at: { chat: turn.chat, turn: history.filter((m) => m.from === "you").length } } : {}),
@@ -2177,7 +2196,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
   const messages = p.messages;
   if (!messages.length) { await emit({ type: "error", message: "Ask a question first." }); await emit({ type: "done" }); return; }
   const s: ToolSession = {
-    tainted: p.tainted, proposed: p.proposed, recorded: p.recorded, added: p.added, sources: new Map(p.sources),
+    tainted: p.tainted, ...(p.outside ? { outside: p.outside } : {}), proposed: p.proposed, recorded: p.recorded, added: p.added, sources: new Map(p.sources),
     looks: p.looks ?? [], seen: new Set(p.seen ?? []), downloads: new Set(p.downloads ?? []), question: p.question, round: p.round, resumes: p.resumes,
   };
   if (ctx.computerTaint) ctx.computerTaint.now = () => s.tainted;
@@ -2200,7 +2219,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
   const show: typeof emit = (e) => { if (e.type !== "activity") showed = true; return emit(e); };
   const say = async (t: string) => { text += t; await emit({ type: "text", text: t }); };
   // The seal covers what the app keeps for this answer: its text, or the error it shows when there's none.
-  const seal = async (kept: string) => { if (ctx.seal && p.at) await emit({ type: "seal", seal: await ctx.seal(kept, s.tainted, p.at) }); };
+  const seal = async (kept: string) => { if (ctx.seal && p.at) await emit({ type: "seal", seal: await ctx.seal(kept, outsideOf(s), p.at) }); };
   let ended = "";
   // What Rig is doing, for the line the app shows while it answers. The same line twice in a row is shown once.
   let lastDoing = "";
@@ -2267,7 +2286,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
           if (c.type === "web_search_result_location" && isWeb(c.url) && !s.sources.has(c.url)) s.sources.set(c.url, { label: c.title ?? new URL(c.url).hostname, kind: sourceKind(c.url, c.title ?? ""), url: c.url });
         }
         // Pages from the web are text someone else wrote.
-        if (b.type === "web_search_tool_result" || b.type === "web_fetch_tool_result") s.tainted = true;
+        if (b.type === "web_search_tool_result" || b.type === "web_fetch_tool_result") noteOutside(s, "web");
         if (b.type === "web_fetch_tool_result" && b.content.type === "web_fetch_result" && isWeb(b.content.url)) {
           const url = b.content.url;
           const title = (b.content.content as { title?: string | null }).title ?? new URL(url).hostname;
@@ -2294,7 +2313,10 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
       if (msg.stop_reason !== "tool_use" || uses.length === 0) { finished = true; break; }
       const member = (u: Anthropic.Beta.BetaToolUseBlock) => u.toolset_name === "computer";
       // Taint before any proposal in the same round: the model may have asked for both at once.
-      if (uses.some((u) => member(u) || taints(u.name, u.input))) s.tainted = true;
+      for (const u of uses) {
+        const outside = member(u) ? "app" : taints(u.name, u.input);
+        if (outside) noteOutside(s, outside);
+      }
 
       messages.push({ role: "assistant", content: msg.content });
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
@@ -2338,7 +2360,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
         // written on, so cutting a web page or a citation out of an earlier turn makes the next request fail.
         const resumeWith = await ctx.pause({
           ...p, round: round + 1, resumes: s.resumes + 1, messages, results, reads, text,
-          tainted: s.tainted, proposed: s.proposed, recorded: s.recorded, added: s.added, sources: [...s.sources], looks: s.looks, seen: [...s.seen], downloads: [...s.downloads],
+          tainted: s.tainted, ...(s.tainted ? { outside: outsideOf(s) } : {}), proposed: s.proposed, recorded: s.recorded, added: s.added, sources: [...s.sources], looks: s.looks, seen: [...s.seen], downloads: [...s.downloads],
         });
         await emit({ type: "reads", reads, resume: resumeWith });
         return;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { checkStep, outsideNotice } from "@rig/core";
 import type { FakeRound } from "../src/testing";
-import { SEAL } from "../src/context";
+import { SEAL, sealFor } from "../src/context";
 import { ask, atlas, chatSetup, lastToolResults, of, said, type Said } from "./harness";
 
 const THEME = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
@@ -85,7 +85,7 @@ describe("looking at the PC before planning", () => {
     expect(t.asked[0][0]).toMatchObject({ kind: "cmdlet" });
     expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
     expect(lastToolResults(t.seen[2])).toContain("This chat has read outside text");
-    expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+    expect(of(events, "seal")).toEqual([{ type: "seal", seal: sealFor(["command"]) }]);
   });
 
   it("goes on after the PC's reads with the history exactly as Claude wrote it, long pages and thinking included", async () => {
@@ -418,7 +418,7 @@ describe("general command steps", () => {
       ...Array.from({ length: 4 }, (): FakeRound[] => [propose([{ command: deleteFolder }], "Delete"), { text: "." }]).flat(),
     ]);
     const first = await t.web(ask("What does the cleanup page say?"));
-    expect(of(first, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+    expect(of(first, "seal")).toEqual([{ type: "seal", seal: sealFor(["web"]) }]);
     const reply: Said = { from: "rig", text: said(first), seal: of(first, "seal")[0].seal };
     const clean = await t.web(ask("Thanks"));
     expect(of(clean, "seal")).toEqual([{ type: "seal", seal: SEAL.clean }]);
