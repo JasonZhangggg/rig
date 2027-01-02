@@ -81,21 +81,24 @@ function phrase(l: MeasureLine, word: string, desktop: boolean): string {
 const join = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /**
- * What changed since `c`, from the PC's history and timed starts. The time after starts at the first start Windows
- * timed after the change, since most of these take effect then; without timed starts, a day after the change. `word` is
- * PC or laptop, for the words.
+ * The stretch that counts as after a change, and its timed starts, oldest first. It begins at the first start Windows
+ * timed after the change, since what lightens a PC takes hold then; without timed starts, a day after the change.
+ * `from` is null while Windows times starts and there hasn't been one since.
  */
-export function measureChange(c: Change, history: readonly HistoryPoint[], boots: readonly BootTime[] | undefined, now: number, word = "PC"): Measure {
+export function afterChange(c: Change, boots: readonly BootTime[] | undefined, now: number): { from: number | null; until: number; boots: BootTime[] } {
   const at = Date.parse(c.at);
-  const day = 864e5, span = MEASURE_DAYS * day;
-  const before = quiet(history, at - span, at);
   // Windows times a start once it settles, after the desktop shows, so a start counts as after the change only when it
   // began after it. Time after a Windows update put the change back (its drift note) doesn't count as after.
-  const drifted = c.drift ? Date.parse(c.drift.at) : Infinity;
-  const until = Math.min(now, drifted);
-  const afterBoots = bootsBetween(boots, at, until).filter((b) => b.t - b.ms >= at).sort((a, b) => a.t - b.t);
-  const timesStarts = (boots?.length ?? 0) > 0;
-  const from = afterBoots[0]?.t ?? (timesStarts ? null : at + day);
+  const until = Math.min(now, c.drift ? Date.parse(c.drift.at) : Infinity);
+  const since = bootsBetween(boots, at, until).filter((b) => b.t - b.ms >= at).sort((a, b) => a.t - b.t);
+  return { from: since[0]?.t ?? (boots?.length ? null : at + 864e5), until, boots: since };
+}
+
+/** What changed since `c`, from the PC's history and timed starts. `word` is PC or laptop, for the words. */
+export function measureChange(c: Change, history: readonly HistoryPoint[], boots: readonly BootTime[] | undefined, now: number, word = "PC"): Measure {
+  const at = Date.parse(c.at), span = MEASURE_DAYS * 864e5;
+  const before = quiet(history, at - span, at);
+  const { from, until, boots: afterBoots } = afterChange(c, boots, now);
   if (before.length < MEASURE_MIN_WINDOWS) return { status: "noBefore", text: "Rig wasn't on long enough in the week before this change to compare." };
   if (from == null) return { status: "waiting", text: `Rig compares once you've restarted and used the ${word} for a few hours.` };
   const after = quiet(history, from, Math.min(until, from + span));

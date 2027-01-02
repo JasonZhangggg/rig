@@ -10,6 +10,7 @@ import type { LayoutReading } from "./boardLayout";
 import type { FactsReading } from "./manualFacts";
 import type { ManualPage, ManualTarget } from "./manuals";
 import type { PcRead, PcReadResult } from "./reads";
+import type { Visual } from "./visuals";
 
 /**
  * - `mcp`: Rig is a set of tools in the person's own Claude app (Claude Desktop or Claude Code). They ask there; Rig shows
@@ -150,6 +151,8 @@ export interface McpActivity {
   proposal?: Proposal;
   /** Steps it showed. */
   steps?: string[];
+  /** A graph, table or picture it had Rig draw. */
+  visual?: Visual;
   /** A test it proposed. It runs only once the person presses Start here. */
   test?: TestRequest;
   /** Why Rig refused the call, in plain words. */

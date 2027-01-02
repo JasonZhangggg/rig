@@ -1001,6 +1001,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           return { ...m, activity: was < 0 ? [...list, step].slice(-30) : list.map((s, i) => (i === was ? { ...s, text: e.text } : s)) };
         });
         else if (e.type === "sources") edit((m) => ({ ...m, sources: [...(m.sources ?? []), ...e.sources] }));
+        else if (e.type === "visual") edit((m) => ({ ...m, visuals: [...(m.visuals ?? []), { at: m.text.length, visual: e.visual }] }));
         else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true, ...(e.firmwareStep ? { firmwareStep: e.firmwareStep } : {}) } : {}), ...(e.systemRestore ? { systemRestore: true } : {}), ...(e.links?.length ? { links: e.links } : {}), ...(e.shareReport ? { shareReport: true } : {}) }));
         else if (e.type === "proposal") {
           edit((m) => ({ ...m, proposal: e.proposal }));

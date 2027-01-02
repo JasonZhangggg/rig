@@ -2,8 +2,8 @@
 // fills this from what it already has: CloudClient from the account, LocalClient from this PC and the account.
 
 import type { CardVolts } from "./cardVolts";
-import type { Change, ChatEvent, ChatMessage } from "./client";
-import type { ChatRequest } from "./api";
+import type { Change, ChatEvent, ChatMessage, Range } from "./client";
+import type { BoardLayoutReply, ChatRequest } from "./api";
 import { isAsk } from "./cardReport";
 import { answerNote } from "./chatNotes";
 import { AiUnavailable, type ReadNow, type RigAi } from "./ai";
@@ -27,8 +27,10 @@ export interface AiData {
   record(id: string, req: RecordingRequest): Promise<{ info: RecordingInfo; created: boolean }>;
   /** What the graphics cards run at under load, by voltage. Only on the PC itself: the table never leaves it. */
   cardVolts?(id: string): readonly CardVolts[] | null;
-  /** The last week in ten-minute steps, which says how hot the parts got. */
-  history?(id: string): Promise<HistoryPoint[]>;
+  /** The history in ten-minute steps: the last week, which says how hot the parts got, or the range given. */
+  history?(id: string, range?: Range): Promise<HistoryPoint[]>;
+  /** What Rig read of a board model's layout from its manual. Missing where there's no server to ask. */
+  boardLayout?(id: string, maker: string, model: string): Promise<BoardLayoutReply>;
   manuals(id: string): Promise<Manual[]>;
   /** The changes Rig made on the PC, newest first. */
   changes?(id: string): Promise<Change[]>;

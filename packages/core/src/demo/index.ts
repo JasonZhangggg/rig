@@ -97,6 +97,8 @@ import { checkTestRequest, testableDrives, type TestRequest, type TestView, type
 const testableDrivesOf = (pc: PC) => testableDrives(pc).map((d) => d.letter);
 import { DemoManuals } from "./manualShelf";
 import { demoAnswer } from "./answers";
+import { demoVisual } from "./visualAsks";
+import { pcBoard, type VisualData } from "../visuals";
 import { makerName } from "../manualParts";
 import atlasInv from "./fixtures/atlas.inventory.json";
 import pebbleInv from "./fixtures/pebble.inventory.json";
@@ -1442,6 +1444,7 @@ export class DemoClient implements RigClient {
   async addManualLink(id: string, target: ManualTarget, url: string): Promise<Manual> { return this.shelf.link(id, target, url); }
   async addManualFile(id: string, target: ManualTarget, file: { name: string; bytes: number }): Promise<Manual> { return this.shelf.add(id, target, file); }
   async manualFile(id: string, mid: string): Promise<ArrayBuffer> { await sleep(300); return this.shelf.file(id, mid); }
+  async manualAtHand(id: string, mid: string): Promise<ArrayBuffer | null> { return this.shelf.file(id, mid).catch(() => null); }
   async saveManualPages(id: string, mid: string, pages: ManualPage[], diagrams: ManualDiagram[]): Promise<Manual> { return this.shelf.save(id, mid, pages, diagrams); }
   async searchManuals(id: string, q: string, opts?: { manualId?: string; limit?: number }): Promise<ManualHit[]> { return this.shelf.search(id, q, opts); }
   async manualPage(id: string, mid: string, n: number): Promise<ManualPage | null> { return this.shelf.page(id, mid, n); }
@@ -1567,6 +1570,16 @@ export class DemoClient implements RigClient {
   answerAdminRead(askId: string, yes: boolean) { this.adminAsks.get(askId)?.(yes); }
   private adminAsks = new Map<string, (yes: boolean) => void>();
 
+  /** What a drawn answer is made from: the same readings, events and manuals the demo's other pages show. */
+  private async visualData(id: string): Promise<VisualData> {
+    const p = this.pcs[id], view = this.view(id), now = Date.now();
+    return {
+      view, facts: p.facts, inventory: p.inv, now, history: (range) => this.history(id, range), events: await this.events(id), changes: await this.changes(id),
+      recordings: [...p.recorder.list(), ...(await this.background(p)).map(toInfo)], recording: (rid) => this.recording(id, rid),
+      manuals: await this.manuals(id), manualPage: (mid, n) => this.manualPage(id, mid, n), board: () => pcBoard(view),
+    };
+  }
+
   async chat(id: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
     const p = this.pcs[id];
     const q = history[history.length - 1]?.text.toLowerCase() ?? "";
@@ -1589,10 +1602,11 @@ export class DemoClient implements RigClient {
     const blank = p.inv.disks.find((d) => d.blank && d.number != null);
     await doing(`Looking over the readings from ${p.id.name ?? "your PC"}`, true);
     const refused = /steps to do this myself/.test(q) && demoCards.find((c) => c.steps);
+    const attached = cleanAttachments(history[history.length - 1]?.attachments);
+    const shown = attached.length ? null : await demoVisual(q, await this.visualData(id));
     const answer = demoAnswer(history[history.length - 1]?.text ?? "", this.view(id), p.inv);
     const optaneAsk = optaneOptionAsked(q);
     const optane = optaneAsk ? this.view(id).optane : undefined;
-    const attached = cleanAttachments(history[history.length - 1]?.attachments);
     const stutter = /stutter/.test(q) ? this.stutterPlan(id) : null;
     if (attached.length) {
       await this.attachedDemo(attached, doing, say, onEvent);
@@ -1600,6 +1614,10 @@ export class DemoClient implements RigClient {
       await this.watchDemo(id, q, history.find((m) => m.from === "you")?.id, doing, say, onEvent);
     } else if (/windows features|optional features|which features|(wsl|hyper-v|windows sandbox|\.net 3\.5|virtual machine platform)\b.*\b(on|installed|turned on|enabled)\b/.test(q)) {
       await this.adminReadDemo(p.inv.machine.kind === "laptop", doing, say, onEvent, signal);
+    } else if (shown) {
+      await doing(shown.doing);
+      if (shown.visual) { await doing("Drawing it for you"); onEvent({ type: "visual", visual: shown.visual }); }
+      await say(shown.text);
     } else if (stutter) {
       await doing("Reading Game Mode and the power plan");
       const off = !p.facts.gameMode;

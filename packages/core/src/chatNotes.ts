@@ -7,6 +7,7 @@ import type { ChatMessage, Proposal, StepOutcome } from "./client";
 import { stepStand } from "./cardReport";
 import { stepsTitle } from "./change";
 import { itemState, type ItemState, type Plan } from "./plan";
+import { cleanVisuals, visualTitle, type Drawing } from "./visuals";
 
 /** The longest one answer's note gets, and one title or step in it. */
 export const NOTE_MAX = 1500;
@@ -57,6 +58,11 @@ function planLine(p: Plan): string {
   return `Plan ${quoted(p.title)}: ${items.join("; ")}.`;
 }
 
+const DRAWN: Record<Drawing, string> = {
+  lines: "graph", pairs: "before and after", bars: "bar chart", columns: "day by day chart", events: "timeline", space: "map of a drive",
+  board: "picture of the board", pins: "pin map", ports: "picture of the ports", page: "manual page", table: "table",
+};
+
 const ADMIN: Record<NonNullable<ChatMessage["adminReads"]>[number]["state"], string> = {
   waiting: "never answered", looking: "still reading", done: "allowed", declined: "the person chose Not now", failed: "it failed",
 };
@@ -71,6 +77,7 @@ export function answerNote(m: ChatMessage): string | undefined {
   const lines: string[] = [];
   const list = Array.isArray(m.steps) ? m.steps : [];
   if (list.length) lines.push(`Steps shown: ${list.map((s, i) => `${i + 1}. ${words(s, 240)}`).join(" ")}`);
+  for (const { visual } of cleanVisuals(m.visuals)) lines.push(`Shown as a ${DRAWN[visual.kind]}: ${words(visualTitle(visual))}`);
   if (m.proposal) lines.push(proposalLine(m.proposal));
   if (m.plan) lines.push(planLine(m.plan));
   if (m.script) lines.push(`Script card ${quoted(m.script.probe.label)}: ${SCRIPT[m.script.status]}${m.script.error ? ", and it failed; the card says why" : ""}.`);

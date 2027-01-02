@@ -344,7 +344,8 @@ export class CloudClient implements RigClient {
       return view && { view, facts: null, inventory: null };
     },
     events: (id) => this.events(id),
-    history: (id) => this.history(id, "7d"),
+    history: (id, range = "7d") => this.history(id, range),
+    boardLayout: (id, maker, model) => this.boardLayout(id, maker, model),
     recordings: (id) => this.req<RecordingInfo[]>(paths.recordings(id)),
     recording: (id, rid) => this.recording(id, rid),
     record: async (id, req) => {

@@ -12,7 +12,7 @@ import { demoBattery, demoBatteryApps } from "./battery";
 
 const MIN = 60_000;
 const DAY = 864e5;
-const exe: Record<string, string> = { "Cyberpunk 2077": "Cyberpunk2077.exe", "Counter-Strike 2": "cs2.exe", "Baldur's Gate 3": "bg3.exe", "Stardew Valley": "Stardew Valley.exe", Minecraft: "javaw.exe" };
+const exe: Record<string, string> = { "Cyberpunk 2077": "Cyberpunk2077.exe", "Counter-Strike 2": "cs2.exe", "League of Legends": "League of Legends.exe", "Baldur's Gate 3": "bg3.exe", "Stardew Valley": "Stardew Valley.exe", Minecraft: "javaw.exe" };
 
 /** The busiest apps on a demo PC at a moment, following what it's doing. */
 export function demoProcesses(inv: Inventory, t: number, act?: Activity): ProcessUse[] {

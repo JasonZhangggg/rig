@@ -6,6 +6,7 @@ import type { McpActivity } from "@rig/core";
 import { useOpenAiSettings } from "../../ai/AiNeeded";
 import { ConnectionLine, McpSnippets } from "../../ai/Chooser";
 import { useAi } from "../../ai/store";
+import { VisualCard } from "./visuals/VisualCard";
 import { appName } from "../../ai/ways";
 import { CopyButton, CopyLine } from "../../components/Copy";
 import { dateText } from "../../dateText";
@@ -90,6 +91,7 @@ function FeedItem({ a }: { a: McpActivity }) {
         <time className="ac-time" dateTime={a.at}>{appName(a.app)} at {dateText(new Date(a.at), { hour: "numeric", minute: "2-digit" })}</time>
       </div>
       {a.steps && <ol className="steps">{a.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
+      {a.visual && <VisualCard visual={a.visual} />}
       {a.error && <p className="callout warn">{a.error}</p>}
       {a.proposal && <div className="ac-inner"><ProposalCard p={claude[a.proposal.id] ?? a.proposal} /></div>}
       {a.test && <div className="ac-inner"><TestCard req={a.test} /></div>}

@@ -55,6 +55,7 @@ import type { OutsideKind } from "./outside";
 import type { CardVolts } from "./cardVolts";
 import type { SensorTraces } from "./sensorTrace";
 import type { PcReadResult } from "./reads";
+import type { ShownVisual, Visual } from "./visuals";
 
 export interface Proposal {
   id: string;
@@ -108,6 +109,8 @@ export interface ChatMessage {
   /** Pictures and files the person showed Rig with the question, read once as they were attached. Only on theirs. */
   attachments?: Attachment[];
   sources?: Source[];
+  /** The graphs, tables and pictures Rig drew for this answer, each where it came in `text`. Read them with `cleanVisuals`. */
+  visuals?: ShownVisual[];
   steps?: string[];
   /** Pages and files on makers' own sites, shown as link buttons under the steps. */
   links?: MakerLink[];
@@ -201,6 +204,8 @@ export type ChatEvent =
   /** `was`: how the step that said so went, in its place ("Switching “Night light”…" becomes "Switched “Night light”…, Off to On"). */
   | { type: "activity"; text: string; brief?: true; was?: string }
   | { type: "sources"; sources: Source[] }
+  /** Rig drew something from the PC's own data (visuals/), where the answer's text stands now. Apps from before visuals ignore it. */
+  | { type: "visual"; visual: Visual }
   /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. `shareReport`: they post a report, so the app offers Share a report. */
   | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[]; shareReport?: true }
   | { type: "proposal"; proposal: Proposal }
@@ -448,6 +453,8 @@ export interface RigClient {
   addManualFile(machineId: string, target: ManualTarget, file: { name: string; bytes: number }): Promise<Manual>;
   /** The PDF of a found manual, downloaded through Rig's server. Throws for an added file (only the device it was added on has it). */
   manualFile(machineId: string, manualId: string): Promise<ArrayBuffer>;
+  /** The same PDF when this client has it without a download, else null. Only the demo does: it makes its manuals itself. */
+  manualAtHand?(machineId: string, manualId: string): Promise<ArrayBuffer | null>;
   /** Saves the text read from each page and the diagram pages found, so search and the chat can use them. */
   saveManualPages(machineId: string, manualId: string, pages: ManualPage[], diagrams: ManualDiagram[]): Promise<Manual>;
   /** Searches the PC's manuals (or one of them). Best matches first, at most `limit` (default 20). */

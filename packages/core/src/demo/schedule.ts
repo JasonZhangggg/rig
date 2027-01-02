@@ -38,7 +38,7 @@ const weeks: Record<DemoWeek, Stretch[][]> = {
     [office, play(18.5, 22.5, "Cyberpunk 2077", 0.7, 1)],
     [office, play(20, 23, "Baldur's Gate 3", 0.5, 0.75)],
     [office, play(19, 23.5, "Baldur's Gate 3", 0.5, 0.75)],
-    [play(13, 15, "Counter-Strike 2", 0.5, 0.65), play(21, 25.5, "Baldur's Gate 3", 0.5, 0.75)],
+    [play(13, 15, "Counter-Strike 2", 0.5, 0.65), play(16, 18, "League of Legends", 0.5, 0.55), play(21, 25.5, "Baldur's Gate 3", 0.5, 0.75)],
   ],
   laptop: [
     [play(19, 21, "Stardew Valley", 0.4, 0)],
