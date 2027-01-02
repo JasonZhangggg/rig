@@ -1,0 +1,9 @@
+shot 04-no-data phone
+shot 02-compare phone
+shot 06-before-after-memory phone
+shot 08-play-week phone
+shot 10-temps-now phone
+shot 12-drive phone
+shot 14-power-button phone
+shot 16-manual phone
+shot 18-screens phone
