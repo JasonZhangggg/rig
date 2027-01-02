@@ -1,0 +1,14 @@
+name: Card pictures (scratch)
+on: { push: { branches: ["scratch/card-shots*"] } }
+permissions: { contents: read }
+concurrency: { group: "shots-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node
+      - run: npx playwright install chromium --only-shell
+      - run: node card-shots.mjs out
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: out, retention-days: 5 }

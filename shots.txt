@@ -1,0 +1,17 @@
+cards two-offer state=two-offer 1000
+cards two-ready state=two-ready 1000
+cards two-review state=two-ready 1000 1 Show what runs
+cards two-half state=two-half 1000
+cards two-done state=two-done 1000
+cards two-undone state=two-undone 1000
+cards two-failed state=two-failed 1000
+cards managed state=managed 1000
+cards red state=red 1000
+cards refused state=refused 1000
+cards stopped state=stopped 1000
+cards many state=many 1000
+cards admin state=admin 1000
+cards recipe-ready state=recipe-ready 1000
+cards two-done-dark state=two-done&dark 1000
+cards long state=long 1000
+cards two-ready-narrow state=two-ready 420
