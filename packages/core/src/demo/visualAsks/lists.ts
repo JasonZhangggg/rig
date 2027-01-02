@@ -22,7 +22,7 @@ function nightOf(now: number): { from: string; to: string } {
 function beforeSays(v: Visual): string {
   if (v.kind !== "events") return "";
   const at = v.rows.findIndex((r) => r.lead), last = v.rows[at - 1];
-  return last ? `The last thing before it that stands out: ${lower(last.title)}. That doesn't prove it's the cause, but it's the first thing to check.` : "Nothing stands out right before it, so the log alone doesn't say why.";
+  return last ? `The last thing logged before it: ${lower(last.title)}. That doesn't prove it's the cause, but it's the first thing to check.` : "Nothing stands out right before it, so the log alone doesn't say why.";
 }
 
 function logSays(v: Visual): string {
@@ -71,7 +71,7 @@ export const listAsks: readonly VisualAsk[] = [
     asks: new RegExp(`${SHOW} ${MINE} drives\\b|what drives (do i|does)`),
     doing: "Reading your drives",
     show: () => ({ what: "table", of: "drives" }),
-    says: (v) => tableSays(v, (r) => `Look at ${r[0]} first: ${[r[3] && lower(r[3]), r[2] && `${r[2]} free`].filter(Boolean).join(", ")}.`, "They're all in good shape, with room to spare."),
+    says: (v) => tableSays(v, (r) => `Your ${r[0]} is the one to look at: ${[r[3] && r[3] !== "Healthy" && lower(r[3]), r[2] && `it has ${r[2]} free`].filter(Boolean).join(", ")}.`, "They're all in good shape, with room to spare."),
   },
   {
     asks: new RegExp(`(memory|ram) sticks\\b|${SHOW} ${MINE} (memory|ram)\\b|what (memory|ram) (do i|does)`),

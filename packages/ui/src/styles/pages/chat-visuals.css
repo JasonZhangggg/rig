@@ -16,7 +16,7 @@
 .viz-keys i { flex: none; align-self: center; width: 14px; height: 3px; border-radius: 2px; background: var(--p-cpu); }
 .viz-keys i.lg-gpu { background: var(--p-gpu); }
 .viz-keys small { margin-left: 6px; color: var(--text-3); font-size: 12px; }
-.viz-fig { color: var(--text-3); }
+.viz-fig { color: var(--text-3); white-space: nowrap; }
 .viz-fig b { color: var(--text); font-weight: 600; }
 .viz .chart { height: 200px; }
 .chart-spot text { fill: var(--text); font: 600 13px/1 var(--font); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
@@ -27,6 +27,7 @@
 @container viz (max-width: 420px) {
   .viz-keys { display: grid; gap: 6px; }
   .viz-keys .viz-fig { margin-left: auto; }
+  .viz-keys small { display: block; margin-left: 0; }
 }
 
 /* Rows of bars (Bars, Pairs) and columns (Columns): names on the left, figures on the right, the answer in the one blue. */
@@ -39,9 +40,9 @@
 .viz-name small { display: block; }
 .viz-rows b { font-weight: 600; }
 
-.viz-bars > li { grid-template-columns: minmax(0, 34%) minmax(0, 1fr) 84px; }
+.viz-bars > li { grid-template-columns: minmax(0, 34%) minmax(0, 1fr) 72px; }
 .viz-bars.has-limits > li { grid-template-columns: minmax(0, 26%) minmax(0, 1fr) 140px; }
-.viz-val { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.viz-val { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; white-space: nowrap; }
 .viz-bars .is-lead .bar i { background: var(--hi); }
 .viz-bars .is-look .bar i { background: var(--look); }
 .viz-limit > span { grid-column: 2; justify-self: end; color: var(--text-3); font-size: 12px; white-space: nowrap; }
@@ -49,8 +50,8 @@
 .viz-pairs { gap: 18px; }
 .viz-pairs > li { grid-template-columns: minmax(0, 34%) minmax(0, 1fr); align-items: start; }
 .viz-pairs .bars { gap: 6px; }
-.viz-pairs .bar-row { grid-template-columns: 48px minmax(0, 1fr) 72px; color: var(--text-3); }
-.viz-pairs .bar-row b { color: var(--text-2); font-weight: 400; white-space: nowrap; }
+.viz-pairs .bar-row { grid-template-columns: 48px minmax(0, 1fr) 56px; color: var(--text-3); }
+.viz-pairs .bar-row b { color: var(--text-2); font-weight: 400; text-align: right; white-space: nowrap; }
 .viz-pairs .is-now b { color: var(--text); font-weight: 600; }
 .viz-pairs .is-now .bar i { background: var(--hi); }
 

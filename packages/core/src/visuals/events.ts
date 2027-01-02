@@ -3,16 +3,16 @@
 // how many it left out.
 
 import { appLink, stretchWords } from "../appLink";
-import { stepsTitle, type Step } from "../change";
 import { describeChange } from "../changes";
 import type { Change } from "../client";
 import { CRASH_AFTER_DAYS } from "../drivers";
-import { incidentKinds, incidents, type IncidentKind } from "../incidents";
+import type { IncidentKind } from "../incidents";
 import { machineWord } from "../machineWord";
 import { isBlueScreen, stopNote } from "../oneEach";
 import { eventTitle, isServiceChange, type PCEvent } from "../recordings";
-import { RECIPES, recipeCommand, recipeSetting, type RecipeStep } from "../shorthand";
+import { changeTitle } from "./changeTitle";
 import { none, textOf, timeOf, type Built, type VisualData, type VisualInput, type VisualKind } from "./data";
+import { incidentOf } from "./incidentRef";
 import type { EventsVisual, Span } from "./types";
 import { visualText } from "./words";
 
@@ -48,26 +48,6 @@ const fromEvent = (e: PCEvent): Thing => {
   return { t: e.t, title: eventTitle(e), ...(says ? { says } : {}), weight: weightOf(e), entries: 1, times: 1, event: e, ...(power ? { power } : {}), ...(installed(e) ? { change: true as const } : {}) };
 };
 
-let recipes: Map<string, RecipeStep> | undefined;
-/** Rig's own recipe for a command, found by the script it ran: a command is kept without the recipe it came from. */
-function recipeRun(run: string): RecipeStep | undefined {
-  recipes ??= new Map(RECIPES.flatMap((r) => {
-    const params = Object.entries(r.params), [name, p] = params[0] ?? [];
-    const steps: RecipeStep[] = !params.length ? [{ kind: "recipe", id: r.id, params: {} }] : params.length === 1 && "values" in p! ? p.values.map((v) => ({ kind: "recipe", id: r.id, params: { [name!]: v } })) : [];
-    return steps.flatMap((s) => { const c = recipeCommand(s); return typeof c === "string" ? [] : [[c.run, s] as const]; });
-  }));
-  return recipes.get(run);
-}
-
-/** A change in Rig's own words. Its title and a command's sentence were written by an earlier answer, so neither is used. */
-function changeTitle(steps: readonly Step[]): string {
-  if (steps.length !== 1) return `Made ${steps.length} changes`;
-  const [s] = steps;
-  if (s.kind !== "command") return stepsTitle([s]);
-  const step = recipeRun(s.cmd.run), set = step && recipeSetting(step);
-  if (set) return set.turn ? `Turned ${set.name} ${set.turn}` : `Changed ${set.name}`;
-  return step ? `Changed ${RECIPES.find((r) => r.id === step.id)!.title}` : "Ran a command";
-}
 const fromChange = (c: Change): Thing => ({
   t: Date.parse(c.at), title: changeTitle(c.applied.map((a) => a.step)), says: c.status === "undone" ? "Changed with Rig, then undone" : "Changed with Rig", weight: 3, entries: 1, times: 1, change: true,
 });
@@ -113,12 +93,9 @@ function build(input: VisualInput, d: VisualData): Built {
   let span: Span, title = changesOnly ? "What changed" : "What happened", moment: PCEvent | undefined, at: number | undefined;
   const ref = textOf(input.incident);
   if (ref) {
-    // The same list and order as the PC block's incidents, so a ref means the same one.
-    const list = incidents(d.events), found = /^i[1-9]\d{0,3}$/.test(ref) ? list[Number(ref.slice(1)) - 1] : undefined;
-    if (!list.length) return none(`Rig has no crashes, graphics resets or sudden shutdowns on record for this ${word}.`);
-    if (!found) return none("Rig has no record of that problem.", `incident goes from i1, the newest, to i${list.length}.`);
-    const is = incidentKinds.find((k) => k.kind === found.kind)!.is;
-    moment = found.events.find(is)!;
+    const found = incidentOf(ref, d);
+    if ("none" in found || "visual" in found) return found;
+    moment = found.event;
     title = AROUND[found.kind];
     at = moment.t;
     span = { from: at - BEFORE, to: at + AFTER };
@@ -168,6 +145,6 @@ export const events: VisualKind = {
   what: "events",
   answers: "What happened before it crashed? What did my PC log last night? What changed this week? (A list of what happened, in order. For temperatures over the same time, use readings.)",
   fields: ["incident", "at", "from", "to", "of"],
-  takes: "one of: incident, the ref of a crash, reset or shutdown, for what came before it; at, a moment, for the 2 hours before it and 30 minutes after; or from and to, a stretch (default the last 24 hours). of: changes, for only installs, updates and what Rig changed.",
+  takes: "one of: incident, the ref of a crash, reset or shutdown, for what came before it (without one, look up when it happened first); at, a moment, for the 2 hours before it and 30 minutes after; or from and to, a stretch (default the last 24 hours). of: changes, for only installs, updates and what Rig changed.",
   build,
 };

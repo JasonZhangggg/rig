@@ -41,7 +41,7 @@ export type Built = { visual: Visual; says: string } | { none: string; hint?: st
  */
 export const VISUAL_FIELDS = {
   game: { type: "string", description: "A game's name as the person says it. A short form is fine." },
-  measure: { type: "string", enum: ["temperature", "usage", "fans", "memory", "drive", "motherboard"], description: "Which readings. Default temperature." },
+  measure: { type: "string", enum: ["temperature", "usage", "fans", "memory", "drive", "motherboard"], description: "Which readings. Default temperature. drive is how hot the main drive is." },
   from: { type: "string", description: "Start of a stretch." },
   to: { type: "string", description: "End of a stretch. Default now." },
   at: { type: "string", description: "A moment inside the thing meant." },
@@ -51,7 +51,7 @@ export const VISUAL_FIELDS = {
   drive: { type: "string", description: "A drive's letter, like C." },
   place: { type: "string", description: "A slot, connector, header, port or screen: its printed name (M2_2, CPU_FAN) or plain words." },
   add: { type: "string", enum: ["memory", "storage", "graphics"], description: "The kind of part to find a place for." },
-  incident: { type: "string", description: "An incident's ref in the PC block, like i2." },
+  incident: { type: "string", description: "A crash's or shutdown's ref in the PC block's incidents, like i2." },
   change_id: { type: "string", description: "A change's id in rigChanges." },
   manual_id: { type: "string", description: "A manual's id in the PC block's manuals." },
   page: { type: "integer", description: "A page of that manual." },

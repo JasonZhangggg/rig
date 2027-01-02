@@ -4,11 +4,14 @@ import { appLink, stretchWords } from "../appLink";
 import { HISTORY_WINDOW_MS, type HistoryKey } from "../model";
 import { eventTitle, limitsOf, type PCEvent } from "../recordings";
 import { none, textOf, timeOf, type Built, type VisualData, type VisualInput, type VisualKind } from "./data";
+import { incidentOf } from "./incidentRef";
 import { MEASURES, gapsIn, isMeasure, lineOf, peakOf, readStretch, readingName, thin } from "./readings";
 import type { LinesVisual } from "./types";
 import { visualText } from "./words";
 
 const DAY = 864e5;
+/** What's drawn around a crash. */
+const BEFORE_CRASH = 2 * 36e5, AFTER_CRASH = 10 * 6e4;
 /** What's worth a mark on the readings: trouble, never an install or a sleep. */
 const TROUBLE: readonly PCEvent["kind"][] = ["crash", "driver", "hardware", "shutdown", "disk"];
 /** More marks than this hide the lines. */
@@ -19,7 +22,9 @@ const PART = { temperature: undefined, usage: undefined, fans: "fans", memory: "
 const CHIP = { cpu: 0, gpu: 1 } as const;
 
 async function build(input: VisualInput, d: VisualData): Promise<Built> {
-  const to = Math.min(timeOf(input.to) ?? d.now, d.now), from = timeOf(input.from) ?? to - DAY;
+  const ref = textOf(input.incident), crash = ref ? incidentOf(ref, d) : undefined;
+  if (crash && ("none" in crash || "visual" in crash)) return crash;
+  const to = Math.min(crash ? crash.event.t + AFTER_CRASH : timeOf(input.to) ?? d.now, d.now), from = crash ? crash.event.t - BEFORE_CRASH : timeOf(input.from) ?? to - DAY;
   if (from >= to) return none("That time hasn't happened yet.", "from must be before to, and both in the past.");
   if (to - from > 30 * DAY) return none("Rig keeps readings for 30 days, so it can't show a longer stretch.", "Ask for at most 30 days.");
   const span = { from, to }, measure = isMeasure(input.measure) ? input.measure : "temperature";
@@ -47,8 +52,8 @@ const TITLE = { temperature: "Temperatures", usage: "How hard it worked", fans: 
 
 export const readings: VisualKind = {
   what: "readings",
-  answers: "What were my temperatures last night? Was the PC busy this morning? What did the readings look like before it crashed? (When no game is named.)",
-  fields: ["from", "to", "measure", "part"],
-  takes: "from, to: the stretch, at most 30 days. Leave both out for the last 24 hours. measure: temperature (default), usage, fans, memory, drive or motherboard. part: cpu or gpu for one of them alone. Crashes and driver resets in the stretch are marked by themselves.",
+  answers: "What were my temperatures last night? Was the PC busy this morning? What did the readings look like before it crashed? (When no game is named. To ask how hot something got on a day, too.)",
+  fields: ["from", "to", "incident", "measure", "part"],
+  takes: "from, to: the stretch, anywhere in the last 30 days, which is as far back as Rig keeps readings. Leave both out for the last 24 hours. incident: the ref of a crash or shutdown instead, for the 2 hours before it. measure: temperature (default), usage, fans, memory, drive (its temperature) or motherboard. part: cpu or gpu for one of them alone. Crashes and driver resets in the stretch are marked by themselves.",
   build,
 };

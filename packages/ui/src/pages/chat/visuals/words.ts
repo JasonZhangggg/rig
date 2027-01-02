@@ -17,7 +17,10 @@ export function dayName(t: number, now = Date.now()): string {
 export function when(s: Span, now = Date.now()): string {
   const long = s.to - s.from > 20 * 36e5;
   if (long && s.from === dayStart(s.from) && s.to <= dayStart(s.from + 1.1 * DAY)) return dayName(s.from, now);
-  if (s.to - s.from > 1.5 * DAY) return `${dateText(s.from, { month: "short", day: "numeric" })} to ${dayStart(s.to) === dayStart(now) ? "today" : dateText(s.to, { month: "short", day: "numeric" })}`;
+  if (s.to - s.from > 1.5 * DAY) {
+    const end = dayName(s.to, now);
+    return `${dateText(s.from, { month: "short", day: "numeric" })} to ${/^(Today|Yesterday)$/.test(end) ? end.toLowerCase() : dateText(s.to, { month: "short", day: "numeric" })}`;
+  }
   if (long) return `${dayName(s.from, now)}, ${clock(s.from)} to ${dayName(s.to, now).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}, ${clock(s.to)}`;
   return `${dayName(s.from, now)}, ${timeRange(s.from, s.to)}`;
 }

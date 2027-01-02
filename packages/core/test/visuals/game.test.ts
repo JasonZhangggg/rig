@@ -95,6 +95,14 @@ describe("readings over a stretch", () => {
     expect(await why({ what: "readings", from: "2026-11-15T00:00:00Z", to: "2026-11-15T06:00:00Z" }, await pcData({ points: month }))).toMatch(/neither Rig nor its background recorder was running then, or the PC was off/);
   });
 
+  it("draws the two hours before a crash by its ref", async () => {
+    const events = [{ t: at("2026-11-17T18:30"), kind: "crash", id: 1001, source: "Microsoft-Windows-WER-SystemErrorReporting", log: "System", level: "error", message: "The computer has rebooted from a bugcheck." }] as unknown as VisualData["events"];
+    const { v } = await shown({ what: "readings", incident: "i1" }, await pcData({ points: month, events }));
+    expect(v.span).toEqual({ from: at("2026-11-17T16:30"), to: at("2026-11-17T18:40") });
+    expect(v.marks?.[0].t).toBe(at("2026-11-17T18:30"));
+    expect(await why({ what: "readings", incident: "i1" }, await pcData({ points: month }))).toMatch(/no crashes, graphics resets or sudden shutdowns/);
+  });
+
   it("draws one part alone when asked", async () => {
     const { v } = await shown({ what: "readings", part: "cpu" }, await pcData({ points: month }));
     expect(v.lines.map((l) => l.name)).toEqual(["Processor"]);

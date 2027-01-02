@@ -36,7 +36,7 @@ async function play(n: number, d: VisualData): Promise<Built> {
   const k = known(cols);
   if (!k) return none(`Rig has no readings from the last ${n} days: neither it nor its background recorder was running.`);
   if (!cols.some((c) => c.v)) return none(`Rig didn't see a game running in the last ${n} days.${ofDays(k, n)}`);
-  const visual: ColumnsVisual = { kind: "columns", title: "Hours played each day", span: { from: mids[0], to: d.now }, unit: "hours", each: "day", cols, lead: tallest(cols), open: appLink({ kind: "page", page: "games" }) };
+  const visual: ColumnsVisual = { kind: "columns", title: "Hours played each day", span: { from: mids[0], to: cols[cols.length - 1].t }, unit: "hours", each: "day", cols, lead: tallest(cols), open: appLink({ kind: "page", page: "games" }) };
   const by = during(opens[0], d.now);
   return { visual, says: `${visualText(visual, d)}\nIn all: ${figure(tenth(by.reduce((h, g) => h + g.hours, 0)), "hours")}. By game: ${by.slice(0, 5).map((g) => `${g.name} ${figure(tenth(g.hours), "hours")}`).join(", ")}.` };
 }
@@ -100,7 +100,7 @@ export const days: VisualKind = {
   what: "days",
   answers: "How much did I play this week? How often has it crashed this month? Is it getting hotter lately? Is it starting slower? (Day by day. For readings within a day, use readings; for before and after one change, use before_after.)",
   fields: ["of", "from", "part"],
-  takes: "of: play, crashes, heat or starts. from: about how far back, drawn as the last 7, 14 or 30 days; leave out for what fits. part: cpu or gpu, for heat.",
+  takes: "of: play, crashes, heat or starts. from: about how far back, drawn as the last 7, 14 or 30 days; leave out for what fits. Rig can't look back further here, so say so when they ask about longer ago. part: cpu or gpu, for heat.",
   build(input, d) {
     const of = textOf(input.of), from = timeOf(input.from);
     if (!Object.hasOwn(COUNTS, of)) return none("Rig has nothing like that to count.", `of must be one of: ${Object.keys(COUNTS).join(", ")}.`);
