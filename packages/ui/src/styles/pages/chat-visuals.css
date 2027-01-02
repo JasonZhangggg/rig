@@ -28,3 +28,47 @@
   .viz-keys { display: grid; gap: 6px; }
   .viz-keys .viz-fig { margin-left: auto; }
 }
+
+/* Rows of bars (Bars, Pairs) and columns (Columns): names on the left, figures on the right, the answer in the one blue. */
+.viz-rows { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.viz-rows > li { display: grid; align-items: center; gap: 4px 16px; }
+.viz-rows .bar { height: 8px; background: var(--s-track); }
+.viz-rows .bar i { width: var(--w); background: var(--data-quiet); }
+.viz-name { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+.viz-name small, .viz-val small { color: var(--text-3); font-size: 12px; }
+.viz-name small { display: block; }
+.viz-rows b { font-weight: 600; }
+
+.viz-bars > li { grid-template-columns: minmax(0, 34%) minmax(0, 1fr) 84px; }
+.viz-bars.has-limits > li { grid-template-columns: minmax(0, 26%) minmax(0, 1fr) 140px; }
+.viz-val { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.viz-bars .is-lead .bar i { background: var(--hi); }
+.viz-bars .is-look .bar i { background: var(--look); }
+.viz-limit > span { grid-column: 2; justify-self: end; color: var(--text-3); font-size: 12px; white-space: nowrap; }
+
+.viz-pairs { gap: 18px; }
+.viz-pairs > li { grid-template-columns: minmax(0, 34%) minmax(0, 1fr); align-items: start; }
+.viz-pairs .bars { gap: 6px; }
+.viz-pairs .bar-row { grid-template-columns: 48px minmax(0, 1fr) 72px; color: var(--text-3); }
+.viz-pairs .bar-row b { color: var(--text-2); font-weight: 400; white-space: nowrap; }
+.viz-pairs .is-now b { color: var(--text); font-weight: 600; }
+.viz-pairs .is-now .bar i { background: var(--hi); }
+
+.viz-cols { font-size: 13px; }
+.viz-cols-lead { margin: 0 0 6px; color: var(--text-3); white-space: nowrap; }
+.viz-cols-lead > span { position: relative; left: var(--x); display: inline-block; transform: translateX(calc(-1 * var(--x))); }
+.viz-cols-lead b { color: var(--text); font-weight: 600; }
+.viz-plot { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 120px; border-bottom: 1px solid var(--line); }
+.viz-plot > span { display: flex; align-items: flex-end; justify-content: center; min-height: 0; }
+.viz-plot > span > i { width: 66%; max-width: 32px; height: max(2px, var(--w)); border-radius: 3px 3px 0 0; background: var(--data-quiet); }
+.viz-plot > .is-lead > i { background: var(--hi); }
+.viz-plot > .is-unknown > i { height: 100%; border-radius: 0; background: var(--s-dim); }
+.viz-unknown { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--text-3); font-size: 12px; }
+.viz-unknown i { flex: none; width: 10px; height: 14px; background: var(--s-dim); }
+
+@container viz (max-width: 420px) {
+  .viz-bars > li, .viz-bars.has-limits > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .viz-bars .bar { grid-area: 2 / 1 / auto / -1; }
+  .viz-limit > span { grid-column: 1 / -1; }
+  .viz-pairs > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}

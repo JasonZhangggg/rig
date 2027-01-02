@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Span } from "@rig/core";
 import { dateText } from "../../../dateText";
 import { timeRange } from "../../games/words";
@@ -17,3 +18,6 @@ export function when(s: Span, now = Date.now()): string {
   if (s.to - s.from > 1.5 * DAY) return `${dateText(s.from, { month: "short", day: "numeric" })} to ${dayStart(s.to) === dayStart(now) ? "today" : dateText(s.to, { month: "short", day: "numeric" })}`;
   return `${dayName(s.from, now)}, ${timeRange(s.from, s.to)}`;
 }
+
+/** How much of its track a bar fills, as the custom property the stylesheet reads. Never past the end. */
+export const share = (v: number, of: number) => ({ "--w": `${of > 0 ? Math.min(100, Math.max(0, (v / of) * 100)).toFixed(1) : 0}%` }) as CSSProperties;
