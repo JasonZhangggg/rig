@@ -7,8 +7,7 @@ import {
   checkOf, checkValue, helperStep, isRestart, itemState, machineWord, nextIndex, resumeDue, resumed, settle, stepsTitle, togetherRun, undoOrder,
   type ChangeItem, type ChatMessage, type Plan, type PlanItem, type PreviewReply, type RigClient, type StepOutcome,
 } from "@rig/core";
-import { nativeNoUndo, nativeParts, stale, stepHeadline } from "./components/change";
-import { undoPlan } from "./components/change/words";
+import { stale, stepCanUndo, stepHeadline } from "./components/change";
 
 export type PlanAct =
   /** Reads a step's current values (the helper's preview, or a fix's rows). */
@@ -35,12 +34,7 @@ export const APP_OPENED = Date.now();
 
 /** Whether the plan's Undo can put this step back: Rig's own fixes and recipes can, a command or op only with a way back. */
 export function planCanUndo(i: ChangeItem): boolean {
-  const s = i.step;
-  if (s.kind === "fix" || s.kind === "recipe") return true;
-  if (s.kind === "command") return undoPlan(s.cmd, []).kind !== "none";
-  if (isRestart(i) || nativeNoUndo(s.op)) return false;
-  const part = nativeParts[s.op.name] as { button?: string | ((op: unknown) => string | undefined) };
-  return (typeof part.button === "function" ? part.button(s.op) : part.button) !== "none";
+  return i.step.kind === "fix" || (!isRestart(i) && stepCanUndo(i.step));
 }
 
 export interface PlanDeps {

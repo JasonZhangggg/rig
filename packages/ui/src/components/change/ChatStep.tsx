@@ -3,12 +3,12 @@
 // undo and the risk. What runs is open before Apply can be pressed. Once it ran, the card says first whether it worked.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, currentCommand, DOWNLOAD_WORDS, errorReason, helperStep, outsideReason, rulesVersion, settingValue, stepStand, taintedReason, type HelperStep, type Proposal, type RecipeStep, type Refused, type StepOutcome, type StepStand, type Verdict, writesPolicy } from "@rig/core";
+import { checkStep, currentCommand, DOWNLOAD_WORDS, errorReason, helperStep, outsideReason, rulesVersion, settingValue, stepStand, taintedReason, type HelperStep, type Proposal, type RecipeStep, type Refused, type Step, type StepOutcome, type StepStand, type Verdict, writesPolicy } from "@rig/core";
 import { Arrow } from "../Arrow";
 import { DownloadDone, keptBy } from "./DownloadDone";
 import { DownloadProgress, isDownload } from "./DownloadProgress";
 import { ElsewhereFoot, lookOf, OutsideText, touchRow, useBusy, useStale, type Look, type Ready } from "./look";
-import { knownNative, nativeDoes, nativeOf, nativeOwnDoes } from "./native";
+import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, stepCanUndo } from "./native";
 import { Claim, CommandList, Fact, Pre, Printed, Scripts, TouchList, ValueRows, type ValueRow } from "./parts";
 import { AlsoChanged, AppliedRead, ownPairs, readLabelOf, TechFold, UndoBar, Undone } from "./Result";
 import { Settle, showAboveDock } from "./Settle";
@@ -444,6 +444,9 @@ export function ChatTrack({ proposal: p, stepProps, at, canApply, onDecline, onU
   const stopped = stands.some((s) => s === "failed" || s === "refused" || s === "undone");
   const open = p.status === "declined" || stopped ? -1 : stands.indexOf("open");
   const ran = stands.filter((s) => s === "done").length, n = at.length;
+  // A step that can't be put back says so itself, in sight, and the card's one Undo isn't for it.
+  const canUndo = (i: number) => stepCanUndo(p.steps[i] as Exclude<Step, { kind: "fix" }>);
+  const back = at.filter((i, k) => stands[k] === "done" && canUndo(i)).length;
   const box = useKeepFocus(stands.join());
   const list = useRef<HTMLOListElement>(null);
   const was = useRef(open);
@@ -465,7 +468,7 @@ export function ChatTrack({ proposal: p, stepProps, at, canApply, onDecline, onU
       {sum && <p className="cs-sum" role="status">{sum}</p>}
       <ol className="cs-track" aria-label="Steps" ref={list}>
         {at.map((i, k) => (
-          <TrackStep key={i} stand={stands[k]} now={k === open} p={{ ...propsOf(i), nth: k + 1, more: stands.slice(k + 1).includes("open"), undoBelow: !!onUndoAll }} />
+          <TrackStep key={i} stand={stands[k]} now={k === open} p={{ ...propsOf(i), nth: k + 1, more: stands.slice(k + 1).includes("open"), undoBelow: !!onUndoAll && canUndo(i) }} />
         ))}
       </ol>
       {canApply && stands.filter((s) => s === "open").length > 1 && open >= 0 && (
@@ -474,10 +477,10 @@ export function ChatTrack({ proposal: p, stepProps, at, canApply, onDecline, onU
           <button className="btn ghost sm" type="button" disabled={working} onClick={onDecline}>{ran ? "Skip the rest" : "Skip all"}</button>
         </div>
       )}
-      {canApply && open < 0 && ran > 0 && onUndoAll && (
+      {canApply && open < 0 && back > 0 && onUndoAll && (
         <div className="cs-end">
           <p>Undo puts back what Rig saved.</p>
-          <button className="btn sm" type="button" disabled={busy} onClick={() => run(onUndoAll)}>{busy ? "Undoing…" : ran === 1 ? "Undo" : ran === 2 ? "Undo both" : `Undo all ${ran}`}</button>
+          <button className="btn sm" type="button" disabled={busy} onClick={() => run(onUndoAll)}>{busy ? "Undoing…" : back === 1 ? "Undo" : back === 2 ? "Undo both" : `Undo all ${back}`}</button>
         </div>
       )}
     </section>
