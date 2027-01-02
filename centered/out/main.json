@@ -1,0 +1,1036 @@
+{
+ "name": "main",
+ "browser": "159.0.4402.55",
+ "card": {
+  "100-light": {
+   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "starter": {
+    "arrow": {
+     "top": 394,
+     "bottom": 401,
+     "left": 1117,
+     "right": 1122,
+     "mid": 397.5,
+     "mass": 397.64956140350876
+    },
+    "text": {
+     "cap": 377.09375,
+     "x": 378.59375,
+     "left": 416.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "14px"
+    },
+    "row": 397.078125,
+    "belowCap": 20.41,
+    "fromRow": 0.42,
+    "gap": -705.5
+   }
+  },
+  "100-dark": {
+   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "starter": {
+    "arrow": {
+     "top": 394,
+     "bottom": 401,
+     "left": 1117,
+     "right": 1123,
+     "mid": 397.5,
+     "mass": 397.6247386759582
+    },
+    "text": {
+     "cap": 377.09375,
+     "x": 378.59375,
+     "left": 416.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "14px"
+    },
+    "row": 397.078125,
+    "belowCap": 20.41,
+    "fromRow": 0.42,
+    "gap": -706.5
+   }
+  },
+  "125-light": {
+   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "starter": {
+    "arrow": {
+     "top": 394,
+     "bottom": 401.2,
+     "left": 1117.2,
+     "right": 1122,
+     "mid": 397.6,
+     "mass": 397.74243190115135
+    },
+    "text": {
+     "cap": 377.09375,
+     "x": 378.59375,
+     "left": 416.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "14px"
+    },
+    "row": 397.078125,
+    "belowCap": 20.51,
+    "fromRow": 0.52,
+    "gap": -705.5
+   }
+  },
+  "125-dark": {
+   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "starter": {
+    "arrow": {
+     "top": 394,
+     "bottom": 401.2,
+     "left": 1117.2,
+     "right": 1122,
+     "mid": 397.6,
+     "mass": 397.7028338245296
+    },
+    "text": {
+     "cap": 377.09375,
+     "x": 378.59375,
+     "left": 416.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "14px"
+    },
+    "row": 397.078125,
+    "belowCap": 20.51,
+    "fromRow": 0.52,
+    "gap": -705.5
+   }
+  },
+  "150-light": {
+   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "starter": {
+    "arrow": {
+     "top": 394.6666666666667,
+     "bottom": 402,
+     "left": 1117.3333333333335,
+     "right": 1122,
+     "mid": 398.3333333333333,
+     "mass": 398.3333333333333
+    },
+    "text": {
+     "cap": 377.09375,
+     "x": 378.59375,
+     "left": 416.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "14px"
+    },
+    "row": 397.078125,
+    "belowCap": 21.24,
+    "fromRow": 1.26,
+    "gap": -705.5
+   }
+  },
+  "150-dark": {
+   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "starter": {
+    "arrow": {
+     "top": 394.6666666666667,
+     "bottom": 402,
+     "left": 1117.3333333333335,
+     "right": 1122,
+     "mid": 398.3333333333333,
+     "mass": 398.3333333333333
+    },
+    "text": {
+     "cap": 377.09375,
+     "x": 378.59375,
+     "left": 416.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "14px"
+    },
+    "row": 397.078125,
+    "belowCap": 21.24,
+    "fromRow": 1.26,
+    "gap": -705.5
+   }
+  }
+ },
+ "pages": {
+  "div.part-tools > button.btn.ghost > svg": {
+   "n": 26,
+   "worst": -9.09,
+   "offs": [
+    -9,
+    -9.09
+   ],
+   "cap": -9.09,
+   "text": "Save picture",
+   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "one": true
+  },
+  "div.part-tools > div.ps-find > svg": {
+   "n": 13,
+   "worst": -9,
+   "offs": [
+    -9
+   ],
+   "cap": -9,
+   "text": "Copy all",
+   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "one": true
+  },
+  "span.pl-fc-hi > span.warm-mark > svg": {
+   "n": 4,
+   "worst": -1.05,
+   "offs": [
+    -1.05
+   ],
+   "cap": -1.05,
+   "text": "89°",
+   "at": "main / opened",
+   "one": true
+  },
+  "div.fp-brand > button.fp-collapse > svg": {
+   "n": 60,
+   "worst": 1,
+   "offs": [
+    1
+   ],
+   "cap": -8.5,
+   "text": "desktop",
+   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "one": false
+  },
+  "div.pc-title > button.btn.ghost > svg": {
+   "n": 16,
+   "worst": -0.96,
+   "offs": [
+    -0.96
+   ],
+   "cap": -0.96,
+   "text": "Atlas",
+   "at": "test / opened",
+   "one": true
+  },
+  "div.fp-group > button.fp-item > svg": {
+   "n": 14,
+   "worst": -0.8,
+   "offs": [
+    -0.8,
+    0
+   ],
+   "cap": -0.8,
+   "text": "AI",
+   "at": "settings / opened",
+   "one": true
+  },
+  "li > button.dv-find > svg.dv-more": {
+   "n": 20,
+   "worst": 0.76,
+   "offs": [
+    0.76,
+    0.74,
+    0
+   ],
+   "cap": -10.19,
+   "text": "Ran at full speed: 2,640 MHz.",
+   "at": "test / opened",
+   "one": false
+  },
+  "li > button.dv-find > i.dv-dot": {
+   "n": 4,
+   "worst": 0.76,
+   "offs": [
+    0.76
+   ],
+   "cap": 11.2,
+   "text": "Processor",
+   "at": "test / opened",
+   "one": false
+  },
+  "li > div.dv-find > i.dv-dot": {
+   "n": 2,
+   "worst": 0.74,
+   "offs": [
+    0.74
+   ],
+   "cap": 11.19,
+   "text": "Both blue screens point at NVIDIA's grap",
+   "at": "events / opened",
+   "one": false
+  },
+  "div.fp-foot > button.fp-me > svg.fp-me-caret": {
+   "n": 62,
+   "worst": -0.5,
+   "offs": [
+    -0.5
+   ],
+   "cap": -0.5,
+   "text": "Demo",
+   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "one": true
+  },
+  "button.shop-row-main > span.shop-photo > svg": {
+   "n": 10,
+   "worst": 0.5,
+   "offs": [
+    0.5
+   ],
+   "cap": 9,
+   "text": "Samsung 870 EVO 2 TB",
+   "at": "upgrades / opened",
+   "one": false
+  },
+  "div.shop-row > button.shop-row-main > svg.shop-chev": {
+   "n": 10,
+   "worst": 0.5,
+   "offs": [
+    0.5
+   ],
+   "cap": 10,
+   "text": "$129",
+   "at": "upgrades / opened",
+   "one": false
+  },
+  "button.gm-row > span.gm-go > svg": {
+   "n": 6,
+   "worst": 0.5,
+   "offs": [
+    0.5
+   ],
+   "cap": -10.25,
+   "text": ", 1° under the limit",
+   "at": "games / opened",
+   "one": false
+  },
+  "span.pbp-week > span.pbp-track > i.pbp-band": {
+   "n": 8,
+   "worst": 0.5,
+   "offs": [
+    0,
+    0.5
+   ],
+   "cap": 8.5,
+   "text": "Calm",
+   "at": "history / opened",
+   "one": false
+  },
+  "form.chat-composer.slim > button.chat-attach > svg": {
+   "n": 2,
+   "worst": -0.32,
+   "offs": [
+    -0.32
+   ],
+   "cap": -0.32,
+   "text": "Ask every time",
+   "at": "chat / opened",
+   "one": true
+  },
+  "li > button.lr-row > svg.lr-chev": {
+   "n": 26,
+   "worst": 0.25,
+   "offs": [
+    0.25,
+    0
+   ],
+   "cap": -10.75,
+   "text": "Bluetooth driver 23.60.5.1. Released May",
+   "at": "manuals / opened",
+   "one": false
+  },
+  "span.pbp-week > span.pbp-track > i.pbp-dot": {
+   "n": 10,
+   "worst": -0.25,
+   "offs": [
+    0,
+    -0.25
+   ],
+   "cap": -0.25,
+   "text": "rpm",
+   "at": "history / opened",
+   "one": false
+  },
+  "li.row.mark-look > button.row-main.row-pick > svg.dv-more": {
+   "n": 4,
+   "worst": 0.25,
+   "offs": [
+    0.25
+   ],
+   "cap": -1.5,
+   "text": "Still going. In Baldur's Gate 3 it's bee",
+   "at": "events / opened",
+   "one": false
+  },
+  "li.row.has-time > button.row-main.row-pick > svg.dv-more": {
+   "n": 6,
+   "worst": 0.25,
+   "offs": [
+    0.25
+   ],
+   "cap": -11.25,
+   "text": "Crash, 2 times in 30 days. Likely cause:",
+   "at": "events / opened",
+   "one": false
+  },
+  "ul.ev-key > li.top > i": {
+   "n": 4,
+   "worst": -0.2,
+   "offs": [
+    -0.2
+   ],
+   "cap": -0.2,
+   "text": "Baldur's Gate 3",
+   "at": "main / opened",
+   "one": true
+  },
+  "ul.ev-key > li.background > i": {
+   "n": 4,
+   "worst": -0.2,
+   "offs": [
+    -0.2
+   ],
+   "cap": -0.2,
+   "text": "Background tasks",
+   "at": "main / opened",
+   "one": true
+  },
+  "ul.ws-key > li > i.ws-sw.ws-sw-play": {
+   "n": 2,
+   "worst": -0.2,
+   "offs": [
+    -0.2
+   ],
+   "cap": -0.2,
+   "text": "Games",
+   "at": "logs / opened",
+   "one": true
+  },
+  "li.pcl-row > span.pcl-art > svg": {
+   "n": 8,
+   "worst": 0.19,
+   "offs": [
+    0,
+    0.19
+   ],
+   "cap": 8.94,
+   "text": "Comet",
+   "at": "web / opened",
+   "one": false
+  },
+  "div.f-head-tools > button.f-act > svg": {
+   "n": 4,
+   "worst": -0.17,
+   "offs": [
+    -0.17
+   ],
+   "cap": -0.17,
+   "text": "Ask",
+   "at": "main / opened",
+   "one": true
+  },
+  "button.tu-name > span.tu-risk.is-files > svg": {
+   "n": 2,
+   "worst": -0.13,
+   "offs": [
+    -0.13
+   ],
+   "cap": -0.13,
+   "text": "Can corrupt files",
+   "at": "tune / opened",
+   "one": true
+  },
+  "button.tu-name > span.tu-risk.is-crash > svg": {
+   "n": 2,
+   "worst": -0.13,
+   "offs": [
+    -0.13
+   ],
+   "cap": -0.13,
+   "text": "Can crash",
+   "at": "tune / opened",
+   "one": true
+  },
+  "button.tu-name > span.tu-risk.is-heat > svg": {
+   "n": 2,
+   "worst": -0.13,
+   "offs": [
+    -0.13
+   ],
+   "cap": -0.13,
+   "text": "Runs hotter",
+   "at": "tune / opened",
+   "one": true
+  },
+  "div.fp-group > a.fp-item > svg": {
+   "n": 420,
+   "worst": -0.02,
+   "offs": [
+    0,
+    -0.02
+   ],
+   "cap": -0.02,
+   "text": "Changes",
+   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "one": true
+  },
+  "div.fp-nav > button.fp-item.fp-search > svg": {
+   "n": 62,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.2,
+   "text": "Search or ask",
+   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "one": true
+  },
+  "div.f-head-tools > button.f-act.f-custom > svg": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Customize",
+   "at": "main / opened",
+   "one": true
+  },
+  "div.f-head-tools > button.f-act.primary > svg": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "What's wrong?",
+   "at": "main / opened",
+   "one": true
+  },
+  "div.f-pc-tools > button > svg": {
+   "n": 8,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Exploded",
+   "at": "main / opened",
+   "one": true
+  },
+  "div.f-pc-tools > a.f-open > svg": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Exploded",
+   "at": "main / opened",
+   "one": true
+  },
+  "li > button.f-todo-done > svg": {
+   "n": 24,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Your files aren't backed up",
+   "at": "main / opened",
+   "one": false
+  },
+  "section.f-todo > button.f-link.f-todo-check > svg.f-go": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.3,
+   "text": "Check safety",
+   "at": "main / opened",
+   "one": true
+  },
+  "section.f-store > button.f-link.f-store-clear > svg.f-go": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.3,
+   "text": "Free up space",
+   "at": "main / opened",
+   "one": true
+  },
+  "span.ev-hot > span.warm-mark > svg": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "ran hot",
+   "at": "main / opened",
+   "one": true
+  },
+  "button.f-block > b.f-block-temp > i.f-blip": {
+   "n": 16,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "35°",
+   "at": "main / opened",
+   "one": true
+  },
+  "div.pl-fc-row > span.pl-fc-track > i.pl-fc-dot": {
+   "n": 16,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "79°",
+   "at": "main / opened",
+   "one": true
+  },
+  "div.pl-fc-row.hot > span.pl-fc-track > i.pl-fc-dot": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "89°",
+   "at": "main / opened",
+   "one": true
+  },
+  "div.pl-fc-row.today > span.pl-fc-track > i.pl-fc-range": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "47°",
+   "at": "main / opened",
+   "one": true
+  },
+  "div.f-issue-acts > button.f-issue-done > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Done",
+   "at": "pc / opened",
+   "one": true
+  },
+  "div.f-step > button > svg": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "6",
+   "at": "pc / opened",
+   "one": true
+  },
+  "div.stage-tools > button.btn.ghost > svg": {
+   "n": 6,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "Reset view",
+   "at": "pc / opened",
+   "one": true
+  },
+  "div.f-issue.bad > p.f-issue-part > i.f-dot.bad": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Problem",
+   "at": "pc / opened",
+   "one": true
+  },
+  "div.chat-acts > button.btn.ghost > svg": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "New chat",
+   "at": "chat / opened",
+   "one": true
+  },
+  "div.mode-pick > button.mode-pick-btn > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Ask every time",
+   "at": "chat / opened",
+   "one": true
+  },
+  "form.chat-composer.slim > button.chat-send > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Ask every time",
+   "at": "chat / opened",
+   "one": true
+  },
+  "button.tu-name > span.tu-risk > svg": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Low risk",
+   "at": "tune / opened",
+   "one": true
+  },
+  "div.tu-key > span > i.is-try": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Worth a try",
+   "at": "tune / opened",
+   "one": true
+  },
+  "div.more.shop-sort > button.btn.ghost > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "Best fit",
+   "at": "upgrades / opened",
+   "one": true
+  },
+  "div.rc-rec-menu > button.rc-rec-btn > svg": {
+   "n": 12,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Record",
+   "at": "running / opened",
+   "one": true
+  },
+  "div.ln-show > button.ln-show-btn > svg.ln-chev": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "Whole PC",
+   "at": "history / opened",
+   "one": true
+  },
+  "div > span.ln-track-key > i.ln-key-span": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "Lowest to highest",
+   "at": "history / opened",
+   "one": true
+  },
+  "div > span.ln-track-key > i.ln-key-now": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "Last",
+   "at": "history / opened",
+   "one": true
+  },
+  "td.ln-track > span.look > i.ln-now": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "89°C",
+   "at": "history / opened",
+   "one": true
+  },
+  "td.ln-track > span > i.ln-now": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "44°C",
+   "at": "history / opened",
+   "one": true
+  },
+  "p.legend.ln-legend > span > i.ln-key-look": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Rig took a closer look",
+   "at": "history / opened",
+   "one": true
+  },
+  "div.more > button.more-btn > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "Open manual",
+   "at": "manuals / opened",
+   "one": true
+  },
+  "div.safety-foot > button.btn.sm > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.65,
+   "text": "Ask Rig about these",
+   "at": "safety / opened",
+   "one": true
+  },
+  "button > span > i.sf-dot": {
+   "n": 8,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "4, 1 to look at",
+   "at": "safety / opened",
+   "one": true
+  },
+  "li > button.dv-line > svg.dv-more": {
+   "n": 40,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "6.3.9600.2355",
+   "at": "devices / opened",
+   "one": true
+  },
+  "li > a.dv-line > svg.dv-more": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "Not connected",
+   "at": "devices / opened",
+   "one": true
+  },
+  "section.dv-card.is-wide > button.dv-line.dv-old > svg.dv-more": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "4 versions, 2.8 GB",
+   "at": "devices / opened",
+   "one": true
+  },
+  "div.dv-foot > button.btn.ghost > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.65,
+   "text": "Ask Rig about these",
+   "at": "devices / opened",
+   "one": true
+  },
+  "li > button.dv-line > i.dv-dot": {
+   "n": 8,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "NVIDIA GeForce RTX 4070 SUPER",
+   "at": "devices / opened",
+   "one": true
+  },
+  "li.sw-night > span.sw-track > i.sw-dot": {
+   "n": 12,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "Sat night",
+   "at": "sleep / opened",
+   "one": true
+  },
+  "ul.sw-legend > li > i.sw-dot": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Network card",
+   "at": "sleep / opened",
+   "one": true
+  },
+  "div.page-head > button.btn.sm > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "Add a PC",
+   "at": "web / opened",
+   "one": true
+  },
+  "div.fp-brand.fp-set-top > a.fp-item.fp-back > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Back to app",
+   "at": "settings / opened",
+   "one": true
+  },
+  "div.fp-group.bare > button.fp-item > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "About",
+   "at": "settings / opened",
+   "one": true
+  },
+  "div.part-head-text > button.f-link.part-back > svg": {
+   "n": 18,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.3,
+   "text": "All devices",
+   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "one": true
+  },
+  "dd > span.ps-open > svg": {
+   "n": 1,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.5,
+   "text": "4 rows",
+   "at": "pc/ssd",
+   "one": true
+  },
+  "div.ps-doors > button.ps-door > svg": {
+   "n": 19,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.5,
+   "text": "3 values",
+   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "one": true
+  },
+  "div.part-tools > label.ps-find > svg": {
+   "n": 1,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 1.5,
+   "text": "Upgrade",
+   "at": "pc/ssd / Sensors",
+   "one": true
+  },
+  "div > span.tu-risk > svg": {
+   "n": 1,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Low risk",
+   "at": "pc/ssd / Tuning",
+   "one": true
+  },
+  "div.mn-title-row > button.more-btn.mn-open-icon > svg": {
+   "n": 1,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "MAG B650 TOMAHAWK WIFI sample manual (de",
+   "at": "pc/ssd / Manual",
+   "one": true
+  }
+ },
+ "typed": [],
+ "pagesRead": [
+  "overview",
+  "pc",
+  "chat",
+  "changes",
+  "tune",
+  "windows",
+  "upgrades",
+  "games",
+  "history",
+  "logs",
+  "recorded",
+  "events",
+  "running",
+  "manuals",
+  "safety",
+  "devices",
+  "sleep",
+  "apps",
+  "test",
+  "web",
+  "settings",
+  "main",
+  "pc/ssd",
+  "devices/network/realtek-gaming-2-5gbe-family-controller",
+  "devices/network/amd-rz616-wi-fi-6e-160mhz"
+ ]
+}
