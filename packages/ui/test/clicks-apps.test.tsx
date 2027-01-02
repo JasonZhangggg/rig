@@ -52,7 +52,7 @@ describe("an app", () => {
     expect(uses.getByRole("button", { name: /^Memory/ }).getAttribute("aria-pressed")).toBe("true");
     expect(d.getByRole("region", { name: "2 windows" }).textContent).toContain("Inbox - Gmail");
     const procs = within(d.getByRole("region", { name: "8 processes" })).getAllByRole("button");
-    expect(procs[0].textContent).toMatch(/PID 5208.*MB$/);
+    expect(procs[0].textContent).toMatch(/PID 5208[\d.,]* [MG]B$/);
     expect(await d.findByText("Google LLC")).toBeTruthy();
     // Each of its figures draws itself, and a process has details of its own with the way back.
     fireEvent.click(uses.getByRole("button", { name: /^Network/ }));

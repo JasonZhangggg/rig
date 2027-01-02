@@ -109,7 +109,7 @@
 .viz-table :is(th, td):first-child { padding-left: 0; }
 .viz-table thead th { padding-top: 0; color: var(--text-3); font: var(--t-label); vertical-align: bottom; }
 .viz-table tbody tr { border-top: 1px solid var(--line); }
-.viz-table tbody th { overflow-wrap: anywhere; }
+.viz-table tbody th { overflow-wrap: break-word; }
 .viz-table .is-fig { text-align: right; }
 .viz-table td.is-fig { white-space: nowrap; }
 .viz-table td { color: var(--text-2); }
@@ -139,7 +139,7 @@
 .viz-board-names { grid-area: 1 / 3; }
 .viz-board[data-side="left"] .viz-board-names { grid-area: 1 / 1; text-align: right; }
 .viz-board[data-side="left"] .viz-board-names b { right: 4px; }
-.viz-board .bp-plan { position: static; display: block; width: 100%; height: auto; margin: 0; }
+.viz-board .bp-plan { position: static; display: block; overflow: visible; width: 100%; height: auto; margin: 0; }
 .viz-board .bp-plan .it { cursor: default; }
 .viz-board .bp-plan text { display: none; }
 .viz-board .bp-plan [data-look="pick"] .p { stroke-width: 2; }
