@@ -3,8 +3,8 @@
 
 import { stretchWords } from "../appLink";
 import { spaceText } from "../space";
-import { formatTemp, type TempUnit } from "../units";
-import type { FigureUnit, LinesVisual, Visual } from "./types";
+import { formatTemp, tempsInText, type TempUnit } from "../units";
+import type { FigureUnit, LinesVisual, TableVisual, Visual } from "./types";
 
 export interface Words { timeZone?: string; now?: number; unit?: TempUnit }
 
@@ -23,8 +23,8 @@ export function figure(v: number, unit: FigureUnit, temp: TempUnit = "c"): strin
   }
 }
 
-const moment = (t: number, w: Words) => inZone(w, (zone) => new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone }));
-const day = (t: number, w: Words) => inZone(w, (zone) => new Date(t).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: zone }));
+export const moment = (t: number, w: Words) => inZone(w, (zone) => new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone }));
+export const day = (t: number, w: Words) => inZone(w, (zone) => new Date(t).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: zone }));
 function inZone(w: Words, f: (zone?: string) => string): string {
   try { if (w.timeZone) return f(w.timeZone); } catch { /* not a zone this runtime knows */ }
   return f();
@@ -56,9 +56,13 @@ function rows(v: Visual, w: Words, f: (x: number, unit: FigureUnit) => string): 
     case "pins": return v.pins.flatMap((p) => (p.name ? [`Pin ${p.n}: ${p.name}${p.lit ? " (marked)" : ""}`] : []));
     case "ports": return v.ports.map((p) => `${p.name}${p.pick ? " (marked)" : ""}: ${p.holds ?? { used: "in use", free: "free", maybe: "maybe in use", unknown: "Rig can't see what's in it" }[p.state]}`);
     case "page": return [`Page ${v.page}${v.find ? `, with ${v.find} ringed` : ""}`];
-    case "table": return [v.head.join(", "), ...v.rows.map((r) => r.join(", "))];
+    case "table": return tableRows(v, w);
   }
 }
+
+/** A row with each figure's column named, since a cell with nothing in it is left out: "Graphics card: now 48°C, limit 90°C". */
+const tableRows = (v: TableVisual, w: Words) =>
+  v.rows.map((r) => `${r[0]}: ${r.flatMap((c, i) => (i && c ? [`${(v.head[i] ?? "").toLowerCase()} ${tempsInText(c, w.unit ?? "c")}`.trim()] : [])).join(", ")}`);
 
 function lineRows(v: LinesVisual, w: Words, f: (x: number, unit: FigureUnit) => string): string[] {
   const at = (t: number) => (v.elapsed ? `${intoIt(t)} in` : moment(t, w));

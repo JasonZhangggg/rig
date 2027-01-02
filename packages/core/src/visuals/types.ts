@@ -82,7 +82,7 @@ export interface ColumnsVisual extends Base {
 /** What happened, in order, oldest first. */
 export interface EventsVisual extends Base {
   kind: "events";
-  rows: { t: number; title: string; says?: string; tone?: "look" | "rig"; /** It happened this many times in a row; `t` is the first. */ times?: number; lead?: true }[];
+  rows: { t: number; title: string; says?: string; /** It happened this many times in a row; `t` is the first. */ times?: number; /** The moment asked about. Exactly one. */ lead?: true }[];
 }
 
 /** One drive's space. Parts are largest first; `top` is the biggest things in one. */
