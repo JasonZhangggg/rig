@@ -32,12 +32,13 @@ void main() {
 	}
 	gl_FragColor = vec4( clamp( 1.0 - sum / 14.0 * 2.6, 0.0, 1.0 ), - p.z, 0.0, 1.0 );
 }`;
-/** Evens out the shade's 4 by 4 pattern, on one side of an edge at a time. */
+/** Evens out the shade's 4 by 4 pattern, on one side of an edge at a time. It reads whole spots, 4 each way, so none of the
+ *  pattern is left to beat against the screen's own pixels; that puts the result half a spot up and left, which FINISH undoes. */
 const EVEN = `varying vec2 vUv; uniform sampler2D tShade; uniform vec2 px;
 void main() {
 	vec2 c = texture2D( tShade, vUv ).xy; float s = 0.0, w = 0.0;
 	for ( int y = - 2; y < 2; y ++ ) for ( int x = - 2; x < 2; x ++ ) {
-		vec2 t = texture2D( tShade, vUv + ( vec2( float( x ), float( y ) ) + 0.5 ) * px ).xy;
+		vec2 t = texture2D( tShade, vUv + vec2( float( x ), float( y ) ) * px ).xy;
 		float k = max( 0.0, 1.0 - abs( t.y - c.y ) * 9.0 ) + 1e-4; s += t.x * k; w += k;
 	}
 	gl_FragColor = vec4( s / w, c.y, 0.0, 1.0 );
@@ -64,7 +65,7 @@ float shadeAt( vec2 uv ) {
 	if ( shade <= 0.0 || d >= 1.0 ) return 1.0;
 	// The shade is kept at a smaller size: of the spots round this one, those on the same face count.
 	float z = away( d ), s = 0.0, w = 0.0;
-	for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? - 0.5 : 0.5, mod( float( i ), 2.0 ) < 0.5 ? - 0.5 : 0.5 ); vec2 t = texture2D( tShade, uv + o * spx ).xy; float k = max( 0.0, 1.0 - abs( t.y - z ) * 9.0 ) + 1e-3; s += t.x * k; w += k; }
+	for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? 0.0 : 1.0, mod( float( i ), 2.0 ) < 0.5 ? 0.0 : 1.0 ); vec2 t = texture2D( tShade, uv + o * spx ).xy; float k = max( 0.0, 1.0 - abs( t.y - z ) * 9.0 ) + 1e-3; s += t.x * k; w += k; }
 	return mix( 1.0, s / w, shade );
 }
 vec4 spot( vec2 uv, vec3 glow, float dim ) {
@@ -142,8 +143,9 @@ export function createFinish(renderer: THREE.WebGLRenderer): Finish {
       const k2 = twice ? 2 : 1, W = Math.max(1, Math.floor(w * ratio) * k2), H = Math.max(1, Math.floor(h * ratio) * k2);
       finish.uniforms.finer.value = k2; finish.uniforms.cpx.value.set(1 / W, 1 / H);
       main.setSize(W, H);
-      // The shade is soft, so a smaller picture of it does.
-      const k = Math.min(1, 1100 / Math.max(W, H)), sw = full ? Math.max(1, Math.round(W * k)) : 1, sh = full ? Math.max(1, Math.round(H * k)) : 1;
+      // The shade is soft, so a smaller picture of it does: a whole number of times smaller, or its spots and the screen's drift
+      // in and out of step, which drew a faint line every few dozen pixels.
+      const k = 1 / Math.ceil(Math.max(W, H) / 1100), sw = full ? Math.max(1, Math.round(W * k)) : 1, sh = full ? Math.max(1, Math.round(H * k)) : 1;
       s1.setSize(sw, sh); s2.setSize(sw, sh);
       blooms.forEach((b, i) => b.setSize(full ? Math.max(1, W >> (i + k2)) : 1, full ? Math.max(1, H >> (i + k2)) : 1));
       ups.forEach((b, i) => b.setSize(blooms[i].width, blooms[i].height));

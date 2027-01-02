@@ -201,6 +201,15 @@ uniform highp sampler3D giLean;
 uniform vec3 giMin; uniform vec3 giMax; uniform vec3 giSize; uniform vec3 giBoxMin; uniform vec3 giBoxMax;
 uniform float giAmount; uniform float giGain; uniform vec3 giOut; uniform vec4 giFall; uniform float giFallBy; uniform vec4 giFaces; uniform vec4 giLines; uniform vec2 giShelf; uniform vec3 giCard[ 2 ];
 uniform vec3 giStripA[ 2 ]; uniform vec3 giStripB[ 2 ]; uniform vec3 giStripGlow[ 2 ];
+// Between the points the light is read along a curve, not a straight line: straight lines meet in faint stripes on a plain wall.
+vec4 giRead( highp sampler3D from, vec3 uvw ) {
+	vec3 c = uvw * giSize - 0.5, i = floor( c ), f = c - i, r = 1.0 - f;
+	vec3 w0 = r * r * r / 6.0, w3 = f * f * f / 6.0, w1 = 2.0 / 3.0 - 0.5 * f * f * ( 2.0 - f ), g1 = 1.0 - w0 - w1, g0 = w0 + w1;
+	vec3 a = ( i - 0.5 + w1 / g0 ) / giSize, b = ( i + 1.5 + w3 / g1 ) / giSize;
+	return mix(
+		mix( mix( texture( from, a ), texture( from, vec3( b.x, a.yz ) ), g1.x ), mix( texture( from, vec3( a.x, b.y, a.z ) ), texture( from, vec3( b.xy, a.z ) ), g1.x ), g1.y ),
+		mix( mix( texture( from, vec3( a.xy, b.z ) ), texture( from, vec3( b.x, a.y, b.z ) ), g1.x ), mix( texture( from, vec3( a.x, b.yz ) ), texture( from, b ), g1.x ), g1.y ), g1.z );
+}
 float giFacing( float m, vec3 lean, vec3 n ) {
 	float len = length( lean ), r = min( 0.95, len / max( m, 1e-5 ) );
 	if ( len < 1e-6 ) return 1.0;
@@ -225,8 +234,8 @@ export const giFragment = (reach: number) => `
 		if ( wn.z < - 0.7 && hi.z < 0.08 ) from.z -= 2.0 * cell.z;
 		vec3 at = clamp( ( from - giMin ) / ( giMax - giMin ), 0.0, 1.0 );
 		vec3 uvw = ( at * ( giSize - 1.0 ) + 0.5 ) / giSize;
-		vec4 L = texture( giLight, uvw ) * vec4( vec3( giGain ), 1.0 );
-		vec3 lean = texture( giLean, uvw ).xyz * giGain;
+		vec4 L = giRead( giLight, uvw ) * vec4( vec3( giGain ), 1.0 );
+		vec3 lean = giRead( giLean, uvw ).xyz * giGain;
 		// The door's own edges stand in front of the strips beside them, and get next to none of their light.
 		float door = mix( 0.15, 1.0, smoothstep( 0.0, 0.03, lo.x ) ); L.rgb *= door; lean *= door;
 		float m = dot( L.rgb, vec3( 1.0 / 3.0 ) );

@@ -510,13 +510,13 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     shell.add(span(foot.x - 0.08, foot.x + 0.08, shroud - 0.066, shroud - 0.06, foot.z0 - 0.03, foot.z1 + 0.03, unlit, 0));
     panel(shell, "+y", shroud - t, upRect(x0 + r, x1, z0 + 0.002, z1 - 0.002), topHoles, t, mat, { r: 0, holeR: 0.008, seg: 2 });
     panel(shell, "-x", x0 + t, rectRing(z0 + 0.002, z1 - 0.002, floor - 0.005, shroud - r), sideHoles, t, mat, { r: 0, holeR: 0.008, seg: 2 });
-    const bend: Ring = [];
-    // It runs on over both sheets it joins: where they only met, the seam showed the sheets' dark edges as a dotted line.
-    const over = 0.012;
-    bend.push(new THREE.Vector2(x0 + r + over, shroud));
-    for (let k = 0; k <= 6; k++) { const a = Math.PI / 2 + (k / 6) * (Math.PI / 2); bend.push(new THREE.Vector2(x0 + r + r * Math.cos(a), shroud - r + r * Math.sin(a))); }
-    bend.push(new THREE.Vector2(x0, shroud - r - over), new THREE.Vector2(x0 + t, shroud - r - over));
-    for (let k = 6; k >= 0; k--) { const a = Math.PI / 2 + (k / 6) * (Math.PI / 2); bend.push(new THREE.Vector2(x0 + r + (r - t) * Math.cos(a), shroud - r + (r - t) * Math.sin(a))); }
+    // It runs on over both sheets it joins, a hair proud of them: where they only met, or lay at the same height, the seam broke
+    // into a dotted line.
+    const bend: Ring = [], over = 0.03, lift = 0.0008, arc = (k: number, by: number) => { const a = Math.PI / 2 + (k / 10) * (Math.PI / 2); return new THREE.Vector2(x0 + r + by * Math.cos(a), shroud - r + by * Math.sin(a)); };
+    bend.push(new THREE.Vector2(x0 + r + over, shroud + lift));
+    for (let k = 0; k <= 10; k++) bend.push(arc(k, r + lift));
+    bend.push(new THREE.Vector2(x0 - lift, shroud - r - over), new THREE.Vector2(x0 + t, shroud - r - over));
+    for (let k = 10; k >= 0; k--) bend.push(arc(k, r - t));
     bend.push(new THREE.Vector2(x0 + r + over, shroud - t));
     panel(shell, "+z", z0 + 0.002, bend, [], z1 - z0 - 0.004, mat);
     shell.add(span(x0 + 0.022, x1 - 0.004, floor, shroud - t - 0.001, z1 - t, z1 - 0.001, mat, 0));
