@@ -56,7 +56,7 @@ const applied = (key: string): Partial<Proposal> => ({ outcomes: [{ apply: demoA
 const ASK = "I keep getting a no ms game overlay thing when I open games";
 const SAID = "The card below turns off Windows' game recording, which should stop the \"ms-gamingoverlay\" pop-up. Your edition of Windows doesn't come with Game Bar, so Windows keeps looking for it when a game starts.";
 
-interface Scene { ask?: string; says?: string; p: Proposal; then?: [CardEnd, string]; hang?: boolean; web?: boolean }
+interface Scene { ask?: string; says?: string; p: Proposal; then?: [CardEnd, string]; next?: Proposal; hang?: boolean; web?: boolean }
 const scenes: Record<string, () => Scene> = {
   "two-offer": () => ({ p: two() }),
   "two-ready": () => ({ p: two({ previews: [ready(A, ["1"]), null] }) }),
@@ -64,7 +64,7 @@ const scenes: Record<string, () => Scene> = {
   "two-half": () => ({ p: two({ previews: [ready(A, ["1"]), ready(B, [null])], outcomes: [ran(A, [["1", "0"]]), null] }) }),
   "two-done": () => ({ p: two({ previews: [ready(A, ["1"]), ready(B, [null])], outcomes: [ran(A, [["1", "0"]]), ran(B, [[null, "0"]])] }), then: ["done", "Windows' game recording is off now, so games shouldn't bring up the pop-up any more. Close any game that's open, start it again and see."] }),
   "two-undone": () => ({ p: two({ previews: [ready(A, ["1"]), ready(B, [null])], outcomes: [undone(ran(A, [["1", "0"]])), undone(ran(B, [[null, "0"]]))] }) }),
-  "two-failed": () => ({ p: two({ previews: [ready(A, ["1"]), null], outcomes: [failed(A, denied), null] }), then: ["failed", "That didn't work, and nothing was left half done: Windows didn't let Rig write that setting. The card below turns it off through Windows' own policy instead."] }),
+  "two-failed": () => ({ p: two({ previews: [ready(A, ["1"]), null], outcomes: [failed(A, denied), null] }), then: ["failed", "That didn't work, and nothing was left half done: Windows didn't let Rig write that setting. The card below turns it off through Windows' own policy instead."], next: offer("Turn off Game Bar for everyone", [forAll]) }),
   "two-skipped": () => ({ p: two({ skipped: [0], previews: [null, ready(B, [null])] }) }),
   "two-declined": () => ({ p: two({ status: "declined" }) }),
   managed: () => ({ p: offer("Turn off Game Bar for everyone", [forAll], { previews: [held] }), then: ["refused", "A work or school manages this PC, and only they can change this setting, so ask whoever looks after it."] }),
@@ -87,7 +87,7 @@ const scenes: Record<string, () => Scene> = {
   native: () => ({ ask: card("firmware").ask, says: card("firmware").says, p: shown("firmware") }),
   "native-done": () => ({ ask: card("gpu").ask, says: card("gpu").says, p: shown("gpu", applied("gpu")) }),
   file: () => ({ ask: card("fileEdit").ask, says: card("fileEdit").says, p: shown("fileEdit") }),
-  many: () => ({ ask: "make my games run better", says: "Four small changes free up a little for games. Each one is separate, so skip any you don't want.", p: offer("Free up Windows for games", [A, service, policy, long], { previews: [ready(A, ["1"]), ready(service, ["Manual"]), null, null], outcomes: [ran(A, [["1", "0"]]), null, null, null] }) }),
+  many: () => ({ ask: "make my games run better", says: "Four small changes free up a little for games. Each one is separate, so skip any you don't want.", p: offer("Free up Windows for games", [A, service, policy, B], { previews: [ready(A, ["1"]), ready(service, ["Manual"]), null, null], outcomes: [ran(A, [["1", "0"]]), null, null, null] }) }),
   long: () => ({ ask: "move the second taskbar", says: "This points the second screen's taskbar at its own settings.", p: offer("Use separate settings for the second screen's taskbar", [long], { previews: [ready(long, ["C:\\Users\\Jason\\AppData\\Local\\Microsoft\\Windows\\Shell\\DefaultLayouts.xml"])] }) }),
   web: () => ({ web: true, p: two() }),
   // What the demo's own undo answers, for a change that can't all be put back.
@@ -105,7 +105,7 @@ function Show({ name }: { name: string }) {
         <Answer text={s.says ?? SAID} />
         <ChangeCards proposal={s.p} previews={s.p.previews} outcomes={s.p.outcomes} tainted={s.p.tainted} pcName="Atlas" canApply={!s.web} onReviewFixes={act} onDecline={act} onCommandStep={act} onSkip={act} onUndoAll={act} onSteps={act} />
       </Said>
-      {s.then && <><ReportLine text={reportLine(s.then[0])} fresh={false} /><Said><Answer text={s.then[1]} /></Said></>}
+      {s.then && <><ReportLine text={reportLine(s.then[0])} fresh={false} /><Said><Answer text={s.then[1]} />{s.next && <ChangeCards proposal={s.next} canApply onReviewFixes={act} onDecline={act} onCommandStep={act} onSkip={act} onUndoAll={act} onSteps={act} />}</Said></>}
     </div>
   );
 }

@@ -16,6 +16,7 @@ const ON_OFF = { "0": "Off", "1": "On" };
 const MORE: { key: string; name: string; known: Known }[] = [
   { key: "HKCU\\System\\GameConfigStore", name: "GameDVR_Enabled", known: { title: "Game recording", type: "dword", words: ON_OFF } },
   { key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", name: "AppCaptureEnabled", known: { title: "Game Bar capture", type: "dword", words: ON_OFF } },
+  { key: "HKLM\\Software\\Policies\\Microsoft\\Windows\\GameDVR", name: "AllowGameDVR", known: { title: "Game recording for everyone", type: "dword", words: { "0": "Off", "1": "Allowed" } } },
 ];
 
 const keyOf = (r: Recipe) => [
