@@ -3,7 +3,8 @@
 // undo and the risk. What runs is open before Apply can be pressed. Once it ran, the card says first whether it worked.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, currentCommand, DOWNLOAD_WORDS, errorReason, helperStep, outsideReason, rulesVersion, settingValue, stepStand, taintedReason, type HelperStep, type Proposal, type RecipeStep, type Refused, type StepOutcome, type StepStand, type Verdict } from "@rig/core";
+import { checkStep, currentCommand, DOWNLOAD_WORDS, errorReason, helperStep, outsideReason, rulesVersion, settingValue, stepStand, taintedReason, type HelperStep, type Proposal, type RecipeStep, type Refused, type StepOutcome, type StepStand, type Verdict, writesPolicy } from "@rig/core";
+import { Arrow } from "../Arrow";
 import { DownloadDone, keptBy } from "./DownloadDone";
 import { DownloadProgress, isDownload } from "./DownloadProgress";
 import { ElsewhereFoot, lookOf, OutsideText, touchRow, useBusy, useStale, type Look, type Ready } from "./look";
@@ -223,7 +224,7 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
 /** Under what runs: the places it changes, the commands Rig found and what it read. Open where nothing else is there. */
 function MoreFold({ open, bare, children }: { open: boolean; bare: boolean; children: ReactNode }) {
   if (bare) return <>{children}</>;
-  return <details className="cc-fold cs-found" open={open || undefined}><summary>More details</summary><div className="cs-more">{children}</div></details>;
+  return <details className="cc-fold cs-found" open={open || undefined}><summary><Arrow />More details</summary><div className="cs-more">{children}</div></details>;
 }
 
 /** The values that read differently now, in plain words. */
@@ -308,18 +309,20 @@ function Failed({ p, t }: { p: ChatStepProps; t: Told }) {
 function No({ p, t }: { p: ChatStepProps; t: Told }) {
   const no = t.refused!, step = t.step;
   const does = step.kind === "command" ? { own: false, text: saidText(step.cmd.does) } : step.kind === "native" ? { own: !!nativeOwnDoes(step.op), text: nativeOwnDoes(step.op) ?? nativeDoes(step.op) } : null;
+  // A policy on a PC a work or school manages is theirs to change, so there are no steps round it.
+  const theirs = step.kind !== "native" && !!t.helper && t.helper.kind === "command" && writesPolicy(t.helper.cmd) && p.preview?.outcome === "refused";
   return (
     <>
       <p className="cc-refused">{no.refused}{no.why === "never" && " Rig never makes this change, whoever asks."}</p>
       {does?.text && <dl className="cs-facts"><Row label={does.own ? "What it does" : "Claude says"}>{does.text}</Row></dl>}
       {step.kind === "command" && <TechFold label="What it would have run"><Scripts cmd={step.cmd} /><CommandList commands={no.commands} /></TechFold>}
-      <div className="cs-foot">
-        <p className="cs-next">You can still do this yourself.</p>
+      {(!theirs || p.onSkip) && <div className="cs-foot">
+        {!theirs && <p className="cs-next">You can still do this yourself.</p>}
         <div className="cs-acts">
           {p.onSkip && <button className="btn ghost sm" type="button" onClick={p.onSkip}>Skip</button>}
-          <button className="btn sm" type="button" onClick={p.onSteps}>Show me the steps</button>
+          {!theirs && <button className="btn sm" type="button" onClick={p.onSteps}>Show me the steps</button>}
         </div>
-      </div>
+      </div>}
     </>
   );
 }
