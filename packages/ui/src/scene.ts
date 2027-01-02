@@ -856,7 +856,7 @@ export function createScene(
     addLabel("fans", ...fansLabel);
 
     const s = Math.max(H / 4.46, D / 4.64);
-    return { target: new THREE.Vector3(0, H * 0.45, 0), cam: new THREE.Vector3(-8.9 * s, 4.5 * s, 9.9 * s), camExploded: new THREE.Vector3(-11 * s, 6.2 * s, 10.8 * s) };
+    return { target: new THREE.Vector3(0, H * 0.45, 0), cam: new THREE.Vector3(-11.6 * s, 3.3 * s, 6.0 * s), camExploded: new THREE.Vector3(-11 * s, 6.2 * s, 10.8 * s) };
   }
 
   // ---------- laptop ----------
