@@ -4,6 +4,7 @@
 import type { CardVolts } from "./cardVolts";
 import type { Change, ChatEvent, ChatMessage } from "./client";
 import type { ChatRequest } from "./api";
+import { isAsk } from "./cardReport";
 import { answerNote } from "./chatNotes";
 import { AiUnavailable, type ReadNow, type RigAi } from "./ai";
 import { cleanAskContext } from "./askContext";
@@ -58,15 +59,15 @@ export const STOPPED_TEXT = "You stopped this answer.";
 /** What an ask sends Rig's AI: the conversation, and from the Rig app on the PC its live view (`live`). */
 export function chatRequest(machineId: string, history: ChatMessage[], live?: Omit<ChatRequest, "machineId" | "messages">): ChatRequest {
   const messages = history.map((m) => {
-    const { from, seal, context, attachments, at } = m;
+    const { from, seal, context, attachments, at, report } = m;
     // Older chats keep a stopped answer with nothing written as these words, which Rig's AI never said.
     const text = from === "rig" && m.text === STOPPED_TEXT ? "" : m.text;
     const note = answerNote(text === m.text ? m : { ...m, stopped: true });
     const about = from === "you" ? cleanAskContext(context) : [];
     const files = from === "you" ? cleanAttachments(attachments) : [];
-    return { from, text, ...(seal ? { seal } : {}), ...(about.length ? { context: about } : {}), ...(files.length ? { attachments: files } : {}), ...(typeof at === "number" && Number.isFinite(at) ? { at } : {}), ...(note ? { note } : {}) };
+    return { from, text, ...(seal ? { seal } : {}), ...(about.length ? { context: about } : {}), ...(files.length ? { attachments: files } : {}), ...(typeof at === "number" && Number.isFinite(at) ? { at } : {}), ...(note ? { note } : {}), ...(from === "you" && report ? { report: { text: report.text, ...(report.last ? { last: true as const } : {}), ...(report.outside ? { outside: true as const } : {}) } } : {}) };
   });
-  const chatId = history.find((m) => m.from === "you")?.id;
+  const chatId = history.find(isAsk)?.id;
   const downloads = [...new Set(history.flatMap((m) => (m.from === "rig" ? m.proposal?.steps ?? [] : [])).flatMap((s) => (s.kind === "native" && s.op.name === "download" ? [s.op.url] : [])))];
   return { machineId, messages, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(chatId ? { chatId } : {}), ...(downloads.length ? { downloads } : {}), ...live };
 }

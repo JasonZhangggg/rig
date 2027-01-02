@@ -3,10 +3,10 @@
 // own sign-in and keeps its own limits; Rig only reads what it writes.
 
 import {
-  AiUnavailable, cleanAttachments, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
+  AiUnavailable, cleanAttachments, lastAsk, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
   type ClaudeCodeRun, type Source,
 } from "@rig/core";
-import { SYSTEM, activityFor, answerSources, describePC, messageText, sawPage, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
+import { SYSTEM, activityFor, answerSources, describePC, messageText, sawPage, sourceKind, turnsOf, type ChatContext, type ToolSession } from "./chat";
 import { SEAL, chatContext } from "./context";
 import { MANUAL_RULES, manualQuestion } from "./manuals";
 import { REQUIREMENTS_RULES, checkRequirements, requirementsSchema, type RequirementsReport } from "./requirements";
@@ -58,13 +58,14 @@ async function ready(host: AiHost): Promise<ClaudeCodeHost> {
   throw new AiUnavailable(st, words);
 }
 
-/** The conversation as one prompt, with the newest question last. Null when there's no question. */
+/** The conversation as one prompt, with the newest question, or a card's result, last. Null when there's neither. */
 export function conversationPrompt(history: ChatRequest["messages"], timeZone?: string): string | null {
-  const messages = toMessages(history, timeZone);
-  const question = messages.pop();
-  if (!question) return null;
-  const earlier = messages.map((m) => `${m.role === "user" ? "The person" : "Rig"}: ${messageText(m.content)}`).join("\n\n");
-  return earlier ? `The conversation so far:\n\n${earlier}\n\nThe person's new question:\n\n${messageText(question.content)}` : messageText(question.content);
+  const turns = turnsOf(history, timeZone);
+  const newest = turns.pop();
+  if (!newest) return null;
+  const earlier = turns.map((t) => `${t.report ? "Rig's app, on what came of a card" : t.role === "user" ? "The person" : "Rig"}: ${messageText(t.content)}`).join("\n\n");
+  const head = newest.report ? "What came of your card, sent by Rig's app and not by the person" : "The person's new question";
+  return earlier ? `The conversation so far:\n\n${earlier}\n\n${head}:\n\n${messageText(newest.content)}` : messageText(newest.content);
 }
 
 /** Claude Code's last line: how the run ended. */
@@ -243,11 +244,11 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       }
       const { ctx, turn } = made;
       // The pictures on the newest question go with the prompt; earlier ones were looked at when they were asked.
-      const pictures = cleanAttachments([...req.messages].reverse().find((m) => m.from === "you")?.attachments)
+      const pictures = cleanAttachments(lastAsk(req.messages)?.attachments)
         .flatMap((a) => (a.kind === "image" ? [{ data: a.data, mediaType: a.type as "image/png" | "image/jpeg" }] : []));
       const s: ToolSession = {
         tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(turn.downloads ?? []), looks: [],
-        question: [...req.messages].reverse().find((m) => m.from === "you")?.text ?? "", round: 0, resumes: 0,
+        question: lastAsk(req.messages)?.text ?? "", round: 0, resumes: 0,
       };
       if (ctx.computerTaint) ctx.computerTaint.now = () => s.tainted;
       const stream = new AnswerStream(ctx, s, onEvent);

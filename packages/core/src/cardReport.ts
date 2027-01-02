@@ -6,17 +6,24 @@
 // with no more cards allowed, so it's explained and never worked around. So does the MAX_CARDS'th card in a row without a
 // word from the person. What a program printed is data, and the chat counts as having read outside text once it's sent.
 
-import { nativeRows, stepsTitle, type HelperStep, type Touch } from "./change";
+import { nativeRows, stepsTitle, type Step, type Touch, type TouchChange } from "./change";
 import type { ChatMessage, Proposal, StepOutcome } from "./client";
 import { DOWNLOAD_WORDS } from "./download";
 import { errorReason } from "./errorWords";
-import { itemState, stoppedAt, type Plan } from "./plan";
+import { isRestart, itemState, stoppedAt, type Plan } from "./plan";
+import { readTaints } from "./reads";
 import { settingName, settingValue } from "./settingWords";
 
 /** How many cards in a row Rig's AI may offer without a word from the person. */
 export const MAX_CARDS = 3;
 const PRINTED_MAX = 1200;
 const VALUE_MAX = 120;
+
+/** Whether a message is the person's own. A result Rig sent back sits in their place, and never counts as their words. */
+export const isAsk = (m: Pick<ChatMessage, "from"> & { report?: unknown }): boolean => m.from === "you" && !m.report;
+
+/** The person's newest question, past any results Rig sent back since. */
+export const lastAsk = <M extends Parameters<typeof isAsk>[0]>(chat: readonly M[]): M | undefined => [...chat].reverse().find(isAsk);
 
 export type CardEnd = "done" | "failed" | "refused";
 
@@ -51,14 +58,19 @@ const clip = (v: string, max = VALUE_MAX) => { const t = v.replace(/\s+/g, " ").
 const quoted = (v: string, max = VALUE_MAX) => JSON.stringify(clip(v, max));
 const touchWords = (t: Touch) => (t.kind === "registry" ? `${t.key}\\${t.value ?? ""}` : t.kind === "file" ? t.path : t.name);
 
+/** A registry value's text can be anyone's, the same as when Rig's AI reads it: only a number, a word of Rig's or a settings key's own value is plain. */
+const someonesWords = (c: TouchChange) => c.touch.kind === "registry" && [c.before, c.after].some((v) => v !== null && !/^(0x)?[0-9a-f]{1,64}$/i.test(v) && settingValue(c.touch, v) === v)
+  && readTaints({ kind: "registry", key: c.touch.key, ...(c.touch.value !== undefined ? { value: c.touch.value } : {}) });
+
 interface Said { line: string; outside?: true; blocked?: true; quiet?: true }
 
 /** One helper step's outcome as the AI reads it. */
-function outcomeSaid(step: HelperStep | Proposal["steps"][number], o: StepOutcome | null | undefined, refused?: string): Said {
+function outcomeSaid(step: Step, o: StepOutcome | null | undefined, refused?: string): Said {
   const a = o?.apply;
   if (refused) return { line: `Rig refused it, and nothing ran. Rig's reason: ${refused}`, blocked: true };
   if (!a) return { line: "not run" };
   if (a.outcome === "refused") return { line: `Rig refused it when it was about to run, and nothing ran. Rig's reason: ${a.verdict.refused}`, blocked: true };
+  if (a.outcome === "limit") return { line: "not run: this PC reached its daily number of changes", blocked: true };
   if (a.outcome === "applied") {
     if (o.undo?.outcome === "undone") return { line: "it ran, and the person undid it" };
     const rows = step.kind === "native" ? (nativeRows(step.op, a.result.before, a.result.after) ?? []).map(([n, b, c]) => `${n}: ${quoted(b)} before, ${quoted(c)} now`)
@@ -69,12 +81,14 @@ function outcomeSaid(step: HelperStep | Proposal["steps"][number], o: StepOutcom
       line: `it ran${rows.length ? `. Rig read it back: ${rows.join("; ")}` : ""}${moved ? "" : ". Nothing reads differently from before"}${more ? `. ${more} other ${more === 1 ? "thing" : "things"} changed too; the card lists ${more === 1 ? "it" : "them"}` : ""}`,
       // A screen change asks the person to keep it or go back, and they can see it: nothing to report.
       ...(a.result.keep ? { quiet: true } : {}),
+      // A settings file's old value and an app's own window are other programs' words.
+      ...((step.kind === "native" && (step.op.name === "fileEdit" || step.op.name === "screen")) || (step.kind !== "native" && a.result.touches.some(someonesWords)) ? { outside: true } : {}),
     };
   }
   if (a.outcome === "rolledBack") {
-    if (a.sentinels.length) return { line: "it changed something Rig never lets a change touch, so Rig stopped it and put everything back", blocked: true };
-    const why = errorReason(a.result.output);
+    const why = errorReason(a.result.output || (a.error ?? ""));
     const left = a.left?.length ? ` ${a.left.length} ${a.left.length === 1 ? "thing" : "things"} couldn't be put back; the card lists ${a.left.length === 1 ? "it" : "them"}.` : "";
+    if (a.sentinels.length) return { line: `it changed something Rig never lets a change touch, so Rig stopped it and put back what it had saved.${left}`, blocked: true };
     const back = `it failed, and Rig put back what it had saved.${left}`;
     if (why.own) return { line: `${back} Why: ${why.words}`, ...(why.blocked ? { blocked: true } : {}) };
     const printed = clip([a.error, a.result.output].filter(Boolean).join(" "), PRINTED_MAX);
@@ -86,7 +100,8 @@ function outcomeSaid(step: HelperStep | Proposal["steps"][number], o: StepOutcom
 function proposalReport(p: Proposal): (Omit<CardReport, "messageId" | "last"> & { blocked: boolean }) | null {
   const stands = p.steps.map((_, i) => stepStand(p, i));
   const stop = stands.findIndex((s) => s === "failed" || s === "refused");
-  if (stop < 0 && (stands.includes("open") || !stands.includes("done"))) return null;
+  // Rig can refuse a later step while an earlier one still waits for the person, who may run that one yet.
+  if (stop < 0 ? stands.includes("open") || !stands.includes("done") : stands.slice(0, stop).includes("open")) return null;
   const end: CardEnd = stop < 0 ? "done" : (stands[stop] as "failed" | "refused");
   const said = p.steps.map((s, i): Said => {
     if (stands[i] === "skipped") return { line: "the person skipped it" };
@@ -94,7 +109,7 @@ function proposalReport(p: Proposal): (Omit<CardReport, "messageId" | "last"> & 
     const pv = p.previews?.[i];
     return outcomeSaid(s, p.outcomes?.[i], pv?.outcome === "refused" && !p.outcomes?.[i] ? pv.verdict.refused : undefined);
   });
-  if (said.some((x) => x.quiet)) return null;
+  if (end === "done" && said.some((x) => x.quiet)) return null;
   const n = p.steps.length;
   const head = `Change card ${quoted(p.title)}: ${end === "done" ? (n > 1 ? "every step is settled" : "it ran") : `stopped at step ${stop + 1} of ${n}${stop + 1 < n ? "; nothing after it ran" : ""}`}.`;
   return { end, text: [head, ...said.map((x, i) => `${i + 1}. ${quoted(stepsTitle([p.steps[i]]))}: ${x.line}.`.replace(/\.\.$/, "."))].join("\n"), blocked: said.some((x) => x.blocked), ...(said.some((x) => x.outside) ? { outside: true as const } : {}) };
@@ -105,12 +120,14 @@ function planReport(p: Plan): (Omit<CardReport, "messageId" | "last"> & { blocke
   const stop = stoppedAt(p), st = stop >= 0 ? itemState(p, p.items[stop]) : null;
   if (p.status === "stopped" && st !== "failed" && st !== "refused") return null;
   const said = p.items.map((i): Said & { title: string } => {
-    if (i.kind === "check") return { title: "Check", line: i.after ? i.reads.map((r, k) => `${clip(r.label, 60)}: ${quoted(i.before?.[k]?.value ?? "not read")} before, ${quoted(i.after![k]?.value ?? "not read")} now`).join("; ") : "not run" };
+    if (i.kind === "check") return { title: "Check", line: i.after ? i.reads.map((r, k) => `${clip(r.label, 60)}: ${quoted(i.before?.[k]?.value ?? "not read")} before, ${quoted(i.after![k]?.value ?? "not read")} now`).join("; ") : "not run", ...(i.after && i.reads.some((r) => readTaints(r.read)) ? { outside: true } : {}) };
+    if (isRestart(i) && itemState(p, i) === "done") return { title: "Restart", line: "Windows restarted" };
     const title = stepsTitle([i.step]);
-    if (i.step.kind === "fix") return { title, line: i.error ? `it failed: ${quoted(i.error, 300)}` : i.changeId ? "it was applied, and Rig checked it" : "not run" };
+    if (i.step.kind === "fix") return { title, line: i.error ? `it failed: ${quoted(i.error, 300)}` : i.changeId ? "it was applied, and Rig checked it" : "not run", ...(i.error ? { outside: true } : {}) };
     return { title, ...outcomeSaid(i.step, i.outcome, i.preview?.outcome === "refused" && !i.outcome ? i.preview.verdict.refused : undefined) };
   });
-  const end: CardEnd = p.status === "done" ? "done" : st === "refused" ? "refused" : "failed";
+  const at = stop >= 0 ? p.items[stop] : undefined;
+  const end: CardEnd = p.status === "done" ? "done" : st === "refused" || (at?.kind === "change" && at.outcome?.apply.outcome === "refused") ? "refused" : "failed";
   const head = `Plan ${quoted(p.title)}: ${end === "done" ? "every step is done" : `stopped at step ${stop + 1} of ${p.items.length}; nothing after it ran`}.`;
   return { end, text: [head, ...said.map((x, i) => `${i + 1}. ${quoted(x.title)}: ${x.line}.`.replace(/\.\.$/, "."))].join("\n"), blocked: said.some((x) => x.blocked), ...(said.some((x) => x.outside) ? { outside: true as const } : {}) };
 }
@@ -126,7 +143,7 @@ export function cardReport(chat: ChatMessage[], messageId: string): CardReport |
   const r = m.proposal ? proposalReport(m.proposal) : m.plan ? planReport(m.plan) : null;
   if (!r) return null;
   const { blocked, ...rest } = r;
-  const asked = chat.slice(0, at).map((x) => x.from === "you" && !x.report).lastIndexOf(true);
+  const asked = chat.slice(0, at).map(isAsk).lastIndexOf(true);
   const cards = chat.slice(asked + 1, at + 1).filter((x) => x.from === "rig" && (x.proposal || x.plan)).length;
   return { messageId, ...rest, ...(blocked || cards >= MAX_CARDS ? { last: true as const } : {}) };
 }

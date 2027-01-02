@@ -2,6 +2,7 @@
 // server so all three agree on paths and payloads.
 
 import type { Change, ChatEvent, ChatMessage } from "./client";
+import type { CardReport } from "./cardReport";
 import type { Game, HistoryPoint, PC } from "./model";
 import type { BoardLayout, LayoutReading } from "./boardLayout";
 import type { Manual, ManualDiagram, ManualPage, ManualTarget } from "./manuals";
@@ -57,10 +58,16 @@ export interface SyncReply {
 export interface ServerConfig { google: boolean; chat: boolean }
 
 /** Body of POST /api/chat. The desktop sends its live view; the web sends only the id. */
+/** A card's result as the AI gets it. */
+export type SentReport = Pick<CardReport, "text" | "last" | "outside">;
+
 export interface ChatRequest {
   machineId: string;
-  /** `note`: what an answer of Rig's showed besides its words, and what came of it, in Rig's own words (chatNotes.ts). */
-  messages: (Pick<ChatMessage, "from" | "text" | "seal" | "context" | "attachments" | "at"> & { note?: string })[];
+  /**
+   * `note`: what an answer of Rig's showed besides its words, and what came of it, in Rig's own words (chatNotes.ts).
+   * `report`: on a message Rig sent in the person's place, what came of a card (cardReport.ts).
+   */
+  messages: (Pick<ChatMessage, "from" | "text" | "seal" | "context" | "attachments" | "at"> & { note?: string; report?: SentReport })[];
   view?: PC;
   facts?: SystemFacts;
   /** The person's time zone, like "Europe/Berlin", so Rig can say when to check back. */

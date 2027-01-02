@@ -13,6 +13,9 @@ export interface ErrorReason {
 }
 
 const REASON_MAX = 300;
+const letters = (t: string) => t.replace(/\s/g, "");
+/** What PowerShell puts in front of a message: the command, program or script that said it. */
+const BY = /^(?:[A-Za-z]+-[A-Za-z0-9]+|[\w.-]+\.exe|[A-Za-z]:\\.+?\.ps1) : ?/;
 /** Where PowerShell's message ends: "At C:\…ps1:3 char:231", "At line:1", or its "+ ..." lines. */
 const AFTER = /^(At (line:\d|[A-Za-z]:\\|\\\\)|\s*\+ )/;
 
@@ -21,9 +24,10 @@ export function errorReason(printed: string): ErrorReason {
   const end = lines.findIndex((l) => AFTER.test(l));
   // With PowerShell's own marks, the message is the lines just before them: what ran earlier may have printed too.
   let from = 0;
-  if (end > 0) for (let i = end - 1; i >= 0; i--) if (!lines[i].trim()) { from = i + 1; break; }
+  for (let i = end - 1; i >= 0; i--) if (!lines[i].trim() || BY.test(lines[i])) { from = lines[i].trim() ? i : i + 1; break; }
   const kept = (end < 0 ? lines : lines.slice(from, end)).map((l) => l.trim()).filter(Boolean);
-  const text = (end < 0 ? kept.slice(-3) : kept).join(" ").replace(/\s+/g, " ").trim();
-  const own = text === MANAGED_WORDS;
-  return { words: text.length > REASON_MAX ? `${text.slice(0, REASON_MAX - 1).trimEnd()}…` : text, own, blocked: own };
+  const text = (end < 0 ? kept.slice(-3) : kept).join(" ").replace(/\s+/g, " ").trim().replace(BY, "");
+  // The wrap can fall inside a word, so Rig's own words are known by their letters.
+  const own = letters(text) === letters(MANAGED_WORDS);
+  return { words: own ? MANAGED_WORDS : text.length > REASON_MAX ? `${text.slice(0, REASON_MAX - 1).trimEnd()}…` : text, own, blocked: own };
 }

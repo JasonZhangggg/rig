@@ -11,12 +11,12 @@ export const SEAL = { clean: "device:clean", tainted: "device:tainted" } as cons
 
 /**
  * Whether the chat has read outside text before this answer: an earlier answer read some, or the person attached a
- * picture or a file to a question (this one included), which someone else may have written. Only this device's clean
- * mark counts as clean: an answer with none, the tainted mark, or an old server's seal counts as having read it, so a
- * lost mark only makes the chat stricter.
+ * picture or a file to a question (this one included), which someone else may have written, or a card's result quotes
+ * what a program printed. Only this device's clean mark counts as clean: an answer with none, the tainted mark, or an old
+ * server's seal counts as having read it, so a lost mark only makes the chat stricter.
  */
 export function historyTainted(messages: ChatRequest["messages"]): boolean {
-  return messages.some((m) => (m.from === "rig" && (!!m.text?.trim() || !!m.note) && m.seal !== SEAL.clean) || (m.from === "you" && cleanAttachments(m.attachments).length > 0));
+  return messages.some((m) => (m.from === "rig" && (!!m.text?.trim() || !!m.note) && m.seal !== SEAL.clean) || (m.from === "you" && (cleanAttachments(m.attachments).length > 0 || !!m.report?.outside)));
 }
 
 /** The answer's context and turn, or why Rig can't answer about this PC, in plain words. */
@@ -33,6 +33,8 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     data.changes ? data.changes(id).catch((): Change[] => []) : [],
   ]);
   const live = !!base.live;
+  // Only the newest message counts: once the person writes again, Rig may offer a card for what they ask.
+  const report = [...req.messages].reverse().find((m) => m.from === "you")?.report;
   const tainted = historyTainted(req.messages);
   // The answer binds this to its tool session, so the gate also knows about the web pages and manuals it read.
   const taint = { now: () => tainted };
@@ -57,6 +59,7 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     } satisfies Partial<ChatContext> : {}),
     seal: async (_text, tainted) => (tainted ? SEAL.tainted : SEAL.clean),
     by,
+    ...(report ? { afterCard: report.last ? "last" as const : "open" as const } : {}),
   };
   const downloads = Array.isArray(req.downloads) ? [...new Set(req.downloads.flatMap((u) => (downloadPlace({ url: u }) ? [makerUrl(u)!.url] : [])))].slice(0, 50) : [];
   return { ctx, turn: { history: req.messages, tainted, chat: req.chatId ?? "device", ...(downloads.length ? { downloads } : {}) } };

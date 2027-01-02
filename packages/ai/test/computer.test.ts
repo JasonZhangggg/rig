@@ -39,13 +39,13 @@ function fakeComputer(refuse: (a: ScreenAction, n: number) => ActResult | null =
 }
 
 /** Asks with the person's key from the Rig app on the PC, whose gate is `fake`. */
-async function driving(rounds: FakeRound[], fake = fakeComputer()) {
+async function driving(rounds: FakeRound[], fake = fakeComputer(), messages: ChatRequest["messages"] = ask("Turn on night light")) {
   const claude = anthropic(rounds);
   const pc = await atlas();
   const data: AiData = { ...memoryData(pc), computer: fake.data };
   const ai = createRigAi(host(), { data: () => data, now: () => new Date(), anthropic: () => claude.client });
   const events: ChatEvent[] = [];
-  const req: ChatRequest = { machineId: pc.view.id, messages: ask("Turn on night light"), view: pc.view, facts: pc.facts, reads: true, steps: true, chatId: "c1" };
+  const req: ChatRequest = { machineId: pc.view.id, messages, view: pc.view, facts: pc.facts, reads: true, steps: true, chatId: "c1" };
   await ai.ask(req, (e) => { events.push(e); }, undefined, async (reads) => reads.map((r) => ({ id: r.id, ok: true as const, text: "{}" })));
   return { ...claude, ...fake, events };
 }
@@ -62,6 +62,19 @@ const deleteFolder = {
 };
 
 describe("working in app windows with your API key", () => {
+  it("looks but doesn't act when the last card's result allows no other change", async () => {
+    const { acts, seen } = await driving([
+      { tool: { name: "app_tree", input: { window: "w1" } } },
+      { tools: [member("screenshot")] },
+      { tools: [member("left_click", { coordinate: [10, 10] })] },
+      { text: "Whoever manages this PC decides that." },
+    ], undefined, [...ask("Turn on night light"), { from: "you", text: "Rig told Claude why it said no", report: { text: "Rig refused it.", last: true } }]);
+    expect(resultsIn(seen[1])[0].is_error).toBeUndefined();
+    expect(resultsIn(seen[2])[0].is_error).toBeUndefined();
+    expect(resultsIn(seen[3])[0]).toMatchObject({ is_error: true, toolset_name: "computer", content: expect.stringContaining("won't show another change") });
+    expect(acts).toEqual([]);
+  });
+
   it("offers the computer toolset with the members Rig doesn't do switched off, only from the Rig app with a gate", async () => {
     const { seen, callers } = await driving([{ text: "Sure." }]);
     const toolset = (seen[0].tools as { type?: string }[]).find((t) => t.type === "computer_toolset_20260801");

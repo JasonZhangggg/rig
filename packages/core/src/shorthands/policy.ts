@@ -5,7 +5,7 @@
 
 import type { Command } from "../change";
 import { registryCommand, type RegistryShorthand, type RegistryType } from "../shorthand";
-import { quote } from "./text";
+import { ownWords, quote } from "./text";
 
 export interface PolicyShorthand {
   /** machine: HKLM, everyone on this PC. user: HKCU, this Windows account. */
@@ -15,6 +15,7 @@ export interface PolicyShorthand {
   name: string;
   type: RegistryType;
   value: RegistryShorthand["value"];
+  does?: string;
 }
 
 /** What the script says when it stops on a PC a work or school manages. */
@@ -39,7 +40,7 @@ export function policyCommand(raw: unknown): Command | string {
   const who = p.scope === "machine" ? "everyone who uses this PC" : "your Windows account";
   return {
     ...reg,
-    does: `${reg.does.replace(/^Sets /, "Sets the policy ")} It applies to ${who}, and some policies only take effect after a restart.`,
+    does: ownWords(p.does) ?? `${reg.does.replace(/^Sets /, "Sets the policy ")} It applies to ${who}, and some policies only take effect after a restart.`,
     run: `${managedGuard}\n${reg.run}`,
   };
 }
