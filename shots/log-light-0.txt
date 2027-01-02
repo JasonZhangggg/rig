@@ -1,0 +1,9 @@
+shot 03-yesterday light
+shot 05-before-after light
+shot 01-league light
+shot 07-hottest-game light
+shot 09-crashes-month light
+shot 11-before-crash light
+shot 13-m2-slot light
+shot 15-monitor-port light
+shot 17-drives light
