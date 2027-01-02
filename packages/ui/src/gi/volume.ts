@@ -16,6 +16,8 @@ export const GI = {
   giAmount: { value: 0 }, giGain: { value: 1 },
   /** The studio's light falls off over what stands in it: from 1 to 0 along this (a direction and an offset), by `giFallBy`. */
   giFall: { value: new THREE.Vector4(0, 1, 0, 0) }, giFallBy: { value: 0 },
+  /** How much of the studio's light the theme lets on what stands outside the case, by color. */
+  giOut: { value: new THREE.Color(1, 1, 1) },
 };
 const empty = (() => { const t = new THREE.Data3DTexture(new Uint16Array(4), 1, 1, 1); t.type = THREE.HalfFloatType; t.needsUpdate = true; return t; })();
 GI.giLight.value = GI.giLean.value = empty;
@@ -189,7 +191,7 @@ export const GI_PARS = `
 uniform highp sampler3D giLight;
 uniform highp sampler3D giLean;
 uniform vec3 giMin; uniform vec3 giMax; uniform vec3 giSize; uniform vec3 giBoxMin; uniform vec3 giBoxMax;
-uniform float giAmount; uniform float giGain; uniform vec4 giFall; uniform float giFallBy;
+uniform float giAmount; uniform float giGain; uniform vec3 giOut; uniform vec4 giFall; uniform float giFallBy;
 uniform vec3 giStripA[ 2 ]; uniform vec3 giStripB[ 2 ]; uniform vec3 giStripGlow[ 2 ];
 float giFacing( float m, vec3 lean, vec3 n ) {
 	float len = length( lean ), r = min( 0.95, len / max( m, 1e-5 ) );
@@ -254,8 +256,8 @@ export const giFragment = (reach: number) => `
 		reflectedLight.directDiffuse *= 1.0 - k;
 		reflectedLight.indirectSpecular *= mix( 1.0, open, k );
 		reflectedLight.directSpecular = mix( reflectedLight.directSpecular, hot, k );
-	} else if ( giFallBy > 0.0 ) {
-		float fall = 1.0 + giFallBy * ( 2.0 * smoothstep( - 0.1, 1.05, dot( wp, giFall.xyz ) + giFall.w ) - 1.3 );
-		reflectedLight.directDiffuse *= fall; reflectedLight.indirectDiffuse *= fall; reflectedLight.indirectSpecular *= mix( 1.0, fall, 0.6 );
+	} else if ( giFallBy > 0.0 || giOut.g < 1.0 ) {
+		vec3 fall = giOut * ( 1.0 + giFallBy * ( 2.0 * smoothstep( - 0.1, 1.05, dot( wp, giFall.xyz ) + giFall.w ) - 1.3 ) );
+		reflectedLight.directDiffuse *= fall; reflectedLight.indirectDiffuse *= fall; reflectedLight.indirectSpecular *= mix( vec3( 1.0 ), fall, 0.6 );
 	}
 }`;

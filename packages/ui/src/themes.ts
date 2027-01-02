@@ -15,23 +15,23 @@ export const sceneTheme: SceneTheme = {
   ...sceneColorsOf(defaultAppearance), highlight: "#8FBCFF", accent: "#D1D1D6",
   hemi: 0.16, key: 3.0, rim: 0.7, fill: 0.22, edgeLight: 0, blackLevel: 0.007, darkCaseBlack: 0.012, exposure: 1.1, transparent: true, shadow: 0.62, edge: "#8E8E93", edgeOpacity: 0.35,
   glow: 0, glowBlend: "normal", interior: 1.5, darkCaseFill: 1.5, finish: "real", inkLight: { hemi: 0.75, key: 1.8, rim: 0.6 },
-  pageLight: { hemi: 0.62, key: 2.35, fill: 0.55, exposure: 1.0 },
-  inside: { sky: { top: 0.55, side: 0.36, floor: 0.22, key: { dir: [-0.62, 0.72, 0.31], cos: 0.88, glow: 15 } }, strip: 20, gain: 1.05 }, finishing: { shade: 0.9, bloom: 0, toe: 0.7 }, gleam: 0.06,
+  pageLight: { hemi: 0.72, key: 2.2, fill: 0.55, exposure: 1.0 },
+  inside: { sky: { top: 0.55, side: 0.36, floor: 0.22, key: { dir: [-0.62, 0.72, 0.31], cos: 0.88, glow: 15 } }, strip: 70, gain: 0.95 }, finishing: { shade: 0.9, bloom: 0, toe: 0.45 }, gleam: 0.05, fall: 0.14,
   lamps: { color: "#ffffff", glow: 0.12, blades: 0.12 },
 };
 
-/** The same PC at night: a graphite case on black, its parts picked out by the light inside. */
+/** The same PC at night: the same white case in a dark room, lit by its own lights. */
 export const sceneThemeDark: SceneTheme = {
   ...sceneTheme,
-  bg: "#1C1C1E", floor: "#0A0A0A", caseColor: "#3E4046", trim: "#0A0A0A", glass: "#6C6C70", glassOpacity: 0.1,
+  bg: "#1C1C1E", floor: "#0A0A0A", caseColor: "#ECEDEF", trim: "#0A0A0A", glass: "#6C6C70", glassOpacity: 0.1,
   board: "#151514", heatsink: "#5A5C5A", fins: "#8E908C", fanFrame: "#1E1F20", ram: "#3A3B3A",
   gpuShroud: "#242524", gpuBack: "#4A4C4A", gpuFanRing: "#6A6C6A", psu: "#1C1D1C", laptopShell: "#3A3A3C",
   chip: "#2A2B2A", trackpad: "#48484A",
-  // A little more light all round than by day, and a stronger edge light, so dark parts stand off a dark page.
-  hemi: 0.1, key: 1.2, rim: 9, fill: 0.1, edgeLight: 0, blackLevel: 0.008, darkCaseBlack: undefined, exposure: 1, shadow: 0.85, edge: "#AEAEB2", edgeOpacity: 0.3,
+  // The room is dark: an edge light draws the case's outline, and most of the light is the PC's own, from inside.
+  hemi: 0.05, key: 0.3, rim: 3, fill: 0.05, edgeLight: 0, blackLevel: 0.016, darkCaseBlack: undefined, exposure: 1, shadow: 0.85, edge: "#6A6A6E", edgeOpacity: 0.3,
   glow: 0, glowBlend: "normal", interior: 2.2, darkCaseFill: 1.4, inkLight: { hemi: 1.05, key: 1.7, rim: 0.8 }, pageLight: undefined,
-  inside: { sky: { top: 0.1, side: 0.06, floor: 0.04, key: { dir: [-0.8, 0.5, 0.33], cos: 0.8, glow: 1.5 } }, strip: 165, tint: "#dbe7ff", gain: 1.25 }, finishing: { shade: 0.9, bloom: 0.6, toe: 0.55 }, gleam: 0.03, pool: 0.22, fall: 0.3,
-  lamps: { color: "#cddcff", glow: 2.2, blades: 1 },
+  inside: { sky: { top: 0.05, side: 0.03, floor: 0.02, key: { dir: [-0.8, 0.5, 0.33], cos: 0.8, glow: 0.5 } }, strip: 84, tint: "#e6edff", gain: 1.2 }, finishing: { shade: 0.9, bloom: 0.6, toe: 0.1 }, gleam: 0.03, pool: 0.22, fall: 0.45, outside: "#b6b9bf",
+  lamps: { color: "#cddcff", glow: 2.4, blades: 0.9 },
 };
 
 /** The 3D look in the theme and colors picked in Settings, Appearance. Heat follows the status colors. */

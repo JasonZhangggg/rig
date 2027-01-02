@@ -168,10 +168,10 @@ function glassShader(m: THREE.MeshStandardMaterial, op: number) {
         vec3 side = abs(face.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
         float far = 14.0 / max(0.12, dot(back, face));
         vec3 on = at + back * far;
-        float s = dot(on, side) + on.y * 0.8, band = mod(s + 9.0, 22.0), w = fwidth(s) * 1.5 + 0.04;
-        // A tall softbox and the thin gap beside it, clear-edged, strongest at the pane's top and gone by its middle: the parts
-        // stay as dark as they are everywhere else.
-        float lit = (smoothstep(0.0, w, band) * (1.0 - smoothstep(2.6, 2.6 + w, band)) + smoothstep(3.0, 3.0 + w, band) * (1.0 - smoothstep(3.5, 3.5 + w, band))) * smoothstep(0.42, 1.05, at.y / gleamTop);
+        float s = dot(on, side) + on.y * 0.8, band = mod(s + 10.6, 22.0);
+        // One tall softbox with soft edges, strongest at the pane's top and gone by its middle: the parts stay as dark as they are
+        // everywhere else.
+        float lit = smoothstep(0.0, 0.9, band) * (1.0 - smoothstep(2.0, 4.2, band)) * smoothstep(0.42, 1.05, at.y / gleamTop);
         float graze = pow(1.0 - saturate(dot(-away, face)), 3.0);
         outgoingLight += gleam * lit * (1.0 + 4.0 * graze) * saturate(diffuseColor.a / glassBase);
       }
@@ -764,7 +764,7 @@ const gpuDesigns: Record<string, GpuDesign> = {
     edge: "GEFORCE RTX", edgeColor: "#f4f6f8", edgeLit: 1.4, backText: "", flow: true,
   },
   generic: {
-    shroud: ["#2a2c30", false, 0.3], trim: ["#a9aeb6", true, 0.28], rim: ["#43474e", false, 0.4], back: ["#5f646d", true, 0.34], bracket: ["#94989f", true, 0.45],
+    shroud: ["#2a2c30", false, 0.3], trim: ["#a9aeb6", true, 0.28], rim: ["#43474e", false, 0.4], back: ["#4a4e56", true, 0.3], bracket: ["#94989f", true, 0.45],
     fins: "#a3a8ae", depth: 0.32, wall: 0.45, rise: [0.3, 0.82], rimW: 0.022,
     fan: { blades: 9, blade: "#1b1c1e", hub: "#1b1c1e", sweep: -0.55, fill: 0.8 },
     edgeColor: "#c9ccd1", edgeLight: "white", flow: true,
@@ -1152,7 +1152,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     const pipeMat = fin(["#cdd0d5", true, 0.1]), r = 0.027, room = finTop - finBottom, nPipes = room > 0.27 ? 3 : 2, near = xA - 0.1;
     for (let i = 0; i < nPipes; i++) {
       const y = finTop - 0.042 - ((room - 0.085) / (nPipes - 1)) * i * 0.8, za = Hc - 0.084, x1 = n0 - 0.03 - i * 0.03;
-      const path = [[near, za], [x1 - 0.06, za], [x1 - 0.045, za - 0.002], [x1 - 0.014, za - 0.018], [x1, za - 0.05], [x1, za - 0.16]].map(([x, z]) => new THREE.Vector3(x, y, z));
+      const path = [[near, za], [x1 - 0.13, za], ...[1, 2, 3, 4, 5, 6].map((k) => { const a = (k / 6) * (Math.PI / 2); return [x1 - 0.1 + 0.1 * Math.sin(a), za - 0.1 + 0.1 * Math.cos(a)]; }), [x1, za - 0.2]].map(([x, z]) => new THREE.Vector3(x, y, z));
       P.add(pipeMat, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, "centripetal"), 30, r, 10, false));
       for (const z of [Hc - 0.3, Hc - 0.45]) P.add(pipeMat, new THREE.CylinderGeometry(r, r, 0.1, 10).rotateZ(Math.PI / 2).translate((gapA + gapB) / 2, y, z));
     }

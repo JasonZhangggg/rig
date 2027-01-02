@@ -54,7 +54,7 @@ function walnut() {
  * Fine round holes in rows set off by half a hole, as an alpha map (white is steel), and how wide one tile of it is. At a
  * few pixels a hole its smaller copies blend it into an even satin tone; up close each hole is round and clean.
  */
-const HOLE_PITCH = 0.05, ROW = Math.sqrt(3) / 2;
+const HOLE_PITCH = 0.066, ROW = Math.sqrt(3) / 2;
 /**
  * Gives a repeating print its own smaller copies, each faded toward the print's mean by `keep` (flat once that runs out).
  * Plainly halved, rows of holes two or three pixels apart stay crisp dots that crawl as the PC turns.
@@ -83,7 +83,7 @@ function fineMesh() {
     for (let row = -1; row <= 4; row++) for (let k = -1; k <= 4; k++) { g.beginPath(); g.ellipse((k + (row % 2 ? 0.75 : 0.25)) * p, (row + 0.5) * p, p * 0.34, (p * 0.34) / ROW, 0, 0, Math.PI * 2); g.fill(); }
   }, { data: true });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  settle(t, 0.62, [1, 0.9, 0.5, 0.1]);
+  settle(t, 0.62, [1, 0.85, 0.45, 0.1]);
   // Less sharpening along a slant than other prints get: the front is mostly seen at one, where crisp rows crawl as it turns.
   t.anisotropy = 6;
   return { tex: t, w: HOLE_PITCH * 4, h: HOLE_PITCH * 4 * ROW };
@@ -290,7 +290,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
   const bodyColor = plain ? col.caseColor : c.color;
   const lightness = new THREE.Color(bodyColor).getHSL({ h: 0, s: 0, l: 0 }).l, light = lightness > 0.5;
   // Painted steel and the O11's anodised aluminium shade as paint, not as bare metal.
-  const body = kit.M(bodyColor, { rough: light ? 0.5 : 0.16, roughMap: look === "o11-evo" ? brushed([2, 2]) : undefined });
+  const body = kit.M(bodyColor, { rough: light ? 0.3 : 0.16, roughMap: look === "o11-evo" ? brushed([2, 2]) : undefined });
   // Inside, a dark case's steel is drawn a step lighter than outside: lit only through the glass, a black tray swallowed
   // the light and the black card, cooler and fans sank into it. The darker the case, the more: a black one most, a graphite
   // one (the night theme's) a little, a white one not at all.

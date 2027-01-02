@@ -219,6 +219,20 @@ export function bake(job: BakeJob): Baked {
     }
   }
 
+  // A few rays to each lamp leave grain behind, which shows as blotches on a white wall: each point is evened out with its
+  // neighbours along each way, those in the open.
+  for (const [axis, by] of [[0, 1], [1, nx], [2, nx * ny]] as const) {
+    const was = own.slice();
+    for (let i = 0; i < count; i++) {
+      if (dead[i]) continue;
+      const k = axis === 0 ? i % nx : axis === 1 ? Math.floor(i / nx) % ny : Math.floor(i / (nx * ny));
+      let w = 2;
+      for (let c = 0; c < 6; c++) own[i * 6 + c] = was[i * 6 + c] * 2;
+      for (const j of [k > 0 ? i - by : -1, k < grid.n[axis] - 1 ? i + by : -1]) if (j >= 0 && !dead[j]) { w++; for (let c = 0; c < 6; c++) own[i * 6 + c] += was[j * 6 + c]; }
+      for (let c = 0; c < 6; c++) own[i * 6 + c] /= w;
+    }
+  }
+
   let light = new Float32Array(count * 4), lean = new Float32Array(count * 4);
   const s = new Float32Array(7);
   /** The light at a place, read from the grid as the views read it. */
