@@ -95,7 +95,7 @@ export function guess(grid: Grid, sky: Sky, lamps: Lamp[], f: FloorSpec): Baked 
 
 /** The bake's floor is how much light each spot gets; what's drawn is the shadow, faded out before the picture's edge. */
 export function shadowOf(v: Float32Array, f: FloorSpec) {
-  return v.map((l, k) => { const s = Math.min(1, Math.max(0, 1 - l)) ** 1.35, { fade } = faded(k % f.nx, Math.floor(k / f.nx), f); return f.lit ? (1 - s) * fade ** 2.6 : s * fade; });
+  return v.map((l, k) => { const s = Math.min(1, Math.max(0, 1 - l)) ** 1.35, { fade } = faded(k % f.nx, Math.floor(k / f.nx), f); return f.lit ? (1 - 0.55 * s) * fade ** 2.6 : s * fade; });
 }
 
 const c = new THREE.Color(), v = new THREE.Vector3();
@@ -229,7 +229,7 @@ export const giFragment = (reach: number) => `
 		float door = mix( 0.15, 1.0, smoothstep( 0.0, 0.03, lo.x ) ); L.rgb *= door; lean *= door;
 		float m = dot( L.rgb, vec3( 1.0 / 3.0 ) );
 		// A wall gets a little less than what faces up, and a ceiling less again, so the faces of a white box stay apart in tone.
-		vec3 flat_ = L.rgb * giFacing( m, lean, wn ) * material.diffuseColor * ( 0.76 + 0.26 * wn.y );
+		vec3 flat_ = L.rgb * giFacing( m, lean, wn ) * material.diffuseColor * ( 0.68 + 0.34 * wn.y );
 		vec3 wv = normalize( cameraPosition - wp ), rd = reflect( - wv, wn );
 		// What the room's reflection loses to the walls round it, and a soft highlight from where most of the light is.
 		float open = clamp( m * giFacing( m, lean, rd ) * 1.1, 0.0, 1.0 );
@@ -280,7 +280,7 @@ export const giFragment = (reach: number) => `
 		if ( giFaces.w > 0.0 ) {
 			// A box of one color in one soft light has no faces. A photographer's flags give each its own tone, and a gradient across it.
 			vec3 wn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), q = clamp( ( wp - giBoxMin ) / ( giBoxMax - giBoxMin ), 0.0, 1.0 ), sq = wn * wn;
-			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ) * mix( 1.0, 0.45 + 1.1 * q.z * q.z, giLines.x ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y ) * ( wn.z < 0.0 ? 1.25 : mix( 1.0, 1.4 - q.x, giLines.x ) );
+			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ) * mix( 1.0, 0.28 + 1.5 * q.z * q.z, giLines.x ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y ) * ( wn.z < 0.0 ? 1.25 : mix( 1.0, 1.4 - q.x, giLines.x ) );
 			float up_ = wn.y > 0.0 ? giFaces.x * ( 1.08 - 0.34 * q.x ) : 0.7;
 			fall *= ( sq.x * side_ + sq.y * up_ + sq.z * front_ ) * ( 1.0 - giLines.y * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.5 ) );
 			float bevel = smoothstep( 0.03, 0.2, 1.0 - max( abs( wn.x ), max( abs( wn.y ), abs( wn.z ) ) ) ) * saturate( 0.25 + wn.y + 0.35 * abs( wn.z ) ) * ( 1.0 - smoothstep( 0.45, 0.95, length( fwidth( nonPerturbedNormal ) ) ) );

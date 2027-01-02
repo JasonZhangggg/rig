@@ -84,6 +84,8 @@ describe("the 3D PC's finishes", () => {
       const metal = new Map<string, Set<string>>();
       for (const p of parts) {
         const m = matOf(p);
+        // The dust filter is plain shade: it takes no light at all.
+        if (!m.isMeshStandardMaterial) continue;
         expect([0, 1]).toContain(m.metalness);
         if (m.metalness) metal.set(p.userData.part, (metal.get(p.userData.part) ?? new Set()).add(m.color.getHexString()));
       }
@@ -121,15 +123,14 @@ describe("the 3D PC's light", () => {
     });
   }
 
-  it("draws no lights Rig doesn't know are there: no white line round each fan, the pump or the front", async () => {
+  it("lights only the fans, the pump and the memory, softly by day", async () => {
     await draw(LIQUID, (_s, parts) => {
-      // The frosted covers over what may be a light (marked `lamp`, for a view that lights its PC) keep to a trace of plain
-      // white: frosted plastic, not a light that's on. Nothing else glows.
-      const lit = parts.map(matOf).filter((m) => m.emissive.r + m.emissive.g + m.emissive.b > 0 && m.emissiveIntensity > 0);
+      // Frosted covers and blades (marked `lamp`) carry one pale color, never brighter than white paper. Nothing else glows.
+      const lit = parts.map(matOf).filter((m) => m.isMeshStandardMaterial && m.emissive.r + m.emissive.g + m.emissive.b > 0 && m.emissiveIntensity > 0);
       expect(lit.filter((m) => !m.userData.lamp)).toEqual([]);
       for (const m of lit) {
-        expect(m.emissive.getHexString()).toBe("ffffff");
-        expect(m.emissiveIntensity).toBeLessThanOrEqual(0.12);
+        expect(m.emissive.getHexString()).toBe("eef3ff");
+        expect(m.emissiveIntensity).toBeLessThan(1);
       }
     });
   });

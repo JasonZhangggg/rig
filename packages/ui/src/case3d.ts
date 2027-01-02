@@ -88,6 +88,20 @@ function fineMesh() {
   t.anisotropy = 6;
   return { tex: t, w: HOLE_PITCH * 4, h: HOLE_PITCH * 4 * ROW };
 }
+/** The steel's thickness at each hole: light on its lower lip, shade on its upper one. The same tile as fineMesh. */
+function lips() {
+  const t = canvasTex("case-mesh-lips", 128, 128, (g, w, h) => {
+    g.fillStyle = "#ebebeb"; g.fillRect(0, 0, w, h);
+    const p = w / 4;
+    g.lineWidth = p * 0.12;
+    for (let row = -1; row <= 4; row++) for (let k = -1; k <= 4; k++) for (const [tone, from, to] of [["#ffffff", 0.1, 0.9], ["#c6c7c9", 1.2, 1.8]] as const) {
+      g.strokeStyle = tone; g.beginPath(); g.ellipse((k + (row % 2 ? 0.75 : 0.25)) * p, (row + 0.5) * p, p * 0.38, (p * 0.38) / ROW, 0, from * Math.PI, to * Math.PI); g.stroke();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 6;
+  return t;
+}
 /** A honeycomb of thin steel, for fan openings. */
 const CELL = 0.064;
 function honeycomb() {
@@ -107,10 +121,10 @@ function honeycomb() {
 }
 
 /** A perforated sheet: a flat shape, or one already bent, whose UVs are in scene units. */
-function sheet(kit: Kit, geo: THREE.BufferGeometry, color: string, holes = fineMesh()) {
+function sheet(kit: Kit, geo: THREE.BufferGeometry, color: string, holes = fineMesh(), map?: THREE.Texture) {
   const uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / holes.w, uv.getY(i) / holes.h);
-  const m = new THREE.Mesh(geo, kit.M(color, { alphaMap: holes.tex, side: THREE.DoubleSide, rough: 0.6 }));
+  const m = new THREE.Mesh(geo, kit.M(color, { map, alphaMap: holes.tex, side: THREE.DoubleSide, rough: 0.6 }));
   // Most light passes through mesh, so it casts no shadow; a solid one darkened the whole inside.
   m.castShadow = false;
   return m;
@@ -150,7 +164,7 @@ function meshFront(kit: Kit, geo: THREE.BufferGeometry, color: string, behind?: 
   filter.position.z = -0.012;
   // Little light gets in through mesh and filter: without this the gaps round the front fans drew stripes on the board.
   filter.castShadow = true;
-  const mesh = sheet(kit, geo, color);
+  const mesh = sheet(kit, geo, color, fineMesh(), lips());
   mesh.renderOrder = 1;
   g.add(filter, mesh);
   return g;
@@ -614,7 +628,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       // PC comes apart (scene.ts), when there are no fans behind it.
       const cf = mm(c.fans.size), y = (i: number) => H - 0.32 - cf / 2 - i * (cf + 0.06), open = [...Array(c.fans.front).keys()].map(y).filter((m) => m - cf / 2 > y0).map((m) => circleRing(-0.04, m, cf * 0.49));
       const plate = flat(sheetAt, open);
-      for (const [side, z, m] of [[THREE.FrontSide, D / 2 - 0.004, kit.M(light ? "#737477" : "#17181a", { rough: 1, envI: 0.3 })], [THREE.BackSide, D / 2 - 0.031, kit.M(bodyColor, { rough: 0.7, side: THREE.BackSide })]] as const) {
+      for (const [side, z, m] of [[THREE.FrontSide, D / 2 - 0.004, kit.M("#1b1c1e", { rough: 1, envI: 0.3 })], [THREE.BackSide, D / 2 - 0.031, kit.M(bodyColor, { rough: 0.7, side: THREE.BackSide })]] as const) {
         m.side = side;
         const sheet = new THREE.Mesh(plate, m);
         sheet.position.z = z;
@@ -622,7 +636,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
         front.add(sheet);
       }
     }
-    panel(front, "+z", z0 - 0.02, rectRing(ridge - 0.035, ridge + 0.035, y0 - 0.006, y1 + 0.006), [], 0.083, body, { r: 0.014, seg: 4 });
+    panel(front, "+z", z1 - 0.008, rectRing(ridge - 0.035, ridge + 0.035, y0 - 0.006, y1 + 0.006), [], 0.023, body, { r: 0.014, seg: 4 });
   }
 
   // ---------- the glass side ----------

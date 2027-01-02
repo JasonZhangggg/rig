@@ -169,7 +169,7 @@ function glassShader(m: THREE.MeshStandardMaterial, op: number) {
         vec3 on = at + back * 4.0 / max(0.2, dot(back, face));
         // One clean edge and a long fade: a second edge, or an even fill, reads as a stripe painted on.
         float s = mod(dot(on, side) + on.y * 0.7 - 1.6, 8.0);
-        float lit = smoothstep(0.0, 0.1 + fwidth(s), s) * pow(1.0 - smoothstep(0.1, 3.0, s), 1.8) * smoothstep(0.25, 1.05, at.y / gleamTop);
+        float lit = smoothstep(0.0, 0.5, s) * pow(1.0 - smoothstep(0.5, 3.4, s), 1.6) * smoothstep(0.25, 1.05, at.y / gleamTop);
         float graze = pow(1.0 - saturate(dot(-away, face)), 3.0);
         outgoingLight += gleam * lit * (1.0 + 4.0 * graze) * saturate(diffuseColor.a / glassBase);
       }
@@ -1840,8 +1840,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   }
   const fanLook: FanLook = arctic
     ? { blades: 5, blade: "#1f2023", frame: "#1a1b1d", hub: "#1a1b1d", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 }
-    // Seen from the side and a little below, lit blades under the top panel are bright slivers and nothing else.
-    : { ...(fallbackFan ?? plainFan("#1d1e20")), rgb: undefined, blade: "#33363b" };
+    : { ...(fallbackFan ?? plainFan("#1d1e20", FROST)), ...(fallbackFan?.rgb ? { frame: "#1b1c1e", hub: "#1b1c1e", pads: "#3c3f44" } : {}) };
   for (let k = 0; k < n; k++) {
     const f = makeFan(kit, fan, 0.25, { ...fanLook, w: fan, h: fan });
     f.rotation.x = Math.PI / 2;
