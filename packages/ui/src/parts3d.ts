@@ -427,7 +427,7 @@ function tintMat(kit: Kit, o: MatOpts) {
  */
 function bladesGeometry(n: number, r0: number, r1: number, depth: number, sweep: number, fill: number, roundTip: boolean, thick: number) {
   const NR = 9, NC = 8;
-  const pos: number[] = [], idx: number[] = [];
+  const pos: number[] = [], idx: number[] = [], across: number[] = [];
   const place = (b: number, i: number, j: number, face: 1 | -1) => {
     const f = 1 - (1 - i / NR) ** 1.5, t = (1 - Math.cos((j / NC) * Math.PI)) / 2 - 0.5;
     // The tip's corners fall back from the circle, more at the trailing edge, as a moulded blade's are cut.
@@ -437,6 +437,7 @@ function bladesGeometry(n: number, r0: number, r1: number, depth: number, sweep:
     const a = (b / n) * Math.PI * 2 + sweep * f ** 1.7 + width * t;
     const x = t + 0.5;
     const body = thick * (1 - 0.35 * f) * (2.2 * Math.sqrt(x) - 1.1 * x - 1.8 * x * x + 0.7 * x ** 3 + 0.12);
+    across.push(x, 0);
     const z = -t * depth * (1 - 0.34 * f) + depth * 0.42 * (0.25 - t * t) + (face * body) / 2;
     return [r * Math.cos(a), r * Math.sin(a), z] as const;
   };
@@ -461,6 +462,7 @@ function bladesGeometry(n: number, r0: number, r1: number, depth: number, sweep:
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(across, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -600,11 +602,21 @@ function strutGeometry(a0: number, r0: number, r1: number, w: number, z0: number
   return slabZ(new THREE.Shape([...left, ...right.reverse()]), z0, depth, Math.min(w, depth) * 0.22, 1, 1);
 }
 
-/** How a lit fan's blades take the light of the rings round them: most at the tips, nothing on the hub (v runs from the
- *  axle to the tips). Used only by a view that turns the lamps up. */
-const bladeGlow = () => canvasTex("fan-blade-glow", 4, 64, (g, w, h) => {
-  const grad = g.createLinearGradient(0, h, 0, 0);
-  grad.addColorStop(0, "#101010"); grad.addColorStop(0.3, "#303030"); grad.addColorStop(0.65, "#7c7c7c"); grad.addColorStop(0.9, "#c4c4c4"); grad.addColorStop(1, "#ffffff");
+/** How a lit fan's blades take the light of the rings round them, as milky plastic does: most at the tips, dying away toward
+ *  the hub (v runs from the axle to the tips), less through the thick of the blade than its thin trailing edge (u runs across
+ *  it from the leading edge). Used only by a view that turns the lamps up. */
+const bladeGlow = () => canvasTex("fan-blade-glow", 64, 128, (g, w, h) => {
+  const out = g.createLinearGradient(0, h, 0, 0);
+  for (const [t, v] of [[0, 0], [0.36, 14], [0.5, 44], [0.68, 104], [0.84, 176], [0.95, 234], [1, 255]]) out.addColorStop(t, `rgb(${v},${v},${v})`);
+  g.fillStyle = out; g.fillRect(0, 0, w, h);
+  const thick = g.createLinearGradient(0, 0, w, 0);
+  for (const [t, a] of [[0, 0], [0.06, 0.24], [0.3, 0.38], [0.65, 0.18], [1, 0]]) thick.addColorStop(t, `rgba(0,0,0,${a})`);
+  g.fillStyle = thick; g.fillRect(0, 0, w, h);
+});
+/** A lit ring's frosted cover: brightest along its middle, over the light behind it, and softer out to both its edges. */
+const ringGlow = () => canvasTex("fan-ring-glow", 4, 64, (g, w, h) => {
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  for (const [t, v] of [[0, 80], [0.18, 146], [0.42, 236], [0.56, 255], [0.7, 216], [0.88, 138], [1, 72]]) grad.addColorStop(t, `rgb(${v},${v},${v})`);
   g.fillStyle = grad; g.fillRect(0, 0, w, h);
 });
 
@@ -629,7 +641,19 @@ function rotorGeometry(look: FanLook, thick: number, size: number, hubR: number,
     const g = band(thick * 0.11, (i / look.blades) * Math.PI * 2 + sweep - 0.18, (Math.PI * 2) / look.blades + 0.36);
     g.computeVertexNormals(); list.push([g, look.blade]);
   }
-  return setUV(tintedTogether(list), (x, y) => [0.5, Math.hypot(x, y) / tipR]);
+  return joined(list.map(([g, c]) => {
+    const u = g.attributes.uv, lit = look.rgb && c === look.blade && c !== hub;
+    setUV(tinted(g, c), (x, y) => [0.5, Math.hypot(x, y) / tipR]);
+    if (!lit) return g;
+    // Milky plastic over the dark inside of the fan: deeper toward the hub
+    const uv = g.attributes.uv, col = g.attributes.color;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setX(i, u.getX(i));
+      const k = 0.07 + 0.26 * uv.getY(i) ** 2;
+      col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k);
+    }
+    return g;
+  }));
 }
 
 /**
@@ -645,12 +669,17 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
     const frame = new THREE.Mesh(kept(`fan-frame|${key}`, () => fanFrameGeometry(fw, fh, thick, size, hubR, look)), tintMat(kit, { rough: 0.5 }));
     frame.castShadow = true; frame.receiveShadow = true;
     g.add(frame);
-    if (look.rgb) g.add(new THREE.Mesh(kept(`fan-rings|${size}|${thick}`, () => joined(mouths(size, thick))), lamp(kit)));
+    if (look.rgb) {
+      const { duct, mouth } = fanRadii(size), cover = lamp(kit);
+      if ("emissiveMap" in cover) { (cover as THREE.MeshStandardMaterial).emissiveMap = ringGlow(); cover.userData.gain = 1.5; }
+      // v runs round the flare's curve, from the lip in to the duct
+      g.add(new THREE.Mesh(kept(`fan-rings|${size}|${thick}`, () => setUV(joined(mouths(size, thick)), (x, y) => [0.5, Math.asin(THREE.MathUtils.clamp((mouth + 0.002 - Math.hypot(x, y)) / (mouth + 0.002 - duct), 0, 1)) / (Math.PI / 2)])), cover));
+    }
   }
   const rotor = new THREE.Group();
   const rotorMat = tintMat(kit, { rough: 0.42 });
-  if (look.rgb && "emissiveMap" in rotorMat) { (rotorMat as THREE.MeshStandardMaterial).emissiveMap = bladeGlow(); rotorMat.userData.lamp = "blades"; }
-  const shape = [size, thick, hubR, tipR, look.blades, look.blade, look.hub, look.sweep, look.fill, look.ring, look.pairs, !!look.sticker].join("|");
+  if (look.rgb && "emissiveMap" in rotorMat) { (rotorMat as THREE.MeshStandardMaterial).emissiveMap = bladeGlow(); rotorMat.userData.lamp = "blades"; rotorMat.userData.gain = 1.35; }
+  const shape = [size, thick, hubR, tipR, look.blades, look.blade, look.hub, look.sweep, look.fill, look.ring, look.pairs, !!look.sticker, !!look.rgb].join("|");
   rotor.add(new THREE.Mesh(kept(`fan-rotor|${shape}`, () => rotorGeometry(look, thick, size, hubR, tipR)), rotorMat));
   if (look.sticker) {
     const st = sticker(kit, hubR * 0.86, look.sticker);
@@ -764,7 +793,7 @@ const gpuDesigns: Record<string, GpuDesign> = {
     edge: "GEFORCE RTX", edgeColor: "#f4f6f8", edgeLit: 1.4, backText: "", flow: true,
   },
   generic: {
-    shroud: ["#2a2c30", false, 0.3], trim: ["#a9aeb6", true, 0.28], rim: ["#43474e", false, 0.4], back: ["#4a4e56", true, 0.3], bracket: ["#94989f", true, 0.45],
+    shroud: ["#1f2022", false, 0.95], trim: ["#d4d7dc", true, 0.2], rim: ["#54575c", true, 0.3], back: ["#3b3d41", true, 0.36], bracket: ["#94989f", true, 0.45],
     fins: "#a3a8ae", depth: 0.32, wall: 0.45, rise: [0.3, 0.82], rimW: 0.022,
     fan: { blades: 9, blade: "#1b1c1e", hub: "#1b1c1e", sweep: -0.55, fill: 0.8 },
     edgeColor: "#c9ccd1", edgeLight: "white", flow: true,
@@ -974,14 +1003,20 @@ function shroudTex(look: string, L: number, Hc: number, centers: number[], hr: n
   });
 }
 
-/** The backplate's paint: a faint grain and the maker's name. Its panels and vents are shaped, not painted. */
+/** The backplate's paint: a faint grain and the maker's name; on bare metal the brush's own streaks, and a broad sheen across
+ *  it, which a flat face under soft light would not show by itself. Its panels and vents are shaped, not painted. */
 function backplateTex(d: GpuDesign, look: string, L: number, Hc: number, at: { x: number; z: number; w: number }) {
   const W = 1024, H = Math.round((W * Hc) / L);
   return canvasTex(`gpu-back-${look}-${L}-${Hc}`, W, H, (g) => {
     const X = (x: number) => (x / L) * W, Z = (z: number) => (z / Hc) * H;
     g.fillStyle = PAINT_BASE; g.fillRect(0, 0, W, H);
     const r = rng(3);
-    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.035})`; g.fillRect(0, r() * H, W, 1); }
+    if (d.back[1]) {
+      const sheen = g.createLinearGradient(W * 0.02, 0, W * 0.9, H * 0.9);
+      for (const [t, v] of [[0, 84], [0.2, 102], [0.42, 128], [0.52, 132], [0.7, 104], [1, 70]]) sheen.addColorStop(t, `rgb(${v},${v},${v})`);
+      g.fillStyle = sheen; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 2600; i++) { const v = r() < 0.5 ? 0 : 255, w = W * (0.15 + r() * 0.6); g.fillStyle = `rgba(${v},${v},${v},${0.02 + r() * 0.07})`; g.fillRect(r() * (W + w) - w, r() * H, w, 0.6 + r() * 0.8); }
+    } else for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.035})`; g.fillRect(0, r() * H, W, 1); }
     if (d.backText) {
       g.fillStyle = look === "strix" ? "rgba(230,232,236,0.75)" : "rgba(235,237,240,0.62)";
       const size = Math.min(H * 0.14, ((X(at.w) / d.backText.length) * 1.45));
@@ -1094,15 +1129,16 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     cut(cutRect(gx - 0.235, gx + 0.235, gz - 0.235, gz + 0.235, 0.05));
     const half = (Hc - 0.25) / 2, reach = (half / 2) * k, v0 = L * ventFrom + 0.06 + reach, v1 = L - 0.06 - reach, nv = Math.max(2, Math.round((v1 - v0) / 0.085)), vp = (v1 - v0) / nv;
     for (let i = 0; i < nv; i++) for (const z of [0.1 + half / 2, Hc - 0.1 - half / 2]) cut(bar(v0 + vp * (i + 0.2) + (mid - z) * k, v0 + vp * (i + 0.8) + (mid - z) * k, z - half / 2, z + half / 2));
-    const under = fin([`#${new THREE.Color(d.back[0]).multiplyScalar(0.62).getHexString()}`, d.back[1], d.back[2]]);
-    P.add(under, faceSlab(outline, -0.025, 0.015, 0.005));
-    // Its edges fold down over the board, along the side that faces the glass and the one by the slot
-    P.add(under, edgeSlab(cutRect(0.05, L - 0.04, -0.046, -0.014, 0.012), zTop - 0.016, 0.014, 0.004));
-    P.add(under, edgeSlab(cutRect(L * ventFrom + 0.02, L - 0.04, finTop - 0.02, -0.014, 0.01), 0.024, 0.014, 0.004));
     const ze = Hc - 0.07, pa = gx + 0.33, pb = L * ventFrom - 0.05;
     // The maker's name goes on the panel past the chip, on the side nearer the glass
     const nameZ = (mid + 0.03 + ze) / 2, name = { x: (pa + pb - 0.2) / 2 + (nameZ - mid) * k, z: nameZ, w: pb - pa - 0.36 };
-    const backMat = paint(kit.M("#ffffff", { metal: d.back[1], rough: d.back[2], map: backplateTex(d, look, L, Hc, name) }), d.back[0]);
+    const bare = d.back[1], low = `#${new THREE.Color(d.back[0]).multiplyScalar(d.back[1] ? 0.78 : 0.62).getHexString()}`;
+    const backMat = paint(kit.M("#ffffff", { metal: bare, rough: d.back[2], map: backplateTex(d, look, L, Hc, name), ...(bare ? { roughMap: brushed([1, 2]) } : {}) }), d.back[0]);
+    const under = bare ? paint(kit.M("#ffffff", { metal: true, rough: d.back[2] + 0.1, map: backplateTex(d, look, L, Hc, name), roughMap: brushed([1, 2]) }), low) : fin([low, false, d.back[2]]);
+    P.add(under, backUV(faceSlab(outline, -0.025, 0.015, 0.005)));
+    // Its edges fold down over the board, along the side that faces the glass and the one by the slot
+    P.add(under, edgeSlab(cutRect(0.05, L - 0.04, -0.046, -0.014, 0.012), zTop - 0.016, 0.014, 0.004));
+    P.add(under, edgeSlab(cutRect(L * ventFrom + 0.02, L - 0.04, finTop - 0.02, -0.014, 0.01), 0.024, 0.014, 0.004));
     // Panels pressed up out of it, slanted where they meet
     const press = (pts: [number, number][], mat = backMat) => P.add(mat, backUV(faceSlab(xz(pts), -0.013, 0.013, 0.006)));
     const slantEnd = (xa: number, xb: number, za: number, zb: number): [number, number][] => [[xa, za], [xb + (za - mid) * k, za], [xb + (zb - mid) * k, zb], [xa, zb]];

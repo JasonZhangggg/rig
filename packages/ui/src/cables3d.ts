@@ -14,6 +14,12 @@ export interface Bundle {
   from: CableEnd; to: CableEnd;
   /** Points to pass between the ends; without any the cable makes one free bend, as far out as `reach` at each end. */
   via?: THREE.Vector3[]; reach?: [number, number];
+  /** Points that pull the cable toward them without it passing through them: one long soft bend, as a slack cable hangs. */
+  pull?: THREE.Vector3[];
+  /** How far it rolls over between its ends, radians. */
+  roll?: number;
+  /** How far its wires drift apart where no comb holds them, as a share of their spacing. */
+  loose?: number;
   cols: number; rows: number; pitch: number; r: number;
   /** Where along it combs sit, 0 to 1. */
   combs?: number[];
@@ -25,17 +31,28 @@ export interface Bundle {
 const SIDES = 7;
 export const SLEEVE = "#2b2c2f";
 
+/** A Bezier curve through the first and last point, pulled toward all those between. */
+class Pulled extends THREE.Curve<THREE.Vector3> {
+  constructor(private pts: THREE.Vector3[]) { super(); }
+  getPoint(t: number, out = new THREE.Vector3()) {
+    const p = this.pts.map((q) => q.clone());
+    for (let n = p.length - 1; n > 0; n--) for (let i = 0; i < n; i++) p[i].lerp(p[i + 1], t);
+    return out.copy(p[0]);
+  }
+}
+
 /** The wires' places along a bundle: the line it follows, with how far each step leans its width and depth. */
 function route(b: Bundle) {
   const [h0, h1] = b.reach ?? [0.15, 0.15], n = b.steps ?? 22;
   const p0 = b.from.at, p3 = b.to.at, p1 = p0.clone().addScaledVector(b.from.out, h0), p2 = p3.clone().addScaledVector(b.to.out, h1);
-  const curve: THREE.Curve<THREE.Vector3> = b.via ? new THREE.CatmullRomCurve3([p0, p1, ...b.via, p2, p3], false, "centripetal") : new THREE.CubicBezierCurve3(p0, p1, p2, p3);
+  const curve: THREE.Curve<THREE.Vector3> = b.pull ? new Pulled([p0, p1, ...b.pull, p2, p3]) : b.via ? new THREE.CatmullRomCurve3([p0, p1, ...b.via, p2, p3], false, "centripetal") : new THREE.CubicBezierCurve3(p0, p1, p2, p3);
   const wide = new THREE.Vector3();
   return Array.from({ length: n + 1 }, (_, i) => {
     const u = i / n, at = curve.getPointAt(u), along = i === 0 ? b.from.out.clone() : i === n ? b.to.out.clone().negate() : curve.getTangentAt(u);
     const k = THREE.MathUtils.smoothstep(u, 0.1, 0.9);
     wide.copy(b.from.wide).multiplyScalar(1 - k).addScaledVector(b.to.wide, k);
     wide.addScaledVector(along, -wide.dot(along)).normalize();
+    if (b.roll) wide.applyAxisAngle(along, b.roll * Math.sin(Math.PI * u));
     return { at, along, wide: wide.clone(), deep: along.clone().cross(wide), u };
   });
 }
@@ -44,7 +61,7 @@ function route(b: Bundle) {
 export function makeCables(kit: Kit, bundles: Bundle[]) {
   const g = new THREE.Group();
   if (!bundles.length) return g;
-  const pos: number[] = [], nor: number[] = [], idx: number[] = [], hard: THREE.BufferGeometry[] = [];
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [], hard: THREE.BufferGeometry[] = [];
   const at = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Vector3();
   let seed = 1;
   const wobble = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
@@ -59,16 +76,24 @@ export function makeCables(kit: Kit, bundles: Bundle[]) {
     const line = route(b), combs = b.combs ?? [];
     for (let c = 0; c < b.cols; c++) for (let row = 0; row < b.rows; row++) {
       const a = (c - (b.cols - 1) / 2) * b.pitch, e = (row - (b.rows - 1) / 2) * b.pitch, da = wobble() * b.pitch * 0.14, de = wobble() * b.pitch * 0.4;
-      const first = pos.length / 3;
+      const first = pos.length / 3, loose = b.loose ?? 0, sway = loose ? [wobble(), wobble(), wobble(), wobble()].map((x) => x * b.pitch * loose * 1.5) : [0, 0, 0, 0];
+      // No two sleeves take the light quite alike
+      const shade = 1.15 + wobble() * 0.8;
       for (const [i, s] of line.entries()) {
         // Free of each other between two combs, held in place at them and at both ends
         const held = Math.min(1, ...[0, 1, ...combs].map((x) => Math.abs(s.u - x) * 6)), slack = held * held;
-        q.copy(s.at).addScaledVector(s.wide, a + da * slack).addScaledVector(s.deep, e + de * slack);
+        const free = loose * slack, t2 = s.u * Math.PI * 2;
+        q.copy(s.at).addScaledVector(s.wide, a * (1 + free) + da * slack + (sway[0] + sway[1] * Math.sin(t2)) * slack)
+          .addScaledVector(s.deep, e * (1 + free) + de * slack + (sway[2] + sway[3] * Math.sin(t2)) * slack);
         for (let k = 0; k < SIDES; k++) {
           const t = (k / SIDES) * Math.PI * 2;
           v.copy(s.wide).multiplyScalar(Math.cos(t)).addScaledVector(s.deep, Math.sin(t));
           nor.push(v.x, v.y, v.z);
           pos.push(q.x + v.x * b.r, q.y + v.y * b.r, q.z + v.z * b.r);
+          // Darker where it faces the wire beside it, or a row of round wires reads as one flat strap
+          const x = Math.cos(t), y = Math.sin(t), beside = Math.max(x > 0 ? (c < b.cols - 1 ? x : 0) : c ? -x : 0, y > 0 ? (row < b.rows - 1 ? y : 0) : row ? -y : 0);
+          const tone = shade * (1 - 0.75 * beside ** 2 * (1 - 0.5 * Math.min(1, free)));
+          col.push(tone, tone, tone);
         }
         if (i) for (let k = 0; k < SIDES; k++) {
           const p = first + (i - 1) * SIDES + k, p1 = first + (i - 1) * SIDES + ((k + 1) % SIDES);
@@ -88,8 +113,11 @@ export function makeCables(kit: Kit, bundles: Bundle[]) {
   wires.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   wires.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   wires.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  wires.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   wires.setIndex(idx);
-  g.add(solid(wires, kit.M(SLEEVE, { rough: 0.35 })));
+  const sleeves = kit.M(SLEEVE, { rough: 0.35 });
+  sleeves.vertexColors = true;
+  g.add(solid(wires, sleeves));
   const plugs = kit.M("#1d1e20", { rough: 0.6 });
   for (const h of hard) g.add(solid(h, plugs));
   return g;
@@ -140,8 +168,16 @@ export function cableRuns(b: Pick<BuildShape, "board" | "gpu">, cs: CaseParts, s
   if (b.gpu && sc.card && card) {
     const d = 0.12, from = new THREE.Vector3(card.far + 0.02 - d, sc.card.y - 0.082, sc.card.z + gpuPlugAt(b.gpu));
     const end: CableEnd = { at: from, out: OUT, wide: Z }, look = { cols: 6, rows: 2, pitch: PIN_12V, r: WIRE_12V, plug: { w: 6 * PIN_12V + 0.008, h: 2 * PIN_12V + 0.014, d } };
-    // Down in front of the card into the shroud, or in a case without one over the card's back to the grommet by the board
-    if (cs.pass.card) out.push({ ...look, from: { at: new THREE.Vector3(cs.pass.card.x, cs.shroud - 0.03, cs.pass.card.z), out: Y, wide: Z }, to: end, reach: [Math.min(0.9, (from.y - cs.shroud) * 0.55), 0.24], combs: [0.3, 0.68], steps: 30 });
+    // Hanging in front of the card into the shroud, or in a case without one over the card's back to the grommet by the board
+    if (cs.pass.card) {
+      // It bows out as far as the glass leaves room for, and forward, off the heatpipes, and comes down almost taut to its grommet.
+      const at = new THREE.Vector3(cs.pass.card.x, cs.shroud - 0.03, cs.pass.card.z - 0.06), high = from.y - at.y;
+      const bow = Math.min(0.24, from.x + cs.surf + 0.11), to = (up: number, x: number, z: number) => new THREE.Vector3(from.x - bow * x, at.y + high * up, from.z + z);
+      out.push({
+        ...look, from: { at, out: Y, wide: Z }, to: end, reach: [high * 0.22, 0.1], pull: [to(0.42, 0.8, 0.54), to(0.9, 2.1, 0.58)],
+        roll: 0.45, loose: 0.32, combs: [0.16, 0.86], steps: 44,
+      });
+    }
     else {
       const g = side.filter((s) => s.y + s.h / 2 > card.top + 0.3).sort((p, q) => p.y - q.y)[0];
       if (g) {

@@ -1024,7 +1024,8 @@ export function createScene(
     });
     for (const t of textures) if (!keep.has(t) && t !== scene.environment && !isSharedTexture(t)) t.dispose();
   }
-  /** Turns on what the parts mark as a light (userData.lamp). */
+  /** Turns on what the parts mark as a light (userData.lamp). Where lamps are on, one whose light fades across it
+   *  is turned up by its userData.gain, or it would give off less than an even one. */
   function lightLamps(l: NonNullable<SceneTheme["lamps"]>) {
     const done = new Set<THREE.Material>();
     root.traverse((o) => {
@@ -1032,7 +1033,7 @@ export function createScene(
       if (!m?.userData?.lamp || done.has(m)) return;
       done.add(m);
       m.emissive.set(l.color);
-      m.emissiveIntensity = m.userData.lamp === "blades" ? l.blades : l.glow;
+      m.emissiveIntensity = (m.userData.lamp === "blades" ? l.blades : l.glow) * (l.glow > 1 ? m.userData.gain ?? 1 : 1);
       m.userData.baseEmissive = m.emissive.clone();
       m.userData.baseEI = m.emissiveIntensity;
     });
