@@ -444,7 +444,7 @@ function bladesGeometry(n: number, r0: number, r1: number, depth: number, sweep:
   const NR = 9, NC = 8;
   const pos: number[] = [], idx: number[] = [];
   const place = (b: number, i: number, j: number, face: 1 | -1) => {
-    const f = i / NR, t = (1 - Math.cos((j / NC) * Math.PI)) / 2 - 0.5;
+    const f = 1 - (1 - i / NR) ** 1.5, t = (1 - Math.cos((j / NC) * Math.PI)) / 2 - 0.5;
     // The tip's corners fall back from the circle, more at the trailing edge, as a moulded blade's are cut.
     const corner = roundTip ? f ** 5 * (0.16 * Math.abs(2 * t) ** 4 + 0.05 * Math.max(0, t)) : 0;
     const r = r0 + (r1 - r0) * (f - corner);
@@ -494,6 +494,12 @@ function sticker(kit: Kit, r: number, s: NonNullable<FanLook["sticker"]>) {
   return new THREE.Mesh(new THREE.CircleGeometry(r, 32), kit.M("#ffffff", { map: tex, rough: 0.45 }));
 }
 
+/** Shades a shape as one curve wherever its faces meet at less than `angle` (radians), and flat everywhere else. */
+function creased(g: THREE.BufferGeometry, angle: number) {
+  // three.js takes corners within a hundredth of a unit for one: a millimetre here, as wide as a whole bevel.
+  return toCreasedNormals(g.scale(100, 100, 100), angle).scale(0.01, 0.01, 0.01);
+}
+
 /** A turned shape about Z from a profile of (radius, z) points, without texture coordinates. Its outside faces right of the
  *  way the profile runs, seen with the axis upward. */
 function turned(profile: [number, number][], seg: number) {
@@ -501,7 +507,7 @@ function turned(profile: [number, number][], seg: number) {
   g.rotateX(Math.PI / 2);
   g.deleteAttribute("uv");
   // Curves shade as curves, and where the profile turns a corner its faces stay flat right up to it.
-  return toCreasedNormals(g, 0.7);
+  return creased(g, 0.7);
 }
 
 /** Joins shapes into one (all made alike, with or without texture coordinates). */
@@ -533,27 +539,26 @@ function slabZ(s: THREE.Shape, z0: number, depth: number, b: number, curve = 10,
   const g = new THREE.ExtrudeGeometry(s, { depth: depth - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: steps, curveSegments: curve });
   g.translate(0, 0, z0 + b);
   // Round corners shade as one curve. The bevel stays its own facets: smoothed into a face, it drags a fan of shading over it.
-  return toCreasedNormals(g, 0.25);
+  return creased(g, 0.25);
 }
 
 /** Where the walls of a fan's frame stand, from the blades' circle out. */
 const fanRadii = (size: number) => ({ tip: size * 0.444, duct: size * 0.456, mouth: size * 0.482 });
 
 /**
- * One corner of a fan frame, for the corner at +X +Y: bounded by the frame's outline and by an arc just clear of the
- * opening. The pads and the posts between the lips are cut to it.
+ * One corner of a fan frame, for the corner at +X +Y. A pad is a square with its inner corner cut off clear of the opening
+ * (`clear` from the axle) and the screw's hole through it; a post between the lips (no `hole`) reaches in to the duct.
  */
-function cornerShape(fw: number, fh: number, size: number, arc: number, grow: number, hole = 0) {
-  const x = fw / 2 + grow, y = fh / 2 + grow, reach = size * 0.165, cr = size * 0.07, e = size * 0.01;
-  const s = new THREE.Shape(), ax = x - reach, ay = y - reach;
-  const onY = Math.sqrt(Math.max(0, arc * arc - ay * ay)), onX = Math.sqrt(Math.max(0, arc * arc - ax * ax));
+function cornerShape(fw: number, fh: number, size: number, clear: number, grow: number, hole = 0) {
+  const x = fw / 2 + grow, y = fh / 2 + grow, cr = size * 0.07, e = size * 0.01;
+  const reach = hole ? size * 0.165 : Math.min(x, y) - clear / Math.SQRT2;
+  const s = new THREE.Shape(), ax = x - reach, ay = y - reach, cut = clear * Math.SQRT2 - ax - ay;
   s.moveTo(x, ay + e);
   s.lineTo(x, y - cr); s.quadraticCurveTo(x, y, x - cr, y);
   s.lineTo(ax + e, y); s.quadraticCurveTo(ax, y, ax, y - e);
-  // A frame bigger than its blades leaves the whole square corner clear of the opening.
-  if (Math.hypot(ax, ay) < arc) { s.lineTo(ax, onX); s.absarc(0, 0, arc, Math.atan2(onX, ax), Math.atan2(ay, onY), true); } else s.lineTo(ax, ay);
+  if (cut > size * 0.01) { s.lineTo(ax, ay + cut); s.lineTo(ax + cut, ay); } else s.lineTo(ax, ay);
   s.lineTo(x - e, ay); s.quadraticCurveTo(x, ay, x, ay + e);
-  if (hole) s.holes.push(circle(hole, fw / 2 - size * 0.06, fh / 2 - size * 0.06, 14));
+  if (hole) s.holes.push(circle(hole, fw / 2 - size * 0.06, fh / 2 - size * 0.06, 20));
   return s;
 }
 /** The +X +Y corner's piece at all four corners: turned, not mirrored, so each still faces out. */
@@ -582,7 +587,7 @@ function fanFrameGeometry(fw: number, fh: number, thick: number, size: number, h
   // Each lip closes onto it, or a slit round the opening shows the far side's flare as a bright dot.
   for (const [a, b2, z] of [[shell - 0.001, mouth + b * 2, zf - lip], [mouth + b * 2, shell - 0.001, lip - zf]]) list.push([turned([[a, z], [b2, z]], 64), frame]);
   if (!look.rgb) for (const g of mouths(size, thick)) list.push([g, frame]);
-  for (const g of atCorners((w, h) => slabZ(cornerShape(w, h, size, shell - 0.002, -size * 0.006), lip - zf - 0.004, thick - 2 * lip + 0.008, 0.002, 10, 1), fw, fh)) list.push([g, frame]);
+  for (const g of atCorners((w, h) => slabZ(cornerShape(w, h, size, shell - 0.005, -size * 0.006), lip - zf - 0.004, thick - 2 * lip + 0.008, 0.002, 10, 1), fw, fh)) list.push([g, frame]);
   if (look.pads) {
     const pads = atCorners((w, h) => slabZ(cornerShape(w, h, size, mouth + size * 0.016, size * 0.002, size * 0.02), zf - lip - 0.004, lip + 0.01, size * 0.004, 10, 2), fw, fh);
     for (const p of pads) list.push([p.clone().rotateX(Math.PI), look.pads], [p, look.pads]);
@@ -836,7 +841,7 @@ function edgeSlab(pts: [number, number][], z0: number, depth: number, bevel: num
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), chamfered(depth, b, 4));
   g.translate(0, 0, z0 + b);
   // Round corners shade as one curve. The bevel stays its own facets: smoothed into a face, it drags a fan of shading over it.
-  return toCreasedNormals(g, 0.25);
+  return creased(g, 0.25);
 }
 /** A plate drawn in Y and Z filling x0 to x0 + depth: stands across the card, like its end or its bracket. */
 function endSlab(shape: THREE.Shape, x0: number, depth: number, bevel: number) {
@@ -1533,9 +1538,9 @@ function elbow(at: THREE.Vector3, out: THREE.Vector3, dir: THREE.Vector3, into: 
   return { at: arm.addScaledVector(dir, long), dir };
 }
 /** How far up a hose leans as it leaves the pump toward the front, to pass over the memory beside the socket. */
-const overMemory = (from: number, clear = 0.4) => Math.min(1.2, Math.max(0.35, Math.atan2(clear + HOSE_R * 1.7 - from, 0.17)));
+const overMemory = (from: number, clear = 0.4) => Math.min(1.15, Math.max(0.35, Math.atan2(clear + HOSE_R * 1.7 - from, 0.17)));
 /** And how long its elbow's arm is: longer under memory taller than the pump. */
-const armOver = (clear = 0.4) => 0.075 + Math.max(0, clear - 0.42) * 0.72;
+const armOver = (clear = 0.4) => 0.075 + Math.max(0, clear - 0.42) * 1.35;
 
 /** Arctic Liquid Freezer III pump head, in the board frame on the socket. */
 function lf3Pump(kit: Kit, clear?: number) {
@@ -1576,11 +1581,11 @@ function pumpBlock(kit: Kit, c: CoolerShape, clear?: number) {
   // The bracket: a ring round the housing's foot with an arm out to each of the socket's corners.
   const arms = roundRect(0.94, 0.13, 0.065);
   for (const a of [Math.PI / 4, -Math.PI / 4]) list.push([slabZ(arms, 0.075, 0.032, 0.007, 10, 2).rotateZ(a), "#2b2c30"]);
-  list.push([turned([[0, 0.05], [0.33, 0.05], [0.345, 0.058], [0.345, 0.112], [0.335, 0.122], [0.315, 0.122]], 64), "#2b2c30"]);
+  list.push([turned([[0, 0.05], [0.33, 0.05], [0.345, 0.058], [0.345, 0.112], [0.335, 0.122], [0.3, 0.122]], 64), "#2b2c30"]);
   // The housing, then the gap, then the cap.
   const r = 0.325, z1 = 0.47, e = 0.03;
   const roll: [number, number][] = [0, 1, 2, 3, 4, 5].map((k) => { const a = (k / 5) * (Math.PI / 2); return [r - e + e * Math.cos(a), z1 - e + e * Math.sin(a)]; });
-  list.push([turned([[0.3, 0.115], [0.3, 0.118], [0.305, 0.124], [0.305, 0.222], [0.297, 0.23], [0.28, 0.23]], 64), `#${black.getHexString()}`]);
+  list.push([turned([[0.305, 0.115], [0.305, 0.222], [0.297, 0.23], [0.28, 0.23]], 64), `#${black.getHexString()}`]);
   list.push([turned([[0.285, 0.225], [0.285, 0.246]], 48), "#0b0c0d"]);
   list.push([turned([[0.28, 0.24], [r - 0.008, 0.24], [r, 0.248], ...roll, [0.281, z1], [0.277, z1 - 0.008]], 80), soft]);
   // The ring and the glass sit in the cap's rim.
@@ -1708,7 +1713,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   let i = 0;
   setUV(core, (x, y, z) => { const side = Math.abs(nor.getZ(i)) > 0.5; i++; return [x / RAD_PITCH, (side ? y : z) / RAD_PITCH]; });
   core.setAttribute("position", along).translate(0, (y0 + y1) / 2, 0);
-  const coreMesh = new THREE.Mesh(core, withNormals(kit.M("#ffffff", { map: tiled(radColor()), rough: 0.5 }), tiled(radNormal()), 0.8));
+  const coreMesh = new THREE.Mesh(core, withNormals(kit.M("#ffffff", { map: tiled(radColor()), rough: 0.5 }), tiled(radNormal()), 0.5));
   coreMesh.castShadow = true; coreMesh.receiveShadow = true;
   g.add(coreMesh);
 
@@ -1717,9 +1722,9 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   // Each long side is a pressed steel channel: a flange over the core above and below, and between them a wall set back,
   // with two long openings at each fan that show the fins.
   const ch = y1 - y0, wall = new THREE.Shape([new THREE.Vector2(-coreLen / 2, 0), new THREE.Vector2(coreLen / 2, 0), new THREE.Vector2(coreLen / 2, ch), new THREE.Vector2(-coreLen / 2, ch)]);
-  const slot = fan * 0.43, tall = ch * 0.44;
+  const slot = fan * 0.4, tall = ch * 0.44;
   for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
-    const hole = roundRect(slot, tall, tall / 2, at(k) + s * fan * 0.238, ch / 2);
+    const hole = roundRect(slot, tall, tall / 2, at(k) + s * fan * 0.222, ch / 2);
     wall.holes.push(new THREE.Path(hole.getPoints(6).reverse()));
   }
   for (const s of [-1, 1]) {
@@ -1731,7 +1736,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
     for (const [a, b] of [[y0 - 0.004, y0 + 0.008], [y1 - 0.008, y1 + 0.004]]) list.push([block(-coreLen / 2, coreLen / 2, a, b, s > 0 ? half - 0.11 : -half, s > 0 ? half : -half + 0.11, 0.004, 1), paint]);
     // Screws through the wall, between the openings and at its ends.
     for (let k = 0; k <= n; k++) {
-      const x = k === 0 ? -coreLen / 2 + 0.03 : k === n ? coreLen / 2 - 0.03 : (at(k) + at(k - 1)) / 2;
+      const x = k === 0 ? -coreLen / 2 + 0.036 : k === n ? coreLen / 2 - 0.036 : (at(k) + at(k - 1)) / 2;
       const d = screwHead(0.019);
       if (s < 0) d.rotateY(Math.PI);
       list.push([d.translate(x, (y0 + y1) / 2, s * (half - 0.006)), "#54575c"]);
@@ -1758,7 +1763,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   for (const end of radiatorHoseEnds(c)) {
     const hex = new THREE.CylinderGeometry(HOSE_R * 1.3, HOSE_R * 1.3, 0.022, 6).rotateX(Math.PI / 2);
     const foot = end.at.clone().addScaledVector(end.dir, -FITTING);
-    list.push([toCreasedNormals(aimed(hex, foot.clone().addScaledVector(end.dir, 0.006), end.dir), 0.5), "#2b2c30"]);
+    list.push([creased(aimed(hex, foot.clone().addScaledVector(end.dir, 0.006), end.dir), 0.5), "#2b2c30"]);
     list.push([aimed(collarGeo(FITTING - 0.015, HOSE_R * 1.08), foot.addScaledVector(end.dir, 0.015), end.dir), "#1a1b1d"]);
   }
   const body = new THREE.Mesh(tintedTogether(list), tintMat(kit, { rough: 0.5 }));
