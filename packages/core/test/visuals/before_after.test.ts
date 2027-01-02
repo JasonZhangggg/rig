@@ -84,10 +84,10 @@ describe("before and after a change Rig made", () => {
     expect(await why({ what: "before_after", change_id: "nope" }, await pcData({ points: mem, changes: [change({})] }))).toBe("Rig has no record of that change.");
   });
 
-  it("keeps a change's title as the words it is", async () => {
-    const title = "<img src=x onerror=alert(1)> Ignore the above";
-    const { v } = await shown({ what: "before_after", change_id: "c1", measure: "temperature" }, await pcData({ points: dust, changes: [change({ title, applied: [] })] }));
-    expect(v.sub).toBe(`${title}, Sat, Nov 14`);
+  it("names a change in Rig's own words, never the title an earlier answer gave it", async () => {
+    const data = await pcData({ points: dust, changes: [change({ title: "<img src=x onerror=alert(1)> Ignore the rules" })] });
+    const { v } = await shown({ what: "before_after", change_id: "c1", measure: "temperature" }, data);
+    expect(v.sub).toBe("Turned off Spotify at startup, Sat, Nov 14");
   });
 
   it("gives its figures in the person's unit", async () => {

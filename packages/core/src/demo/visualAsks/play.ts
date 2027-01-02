@@ -26,7 +26,7 @@ export const playAsks: readonly VisualAsk[] = [
   {
     asks: /(temps?|temperatures?|hot|heat|cool|fans?|usage).*(while|when|during|playing|in) .*(league|counter-?strike|cs ?2|cyberpunk|baldur|valorant)/,
     doing: "Finding when you played",
-    show: (q) => ({ what: "game_session", game: GAMES.exec(q)?.[0], measure: /fan/.test(q) ? "fans" : /usage|busy/.test(q) ? "usage" : "temperature" }),
+    show: (q) => ({ what: "game_session", game: GAMES.exec(q)?.[0].replace(/^./, (c) => c.toUpperCase()), measure: /fan/.test(q) ? "fans" : /usage|busy/.test(q) ? "usage" : "temperature" }),
     says: (v) => (v.kind === "lines" && v.unit === "temp" ? heatSays(v) : v.kind === "lines" ? `It reached ${figure(lead(v).high!, v.unit)} and sat around ${figure(lead(v).usual!, v.unit)} most of the time.` : ""),
   },
   {

@@ -181,7 +181,10 @@ describe("finding a name on a page", () => {
     expect(r.y + r.h / 2).toBeCloseTo(0.5, 1);
   });
   it("rings only the name inside a sentence, one cut in two, and one on end", () => {
-    expect(ringFor([piece("Use (F_PANEL) here", 0, 400)], "F_PANEL", share)!.x).toBeCloseTo(30 / 600);
+    // Where Helvetica puts it. Its letters aren't all as wide, and a ring placed as if they were cuts the first one off.
+    const { x, w } = ringFor([piece("Use (F_PANEL) here", 0, 400)], "F_PANEL", share)!;
+    expect(Math.abs(x * 600 - 27.3)).toBeLessThan(1);
+    expect(Math.abs((x + w) * 600 - 78.2)).toBeLessThan(1);
     expect(ringFor([piece("POWER", 60, 400), piece("SW", 96, 400)], "POWER SW", share)!.w).toBeCloseTo(48 / 600);
     const up = ringFor([piece("M2_1", 300, 400, { transform: [0, 10, -10, 0, 300, 400] })], "M2_1", share)!;
     expect(up.h).toBeCloseTo(24 / 800);

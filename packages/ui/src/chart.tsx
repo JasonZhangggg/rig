@@ -182,7 +182,7 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
     }
     // With no room for every label side by side, as in the panel beside a page, every second or third one stays.
     if (ticks.length > 2) {
-      const apart = x(ticks[1].t) - x(ticks[0].t), needed = Math.max(...ticks.map((k) => k.label.length)) * 10 + 8, keep = Math.ceil(needed / apart);
+      const apart = x(ticks[1].t) - x(ticks[0].t), needed = Math.max(...ticks.map((k) => k.label.length)) * 8 + 8, keep = Math.ceil(needed / apart);
       if (keep > 1) ticks.splice(0, ticks.length, ...ticks.filter((_, i) => i % keep === 0));
     }
     // A short stretch with few readings may hold no round times, so its start and end are labelled instead.

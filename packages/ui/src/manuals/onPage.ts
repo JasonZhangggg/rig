@@ -7,10 +7,15 @@ export interface Piece { str: string; width: number; height: number; transform: 
 export interface Ring { x: number; y: number; w: number; h: number }
 type Point = [number, number];
 
+/** About how wide each letter is next to the others, since a PDF gives only the whole piece's width. */
+const letter = (c: string) => (/[MW@%]/.test(c) ? 0.87 : /[A-Z0-9+]/.test(c) ? 0.67 : /[iljtfrI.,:;'|!()[\] -]/.test(c) ? 0.32 : 0.55);
+const wide = (s: string) => [...s].reduce((w, c) => w + letter(c), 0);
+
 /** The corners of a run of a piece's letters. Labels on a drawing often stand on end, so they follow the way it runs. */
 function corners({ str, width, height, transform: [a, b, c, d, e, f] }: Piece, from: number, to: number): Point[] {
   const along = Math.hypot(a, b) || 1, up = Math.hypot(c, d) || 1, tall = height || up;
-  const at = (k: number, rise: number): Point => [e + (a / along) * width * (k / str.length) + (c / up) * tall * rise, f + (b / along) * width * (k / str.length) + (d / up) * tall * rise];
+  const all = wide(str) || 1, upTo = (k: number) => wide(str.slice(0, k)) / all;
+  const at = (k: number, rise: number): Point => [e + (a / along) * width * upTo(k) + (c / up) * tall * rise, f + (b / along) * width * upTo(k) + (d / up) * tall * rise];
   return [at(from, -0.2), at(to, -0.2), at(from, 0.9), at(to, 0.9)];
 }
 

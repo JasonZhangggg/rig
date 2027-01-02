@@ -7,7 +7,7 @@ import { clock } from "./words";
 const dayOf = (t: number) => new Date(t).toDateString();
 
 export function Events({ v }: { v: EventsVisual }) {
-  const days = new Set(v.rows.map((r) => dayOf(r.t))).size > 1;
+  const days = new Set([...v.rows.map((r) => r.t), v.span?.from ?? v.rows[0].t].map(dayOf)).size > 1;
   return (
     <div className="viz-events">
       <Rows timeline label={v.title}>

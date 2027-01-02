@@ -39,6 +39,6 @@ export const games: VisualKind = {
   what: "games",
   answers: "Which game runs hottest? What do I play most? (Games against each other. For one game, use game_session; for hours day by day, use days.)",
   fields: ["of", "from"],
-  takes: "of: heat (the highest temperature in each, against the limit) or hours (the default). from: a start within the last 30 days; leave out for all 30.",
+  takes: "of: heat (how hot the graphics card got in each, or the processor without one, against its limit; heat isn't load) or hours (the default). from: a start within the last 30 days; leave out for all 30.",
   build,
 };
