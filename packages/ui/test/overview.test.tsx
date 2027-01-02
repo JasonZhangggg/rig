@@ -24,8 +24,7 @@ describe("Home charts", () => {
     const client = new DemoClient();
     client.history = async () => [];
     render(<RigApp client={client} />);
-    expect(await screen.findAllByText(/Rig is still learning this week/)).toHaveLength(2);
-    expect(screen.getByText(/still learning how fast the fans run/)).toBeTruthy();
+    expect(await screen.findAllByText("No readings yet")).toHaveLength(3);
     expect(screen.queryByRole("img", { name: /°C/ })).toBeNull();
     expect(screen.queryByText("Hottest")).toBeNull();
     expect(screen.queryByText("Played")).toBeNull();
@@ -44,7 +43,7 @@ describe("Home charts", () => {
     const now = Date.now();
     const points: HistoryPoint[] = [{ t: now - 60_000, cpu: 44, gpu: null, busy: false }];
     const ctx = insightContext({ kind: "tower" }, now);
-    render(<TempsCard temps={weekTemps(points, ctx)} name="Atlas" />);
+    render(<TempsCard temps={weekTemps(points, ctx)} />);
     const chart = screen.getByRole("img");
     expect(chart.getAttribute("aria-label")!.match(/no readings/g)).toHaveLength(6);
     expect(chart.textContent).not.toMatch(/\b0\b|NaN/);
@@ -56,7 +55,7 @@ describe("Home charts", () => {
       { t: now - 120_000, cpu: 44, gpu: 40, busy: false },
       { t: now - 60_000, cpu: 61, gpu: 72, busy: true },
     ];
-    render(<TempsCard temps={weekTemps(points, insightContext({ kind: "tower" }, now))} name="Atlas" style="rows" />);
+    render(<TempsCard temps={weekTemps(points, insightContext({ kind: "tower" }, now))} style="rows" />);
     const chart = screen.getByRole("img");
     // From the graphics card's own idle to its peak: not the processor's idle at one end and the card's peak at the other.
     expect(chart.lastElementChild!.textContent).toMatch(/40°72°$/);
@@ -75,15 +74,15 @@ describe("Home charts", () => {
     // Each row of pills is named once, where it sits, so there is no key to look up.
     for (const name of ["Peak", "Gaming", "Idle"]) expect(within(temps).getByText(name)).toBeTruthy();
     // One part from end to end, its own idle included, with its limit to judge the red day by.
-    expect(within(temps).getByText(/^Graphics card, each day, °C, limit 90°$/)).toBeTruthy();
+    expect(within(temps).getByText(/^Graphics card, limit 90°$/)).toBeTruthy();
     const fans = screen.getByRole("heading", { name: "Fans" }).closest("section")!;
     await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
     expect(within(fans).getByText(/^Fastest fan every six hours, last 4 days$/)).toBeTruthy();
-    expect(within(fans).getByText(/, fastest now$/)).toBeTruthy();
+    expect(within(fans).getByText(/, the fastest$/)).toBeTruthy();
     expect(within(fans).getByText(/^[\d,]+ rpm$/)).toBeTruthy();
     // The columns say when they are, so nobody counts six-hour steps: day names where each day starts, and Now at the end.
     const axis = fans.querySelector(".pl-axis")!;
-    expect(axis.lastElementChild!.textContent).toBe("Now");
+    expect(axis.lastElementChild!.textContent).toBe("Today");
     expect(axis.children.length).toBeGreaterThanOrEqual(3);
     const evenings = screen.getByRole("heading", { name: "When you played" }).closest("section")!;
     await waitFor(() => expect(evenings.querySelectorAll(".ev-s").length).toBeGreaterThan(0));
@@ -124,7 +123,7 @@ describe("Home charts", () => {
     const { container } = render(<FansCard fans={fans as never} trend={null} compact />);
     expect(screen.getByText("900")).toBeTruthy();
     // Windows doesn't give a fan's rated top speed, so it isn't claimed: the share is of the fastest seen.
-    expect(screen.getByText(/^Fan 2, fastest now/).textContent).toMatch(/, 75% of the fastest Rig has seen$/);
+    expect(screen.getByText(/^Fan 2, the fastest/).textContent).toMatch(/, 75% of the fastest Rig has seen$/);
     expect(container.textContent).not.toMatch(/top speed/i);
     expect(screen.queryByText(/Fan 1/)).toBeNull();
   });
@@ -142,7 +141,7 @@ describe("Home hero in 3D", () => {
   it("names each main part's model once and shows its temperature beside it, opening in My PC", async () => {
     render(<RigApp client={new DemoClient()} />);
     const hero = (await screen.findByRole("link", { name: "Open 3D view" })).closest("section")!;
-    const reads = within(within(hero).getByRole("group", { name: "Parts and their temperatures now" })).getAllByRole("button");
+    const reads = within(within(hero).getByRole("group", { name: "Parts and their temperatures" })).getAllByRole("button");
     // Each block is what the part is, its temperature now and its short name. Memory's is its sticks' own.
     expect(reads.map((b) => b.querySelector(".f-block-type")!.textContent)).toEqual(["Processor", "Graphics card", "Memory", "Motherboard"]);
     expect(reads.filter((b) => /^\d+°$/.test(b.querySelector(".f-block-temp")?.textContent ?? "")).length).toBe(4);
@@ -155,12 +154,11 @@ describe("Home hero in 3D", () => {
   it("says what the count beside the heading counts, and opens what needs a look from the greeting", async () => {
     render(<RigApp client={new DemoClient()} />);
     const todo = within((await screen.findByText("Things to look at")).closest("section")!);
-    // Two rows need a look and the rest are only worth knowing: the count says both, so it matches the rows under it.
+    // Two rows need a look and the rest are only worth knowing: the count is of what needs one.
     expect(todo.getByText("2 need a look")).toBeTruthy();
-    expect(todo.getByText("3 worth knowing")).toBeTruthy();
     // What to do opens over Home, and its question is answered beside Home, which stays.
     fireEvent.click(todo.getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
-    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     expect(screen.getByText("Things to look at")).toBeTruthy();
   });
@@ -182,7 +180,7 @@ describe("Home hero in 3D", () => {
     const hero = readFileSync(join(__dirname, "../src/styles/pages/home-hero.css"), "utf8");
     const left = (sel: RegExp) => Number(hero.match(new RegExp(`${sel.source}[^{]*\\{[^}]*--fit-inset: [\\d.]+px [\\d.]+px [\\d.]+px ([\\d.]+)px`))![1]);
     expect(left(/\.f-pc\.is-exploded:not\(\.no-side\) \.stage-slot/)).toBeGreaterThan(left(/^\.f-pc \.stage-slot|\n\.f-pc \.stage-slot/));
-    fireEvent.click(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getByRole("button", { name: /^Processor/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Parts and their temperatures" })).getByRole("button", { name: /^Processor/ }));
     expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
     expect(last("setHeat")).toBe(false);
     expect(last("setExploded")).toBe(false);
@@ -202,7 +200,7 @@ describe("Home hero in 3D", () => {
     client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, alerts: [], issues: [], cleanedAt: undefined }));
     render(<RigApp client={client} />);
     const todo = within((await screen.findByText("Things to look at")).closest("section")!);
-    expect(await todo.findByText(/Nothing to look at\. Rig keeps watching while you use/)).toBeTruthy();
+    expect(await todo.findByText("Nothing to look at")).toBeTruthy();
     expect(todo.queryByRole("list")).toBeNull();
     expect(todo.getByRole("button", { name: "Check safety" })).toBeTruthy();
   });

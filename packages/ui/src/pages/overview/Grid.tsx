@@ -3,8 +3,9 @@ import { flushSync } from "react-dom";
 import { GridLayout, type Compactor, type EventCallback, type Layout, type ResizeHandleAxis } from "react-grid-layout";
 import { calcGridItemPosition, transformStrategy } from "react-grid-layout/core";
 import { APPEARANCE_EVENT, reducedMotion } from "../../appearance";
-import { COLS, KINDS, clampCell, compactUp, dragFlow, kindOf, limits, nearestSize, orderOf, resizeFlow, sizeLabel, stepTarget, stickyCell, type Bp, type Cell, type Dir, type Widget } from "./layout";
+import { COLS, KINDS, clampCell, compactUp, dragFlow, kindOf, limits, nearestSize, orderOf, pullOrShrink, resizeFlow, sizeLabel, stepTarget, stickyCell, type Bp, type Cell, type Dir, type Pull, type Widget } from "./layout";
 import type { TileBox } from "./widgets";
+import { menuOn } from "../../components/Menu";
 
 /** How long a press has to rest before it picks the dashboard up for customizing. */
 const LONG_PRESS = 450;
@@ -16,8 +17,14 @@ const SPEED = 1.5;
 const PHONE = 560;
 /** How long a hidden tile takes to fade out when its Hide button is pressed. */
 const LEAVE = 140;
-/** The resize handles, one per edge that resizes. */
-const HANDLE: Partial<Record<ResizeHandleAxis, string>> = { se: "dw-rh dw-rh-se", e: "dw-rh dw-rh-e", s: "dw-rh dw-rh-s" };
+/**
+ * The resize handles: one on each edge, and one on the bottom right corner. The other corners have none, as the round
+ * buttons are there: a tile's own at its top left, and those of the tiles beside and below it at the other two.
+ */
+const HANDLE: Partial<Record<ResizeHandleAxis, string>> = { w: "dw-rh-w", n: "dw-rh-n", e: "dw-rh-e", s: "dw-rh-s", se: "dw-rh-se" };
+const HANDLES = Object.keys(HANDLE) as ResizeHandleAxis[];
+/** The edges a handle pulls that sit across from an edge that stays put; none for the right and bottom ones. */
+const pullOf = (node?: HTMLElement | null): Pull | null => (node?.classList.contains("dw-rh-w") ? { left: true } : node?.classList.contains("dw-rh-n") ? { top: true } : null);
 // The grid library sets cssTransforms, react-draggable-dragging and resizing on tiles itself; dash.css styles them.
 
 export type Mode = "lg" | "md" | "phone";
@@ -91,7 +98,7 @@ interface TileProps {
 
 /**
  * One widget: its content, and in customizing its handle, hide and options buttons. The buttons sit beside the tile
- * rather than in it, so they hold still while it wobbles and stay easy to hit.
+ * rather than in it, so they hold still while it wiggles and stay easy to hit.
  */
 const Tile = memo(function Tile({ w, box, title, label, editing, phone, first, last, motion, render, api }: TileProps) {
   const body = useRef<HTMLDivElement>(null);
@@ -108,6 +115,14 @@ const Tile = memo(function Tile({ w, box, title, label, editing, phone, first, l
         aria-label={editing ? label : undefined}
         aria-describedby={editing ? "dash-keys" : undefined}
         onKeyDown={(e) => a().key(e, w)}
+        {...menuOn(title, () => {
+          // The card's own link comes first, as it's where a press on the card is most often headed.
+          const link = body.current?.querySelector<HTMLElement>("a.f-link, a.f-open, button.f-todo-check"), at = body.current!.parentElement!;
+          return [
+            !editing && !!link && { label: link.getAttribute("aria-label") ?? link.textContent!.trim(), run: () => link.click() }, "line",
+            { label: "Options", run: () => a().options(w.id, at) }, !editing && { label: "Move or resize", run: () => a().edit(w.id) }, "line", { label: "Hide", run: () => a().hide(w.id) },
+          ];
+        })}
       >
         <div className="dw-body" ref={body}>
           <Content w={w} {...box} render={render} />
@@ -136,10 +151,12 @@ const Tile = memo(function Tile({ w, box, title, label, editing, phone, first, l
   );
 });
 
-/** Each tile wobbles a little out of step with the others, and the bigger it is the less it turns. */
-function wobble(index: number, w: number, h: number): CSSProperties {
-  const deg = Math.max(0.15, Math.min(0.5, 3 / (w + h)));
-  return { "--jig": `${deg.toFixed(2)}deg`, "--jig-d": `${-((index * 113) % 520)}ms`, "--jig-t": `${480 + ((index * 41) % 90)}ms` } as CSSProperties;
+/** How far a corner of a wiggling tile moves from its place, in pixels, whatever the tile's size. */
+const WIGGLE = 1.4;
+/** Each tile wiggles a little out of step with the others, and the bigger it is the less it turns. */
+export function wiggle(index: number, width: number, height: number): CSSProperties {
+  const deg = Math.min(0.6, (WIGGLE / (Math.hypot(width, height) / 2 || 1)) * (180 / Math.PI));
+  return { "--jig": `${deg.toFixed(3)}deg`, "--jig-d": `${-((index * 113) % 520)}ms`, "--jig-t": `${480 + ((index * 41) % 90)}ms` } as CSSProperties;
 }
 
 /**
@@ -271,6 +288,8 @@ export function Grid(p: GridProps) {
     pending?: Cell;
     /** The grid column under the pointer during a drag. */
     pointer?: number;
+    /** Resized from the left or the top: which, where the pointer began on the grid, and the size the pointer asks for now. */
+    pull: (Pull & { x: number; y: number; w: number; h: number }) | null;
     /** Set by Escape: everything goes back to where it was when the drag began. */
     cancelled: boolean;
     /** The layout last worked out, with the sizes each tile was chosen at, which the drop saves. */
@@ -320,10 +339,12 @@ export function Grid(p: GridProps) {
       }
       const me = now.find((c) => c.i === a.id);
       if (!me) return withLimits(compactUp(now, n), n);
-      const key = a.type === "drag" ? `${a.cell.x},${a.cell.y},${a.pointer}` : `${me.w},${me.h}`;
+      const ask = a.pull ?? me;
+      const key = a.type === "drag" ? `${a.cell.x},${a.cell.y},${a.pointer}` : `${ask.w},${ask.h}`;
       let out = a.cache.get(key);
       if (!out) {
-        out = a.type === "drag" ? dragFlow(a.base, a.id, a.cell.x, a.cell.y, n, undefined, a.pointer) : resizeFlow(a.base, a.id, me.w, me.h, n);
+        out = a.type === "drag" ? dragFlow(a.base, a.id, a.cell.x, a.cell.y, n, undefined, a.pointer)
+          : a.pull ? pullOrShrink(a.base, a.id, ask.w, ask.h, n, a.pull) : resizeFlow(a.base, a.id, me.w, me.h, n);
         a.cache.set(key, out);
       }
       const landed = out.find((c) => c.i === a.id)!;
@@ -351,11 +372,18 @@ export function Grid(p: GridProps) {
   // spot and the held box follow the moment any other tile's place is written; a render with no tile moved settles them too.
   useLayoutEffect(settlePending);
 
-  const begin = (type: "drag" | "resize", id: string) => {
+  /** Where a mouse or a finger is over the grid, in the page's own pixels. */
+  const over = (e: Event | null | undefined) => {
+    const p = e && ("touches" in e ? (e as TouchEvent).touches[0] : (e as MouseEvent));
+    const at = wrap.current?.getBoundingClientRect();
+    return p && at && typeof p.clientX === "number" ? { x: (p.clientX - at.left) / latest.current.zoom, y: (p.clientY - at.top) / latest.current.zoom } : null;
+  };
+
+  const begin = (type: "drag" | "resize", id: string, e?: Event | null, node?: HTMLElement | null) => {
     const { cells: base, editing: on, p: props } = latest.current;
     active.current?.stop();
     const c = base.find((x) => x.i === id) ?? { i: id, x: 0, y: 0, w: 1, h: 1 };
-    const el = wrap.current;
+    const el = wrap.current, pull = pullOf(node);
     // The page keeps at least its height until the drop, so it never shrinks under the pointer and jumps the scroll.
     if (el) el.style.minHeight = `${el.offsetHeight}px`;
     const drop = () => { if (active.current === a) a.dropped = true; };
@@ -365,6 +393,7 @@ export function Grid(p: GridProps) {
     const a = {
       type, id, base, cache: new Map<string, Cell[]>(), slot: `${c.x},${c.y},${c.w},${c.h}`, cell: { x: c.x, y: c.y }, size: c,
       dropped: false, cancelled: false, last: null as Cell[] | null,
+      pull: type === "resize" && pull ? { ...pull, ...(over(e) ?? { x: 0, y: 0 }), w: c.w, h: c.h } : null,
       stop: () => {
         scroll();
         watch.disconnect();
@@ -423,9 +452,17 @@ export function Grid(p: GridProps) {
     if (typeof cx === "number") a.pointer = Math.max(0, Math.min(n - 1, Math.floor((cx - at.left) / z / (col + g))));
   };
   const onDragStop: EventCallback = (layout) => end(layout);
-  const onResizeStart: EventCallback = (_l, _o, item) => { if (item) begin("resize", item.i); };
+  const onResizeStart: EventCallback = (_l, _o, item, _p, e, node) => { if (item) begin("resize", item.i, e, node); };
   // The content takes the size the tile lands at, which can differ from the pointer's when that size can't close every gap.
-  const onResize: EventCallback = (_l, _o, item) => {
+  const onResize: EventCallback = (_l, _o, item, _p, e) => {
+    // Pulled from the left or the top, the size comes from how far the pointer has gone: the library measures from the
+    // tile's own corner, which is the edge that moves, and stops short at the top of the grid.
+    const pull = active.current?.pull, to = pull && over(e);
+    if (pull && to) {
+      const { cols: n, gridWidth: cw, row: rh, gap: g } = latest.current, size = active.current!.size;
+      if (pull.left) pull.w = size.w + Math.round((pull.x - to.x) / ((cw - g * (n - 1)) / n + g));
+      if (pull.top) pull.h = size.h + Math.round((pull.y - to.y) / (rh + g));
+    }
     const got = item && (active.current?.last?.find((c) => c.i === item.i) ?? item);
     if (got) setLive((v) => (v && v.i === got.i && v.x === got.x && v.y === got.y && v.w === got.w && v.h === got.h ? v : { i: got.i, x: got.x, y: got.y, w: got.w, h: got.h }));
   };
@@ -457,10 +494,24 @@ export function Grid(p: GridProps) {
     props.onCells(at, next, `${title} moved to place ${order.indexOf(w.id) + 1} of ${order.length}.${me.w !== was.w ? ` It's now ${sizeLabel(w.kind, me.w, me.h, n)}.` : ""}`);
   };
 
-  const resizeKey = (w: Widget, dir: Dir) => {
+  /** `far` resizes from the left or the top, whichever the arrow points along, instead of the right or the bottom. */
+  const resizeKey = (w: Widget, dir: Dir, far = false) => {
     const { cells: now, cols: n, bp: at, p: props } = latest.current;
     const title = props.titleOf(w);
     const me = now.find((c) => c.i === w.id)!;
+    if (far) {
+      const side = dir === "left" || dir === "right", grow = dir === "left" || dir === "up" ? 1 : -1;
+      // Past a size nothing fits around, to the next that something does.
+      for (let by = 1; by <= 3; by++) {
+        const next = pullOrShrink(now, w.id, me.w + (side ? by * grow : 0), me.h + (side ? 0 : by * grow), n, side ? { left: true } : { top: true });
+        const got = next.find((c) => c.i === w.id)!;
+        if ((side ? got.w - me.w : got.h - me.h) * grow <= 0) continue;
+        props.onCells(at, next, `${title} is now ${sizeLabel(w.kind, got.w, got.h, n)}.`);
+        return;
+      }
+      said(`${title} can't get any ${side ? (grow > 0 ? "wider" : "narrower") : grow > 0 ? "taller" : "shorter"} from the ${side ? "left" : "top"}.`);
+      return;
+    }
     const word = { right: "wider", left: "narrower", down: "taller", up: "shorter" }[dir];
     const want = clampCell({ ...me, w: me.w + (dir === "right" ? 1 : dir === "left" ? -1 : 0), h: me.h + (dir === "down" ? 1 : dir === "up" ? -1 : 0) }, n);
     const next = want.w === me.w && want.h === me.h ? null : resizeFlow(now, w.id, want.w, want.h, n);
@@ -673,7 +724,7 @@ export function Grid(p: GridProps) {
       if (dir) {
         e.preventDefault();
         if (latest.current.mode === "phone") { if (dir === "up" || dir === "left") step(w.id, -1); else step(w.id, 1); }
-        else if (e.shiftKey) resizeKey(w, dir);
+        else if (e.shiftKey) resizeKey(w, dir, e.ctrlKey || e.metaKey);
         else moveKey(w, dir);
       } else if (e.key === "Enter" || e.key === "Escape") {
         e.preventDefault();
@@ -706,18 +757,18 @@ export function Grid(p: GridProps) {
         <Tile
           w={w} box={box} title={title} editing={editing} phone={mode === "phone"} render={render} api={api}
           label={`${title}, ${sizeLabel(w.kind, src.w, src.h, n)}, place ${index + 1} of ${order.length}`}
-          first={index === 0} last={index === order.length - 1} motion={wobble(Math.max(0, index), c.w, c.h)}
+          first={index === 0} last={index === order.length - 1} motion={wiggle(Math.max(0, index), px, c.h * (row + gap) - gap)}
         />
       </div>
     );
-  }), [widgets, cells, lg, live, mode, cols, gridWidth, gap, order, editing, render, titleOf, p.incoming]);
+  }), [widgets, cells, lg, live, mode, cols, gridWidth, gap, row, order, editing, render, titleOf, p.incoming]);
 
   const gridConfig = useMemo(() => ({ cols, rowHeight: row, margin: [gap, gap] as [number, number], containerPadding: [0, 0] as [number, number] }), [cols, row, gap]);
   const dragConfig = useMemo(() => ({ enabled: true, handle: editing && !touch ? undefined : ".dw-grip", cancel: ".dw-ctl", threshold: 4 }), [editing, touch]);
   const resizeConfig = useMemo(() => ({
     enabled: true,
-    handles: ["se", "e", "s"] as ResizeHandleAxis[],
-    handleComponent: (axis: ResizeHandleAxis, ref: Ref<HTMLElement>) => <span ref={ref as Ref<HTMLSpanElement>} className={`react-resizable-handle ${HANDLE[axis] ?? "dw-rh"}`} aria-hidden="true" />,
+    handles: HANDLES,
+    handleComponent: (axis: ResizeHandleAxis, ref: Ref<HTMLElement>) => <span ref={ref as Ref<HTMLSpanElement>} className={`react-resizable-handle dw-rh ${HANDLE[axis]}`} aria-hidden="true" />,
   }), []);
   const layout = useMemo(() => withLimits(cells, cols), [cells, cols]);
   const position = useMemo(() => (zoom === 1 ? transformStrategy : { ...transformStrategy, scale: zoom }), [zoom]);

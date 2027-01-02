@@ -27,7 +27,7 @@ describe("what a graphics card can do", () => {
     const video = rows(rtx3070, "video"), dx = rows(rtx3070, "directx"), cuda = rows(rtx3070, "cuda");
     expect([video["AV1 playback"], video["AV1 recording"], video["HEVC recording"]]).toEqual(["Up to 8192 × 8192", "Not in hardware", "Main, Main 10, up to 8192 × 8192"]);
     expect([dx["Shader model"], dx["Mesh shaders"], dx["GPU upload heaps"]]).toEqual(["6.8", "Tier 1", "Yes"]);
-    expect([cuda["Multiprocessors (SMs)"], cuda.Clock, cuda["Constant memory"], cuda["Error correction (ECC)"]]).toEqual(["46", "1,725 MHz", "64 KB", "No"]);
+    expect([cuda["Multiprocessors (SMs)"], cuda.Clock, cuda["Constant memory"], cuda["Error correction (ECC)"]]).toEqual(["46", "1725 MHz", "64 KB", "No"]);
   });
   it("leaves nothing out, on those two and on every demo PC", () => {
     const wanted = fieldsOf("gpu").groups.filter((g) => groups.includes(g.id)).flatMap((g) => g.fields.map((f) => f.id));

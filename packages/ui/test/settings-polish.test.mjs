@@ -103,7 +103,7 @@ describe("the whole-window messages (loading, can't reach the server, no PCs yet
     expect(rule("shell.css", ".splash .splash-title:has(+ .splash-detail)").font).toBe("var(--t-section)");
     const detail = rule("shell.css", ".splash .splash-detail");
     expect(detail.color).toBe("var(--text-2)");
-    expect(detail["font-size"]).toBe("13px");
+    expect(detail["font-size"]).toBe("var(--fs)");
     expect(rule("shell.css", ".splash")["min-height"]).toBe("calc(100dvh / var(--z))");
   });
 

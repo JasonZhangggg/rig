@@ -4,7 +4,7 @@ import { useApp, useTemp } from "../../state";
 import { lastOnly } from "../../heatWords";
 import { useTip, type TipContent } from "../../components/Tip";
 import { shortType } from "../shared";
-import { isPlaceholderName } from "../partNames";
+import { isPlaceholderName, performanceOf } from "../partNames";
 import { useEased, useFit } from "./parts";
 import { Go, type TileBox } from "./widgets";
 
@@ -147,7 +147,7 @@ function trackTip(r: PartRow, label: string, last: boolean, { said, range }: Ret
   const mark = r.id === "battery" ? r.low && { name: "Lowest this week", value: r.low.value, at: r.low.at, game: null } : r.high && { name: "Highest this week", ...r.high };
   const rows = [
     // The reading now and its usual lead, as the row's dot and band do; the week's extreme and the limit follow.
-    ...(r.now != null ? [{ name: last ? "Last" : "Now", value: said(r, r.now) }] : []),
+    ...(r.now != null ? [{ name: last ? "Last" : "Current", value: said(r, r.now) }] : []),
     ...(r.usual ? [{ name: "Usual", value: range(r, r.usual.lo, r.usual.hi) }] : []),
     ...(mark ? [{ name: mark.name, value: said(r, mark.value), color: r.id === "battery" ? undefined : r.ranHot ? "var(--hot-text)" : "var(--s-mark-a)" }] : []),
     ...(r.limit != null && r.limit < r.scale.max ? [limitRow(r, said(r, r.limit))] : []),
@@ -179,7 +179,7 @@ function Now({ r, parts }: { r: PartRow; parts: (r: PartRow, v: number) => [stri
 /** Home's PC widget as a calm list: one row per part, with its reading now against its own usual and its limit. */
 /** `points` is null while the week is read, and when it couldn't be (`unread`). */
 export function PartByPart({ points, unread: noWeek, names, box }: { points: HistoryPoint[] | null; unread?: boolean; names: boolean; box: TileBox }) {
-  const { pc, set, go, ask } = useApp();
+  const { pc, ask } = useApp();
   const fmt = useFormat();
   const t = useTip();
   const view = partByPart(pc, points ?? []);
@@ -194,7 +194,8 @@ export function PartByPart({ points, unread: noWeek, names, box }: { points: His
   const unread = view.rows.filter(blind).map((r) => nameOf(r.id).toLowerCase());
   const [list, fits] = useFit<HTMLUListElement>(rows.length, { on: box.cols > 1, reserve: 36, watch: `${names}${loading}` });
   const rest = rows.length - fits;
-  const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
+  // The rows are readings, so one opens that part on Performance.
+  const open = (id: string) => { location.hash = performanceOf(id, (pc.drives?.find((d) => d.system) ?? pc.drives?.[0])?.disk); };
   return (
     <section className="f-pbp" aria-labelledby="f-pbp-title">
       <div className="pbp-head">
@@ -234,7 +235,7 @@ export function PartByPart({ points, unread: noWeek, names, box }: { points: His
                 </span>
                 {/* The first row names its dot and band, once, so the list needs no key at its foot. */}
                 {i === 0 && r.now != null && (
-                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />{last ? "Last" : "Now"}</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualName(view.usualWhen, r.id)}</span>}</span>
+                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />{last ? "Last" : "Current"}</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualName(view.usualWhen, r.id)}</span>}</span>
                 )}
                 <span className="pbp-state">
                   <b className={state.look ? "look" : undefined}>{state.text}</b>

@@ -1,12 +1,15 @@
 // What a part's page counts, finds and copies: every value of its sheets as a flat list, a table's rows one by one.
-import { isTable, type SensorRow, type SensorType, type Sheet, type SheetRow } from "@rig/core";
+import { cellWords, isTable, type FactTable, type SensorRow, type SensorType, type Sheet, type SheetRow } from "@rig/core";
+
+/** A table's column as it's shown: the helper calls what something reads at the moment "Now". */
+export const colName = (c: string) => (c === "Now" ? "Current" : c === "Link now" ? "Link" : c);
 
 export interface Entry {
   key: string;
   /** The fact it's from, or the sensor, and whose it is on a page with several units. */
   id: string;
   unit: string;
-  /** Where it lives, as the person would look for it: "Clocks", "Sensors, now". */
+  /** Where it lives, as the person would look for it: "Clocks", "Sensors". */
   where: string;
   label: string;
   /** Its value in words, or the reason there is none. */
@@ -18,7 +21,7 @@ export interface Entry {
 
 /** A long list keeps its items apart, so finding one shows that one and not the other two hundred. */
 const LONG_LIST = 12;
-const cells = (row: (string | number | null)[]) => row.map((c) => (c === null ? "" : typeof c === "number" ? c.toLocaleString("en-US") : c));
+const cells = (t: FactTable, row: FactTable["rows"][number]) => row.map((c, i) => cellWords(t.cols[i], c));
 
 const entriesOfRow = (r: SheetRow, where: string, unit: string): Entry[] => {
   const one = (key: string, label: string, text: string): Entry => ({ key: `${r.id}${key}`, id: r.id, unit, where, label, text, ...(r.what ? { what: r.what } : {}) });
@@ -26,12 +29,12 @@ const entriesOfRow = (r: SheetRow, where: string, unit: string): Entry[] => {
   const under = `${where}, ${r.label}`;
   // A drive's counters go by their names, not by their numbers, with what they read. The raw bytes are in the table.
   if (isTable(r.value) && r.value.cols[0] === "ID" && r.value.cols[1] === "Counter") {
-    const { cols, rows } = r.value, value = Math.max(cols.indexOf("Value"), cols.indexOf("Raw")), marks = ["Now", "Worst", "Limit"].filter((c) => cols.includes(c));
-    return rows.map((row, i) => { const c = cells(row); return { ...one(`#${i}`, c[1], [c[value], ...marks.map((m) => `${m.toLowerCase()} ${c[cols.indexOf(m)]}`)].join(", ")), where: under }; });
+    const t = r.value, { cols, rows } = t, value = Math.max(cols.indexOf("Value"), cols.indexOf("Raw")), marks = ["Now", "Worst", "Limit"].filter((c) => cols.includes(c));
+    return rows.map((row, i) => { const c = cells(t, row); return { ...one(`#${i}`, c[1], [c[value], ...marks.map((m) => `${colName(m).toLowerCase()} ${c[cols.indexOf(m)]}`)].join(", ")), where: under }; });
   }
-  if (isTable(r.value)) return r.value.rows.map((row, i) => { const [name, ...rest] = cells(row); return { ...one(`#${i}`, name || r.label, rest.filter(Boolean).join(", ") || name), where: under }; });
+  if (isTable(r.value)) { const t = r.value; return t.rows.map((row, i) => { const [name, ...rest] = cells(t, row); return { ...one(`#${i}`, name || r.label, rest.filter(Boolean).join(", ") || name), where: under }; }); }
   if (Array.isArray(r.value) && r.value.length > LONG_LIST) return r.value.map((v, i) => ({ ...one(`#${i}`, r.label, v), where: under }));
-  return [one("", r.label, r.text!)];
+  return [one("", r.label, r.said ? `${r.text}, ${r.said}` : r.text!)];
 };
 
 export const entriesOf = (sheet: Sheet, name?: string): Entry[] =>
@@ -53,7 +56,7 @@ export const valuesIn = (rows: readonly SheetRow[]) => rows.reduce((n, r) => n +
 const many = (n: number, one: string, more: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : more}`;
 export const valueWords = (n: number) => many(n, "value", "values");
 
-const tableText = (r: SheetRow): string | null => (isTable(r.value) ? [r.label, r.value.cols.join("\t"), ...r.value.rows.map((x) => cells(x).join("\t"))].join("\n") : null);
+const tableText = ({ label, value: t }: SheetRow): string | null => (isTable(t) ? [label, t.cols.join("\t"), ...t.rows.map((x) => cells(t, x).join("\t"))].join("\n") : null);
 /** Rows as plain text. Serial numbers stay out of what's copied to be shared. */
 export const rowsText = (rows: readonly SheetRow[]) => rows.filter((r) => r.value !== undefined && !r.serial).map((r) => tableText(r) ?? `${r.label}: ${r.text}`).join("\n");
 export const sheetText = (sheets: readonly { name: string; sheet: Sheet }[], by: string) =>
@@ -66,14 +69,16 @@ const UNITS: Partial<Record<SensorType, string>> = { clock: "MHz", temperature: 
 const inMb = (type: SensorType, part?: string) => type === "data" && (part === "gpu" || part === "ram");
 /** One writer for each number of decimals: a page writes a hundred figures a reading, and making a writer is the slow part. */
 const WRITERS = [0, 1, 2, 3].map((d) => new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+/** A clock's, with no comma. */
+const CLOCK = new Intl.NumberFormat("en-US", { useGrouping: false, minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** `whole`: a count, with nothing after its point. A multiplier passes through whole numbers and keeps its decimals there. */
 export function figure(value: number, type: SensorType, part?: string, whole = Number.isInteger(value)): string {
   const mb = inMb(type, part), d = mb || (type === "factor" && whole) ? 0 : DIGITS[type] ?? 0;
   const n = mb ? value * 1024 : type === "throughput" ? value / 1e6 : type === "energy" ? value / 1000 : type === "timespan" ? value / 3600 : value;
-  return WRITERS[d].format(n);
+  return (type === "clock" ? CLOCK : WRITERS[d]).format(n);
 }
 export const unitOf = (type: SensorType, part?: string) => (inMb(type, part) ? "MB" : UNITS[type] ?? "");
 
-/** `of`: whose sensors, where the page has several units. */
+/** A part's sensors, found by their names among its facts. What each reads is on Performance. `of`: whose, where the page has several units. */
 export const sensorEntries = (rows: readonly SensorRow[], of?: string): Entry[] =>
-  rows.flatMap(({ reading: r, label, what }) => (r?.value == null ? [] : [{ key: `sensor:${r.id}`, id: r.id, unit: "", where: of ? `${of}, sensors now` : "Sensors, now", label, text: r.text ?? `${figure(r.value, r.type, r.part)} ${unitOf(r.type, r.part)}`.trim(), ...(what ? { what } : {}) }]));
+  rows.flatMap(({ reading: r, label, what }) => (r?.value == null ? [] : [{ key: `sensor:${r.id}`, id: r.id, unit: "", where: of ? `${of}, sensors` : "Sensors", label, text: "On Performance", ...(what ? { what } : {}) }]));

@@ -56,7 +56,7 @@ function Stat({ fan, dir, tone, last }: Headline & { last?: boolean }) {
   return (
     <div className={`pl-stat ${tone}`}>
       <b>{whole.format(Math.round(fan.rpm))}<small> rpm</small></b>
-      <span>{fan.label}{dir && (last ? ", fastest at the last reading" : ", fastest now")}</span>
+      <span>{fan.label}{dir && (last ? ", fastest at the last reading" : ", the fastest")}</span>
     </div>
   );
 }
@@ -126,7 +126,7 @@ function Days({ trend }: { trend: FanTrend }) {
   return (
     <div className="pl-axis" aria-hidden="true" ref={axis}>
       {starts.map(({ c, name }) => <span key={c} style={{ left: `${(c / n) * 100}%` }}>{name}</span>)}
-      <span className="now">Now</span>
+      <span className="now">Today</span>
     </div>
   );
 }
@@ -210,7 +210,7 @@ function Dial({ fan, tone, last }: Headline & { last?: boolean }) {
         <b>{whole.format(Math.round(fan.rpm))}</b>
         <small>rpm</small>
       </div>
-      <span className="pl-dial-says">{fan.label}, fastest {last ? "at the last reading" : "now"}<span className="sr-only">, {ofSeen(fan)}</span></span>
+      <span className="pl-dial-says">{fan.label}, {last ? "fastest at the last reading" : "the fastest"}<span className="sr-only">, {ofSeen(fan)}</span></span>
     </div>
   );
 }
@@ -227,7 +227,7 @@ function Rings({ fans }: { fans: readonly FanReading[] }) {
         return (
           <li key={f.label} className={share > BUSY ? "warn" : undefined} {...t.on({
             title: f.label,
-            rows: [{ name: "Now", value: `${whole.format(f.rpm)} rpm` }, { name: "Fastest seen", value: `${whole.format(f.max)} rpm` }],
+            rows: [{ name: "Speed", value: `${whole.format(f.rpm)} rpm` }, { name: "Fastest seen", value: `${whole.format(f.max)} rpm` }],
           })}>
             <span className="pl-ring">
               <svg viewBox="0 0 72 72" aria-hidden="true">
@@ -253,8 +253,8 @@ export function FansCard({ unread, fans, trend: full, style = "dots", days = 4, 
   const rings = style === "rings" && !compact;
   // While history loads the chart's room is kept, so the page doesn't grow under the reader when it arrives.
   const loading = !full && !rings && !compact;
-  const note = rings ? (last ? "Each fan's speed at the last reading" : "Each fan's speed now") : trend?.scale != null && !compact ? `Fastest fan every six hours, ${covered(trend)}` : undefined;
-  const empty = <EmptyNote ghost={!!fans?.length}>{fans?.length ? "Rig is still learning how fast the fans run. Their week shows up here soon." : `This ${word} doesn't report fan speeds, so there's nothing to show here.`}</EmptyNote>;
+  const note = rings ? (last ? "Each fan's speed at the last reading" : "Each fan's speed") : trend?.scale != null && !compact ? `Fastest fan every six hours, ${covered(trend)}` : undefined;
+  const empty = <EmptyNote>{fans?.length ? "No readings yet" : `This ${word} doesn't report fan speeds`}</EmptyNote>;
   return (
     <section className={`f-pane bl-fans${compact ? " compact" : ""}`} aria-busy={(loading && !unread) || undefined}>
       <CardHead title="Fans" note={note} />

@@ -13,7 +13,6 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
 const { greeting, firstName } = await import("../src/pages/shared");
-const { limitWords } = await import("../src/pages/PCPage");
 
 async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
@@ -55,7 +54,8 @@ describe("Greeting", () => {
   it("opens a new Home on how the PC is doing, what to look at, each temperature once on the 3D PC, storage, and the week", async () => {
     render(<RigApp client={new DemoClient()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
-    expect(h1.closest("header")!.textContent).toMatch(/Atlas (is running well|needs a look\. Windows crashed [^.]+)\. (Nothing needs a look|One (more )?thing needs a look|\d+ (more )?things need a look)\./);
+    expect(h1.closest("header")!.querySelector(".f-verdict")).toBeNull();
+    expect(screen.getByText("Windows crashed twice in two weeks")).toBeTruthy();
     // The week's card is named for the hours it counts once its history arrives, so wait for that before reading the row.
     await screen.findByRole("heading", { level: 2, name: "When you played" });
     const tiles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
@@ -66,7 +66,7 @@ describe("Greeting", () => {
     expect(within(health as HTMLElement).getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");
     expect(health.querySelector("p")).toBeNull();
     // Each live temperature shows once, as now, in the 3D PC's part blocks: the part by part list waits in Add widget.
-    expect(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getAllByText(/^\d+°$/)).toHaveLength(4);
+    expect(within(screen.getByRole("group", { name: "Parts and their temperatures" })).getAllByText(/^\d+°$/)).toHaveLength(4);
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     // Storage has its summary: how full, and each drive by name.
     const storage = within(screen.getByRole("heading", { name: "Storage" }).closest("section")!);
@@ -164,19 +164,5 @@ describe("Escape and focus", () => {
     await screen.findByRole("tab", { name: "Drives" });
     fireEvent.keyDown(document.body, { key: "Escape" });
     await screen.findByRole("heading", { name: "Parts" });
-  });
-});
-
-describe("Part limits", () => {
-  it("says over the limit when a part is past it, not zero under", () => {
-    expect(limitWords(80, 88)).toBe("8° under its 88°C limit");
-    expect(limitWords(91, 88)).toBe("3° over its 88°C limit");
-    expect(limitWords(88, 88)).toBe("right at its 88°C limit");
-    expect(limitWords(80, undefined)).toBe("running warm");
-  });
-
-  it("converts the gap as a difference in °F, not as a temperature", () => {
-    expect(limitWords(80, 88, "f")).toBe("14° under its 190°F limit");
-    expect(limitWords(91, 88, "f")).toBe("5° over its 190°F limit");
   });
 });

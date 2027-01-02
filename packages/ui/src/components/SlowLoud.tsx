@@ -64,7 +64,7 @@ function OpenSlowLoud() {
     if (s.kind === "issue") issueGo(s.issue.ask ? { ...s.issue, ask: inUnit(s.issue.ask) } : s.issue, pc, ctx);
     else if (s.kind === "fix") void review(fixSteps(s.fix), { by: "you", why: s.why });
     else if (s.kind === "ask") ask(inUnit(s.ask));
-    else if (s.kind === "go") { if (s.part) set({ selected: s.part, tab: "live" }); if (s.app) set({ runningApp: s.app }); go(s.route); }
+    else if (s.kind === "go") { if (s.part) set({ selected: s.part, tab: "sensors" }); if (s.app) set({ runningApp: s.app }); go(s.route); }
   };
 
   const note = read?.failed ? "Rig couldn't read the busiest apps just now, so this is from the readings alone." : answer?.appsNote;

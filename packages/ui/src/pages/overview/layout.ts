@@ -138,7 +138,7 @@ export const KINDS: Record<Kind, KindMeta> = {
     ],
   },
   fans: {
-    title: "Fans", blurb: "How hard the fans work now and over the last days.",
+    title: "Fans", blurb: "How hard the fans work, and over the last days.",
     sizes: { s: [3, 3], wide: [4, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "m", min: [3, 3], max: [12, 6],
     styles: [["dots", "Dots"], ["bars", "Bars"]], tone: "light", frame: "open",
     options: [
@@ -187,7 +187,7 @@ export const KINDS: Record<Kind, KindMeta> = {
     options: [{ key: "list", label: "Show each drive", type: "toggle", value: true }],
   },
   live: {
-    title: "Right now", blurb: "Live temperatures, memory and space at a glance.",
+    title: "Readings", blurb: "Temperatures, memory and space.",
     sizes: { s: [3, 3], m: [4, 3], wide: [8, 2], full: [12, 2] }, size: "wide", min: [3, 2], max: [12, 4],
     styles: [["tiles", "Figures"], ["meters", "Meters"], ["list", "List"]], tone: "light", frame: "open", hidden: true,
     options: [
@@ -196,7 +196,7 @@ export const KINDS: Record<Kind, KindMeta> = {
     ],
   },
   trend: {
-    title: "Last hour", blurb: "Temperatures or load as a live chart, the way Logs draws them.",
+    title: "Last hour", blurb: "Temperatures or load as a live chart, the way Performance draws them.",
     sizes: { s: [4, 3], m: [5, 4], wide: [8, 3], l: [7, 5], full: [12, 4] }, size: "wide", min: [3, 3], max: [12, 7],
     styles: [["temps", "Temperatures"], ["load", "Load"]], tone: "light", frame: "open", hidden: true,
     options: [
@@ -262,7 +262,7 @@ export const KINDS: Record<Kind, KindMeta> = {
     ],
   },
   logs: {
-    title: "Logs", blurb: "Logs Rig recorded and what each one found.",
+    title: "Recordings", blurb: "What Rig recorded and what each one found.",
     sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [6, 5],
     styles: [["list", "List"], ["compact", "Compact"]], tone: "light", frame: "open", hidden: true,
     options: [
@@ -463,9 +463,10 @@ export function holes(cells: readonly Cell[], cols: number) {
 
 /**
  * What the grid holds steady while it lays tiles down. `fixed` tiles keep their size. `lead` is the tile the person is
- * moving: it takes the spot it's over as soon as the rows above that spot are full, ahead of whatever was there.
+ * moving: it takes the spot it's over as soon as the rows above that spot are full, ahead of whatever was there. With
+ * `pin` it takes exactly the cell it's given or the layout doesn't count, and the others go around it.
  */
-export interface Hold { fixed?: ReadonlySet<string>; lead?: string }
+export interface Hold { fixed?: ReadonlySet<string>; lead?: string; pin?: boolean }
 const none: ReadonlySet<string> = new Set();
 
 // What each kind of change costs when the grid picks how to fill an open stretch. Sliding sideways is far more jarring
@@ -539,6 +540,10 @@ function movesFor(st: Laying, cols: number, rank: ReadonlyMap<string, number>, h
     const s = [...sky];
     for (let x = a; x < b; x++) s[x] = up;
     moves.push({ cost: (up - f) * room * COST.fill, next: { sky: s, out: out.map((p) => grown.get(p) ?? p), rest } });
+  }
+  if (hold.pin) {
+    const was = rest.find((c) => c.i === lead);
+    if (was) return moves.filter(({ next }) => next.out.every((c) => (c.i === lead ? c.x === was.x && c.y === was.y : !overlaps(c, was)))).sort((p, q) => p.cost - q.cost);
   }
   return moves.sort((p, q) => p.cost - q.cost);
 }
@@ -676,8 +681,11 @@ export function dragFlow(base: readonly Cell[], id: string, x: number, y: number
     const to = spots.sort((p, q) => Math.abs(p.x - held.x) + Math.abs(p.y - held.y) - Math.abs(q.x - held.x) - Math.abs(q.y - held.y))[0];
     if (to) { held.x = to.x; held.y = to.y; }
   }
-  return settle(base.map((c) => (c.i === id ? held : c)), cols, { lead: id, fixed: adapt ? none : new Set([id]) });
+  return wholeOr(base, settle(base.map((c) => (c.i === id ? held : c)), cols, { lead: id, fixed: adapt ? none : new Set([id]) }), cols);
 }
+
+/** A change no layout can take without a gap, which only a crowded Home comes to, leaves everything where it was. */
+const wholeOr = (base: readonly Cell[], next: Cell[], cols: number) => (gapsIn(next, cols) && !gapsIn(base, cols) ? clone(base) : next);
 
 /**
  * Where everything goes while `id` is resized to w by h. Tiles that share its column can follow its width and tiles that
@@ -727,7 +735,70 @@ export function resizeFlow(base: readonly Cell[], id: string, w: number, h: numb
     if (!gapsIn(out, cols)) return out;
     first ??= out;
   }
-  return first!;
+  return wholeOr(base, first!, cols);
+}
+
+/** The edges a resize pulls. The opposite edge stays where it is. */
+export interface Pull { left?: boolean; top?: boolean }
+
+/** How a layout with `id` exactly at `box` can look, the one that moves the rest least, or null when none is whole. */
+function boxAt(base: readonly Cell[], box: Cell, cols: number): Cell[] | null {
+  const me = base.find((c) => c.i === box.i)!;
+  const fits = (c: Cell, o: Cell) => { const lim = limits(kindOf(o.i), cols), most = reach(o, cols); return c.w >= lim.minW && c.w <= most.w && c.h >= lim.minH && c.h <= most.h; };
+  const to = (pick: (o: Cell) => Cell | null) => base.flatMap((o) => { const c = o.i === box.i ? null : pick(o); return c && fits(c, o) ? [c] : []; });
+  const rows = (o: Cell) => o.y < me.y + me.h && me.y < o.y + o.h, across = (o: Cell) => o.x < me.x + me.w && me.x < o.x + o.w;
+  // The tiles that touch the edge that moves follow it, the tiles that share its row its height, and its column its width.
+  const beside = to((o) => (rows(o) && o.x + o.w === me.x ? sized(o, box.x - o.x, o.h) : rows(o) && o.x === me.x + me.w ? sized(o, o.x + o.w - box.x - box.w, o.h, box.x + box.w) : null));
+  const above = to((o) => (across(o) && o.y + o.h === me.y ? sized(o, o.w, box.y - o.y) : null));
+  const mates = to((o) => (o.y === me.y && o.h === me.h ? sized(o, o.w, box.h, o.x, box.y) : null));
+  const overs = to((o) => (o.y + o.h === me.y ? sized(o, o.w, box.y - o.y) : null));
+  const stack = to((o) => (o.x === me.x && o.w === me.w && !rows(o) ? sized(o, box.w, o.h, box.x) : null));
+  let best: Cell[] | null = null, cost = Infinity;
+  for (const v of [[], beside, above, [...mates, ...overs], stack, [...beside, ...above]]) {
+    const want = base.map((c) => (c.i === box.i ? box : v.find((t) => t.i === c.i) ?? c));
+    const whole = !gapsIn(want, cols) && !want.some((c) => hitsAny(c, want));
+    const trial = whole ? want : search(want, cols, { lead: box.i, fixed: new Set([box.i]), pin: true }, [{ loose: true, wide: false, most: 1, budget: 400 }]);
+    if (!trial || gapsIn(trial, cols)) continue;
+    const c = holes(trial, cols) + reshape(base, trial, box.i);
+    if (c < cost - 1e-6) { cost = c; best = trial; }
+  }
+  return best;
+}
+
+/**
+ * Where everything goes while `id` is resized to w by h from its left or its top (or both, or one with the bottom or
+ * right). The edge across from the one that's pulled never moves: a size at which it would have to, because nothing can
+ * fill the room it leaves, is passed over for the nearest one at which it doesn't.
+ */
+export function pullFlow(base: readonly Cell[], id: string, w: number, h: number, cols: number, { left, top }: Pull): Cell[] {
+  const me = base.find((c) => c.i === id);
+  if (!me) return clone(base);
+  const lim = limits(kindOf(id), cols), right = me.x + me.w, foot = me.y + me.h;
+  const boxOf = (tw: number, th: number): Cell => {
+    const bw = Math.max(lim.minW, Math.min(lim.maxW, left ? right : cols - me.x, tw)), bh = Math.max(lim.minH, Math.min(lim.maxH, top ? foot : Infinity, th));
+    return { i: id, x: left ? right - bw : me.x, y: top ? foot - bh : me.y, w: bw, h: bh };
+  };
+  const tries = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, -1], [1, -1], [-1, 1], [3, 0], [-3, 0]]
+    // From an edge only its own size changes; from a corner both do.
+    .filter(([dw, dh]) => (w !== me.w || !dw) && (h !== me.h || !dh))
+    .map(([dw, dh]) => boxOf(w + dw, h + dh))
+    .filter((c, k, all) => all.findIndex((o) => o.w === c.w && o.h === c.h) === k);
+  for (const box of tries) {
+    if (box.w === me.w && box.h === me.h) return clone(base);
+    const out = boxAt(base, box, cols);
+    if (out) return out;
+  }
+  return clone(base);
+}
+
+/**
+ * The same as the grid runs it. A tile at the page's own left edge or top has nothing beyond it to take the room it would
+ * leave there, so it gets smaller towards that edge instead: its handle there always does something.
+ */
+export function pullOrShrink(base: readonly Cell[], id: string, w: number, h: number, cols: number, from: Pull): Cell[] {
+  const me = base.find((c) => c.i === id), out = pullFlow(base, id, w, h, cols, from), got = out.find((c) => c.i === id);
+  if (!me || !got || got.w !== me.w || got.h !== me.h) return out;
+  return (from.left && me.x === 0 && w < me.w) || (from.top && me.y === 0 && h < me.h) ? resizeFlow(base, id, Math.min(w, me.w), Math.min(h, me.h), cols) : out;
 }
 
 /** Shows `id` again at its default size, after everything else: at the end of the page, or in a stretch only it fits. */

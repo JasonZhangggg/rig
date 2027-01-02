@@ -2,6 +2,7 @@
 // shop feed, and a made-up price is worse than none.
 
 import { transferRate } from "./diagnose";
+import { ratingByPart } from "./memorySpeed";
 import { spaceText } from "./space";
 import { batteryHolds } from "./battery";
 import type { Upgrade } from "./model";
@@ -24,10 +25,12 @@ export function suggestUpgrades(inv: Inventory): Upgrade[] {
     out.push({ part: "Memory", fit: "check", title: `Memory is ${builtInWords("likely")}`, detail: "Most thin laptops take no memory sticks. Its manual says for sure.", gain: "", price: "" });
   } else if (!soldered && m.slotsTotal && m.modules.length < m.slotsTotal) {
     const first = m.modules[0];
+    // What to buy is what the kit was sold as, not what it's been set to run at.
+    const speed = ratingByPart(m.modules.map((x) => x.partNumber))?.mts ?? (first?.speedMhz && transferRate(first.speedMhz, first.partNumber));
     const free = m.slotsTotal - m.modules.length;
     out.push({
       part: "Memory", fit: "fits",
-      title: `Add ${free} × ${gb(first?.capacityMb ?? 8192)} GB${first?.speedMhz ? ` at ${transferRate(first.speedMhz, first.partNumber)} MT/s` : ""}`,
+      title: `Add ${free} × ${gb(first?.capacityMb ?? 8192)} GB${speed ? ` at ${speed} MT/s` : ""}`,
       detail: `${free} of ${m.slotsTotal} slots are free.${first?.partNumber ? ` Matching your current kit (${first.partNumber}) keeps it stable.` : ""}`,
       gain: gb(m.totalMb) < 32 ? "Helps with heavy multitasking and newer games" : "Only worth it for big projects or virtual machines",
       price: "",

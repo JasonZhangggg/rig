@@ -26,7 +26,7 @@
 :root {
   --font: "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* The values of packages/ui/src/styles/tokens.css: a light grey ground, a white panel, Rig's blue for the one main
-     button, a switch that's on and the focus ring, graphite for the progress bar, green for done, red for needs a look
+     button, a switch that's on, the progress bar and the focus ring, green for done, red for needs a look
      and for what can't be undone. */
   --ground: #F5F5F7;
   --surface: #FFFFFF;
@@ -38,8 +38,6 @@
   --text-3: #5D5D5D;
   --accent: #0071E3; --accent-text: #FFFFFF;
   --brand-text: #0071E3;
-  --primary: #0D0D0D;
-  --primary-text: #FFFFFF;
   --focus: var(--accent);
   --good: #1B9670;
   --look: #DC3426; --look-text: #B0211A;
@@ -54,7 +52,7 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
 }
-/* Windows in dark mode: the app's dark tokens. The blue lightens and the bar turns light. */
+/* Windows in dark mode: the app's dark tokens. The blue lightens. */
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #000000;
@@ -67,8 +65,6 @@
     --text-3: #A8A8AD;
     --accent: #2997FF; --accent-text: #000000;
     --brand-text: #2997FF;
-    --primary: #F5F5F7;
-    --primary-text: #1D1D1F;
     --good: #4FD1A5;
     --look: #FF6B60; --look-text: #FF6B60;
     --red: #EC7B6F; --red-text: #F5A096; --on-red: #111111;
@@ -101,8 +97,7 @@ h1[tabindex="-1"]:focus-visible { outline: none; }
 .bar .grow { flex: 1; align-self: stretch; }
 .win { width: 44px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); display: grid; place-items: center; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 .win svg { width: 16px; height: 16px; }
-.win:disabled { opacity: .35; cursor: default; }
-@media (hover: hover) and (pointer: fine) { .win:not(:disabled):hover { background: var(--hover); color: var(--text); } }
+@media (hover: hover) and (pointer: fine) { .win:hover { background: var(--hover); color: var(--text); } }
 
 /* The page: one panel floating on the ground, like a screen in the app. */
 main { flex: 1; min-height: 0; margin: 0 10px 10px; padding: 26px 28px 20px; border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--shadow-panel); display: flex; flex-direction: column; }
@@ -140,7 +135,7 @@ button.row:focus-visible { outline-offset: -2px; border-radius: calc(var(--r) - 
 
 .meter { height: 6px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
 /* The fill is always full width and slides in from the left, so the bar moves on the GPU and keeps its round end. */
-.meter i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transform: translateX(-100%); transition: transform .4s var(--ease-out); }
+.meter i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform: translateX(-100%); transition: transform .4s var(--ease-out); }
 .step { margin-top: 14px; display: grid; gap: 2px; }
 .step b { font-size: 14px; font-weight: 500; }
 .step small { color: var(--text-3); font-size: 13px; }
@@ -207,15 +202,39 @@ const toggle = (id, icon, title, sub, on) => `<button class="row" type="button" 
 const foot = (v, buttons) => `<div class="foot"><span class="ver">${v ? "Version " + esc(v) : ""}</span>${buttons}</div>`;
 const btn = (id, label, cls) => `<button class="btn${cls ? " " + cls : ""}" type="button" id="${id}">${esc(label)}</button>`;
 
-/* What each step of the work says. Plain and short: what's happening and, if it waits on the person, what to do. */
+/* What each step of the work says. Plain and short: what's happening and, if it waits on the person, what to do. The third
+   is for a step that has gone on for half a minute. */
 const STEPS = {
-  files: ["Copying Rig's files", "This takes a few seconds."],
+  files: ["Copying Rig's files", "This takes a few seconds.", "Longer than usual. Setup stops by itself if it can't finish."],
+  closing: ["Closing Rig", "The Rig that's open has to close first.", "Longer than usual. Setup stops by itself if it can't finish."],
   permission: ["Waiting for your OK", "Windows is asking whether Rig may make changes. If you don't see it, check the taskbar."],
-  recorder: ["Setting up the background recorder", "It keeps a log of temperatures while Rig is closed."],
-  finishing: ["Finishing up", "Adding Rig to the Start menu."],
-  removing: ["Removing Rig", "This takes a few seconds."],
-  cleaning: ["Tidying up", "Removing what's left in Rig's folder."],
+  recorder: ["Setting up the background recorder", "It keeps a log of temperatures while Rig is closed.", "Longer than usual. Rig is installed, so you can close this window."],
+  finishing: ["Finishing up", "Adding Rig to the Start menu.", "Longer than usual. Setup stops by itself if it can't finish."],
+  removing: ["Removing Rig", "This takes a few seconds.", "Longer than usual. Setup stops by itself if it can't finish."],
+  cleaning: ["Tidying up", "Removing what's left in Rig's folder.", "Longer than usual. Setup stops by itself if it can't finish."],
 };
+const stepText = (v) => { const s = STEPS[v.step] || STEPS.files; return [s[0], (v.slow && s[2]) || s[1]]; };
+
+/** The question the X asks while setup works and Rig isn't whole. */
+let leaving = false;
+const workFoot = (v) => leaving
+  ? `<div class="foot"><span class="ver">${v.mode === "install" ? "Rig may not open until you run setup again." : "Rig may be left half removed."}</span>${btn("stay", "Keep going", "ghost")}${btn("stop", v.mode === "install" ? "Stop installing" : "Stop uninstalling", "danger")}</div>`
+  : foot(v.version, "");
+/** The X, Escape and Windows' own ways to close. It always leaves: at once, or after one question where Rig would be left half done. */
+function leave() {
+  if (!view || view.screen !== "working") return send("close");
+  if (view.placed) return send("stop");
+  if (leaving) return;
+  leaving = true;
+  footAgain();
+  document.getElementById("stay").focus();
+}
+function footAgain() {
+  document.querySelector("main .foot").outerHTML = workFoot(view);
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on("stay", () => { leaving = false; footAgain(); send("stay"); });
+  on("stop", () => send("stop"));
+}
 
 let view = null;
 let desktop = true;
@@ -250,7 +269,7 @@ function screen(v) {
         ${foot(ver, btn("cancel", "Cancel", "ghost") + btn("go", v.installed ? (v.installed === ver ? "Reinstall" : "Update") : "Install", "primary"))}`;
     }
     case "working": {
-      const s = STEPS[v.step] || STEPS.files;
+      const s = stepText(v);
       const title = install ? (v.installed && v.installed !== ver ? "Updating Rig" : "Installing Rig") : "Uninstalling Rig";
       return `<h1>${title}</h1>
         <p class="lede">${install ? "This usually takes under a minute." : "This takes a few seconds."}</p>
@@ -259,7 +278,7 @@ function screen(v) {
           <div class="step"><b>${esc(s[0])}</b><small>${esc(s[1])}</small></div>
         </div>
         <div class="body"></div>
-        ${foot(ver, "")}`;
+        ${workFoot(v)}`;
     }
     case "done": {
       if (!install) {
@@ -274,7 +293,7 @@ function screen(v) {
         <h1>${updated ? `Rig is up to date` : "Rig is installed"}</h1>
         <p class="lede">${updated ? `You're on Rig <strong>${esc(ver)}</strong>.` : "It's in the Start menu. Sign in when it opens to see this PC on rigpc.app too."}</p>
         <div class="body">
-          ${v.recorderOff ? `<div class="group">${row("open", "The background recorder is off", "Rig reads only while it's open. Turn it on in Settings, App.", "look")}</div>` : ""}
+          ${v.recorderUnfinished ? `<div class="group">${row("open", "The background recorder didn't finish setting up", "Restart the PC, then run this setup again.", "look")}</div>` : v.recorderOff ? `<div class="group">${row("open", "The background recorder is off", "Rig reads only while it's open. Turn it on in Settings, App.", "look")}</div>` : ""}
         </div>
         ${foot(ver, btn("close", "Close", "ghost") + btn("open", "Open Rig", "primary"))}`;
     }
@@ -302,19 +321,20 @@ function show(v) {
   view = v;
   document.getElementById("kind").textContent = v.mode === "install" ? "Setup" : "Uninstall";
   const busy = v.screen === "working";
-  document.getElementById("x").disabled = busy;
-  document.getElementById("x").title = busy ? (v.mode === "install" ? "Rig is installing" : "Rig is uninstalling") : "Close";
   const main = document.getElementById("main");
   if (same && busy) {
     // Update in place, so the bar slides instead of the screen redrawing.
-    const s = STEPS[v.step] || STEPS.files;
+    const s = stepText(v);
     const m = main.querySelector(".meter");
     m.setAttribute("aria-valuenow", String(Math.round(v.progress * 100)));
     m.firstElementChild.style.transform = `translateX(${(Math.max(3, v.progress * 100) - 100).toFixed(1)}%)`;
     main.querySelector(".step b").textContent = s[0];
     main.querySelector(".step small").textContent = s[1];
+    // Rig came whole while the question was up: there's nothing left to ask about.
+    if (leaving && v.placed) { leaving = false; footAgain(); send("stay"); }
     return;
   }
+  leaving = false;
   const hadFocus = !first && (main.contains(document.activeElement) || document.activeElement === document.body);
   main.innerHTML = `<section class="screen">${screen(v)}</section>`;
   wire(v);
@@ -338,7 +358,7 @@ function wire(v) {
 }
 
 document.getElementById("min").onclick = () => send("minimize");
-document.getElementById("x").onclick = () => send("close");
+document.getElementById("x").onclick = leave;
 // The title bar moves the window. Buttons in it don't.
 document.querySelector(".bar").addEventListener("mousedown", (e) => {
   if (e.button === 0 && !e.target.closest("button")) send("drag");
@@ -351,7 +371,7 @@ function mainButton() {
   return b && !b.disabled ? b : null;
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && view && view.screen !== "working") send("close");
+  if (e.key === "Escape" && view) { if (leaving) document.getElementById("stay").click(); else leave(); }
   // Enter picks the main button, unless another button has focus.
   if (e.key === "Enter" && !(document.activeElement && document.activeElement.tagName === "BUTTON")) {
     const main = mainButton();
@@ -373,7 +393,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
-window.rig = { show, preview: (name) => show(SAMPLES[name] || SAMPLES.welcome) };
+window.rig = { show, leave, preview: (name) => show(SAMPLES[name] || SAMPLES.welcome) };
 
 /* Sample screens for a browser: index.html#update, #working, #permission, ... */
 const SAMPLES = {
@@ -382,7 +402,10 @@ const SAMPLES = {
   reinstall: { mode: "install", screen: "welcome", version: "0.1.7", installed: "0.1.7", rigOpen: false },
   working: { mode: "install", screen: "working", version: "0.1.7", installed: null, progress: .46, step: "files" },
   permission: { mode: "install", screen: "working", version: "0.1.7", installed: null, progress: .78, step: "permission" },
+  closing: { mode: "install", screen: "working", version: "0.1.8", installed: "0.1.7", progress: .3, step: "closing", slow: true },
+  recorder: { mode: "install", screen: "working", version: "0.1.8", installed: "0.1.7", progress: .9, step: "recorder", slow: true, placed: true },
   done: { mode: "install", screen: "done", version: "0.1.7", installed: null },
+  "recorder-unfinished": { mode: "install", screen: "done", version: "0.1.8", installed: "0.1.7", recorderUnfinished: true },
   updated: { mode: "install", screen: "done", version: "0.1.7", installed: "0.1.6" },
   "recorder-off": { mode: "install", screen: "done", version: "0.1.7", installed: null, recorderOff: true },
   newer: { mode: "install", screen: "newer", version: "0.1.7", installed: "0.1.8" },

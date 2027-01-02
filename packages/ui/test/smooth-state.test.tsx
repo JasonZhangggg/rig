@@ -8,6 +8,8 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { withLive } = await import("../src/state");
+type LivePoint = import("../src/state").LivePoint;
 
 async function show(route: string, client = new DemoClient()) {
   location.hash = route;
@@ -26,13 +28,29 @@ function later<T>() {
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+describe("The live readings kept for the charts", () => {
+  it("keeps every reading for ten minutes and one every two seconds for the rest of the hour", async () => {
+    const [pc] = await new DemoClient().machines();
+    const from = Date.parse("2026-11-17T20:00:00Z");
+    let live: LivePoint[] = [];
+    for (let i = 0; i < 4000; i++) live = withLive(live, { ...pc, readings: [], online: true, seenAt: new Date(from + i * 1000).toISOString() });
+    const now = live.at(-1)!.t, lately = live.filter((p) => now - p.t < 10 * 60_000), before = live.filter((p) => now - p.t >= 10 * 60_000);
+    expect(now).toBe(from + 3999 * 1000);
+    expect(lately).toHaveLength(600);
+    // As it was at a reading every two seconds, so an hour takes hardly more room than it did.
+    expect(before.length).toBeLessThanOrEqual(1501);
+    expect(Math.max(...before.slice(1).map((p, i) => p.t - before[i].t))).toBe(2000);
+    expect(now - live[0].t).toBeGreaterThan(59 * 60_000);
+  });
+});
+
 describe("Steady interactions", () => {
   it("keeps the chart up while another range loads", async () => {
     const client = await show("logs");
-    fireEvent.click(screen.getByRole("button", { name: "Day" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Day" }));
     await screen.findByRole("img", { name: "Temperatures" });
     vi.spyOn(client, "history").mockImplementation(() => new Promise(() => {}));
-    fireEvent.click(screen.getByRole("button", { name: "Month" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Month" }));
     expect(screen.getByRole("img", { name: "Temperatures" })).toBeTruthy();
     expect(screen.queryByText("Loading…")).toBeNull();
   });

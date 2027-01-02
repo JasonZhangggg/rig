@@ -13,8 +13,6 @@
 @import "./pages/shop.css";
 @import "./pages/part-sheet.css";
 @import "./pages/lively.css";
-@import "./pages/temp-range.css";
-@import "./pages/lively-gpu.css";
 @import "./pages/lively-board.css";
 @import "./pages/board.css";
 @import "./pages/drives.css";
@@ -27,9 +25,8 @@
 @import "./pages/lively-fans.css";
 @import "./pages/lively-psu.css";
 @import "./pages/lively-battery.css";
+@import "./pages/simple.css";
 @import "./pages/lively-network.css";
-@import "./pages/lively-sound.css";
-@import "./pages/lively-windows.css";
 @import "./pages/lively-tuning.css";
 @import "./pages/chat.css";
 @import "./pages/chat-report.css";
@@ -55,6 +52,6 @@
 @import "./pages/test.css";
 @import "./pages/sleep.css";
 @import "./pages/running.css";
+@import "./pages/performance.css";
 @import "./pages/apps.css";
 @import "./pages/ai.css";
-@import "./label-icons.css";

@@ -20,7 +20,7 @@ describe("what the chat knows about the PC", () => {
     expect(block).toContain('"limit":87,"limitGuess":true');
     expect(block).toContain('"baseClockMhz":3000');
     expect(block).not.toContain("maxClockMhz");
-    expect(block).toContain('"speedMTs":6000');
+    expect(block).toContain('"runsAtMTs":6000');
     expect(SYSTEM).toMatch(/unless the part has limitGuess/);
   });
 

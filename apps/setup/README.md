@@ -16,8 +16,10 @@ updates) exactly as they are.
   Tauri's NSIS installer appended, then `{"version","size"}` and a trailer
   (`src/payload.rs`). `node tools/setup.mjs pack` writes it. Setup shows a
   welcome (fresh install, update or reinstall), extracts the installer to the
-  temp folder, runs it with `/S` (and `/UPDATE` over an existing copy), shows
-  progress from the folder filling up, and ends on Open Rig.
+  temp folder, runs it with `/S /HELPERLATER` (and `/UPDATE` over an existing copy), shows
+  progress from the folder filling up, and ends on Open Rig. With `/HELPERLATER` the
+  installer's hook leaves the part that needs admin rights (the recorder, PawnIO, the
+  helper's task) to this window, so Windows' prompt comes up in front of it.
 - **Uninstall.** The installer copies plain `rig-setup.exe` into Rig's folder
   (`apps/desktop/src-tauri/windows/hooks.nsh`) and points Windows' uninstall
   entry at `rig-setup.exe --uninstall`, so Installed apps opens the same
@@ -32,6 +34,13 @@ updates) exactly as they are.
   `uninstall.exe /S`.
 - **No WebView2** (rare: Windows 10 and 11 ship it): the stock wizard runs
   instead, so setup always works.
+
+- **Every wait ends.** The X always works: at once, or after one question while Rig is
+  half installed. A step that goes on for too long is given up (`src/work.rs`), with
+  words that say what to do. The helper gives up by itself a little sooner. What each
+  did and when is in `%LOCALAPPDATA%\app.rig.desktop\logs\Setup.log` and
+  `%ProgramData%\Rig\Recorder\setup.log`. CI freezes the old Rig, its recorder and the
+  helper in turn (`.github/actions/windows-installer/stuck.ps1`).
 
 ## What Windows still shows itself
 

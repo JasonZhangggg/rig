@@ -18,16 +18,17 @@ const loadTest = (clock: number, watts: number, temp: number): LoadTestResult =>
   kind: "load", id: "t", at: NOW - DAY, target: "cpu", minutes: 5, ranFor: 300, parts: [], events: [],
   samples: Array.from({ length: 150 }, (_, i): LoadSample => ({ s: i * 2, cpuClock: i < 20 ? 4300 : clock, cpuPower: i < 20 ? 120 : watts, cpuTemp: temp })),
 });
+/** The same PC with the timings in use typed in, as CPU-Z shows them: the profile's own. */
+const typed = (i: AdviceInput): AdviceInput => ({ ...i, ramTimings: String((i.pc.units!.find((u) => u.kind === "stick")!.facts["ram.profiles"] as { rows: unknown[][] }).rows[0][2]) });
 const ryzen = (name: string, chipset: string, sticks: UnitFacts[]) => [cpu(name), board("ASUSTeK COMPUTER INC.", chipset, `AMD ${chipset}`), ...sticks];
 const DDR4: Row = ["XMP 1", "DDR4-3600", "18-22-22-42", 64, 630, 1.35];
 
 describe("the owner's PC", () => {
   it("shows a short list, the worthwhile first", () => {
     expect(lines(input(owner))).toEqual([
-      "try Tighter timings: Timings 15-17-17-35 -> 15-16-16-35, If that passes 14-16-16-35, Voltage 1.35 V, no change | First data 32.7 -> 31.3 ns | files",
-      "try One speed up: Speed 3000 -> 3200 MT/s, Timings 15-17-17-35 -> 16-19-19-38, Voltage 1.35 V, no change | +7% bandwidth, same wait | files",
       "try Turn on Resizable BAR: Re-Size BAR Off -> On | If your board has it | low",
       "waiting Room for more power: Run Rig's processor test for 5 minutes",
+      "waiting Tighter timings: Type the timings in use",
       "blocked Can't raise its clock: The i7-9700 is locked",
       "right XMP is on: 3000 MT/s, as sold",
       "right Both channels in use: One stick on each",
@@ -35,12 +36,21 @@ describe("the owner's PC", () => {
       "right Past the promised speed: 3000 MT/s, Intel promises 2666",
       "right Keep memory integrity on: On",
       "right BIOS update: no rush: 2.D0, Aug 9, 2024",
-      "right Leave tRFC alone: 525, standard for 8 Gbit chips",
       "right Leave tREFI on Auto: Standard is 7.8 µs",
     ]);
   });
+  it("gives timings to try only once the timings in use are typed in, and match the profile", () => {
+    expect(lines(typed(input(owner))).slice(0, 2)).toEqual([
+      "try Tighter timings: Timings 15-17-17-35 -> 15-16-16-35, If that passes 14-16-16-35, Voltage 1.35 V, no change | First data 32.7 -> 31.3 ns | files",
+      "try One speed up: Speed 3000 -> 3200 MT/s, Timings 15-17-17-35 -> 16-19-19-38, Voltage 1.35 V, no change | +7% bandwidth, same wait | files",
+    ]);
+    for (const i of [input(owner), { ...input(owner), ramTimings: "16-20-20-40" }, { ...input(owner), ramTimings: "15" }]) {
+      expect(memoryTries(i)).toEqual([]);
+      expect(adviceFor(i).filter((a) => a.part === "ram" && isChange(a)).map((a) => a.id)).toEqual([]);
+    }
+  });
   it("says where to set it, how to test it and how to get back, with this board's own jumper", () => {
-    const a = change(input(owner), "mem.tighter");
+    const a = change(typed(input(owner)), "mem.tighter");
     expect(a.set[0]).toEqual({ what: "Timings", now: "15-17-17-35", to: "15-16-16-35", where: "OC > Advanced DRAM Configuration" });
     expect(a.steps[0]).toBe("Back up your files.");
     expect(a.steps[1]).toContain("tRC to 51");
@@ -48,7 +58,7 @@ describe("the owner's PC", () => {
     expect(a.undo.join(" ")).toMatch(/Load XMP again.*JBAT1 for 5 to 10 seconds/);
   });
   it("gives the memory page the same figures", () => {
-    expect(memoryTries(input(owner)).map((t) => [t.name, t.timings.mts, inWords(t.timings), t.timings.rc, t.timings.rfc])).toEqual([
+    expect(memoryTries(typed(input(owner))).map((t) => [t.name, t.timings.mts, inWords(t.timings), t.timings.rc, t.timings.rfc])).toEqual([
       ["Tighter", 3000, "15-16-16-35", 51, 525], ["Tighter still", 3000, "14-16-16-35", 51, 525], ["Faster", 3200, "16-19-19-38", 57, 560],
     ]);
   });
@@ -63,7 +73,7 @@ describe("the owner's PC", () => {
     expect(by(input(owner, { tests: [loadTest(3700, 65, 91)] }), "cpu.power")).toMatchObject({ state: "blocked", by: "Heat: 91°C at 65 W" });
   });
   it("warns about the SATA mode before a CMOS clear when Optane runs as a cache", () => {
-    const i = input(owner);
+    const i = typed(input(owner));
     i.pc.optane = { mode: "raid" } as AdviceInput["pc"]["optane"];
     expect(change(i, "mem.faster").undo.join(" ")).toMatch(/SATA mode/);
   });
@@ -85,8 +95,8 @@ describe("other PCs", () => {
   });
   it("picks EXPO over XMP on AMD, and stops at 6000 on AM5", () => {
     const on = [...without(x3dExpoOff, "ram"), ...kit({ row: expo })];
-    expect(memoryTries(input(on)).map((t) => t.id)).toEqual(["tighter", "tightest"]);
-    expect(memoryTries(input(on))[1].timings.cl).toBe(28);
+    expect(memoryTries(typed(input(on))).map((t) => t.id)).toEqual(["tighter", "tightest"]);
+    expect(memoryTries(typed(input(on)))[1].timings.cl).toBe(28);
   });
   it("sees the memory controller at half speed, and calls it right at the memory's own", () => {
     const at = (mhz: number) => { const i = input([...without(x3dExpoOff, "ram"), ...kit({ row: expo })]); i.pc.readings = [{ id: "u", part: "cpu", name: "Uncore", type: "clock", value: mhz } as Reading]; return i; };
@@ -110,13 +120,13 @@ describe("other PCs", () => {
     expect(memoryTries(i)).toEqual([]);
   });
   it("tells a four stick kit what AMD promises for four", () => {
-    const i = input([...without(x3dExpoOff, "ram"), ...kit({ row: expo, sticks: 4 })]);
+    const i = typed(input([...without(x3dExpoOff, "ram"), ...kit({ row: expo, sticks: 4 })]));
     expect(by(i, "mem.spec")).toMatchObject({ is: "6000 MT/s, AMD promises 3600 with four sticks" });
     expect(memoryTries(i).map((t) => t.id)).not.toContain("faster");
   });
   it("tunes memory but not the clock on a B760 board, and neither on a B460", () => {
     const i5 = (gen: string, chip: string, on: boolean) => input([cpu(`Intel Core i5-${gen}`, { unlocked: "Multiplier unlocked" }), board("ASRock", chip, `Intel ${chip}`), ...kit({ row: ["XMP 1", "DDR4-3200", "16-18-18-38", 56, 560, 1.35], on })]);
-    const b760 = i5("13600K", "B760", true);
+    const b760 = typed(i5("13600K", "B760", true));
     expect(by(b760, "cpu.clock")).toMatchObject({ state: "blocked", by: "B760 allows memory only" });
     expect(change(b760, "mem.tighter").set[0].where).toBe("OC Tweaker > DRAM Configuration > DRAM Timing Configuration");
     expect(change(b760, "mem.gear").set[0].where).toBe("OC Tweaker > DRAM Configuration > DRAM Gear Mode");
@@ -125,7 +135,7 @@ describe("other PCs", () => {
     expect(memoryTries(input(capped))).toEqual([]);
   });
   it("rounds an odd CL the way Gear Down does on AMD's DDR4", () => {
-    const i = input(ryzen("AMD Ryzen 5 5600X", "B550", kit({ row: ["XMP 1", "DDR4-3600", "17-19-19-39", 58, 630, 1.35], facts: { "ram.cr": "1T, with Gear Down Mode" } })));
+    const i = typed(input(ryzen("AMD Ryzen 5 5600X", "B550", kit({ row: ["XMP 1", "DDR4-3600", "17-19-19-39", 58, 630, 1.35], facts: { "ram.cr": "1T, with Gear Down Mode" } }))));
     expect(change(i, "mem.tighter").why).toBe("With Gear Down on, CL17 runs as 18.");
     expect(memoryTries(i)[1].timings.cl).toBe(16);
   });
@@ -153,9 +163,15 @@ describe("other PCs", () => {
     expect(adviceFor(input([]))).toEqual([]);
     expect(adviceFor({ pc: { kind: "tower" }, now: NOW })).toEqual([]);
   });
-  it("asks for the profile's own voltage when the board gives more", () => {
-    const i = input(changed(owner, "ram", { "ram.voltage": 1.5 }));
-    expect(lines(i)[0]).toBe("careful Memory voltage too high: DRAM Voltage 1.50 V -> 1.35 V | Back to the tested voltage | low");
+  it("never says to lower memory's voltage alone: a hand overclock needs more than its label, and less loses data", () => {
+    for (const volts of [1.4, 1.45, 1.5]) for (const speed of [2933, 3000, 3466]) {
+      const i = input(changed(owner, "ram", { "ram.voltage": volts, "ram.speed": speed }));
+      expect(by(i, "mem.volts")).toBeUndefined();
+      expect(JSON.stringify(adviceFor(i))).not.toContain("DRAM Voltage");
+    }
+    const far = change(input(changed(owner, "ram", { "ram.voltage": 1.65 })), "mem.volts");
+    expect(adviceLine(far)).toBe("careful Memory voltage past its limit: Memory speed and voltage 1.65 V -> Auto, both together | Safer for the chips | low");
+    expect(far.why).toMatch(/speed comes down with it/);
   });
   it("sends one stick, two on one channel, and hot sticks to what helps", () => {
     const one = input(changed([...without(owner, "ram"), ...kit({ row: DDR4, sticks: 1 })], "ram", { "ram.channels": "Single channel (1 × 64-bit)" }));
@@ -195,7 +211,7 @@ describe("any PC", () => {
     let tries = 0;
     for (const { row, pc } of every()) {
       const [cl, rcd, rp, ras] = row[2].split("-").map(Number), mts = Number(row[1].split("-")[1]), was = 2000 / mts, need = row[1].startsWith("DDR5") ? 295 : 350;
-      for (const { id, timings: t } of memoryTries(pc)) {
+      for (const { id, timings: t } of memoryTries({ ...pc, ramTimings: row[2] })) {
         tries++;
         const now = 2000 / t.mts;
         expect(t.rc).toBeGreaterThanOrEqual(t.ras + t.rp);

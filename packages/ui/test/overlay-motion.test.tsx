@@ -187,11 +187,11 @@ describe("An icon's name", () => {
     expect(card?.getAttribute("aria-hidden")).toBe("true");
     // The next row along shows its name at once, with no fade.
     fireEvent.pointerLeave(pc, { pointerType: "mouse" });
-    fireEvent.pointerEnter(screen.getByRole("link", { name: "Logs" }), { pointerType: "mouse" });
-    expect(document.querySelector(".tip.hint")?.textContent).toBe("Logs");
+    fireEvent.pointerEnter(screen.getByRole("link", { name: "Performance" }), { pointerType: "mouse" });
+    expect(document.querySelector(".tip.hint")?.textContent).toBe("Performance");
     expect(document.querySelector(".tip.hint")?.hasAttribute("data-instant")).toBe(true);
     // A press hides it.
-    fireEvent.pointerDown(screen.getByRole("link", { name: "Logs" }), { pointerType: "mouse" });
+    fireEvent.pointerDown(screen.getByRole("link", { name: "Performance" }), { pointerType: "mouse" });
     expect(document.querySelector(".tip.hint")).toBeNull();
   });
 

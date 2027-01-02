@@ -2,31 +2,31 @@
 
 /* ---------- A drive's counters (pages/drives/HealthRecord.tsx) ---------- */
 .hr, .hr :is(thead, tbody) { display: block; }
-.hr { font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.hr { font-size: var(--fs); line-height: 20px; font-variant-numeric: tabular-nums; }
 .hr tr { display: grid; grid-template-columns: 184px 104px minmax(0, 1fr); gap: 0 16px; padding: 4px 0; }
 .hr tbody tr { box-shadow: 0 -1px 0 var(--hair); }
 .hr :is(th, td) { padding: 0; text-align: left; font-weight: 400; }
-.hr thead th { color: var(--text-3); font-size: 12px; font-weight: 500; }
+.hr thead th { color: var(--text-3); font-size: var(--fs); font-weight: 500; }
 .hr .hr-n { text-align: right; }
 .hr tbody th { display: flex; gap: 8px; min-width: 0; color: var(--text); }
-.hr tbody th code { flex: none; width: 18px; color: var(--text-3); font: 12px/20px var(--font); font-variant-numeric: tabular-nums; }
+.hr tbody th code { flex: none; width: 18px; color: var(--text-3); font: var(--fs)/20px var(--font); font-variant-numeric: tabular-nums; }
 .hr-v { font-weight: 500 !important; white-space: nowrap; }
-.hr-v code { font: 500 12px/20px var(--font); font-variant-numeric: tabular-nums; }
+.hr-v code { font: 500 var(--fs)/20px var(--font); font-variant-numeric: tabular-nums; }
 .hr tbody .hr-says { color: var(--text-2); text-wrap: pretty; }
 .hr tbody .hr-mark { color: var(--text-2); }
 .hr tr.is-look :is(th, .hr-v, .hr-mark) { color: var(--look-text); font-weight: 500; }
 .hr tr.is-bad :is(th, .hr-v, .hr-mark) { color: var(--red-text); font-weight: 500; }
 /* With the drive's own marks there's no room for the sentence beside them, so it goes under the name. */
 .hr.is-sata tr { grid-template-columns: minmax(0, 1fr) 112px repeat(3, 44px); gap: 0 12px; }
-.hr.is-sata tbody .hr-says { grid-column: 1 / -1; padding-left: 26px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.hr.is-sata tbody .hr-says { grid-column: 1 / -1; padding-left: 26px; color: var(--text-3); font-size: var(--fs); line-height: 16px; }
 .hr.is-sata thead .hr-says { display: none; }
-.hr-raw { height: 24px; margin: -2px -8px -2px 0; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 12px var(--font); cursor: pointer; }
+.hr-raw { height: 24px; margin: -2px -8px -2px 0; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 var(--fs) var(--font); cursor: pointer; }
 .hr-raw[aria-pressed="true"] { background: var(--sel); color: var(--text); }
 @media (hover: hover) and (pointer: fine) { .hr-raw:hover { color: var(--text); } }
 @media (max-width: 760px) { .hr-raw { position: relative; } .hr-raw::after { content: ""; position: absolute; inset: -10px 0; } }
 @container page (max-width: 560px) {
   .hr:not(.is-sata) tr { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
-  .hr:not(.is-sata) tbody .hr-says { grid-column: 1 / -1; padding-left: 26px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+  .hr:not(.is-sata) tbody .hr-says { grid-column: 1 / -1; padding-left: 26px; color: var(--text-3); font-size: var(--fs); line-height: 16px; }
   .hr:not(.is-sata) thead .hr-says { display: none; }
   .hr.is-sata tr { grid-template-columns: minmax(0, 1fr) auto repeat(3, 30px); gap: 0 8px; }
 }

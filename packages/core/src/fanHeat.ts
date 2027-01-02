@@ -13,7 +13,8 @@ export interface FanHeat {
   dots: FanStep[];
   /** Where the part sat in games, and how fast the fan turned there. */
   game?: { low: number; high: number; rpm: number };
-  /** The fastest it was seen, rpm. */
+  /** The slowest and the fastest it was seen, rpm. */
+  least: number;
   most: number;
   /** It has stopped and started again before, so standing still is something it does. */
   rests: boolean;
@@ -55,14 +56,14 @@ export function fanHeat(logs: readonly Pick<Recording, "samples" | "sensors">[],
   return {
     heat, line, dots: all.filter((_, i) => i % every === 0),
     ...(then.length >= ENOUGH ? { game: { low, high, rpm: Math.round(middle(then.map((s) => s.rpm))) } } : {}),
-    most: Math.round(seen.reduce((n, s) => Math.max(n, s.rpm), 0)), rests,
+    least: Math.round(seen.reduce((n, s) => Math.min(n, s.rpm), Infinity)), most: Math.round(seen.reduce((n, s) => Math.max(n, s.rpm), 0)), rests,
   };
 }
 
 /** The same from the kept history, which has only the board's fastest fan and no setting: for a PC with no log. */
 export function fastestFanHeat(steps: readonly { temp: number; rpm: number }[], points: readonly HistoryPoint[]): FanHeat {
   const line = steps.map((s) => ({ ...s })), dots = points.flatMap((p) => (p.cpu != null && p.boardFan ? [{ temp: p.cpu, rpm: p.boardFan }] : [])), from = line[0].temp, to = line[line.length - 1].temp;
-  return { heat: "cpu", line, dots: dots.filter((d) => d.temp >= from && d.temp <= to), most: Math.round(dots.reduce((n, d) => Math.max(n, d.rpm), 0)), rests: false };
+  return { heat: "cpu", line, dots: dots.filter((d) => d.temp >= from && d.temp <= to), least: Math.round(dots.reduce((n, d) => Math.min(n, d.rpm), Infinity)), most: Math.round(dots.reduce((n, d) => Math.max(n, d.rpm), 0)), rests: false };
 }
 
 /** What the fan was set to and turned at around a temperature, between the steps either side. Held at the ends of what was seen. */

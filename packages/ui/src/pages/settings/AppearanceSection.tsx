@@ -28,7 +28,7 @@ export function AppearanceSection() {
           </SettingRow>
           {/* Rig's ink is one near-black, so there's no color to pick for it. A color picked before stays until Reset. */}
           <div className="set-block">
-            <div className="set-text"><b id="look-page">Page</b><p className="muted">The tone behind the cards.</p></div>
+            <div className="set-text"><b id="look-page">Page</b></div>
             <div className="look-swatches" role="group" aria-labelledby="look-page">
               {pageTones.map((p) => <Swatch key={p.id} name={p.name} color={dark ? p.dark.bg : p.ground} on={look.page === p.id} onPick={() => setAppearance({ page: p.id })} />)}
             </div>

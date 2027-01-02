@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
-import type { PC, TempUnit } from "@rig/core";
+import type { PC } from "@rig/core";
 import type { PCScene, SceneTheme } from "../scene";
 import type { LabelPoint } from "../sceneLabels";
 import { afterPaint, sceneIn } from "./sceneIn";
@@ -61,7 +61,7 @@ function lateScene(el: HTMLDivElement, opts: { onSelect: (id: string | null) => 
   let real: PCScene | null = null, asked = false, gone = false, handing = false;
   const want = {
     pc: null as PC | null, theme: null as SceneTheme | null, exploded: false, heat: false, zoom: true, spin: false,
-    selected: null as string | null, hovered: null as string | null, marked: null as string | null, unit: null as TempUnit | null,
+    selected: null as string | null, hovered: null as string | null, marked: null as string | null,
   };
   const watchers = new Map<(points: LabelPoint[]) => void, (() => void) | null>();
   /** A part this PC has, as the view itself checks a pick; before the PC is known, any part, as a click can come first. */
@@ -84,7 +84,6 @@ function lateScene(el: HTMLDivElement, opts: { onSelect: (id: string | null) => 
     resetView() { real?.resetView(); },
     setZoomable(v) { if (real) return real.setZoomable(v); want.zoom = v; },
     setSpin(v) { if (real) return real.setSpin(v); want.spin = v; },
-    setTempUnit(unit) { if (real) return real.setTempUnit(unit); want.unit = unit; },
     mark(id) { if (real) return real.mark(id); want.marked = has(id); },
     watch(f) {
       watchers.set(f, real ? real.watch(f) ?? null : null);
@@ -102,7 +101,6 @@ function lateScene(el: HTMLDivElement, opts: { onSelect: (id: string | null) => 
       const s = createScene(el, { onSelect: (id) => { if (!handing) opts.onSelect(id); }, onHover: opts.onHover });
       handing = true;
       try {
-        if (want.unit) s.setTempUnit(want.unit);
         s.setZoomable(want.zoom);
         if (want.exploded) s.setExploded(true);
         if (want.heat) s.setHeat(true);

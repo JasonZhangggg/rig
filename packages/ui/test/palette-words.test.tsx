@@ -89,8 +89,8 @@ describe("Ctrl K finds what people type", () => {
       ["remove an app", "Windows settings: Apps that come with Windows"],
       ["144hz", "Problems: The screen flickers or goes black"],
       ["Stop code: CRITICAL_PROCESS_DIED", "Problems: 0xEF: a part of Windows it can't run without stopped, so it crashed"],
-      ["lower priority", "Pages: Right now"],
-      ["end task", "Pages: Right now"],
+      ["lower priority", "Pages: Apps running now"],
+      ["end task", "Pages: Apps running now"],
     ];
     const got = cases.map(([q]) => { type(p, q); return [q, top(p)]; });
     expect(got).toEqual(cases);
@@ -153,7 +153,7 @@ describe("Ctrl K finds what people type", () => {
 
   it("shows the keyboard hints only where there's a keyboard and a mouse", async () => {
     const p = await openSearch();
-    const foot = p.getByText("to move").closest(".pal-foot")!;
+    const foot = p.getByText(/^to ask Rig/).closest(".pal-foot")!;
     expect(computed(foot, "display")).toBe("flex");
     expect(computed(foot, "display", { width: 400, coarse: true })).toBe("none");
   });

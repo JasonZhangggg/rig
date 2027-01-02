@@ -75,12 +75,11 @@ describe("the shared look", () => {
   });
 
   // On a phone a 40px title took two lines for most part names and the sentence under it five.
-  it("steps titles and the page sentence down on a phone", () => {
-    const tokens = sheets.find(([f]) => f === "tokens.css")[1];
-    const phone = {};
-    tokens.walkAtRules("media", (m) => { if (/max-width:\s*760px/.test(m.params)) m.walkDecls((d) => { phone[d.prop] = d.value; }); });
-    expect(Number(phone["--t-page"]?.match(/(\d+)px/)?.[1])).toBeLessThan(40);
-    expect(Number(phone["--t-lede"]?.match(/(\d+)px/)?.[1])).toBeLessThan(29);
+  it("keeps a page's title and sentence to sizes that fit a phone, so they don't step down there", () => {
+    const tokens = {};
+    sheets.find(([f]) => f === "tokens.css")[1].walkDecls((d) => { tokens[d.prop] ??= d.value; });
+    expect(tokens["--t-page"]).toContain("var(--fs-big)");
+    expect(Number.parseInt(tokens["--fs-big"], 10)).toBeLessThan(30);
   });
 
   // A part's 3D view and its table are Home's cards: the view no longer floats on the ground, the table opens with
@@ -98,14 +97,14 @@ describe("the shared look", () => {
   it("shows a picked choice as underlined words, with no box around any choice", () => {
     const r = plain();
     for (const [sel, d] of r) {
-      if (!/\.(seg|count|shop-maker|rd-live)\b/.test(sel) || /::(after|before)/.test(sel)) continue;
+      if (!/\.(seg|count|shop-maker)\b/.test(sel) || /::(after|before)/.test(sel)) continue;
       expect(filled(d.background ?? d["background-color"]), `${sel} background`).toBe(false);
       expect(d["box-shadow"] ?? "none", `${sel} box-shadow`).toMatch(/^(none|inset 0 -1px 0 var\(--line\))$/);
       expect(pill(d["border-radius"]), `${sel} border-radius`).toBe(false);
     }
     const picked = [...r].find(([sel]) => sel.includes(".seg button") && sel.includes("[aria-pressed=\"true\"]") && sel.endsWith("::after"));
     expect(picked?.[1].background).toBe("var(--text)");
-    for (const sel of [".count", ".rd-live", ".shop-maker"]) expect([...r.keys()].some((k) => k.includes(sel) && k.endsWith("::after")), sel).toBe(true);
+    for (const sel of [".count", ".shop-maker"]) expect([...r.keys()].some((k) => k.includes(sel) && k.endsWith("::after")), sel).toBe(true);
   });
 
   // Can it run, Upgrades and Manuals had an ink cross from a local rule; the widget and sensor finders still showed

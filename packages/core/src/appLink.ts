@@ -6,7 +6,7 @@
 import type { Route } from "./model";
 
 /** The pages an answer can link to. Never the sign-in page, or Ask itself. */
-export const LINK_PAGES = ["overview", "pc", "changes", "tune", "windows", "upgrades", "games", "logs", "recorded", "events", "running", "manuals", "safety", "devices", "sleep", "apps", "test", "settings"] as const satisfies readonly Route[];
+export const LINK_PAGES = ["overview", "pc", "changes", "tune", "windows", "upgrades", "games", "logs", "recorded", "events", "running", "performance", "manuals", "safety", "devices", "sleep", "apps", "test", "settings"] as const satisfies readonly Route[];
 export type LinkPage = (typeof LINK_PAGES)[number];
 
 /** The dialogs an answer can open: the connection check, startup apps, Share a report, Can it run, and Why is it slow or loud. Each only looks or shows; none changes anything by opening. */
@@ -89,6 +89,9 @@ export function parseAppLink(url: string | undefined): AppLink | null {
 /** The names answers use for Rig's own places. Only names that can't mean a page of Windows' or an app's: "Settings" alone isn't one. */
 const PLACE_NAMES: [string, AppLink][] = [
   ["Home page", { kind: "page", page: "overview" }],
+  ["Performance page", { kind: "page", page: "performance" }],
+  ["Problems page", { kind: "page", page: "events" }],
+  // What answers written before Performance and Problems call them.
   ["Logs page", { kind: "page", page: "logs" }],
   ["Events page", { kind: "page", page: "events" }],
   ["Events view", { kind: "page", page: "events" }],

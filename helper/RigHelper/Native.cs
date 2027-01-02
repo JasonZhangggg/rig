@@ -286,7 +286,7 @@ static partial class Native
     public record Signal(double PixelHz, double LineHz, double FrameHz, int Width, int Height, int TotalWidth, int TotalHeight)
     {
         /// Null when a driver leaves the figures open, as virtual screens' do: it writes a number at the very top of 32 bits
-        /// for each, so a screen would run at 1 Hz and 4,295 MHz.
+        /// for each, so a screen would run at 1 Hz and 4295 MHz.
         public static Signal? Of(ulong pixels, uint lines, uint linesPer, uint frames, uint framesPer, int width, int height, int totalWidth, int totalHeight) =>
             pixels > 0 && linesPer > 0 && framesPer > 0 && pixels is not (>= 0xFFFFFFF0 and <= uint.MaxValue) ? new(pixels, (double)lines / linesPer, (double)frames / framesPer, width, height, totalWidth, totalHeight) : null;
     }

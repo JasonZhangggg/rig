@@ -3,8 +3,11 @@
 // app, the website and Ask all say the same.
 
 import { fieldsOf } from "./fields";
-import { isNoValue, isTable, type FactFormat, type FactFrom, type FactValue, type FieldDef, type NoValue, type Sheet, type SheetRow, type UnitFacts, type Why } from "./model";
+import { isNoValue, isTable, type FactFormat, type FactFrom, type FactKind, type FactValue, type FieldDef, type NoValue, type Sheet, type SheetRow, type UnitFacts, type Why } from "./model";
+import { mhzDigits } from "../units";
+import { sizesIn } from "./table";
 import { derived } from "./derive";
+import type { FigureId, ReadingId } from "./factIds";
 
 /** The usual words for each reason. A reader's own `say` wins. */
 export const whyWords: Record<Why, string> = {
@@ -12,7 +15,7 @@ export const whyWords: Record<Why, string> = {
   admin: "Needs admin rights",
   pawnio: "Needs the sensor driver",
   driver: "Needs the maker's driver",
-  asleep: "Asleep now",
+  asleep: "Asleep",
   failed: "Asked, but no answer",
   nofigure: "No published figure",
   here: "Shown in Rig on the PC itself",
@@ -25,7 +28,7 @@ const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
 const units: Record<Exclude<FactFormat, "text" | "yesno" | "onoff" | "date" | "list" | "table">, (n: number) => string> = {
   count: (n) => grouped(n),
   hz: (n) => `${trim(n, 2)} Hz`,
-  mhz: (n) => `${grouped(n, 1)} MHz`,
+  mhz: (n) => `${mhzDigits(n, 1)} MHz`,
   mts: (n) => `${Math.round(n)} MT/s`,
   // As drives are sold: a TB is 10^12 bytes.
   bytes: (n) => (n >= 1e12 ? `${grouped(n / 1e12, 1)} TB` : n >= 1e9 ? `${grouped(n / 1e9, 1)} GB` : `${grouped(n / 1e6, 1)} MB`),
@@ -59,9 +62,9 @@ export function factDate(s: string): string {
 /** A value in words, as its field writes it. */
 export function factWords(v: FactValue, as: FactFormat = "text"): string {
   if (isTable(v)) return v.rows.length === 1 ? "1 row" : `${grouped(v.rows.length)} rows`;
-  if (Array.isArray(v)) return v.join(", ");
+  if (Array.isArray(v)) return sizesIn(v.join(", "));
   if (typeof v === "boolean") return as === "onoff" ? (v ? "On" : "Off") : v ? "Yes" : "No";
-  if (typeof v === "string") return as === "date" ? factDate(v) : v;
+  if (typeof v === "string") return as === "date" ? factDate(v) : sizesIn(v);
   return as in units ? units[as as keyof typeof units](v) : String(v);
 }
 
@@ -75,7 +78,7 @@ function answer(unit: UnitFacts, f: FieldDef): { value?: FactValue; no?: NoValue
       else if (isNoValue(v)) no ??= v;
       else return { value: v, from };
     } else {
-      const v = derived(f.id, unit);
+      const v = derived(f.id, unit, from);
       if (v !== undefined && !isNoValue(v)) return { value: v, from };
       // Worked out on the PC before the list it came from was left behind (withoutPrivate).
       const sent = unit.facts[f.id];
@@ -87,10 +90,13 @@ function answer(unit: UnitFacts, f: FieldDef): { value?: FactValue; no?: NoValue
   return { no: no ?? { why: "unsupported" }, from: f.from[0] };
 }
 
+/** What's said beside a value that isn't read from this PC. A limit read here says so in its label. */
+const saidOf = (f: FieldDef, from: FactFrom) => (f.is === "guess" ? "likely" : from === "list" ? f.source ?? "looked up" : f.is === "model" ? "looked up" : undefined);
+
 const row = (unit: UnitFacts, f: FieldDef): SheetRow => {
-  const { value, no, from } = answer(unit, f);
+  const { value, no, from } = answer(unit, f), said = value === undefined ? undefined : saidOf(f, from);
   return {
-    id: f.id, label: f.label, from, ...(f.what ? { what: f.what } : {}), ...(f.here === "serial" ? { serial: true } : {}),
+    id: f.id, label: f.label, from, is: f.is, ...(said ? { said } : {}), ...(f.what ? { what: f.what } : {}), ...(f.here === "serial" ? { serial: true } : {}),
     ...(value !== undefined ? { value, text: factWords(value, f.as) } : { why: no!.why, say: no!.say ?? whyWords[no!.why] }),
   };
 };
@@ -106,10 +112,25 @@ export function sheetOf(unit: UnitFacts): Sheet {
   };
 }
 
-/** One fact of a unit: read, published or worked out. Undefined when it has none. */
-export function factOf(unit: UnitFacts | undefined, id: string): FactValue | undefined {
+/** Any fact as its row, which says what it is. For code that walks the table; a place that knows its id asks factOf or figureOf. */
+export const factRow = (unit: UnitFacts | undefined, id: string): SheetRow | undefined => {
   const f = unit && groupsFor(unit).flatMap((g) => g.fields).find((x) => x.id === id);
-  return f ? answer(unit, f).value : undefined;
+  return f && row(unit, f);
+};
+
+/** One fact of a unit as it is: read here, or worked out from what was. Undefined when it has none. */
+export const factOf = (unit: UnitFacts | undefined, id: ReadingId): FactValue | undefined => factRow(unit, id)?.value;
+
+/** One that isn't a reading: a limit, a published figure or a guess, with what must be said beside it. */
+export interface Figure<T extends FactValue = FactValue> { value: T; text: string; is: FactKind; said?: string }
+export function figureOf(unit: UnitFacts | undefined, id: FigureId): Figure | undefined {
+  const r = factRow(unit, id);
+  return r?.value === undefined ? undefined : { value: r.value, text: r.text!, is: r.is, ...(r.said ? { said: r.said } : {}) };
+}
+/** The same, where it's a number. */
+export function limitOf(unit: UnitFacts | undefined, id: FigureId): number | undefined {
+  const v = figureOf(unit, id)?.value;
+  return typeof v === "number" ? v : undefined;
 }
 
 /** The units of a part, the one its page is about first. */

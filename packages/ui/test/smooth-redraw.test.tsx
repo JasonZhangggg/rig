@@ -1,4 +1,4 @@
-// A new reading every two seconds draws again only what shows it: screens that show names, chat or buttons stay as they are.
+// A new reading every second draws again only what shows it: screens that show names, chat or buttons stay as they are.
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isBackground, type PC } from "@rig/core";

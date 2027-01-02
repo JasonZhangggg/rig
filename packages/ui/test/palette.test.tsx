@@ -158,7 +158,7 @@ describe("Ctrl K finds everything", () => {
     type(p, "background log for");
     // The demo makes Atlas's background logs after it opens.
     const hit = (await p.findAllByRole("button", { name: /^Background log for/ }, { timeout: 15000 }))[0];
-    expect(hit.textContent).toMatch(/Background log, in Readings and Events/);
+    expect(hit.textContent).toMatch(/Background log\. /);
     expect(hit.textContent).not.toMatch(/Recording for|Finished/);
   }, 20000);
 });

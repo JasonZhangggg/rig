@@ -219,6 +219,15 @@ public static class Signature
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
 
+    /// Who signed a file and whether Windows trusts it, for showing: a signature that's broken, or whose maker Windows doesn't
+    /// know, keeps its name and isn't trusted. Null when nobody signed it.
+    public static (string? By, bool Trusted) Look(string path)
+    {
+        if (Signer(path) is string by) return (by.Length > 0 ? by : "Unknown", true);
+        try { return Subject(path) is { Length: > 0 } claimed ? (claimed, false) : (null, false); }
+        catch (Exception e) when (e is UnauthorizedAccessException or DllNotFoundException) { return (null, false); }
+    }
+
     /// The signer's name when the file carries a valid signature of its own (empty when Windows won't name the signer), else
     /// null. Never a catalog's: the installer step starts only a file signed in itself.
     public static string? Embedded(string path)

@@ -2,15 +2,20 @@
 // it says what it means. The rows of one card are one Tab stop, with the arrow keys between them.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { isTable, type SheetRow } from "@rig/core";
+import { copy as put, menuOn } from "../Menu";
+import { searchOnline } from "../searchOnline";
 import { useTip, type TipContent } from "../Tip";
 import { useTempText } from "../../state";
 import { ShimmerLine } from "./parts";
+import { Words } from "./Words";
 import { useSheet } from "./context";
 import { valuesIn } from "./facts";
 
 /** Past this many letters a value takes a line of its own, from the left, so it breaks in fewer places. */
 const LONG = 44;
-/** A list longer than this opens in the side sheet. */
+/** Up to this many a value fits a line of any panel, so it's kept on one. */
+const SHORT = 24;
+/** A list longer than this opens in the pop-up. */
 const MANY = 8;
 const SAID_MS = 1400;
 
@@ -31,29 +36,35 @@ export interface FactRowProps {
 }
 
 export function FactRow({ row: r, name = r.label, note, noteId, look, children }: FactRowProps) {
-  const { open } = useSheet();
+  const { open, unit } = useSheet();
   const inUnit = useTempText();
   const [said, setSaid] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
   const text = inUnit(r.text ?? ""), hidden = !!r.serial && !shown, inSheet = opens(r);
+  // A fact of the design (its code name, its die) can't pass for a reading, so its hover card says it's looked up. Any other says so beside its value.
+  const source = r.said && r.is !== "model" ? r.said : undefined, what = r.said && r.is === "model" ? [r.what, "Looked up for this model."].filter(Boolean).join(" ") : r.what;
+  const whole = source ? `${text}, ${source}` : text;
+  const short = whole.length <= SHORT && note == null && !children;
   const copy = async () => {
     let ok = false;
-    try { await navigator.clipboard.writeText(`${r.label}: ${text}`); ok = true; } catch { /* no clipboard here */ }
+    try { await navigator.clipboard.writeText(`${r.label}: ${whole}`); ok = true; } catch { /* no clipboard here */ }
     setSaid(ok ? "Copied" : "Couldn't copy it");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setSaid(null), SAID_MS);
   };
   const press = () => (hidden ? setShown(true) : inSheet ? open(r.id) : void copy());
-  const does = hidden ? `Show ${name}` : inSheet ? `${name}: ${valuesIn([r])} values. Open` : `Copy ${name}: ${text}`;
+  const does = hidden ? `Show ${name}` : inSheet ? `${name}: ${valuesIn([r])} values. Open` : `Copy ${name}: ${whole}`;
   return (
     <div className={`ps-row${text.length > LONG && !inSheet && !hidden ? " is-long" : ""}${look ? " is-look" : ""}`} data-fact={noteId ? `${r.id} ${noteId}` : r.id} data-said={said ? "" : undefined}
-      data-tip-title={r.what ? name : undefined} data-tip={r.what}>
+      data-tip-title={what ? name : undefined} data-tip={what} {...menuOn(name, () => (hidden ? [{ label: "Show", run: () => setShown(true) }] : [
+        inSheet && { label: "Open", run: () => open(r.id) }, { label: "Copy", run: () => put(text) }, { label: "Copy with its name", run: () => put(`${r.label}: ${whole}`) }, "line", !r.serial && !inSheet && { label: "Search online", run: () => searchOnline(`${unit.name} ${r.label}`) }]))}>
       <dt>{name}</dt>
-      <dd>
-        {hidden ? <span className="ps-show">Show</span> : inSheet ? <span className="ps-open">{Array.isArray(r.value) ? `${r.value.length} of them` : text}<Chevron /></span> : children ?? text}
+      <dd className={short ? "nb" : undefined}>
+        {hidden ? <span className="ps-show">Show</span> : inSheet ? <span className="ps-open">{Array.isArray(r.value) ? `${r.value.length} of them` : text}<Chevron /></span> : children ?? (short ? text : <Words text={text} />)}
         {note != null && !hidden && <> <small>{typeof note === "string" ? inUnit(note) : note}</small></>}
+        {source && !hidden && !inSheet && <> <small>{source}</small></>}
         {said && <span className="ps-said" role="status">{said}</span>}
       </dd>
       <button type="button" className="ps-press" aria-label={does} aria-haspopup={inSheet ? "dialog" : undefined} onClick={press} />

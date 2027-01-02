@@ -335,9 +335,8 @@ describe("one colour, one meaning", () => {
     expect(readFileSync(join(styles, "components.css"), "utf8")).not.toMatch(/:has\(\.(chart-line|lg)-cpu\)/);
   });
 
-  it("marks now in blue on a part's heat line, its temperature range and part by part", () => {
+  it("marks now in blue on a part's heat line and part by part", () => {
     expect(ruled("lede.css", ".hl-dot i", "background")).toBe("var(--now)");
-    expect(ruled("pages/temp-range.css", ".trange-mark", "background")).toBe("var(--now)");
     expect(ruled("pages/partbypart.css", ".pbp-dot", "background")).toBe("var(--now)");
     for (const theme of both) expect(resolved("--now", theme), theme).toBe(resolved("--accent", theme));
   });
@@ -357,9 +356,7 @@ describe("one colour, one meaning", () => {
     for (const theme of both) expect(resolved("--hi", theme), theme).toBe(resolved("--accent", theme));
   });
 
-  it("keeps the accent off info chips, and washes a manual's search hit in it as a selection", () => {
-    expect(ruled("components.css", ".chip.info", "color")).toBe("var(--text-2)");
-    expect(ruled("components.css", ".pal-badge.info", "color")).toBe("var(--text-2)");
+  it("washes a manual's search hit in it as a selection", () => {
     expect(ruled("pages/manuals.css", ".mn-snippet mark", "background")).toMatch(/var\(--accent\)/);
   });
 });

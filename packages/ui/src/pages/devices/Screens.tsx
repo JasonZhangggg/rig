@@ -1,4 +1,4 @@
-// A screen's side sheet on My PC's Devices tab: the screens drawn to scale where Windows has them, when there are
+// A screen's pop-up on My PC's Devices tab: the screens drawn to scale where Windows has them, when there are
 // several, and this one's resolution, refresh rate, scale, HDR, whether it's the main screen and where it sits, each as
 // now and a choice. Picking another value opens Rig's card for the `display` op (packages/core/src/screens.ts) under the
 // rows: it reads first, runs once approved, and then asks "Keep these settings? Going back in 15 s", so a screen that

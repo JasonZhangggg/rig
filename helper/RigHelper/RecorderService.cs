@@ -162,6 +162,8 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
         while (!stop.IsCancellationRequested)
         {
             long now = Now;
+            // The clock was set back: everything is due now, not once it has caught up with where it was.
+            if (now < lastRound) lastRound = lastSample = lastApps = lastStatus = lastPrune = lastWatchdog = detailUntil = 0;
             (List<SensorDto> Kept, Reading Reading)? lastReading = null;
             try
             {
@@ -182,7 +184,8 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
                     probes?.Publish(new ProbeEngine.Snap(now, sensors, reading));
                     lastReading = (kept, reading);
                 }
-                // The sensors are read every second while a custom log wants them that often; the recorder's own rounds stay five seconds apart.
+                // The sensors are read every second while a custom log wants them that often (a slow part less often, Pace.cs); the
+                // recorder's own rounds stay five seconds apart.
                 if (hw != null && lastReading != null && now - lastRound >= TickMs - 500)
                 {
                     lastRound = now;
@@ -232,6 +235,7 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
                         lastSample = now;
                     }
                     ring.Add(entry);
+                    RecentReadings.Answer(dataDir, ring.Of(headerId), kept);
                 }
                 lastT = now;
                 failures = 0;

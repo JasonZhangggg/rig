@@ -97,7 +97,7 @@ describe("Ask knows what you were looking at", () => {
     await screen.findByText(/Things to look at/i);
     await go("events");
     fireEvent.click((await screen.findAllByText("Discord.exe crashed"))[0].closest("button")!);
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask about it" }));
     await screen.findByText(/^Answer to: Windows logged/);
     const [about] = c.sent.at(-1)!.at(-1)!.context!;
     expect(about).toMatchObject({ kind: "event", source: expect.any(String), eventId: expect.any(Number), at: expect.any(Number) });

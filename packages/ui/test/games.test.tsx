@@ -30,12 +30,11 @@ describe("Games", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); });
   afterEach(() => cleanup());
 
-  it("is a tab of Logs, marked as the one open", async () => {
+  it("is on Performance's list, marked as the one open", async () => {
     await openGames();
     await screen.findByRole("list", { name: "Games" });
-    const tabs = screen.getByRole("navigation", { name: "Logs" });
-    expect(within(tabs).getByRole("link", { name: "Games" }).getAttribute("aria-current")).toBe("page");
-    expect(within(tabs).getByRole("link", { name: "Readings" }).getAttribute("aria-current")).toBeNull();
+    const list = screen.getByRole("navigation", { name: "Performance" });
+    expect([...list.querySelectorAll("[aria-current]")].map((a) => a.querySelector("b")!.textContent)).toEqual(["Games"]);
   });
 
   it("lists the week's games most played first and opens one", async () => {
@@ -257,7 +256,7 @@ describe("Games", () => {
     fireEvent.blur(row);
     expect(document.querySelector(".tip")).toBeNull();
     fireEvent.click(row);
-    const bars = await screen.findByRole("img", { name: /^Frame rate now \d+ fps, tuned \d+ fps$/ });
+    const bars = await screen.findByRole("img", { name: /^Frame rate \d+ fps, tuned \d+ fps$/ });
     expect(bars.getAttribute("tabindex")).toBe("0");
     fireEvent.focus(bars);
     expect([...document.querySelectorAll(".tip")].map((c) => c.textContent).some((c) => /^What tuning changesAverage\+\d+ fpsWorst moments\+\d+ fps$/.test(c!))).toBe(true);
@@ -308,6 +307,8 @@ describe("Games", () => {
 
   it("says when a game's address isn't one Rig has seen, after looking through the month", async () => {
     location.hash = "games/no-such-game";
+    // Rig opens on an address that's already there, so its change is over by then.
+    await new Promise((r) => setTimeout(r, 20));
     render(<RigApp client={new DemoClient()} />);
     expect(await screen.findByText("Rig hasn't seen that game in the last 30 days.")).toBeTruthy();
     expect(screen.getByText("Games this month")).toBeTruthy();

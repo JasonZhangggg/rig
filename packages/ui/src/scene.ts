@@ -7,7 +7,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { endDragsOnRelease } from "./dragEnd";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
-import { formatTemp, pcBuild, placeDrives, type CaseShape, type CoolerShape, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
+import { pcBuild, placeDrives, type CaseShape, type CoolerShape, type DrivePlace, type PC, type Part } from "@rig/core";
 import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
@@ -88,8 +88,6 @@ export interface PCScene {
   setZoomable(v: boolean): void;
   /** Slow side-to-side sway, for previews. */
   setSpin(v: boolean): void;
-  /** The unit the part labels show temperatures in. */
-  setTempUnit(unit: TempUnit): void;
   /** Lights a part up and keeps it lit, without showing it alone: a page's own pick, such as a pin or a ruler on Home. */
   mark(id: string | null): void;
   /**
@@ -391,7 +389,6 @@ export function createScene(
     pickables: [] as THREE.Mesh[],
     labels: {} as Record<string, Label>,
     pulses: [] as THREE.Sprite[],
-    tempUnit: "c" as TempUnit,
     /** Each drive's own pieces, by its place in pc.drives. */
     drives: new Map<number, THREE.Object3D[]>(),
   };
@@ -579,13 +576,13 @@ export function createScene(
     return obj;
   }
 
-  /** What each label says, in the order the parts list beside the view uses, so a phone's numbers read the same in both. */
+  /** Each label's part, with no reading beside it, in the order the parts list beside the view uses, so a phone's numbers read the same in both. */
   function refreshLabels() {
     const order = Object.keys(parts());
     const ids = Object.keys(state.labels).sort((a, b) => order.indexOf(a) - order.indexOf(b));
     labels.setItems(ids.flatMap((id) => {
       const p: Part | undefined = parts()[id];
-      return p ? [{ id, title: p.type, value: p.temp ? formatTemp(p.temp, state.tempUnit, { mark: "degree" }) : undefined, warn: p.warn }] : [];
+      return p ? [{ id, title: p.type, warn: p.warn }] : [];
     }));
   }
 
@@ -1805,7 +1802,6 @@ export function createScene(
       }
       invalidate();
     },
-    setTempUnit(unit) { state.tempUnit = unit; refreshLabels(); invalidate(); },
     mark(id) {
       const next = id && parts()[id] ? id : null;
       if (next === state.marked) return;

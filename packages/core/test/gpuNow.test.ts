@@ -32,6 +32,12 @@ describe("an AMD card, whose driver doesn't say", () => {
     expect(now(unit, { load: 99, watts: 150 })).toMatchObject({ says: "Working, 99% load" });
     expect(now(unit, { load: 99, watts: 150 }).hold).toBeUndefined();
   });
+  it("calls the model's published watts rated, and holds nothing against them", () => {
+    const facts = Object.fromEntries(Object.entries(rx6700xt.facts).filter(([id]) => !id.startsWith("gpu.limit.power")));
+    const n = now({ ...rx6700xt, facts }, { load: 99, watts: 240 });
+    expect(n).toMatchObject({ rated: 230, says: "Working, 99% load" });
+    expect(n.limit).toBeUndefined();
+  });
   it("says heat when it stands at its own limit", () => {
     expect(gpuNow(rx6700xt, sensorRows("gpu", rx6700xt.name, [reading("load", "GPU Core", 99), reading("temperature", "GPU Core", 109)]), { limit: 110 }).says).toBe("Heat limited, 109°C");
   });

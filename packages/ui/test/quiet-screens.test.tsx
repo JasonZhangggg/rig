@@ -71,7 +71,7 @@ describe("Changes", () => {
     const client = new DemoClient();
     client.changes = async () => [];
     await show("changes", client);
-    await screen.findByRole("region", { name: "Every change, with an Undo" });
+    await screen.findByText("No changes yet");
     expect(screen.queryByText("You see every change first, say yes, and can undo it.")).toBeNull();
   });
 });

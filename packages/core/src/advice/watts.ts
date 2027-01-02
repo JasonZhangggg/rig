@@ -1,6 +1,7 @@
 // What a PC draws and what its parts may draw: the graphics card's power limit, and whether the supply is big enough.
 
-import { factOf } from "../sheet/sheet";
+import type { FigureId } from "../sheet/factIds";
+import { limitOf } from "../sheet/sheet";
 import type { UnitFacts } from "../sheet/model";
 
 /** The rest of a desktop: board, memory, drives and fans. Rig's own allowance, the one Upgrades counts with. */
@@ -49,7 +50,7 @@ export interface CpuDraw { watts: number; from: "limit" | "maker" }
  * thousands of watts there, so over 400 W or three times its rating isn't counted. Then its maker's figure.
  */
 export function cpuDraw(cpu: UnitFacts | undefined): CpuDraw | undefined {
-  const num = (id: string) => { const v = factOf(cpu, id); return typeof v === "number" && v > 0 ? v : undefined; };
+  const num = (id: FigureId) => limitOf(cpu, id) || undefined;
   const rated = num("cpu.tdp"), limit = num("cpu.pl2") ?? num("cpu.ppt");
   if (limit && limit <= 400 && (!rated || limit <= rated * 3)) return { watts: limit, from: "limit" };
   const maker = num("cpu.maxTurboPower") ?? rated;

@@ -13,6 +13,7 @@ import { PartsAsk } from "./pages/PartsEditor";
 import { Sidebar } from "./components/Sidebar";
 import { AskPanel } from "./components/AskPanel";
 import { useNoStrayDrops, Waiting } from "./components/Waiting";
+import { Menus } from "./components/Menu";
 import { Palette } from "./components/Palette";
 import { SlowLoudSheet } from "./components/SlowLoud";
 import { CanItRunSheet } from "./components/CanItRun";
@@ -31,11 +32,8 @@ import { Chat } from "./pages/Chat";
 import { Changes } from "./pages/Changes";
 import { Tune } from "./pages/Tune";
 import { WindowsSettings } from "./pages/WindowsSettings";
-import { Games } from "./pages/Games";
 import { EventLog } from "./pages/logs/EventLog";
-import { RightNow } from "./pages/logs/RightNow";
-import { Readings } from "./pages/logs/Readings";
-import { RecordingsView } from "./pages/logs/Recordings";
+import { Performance } from "./pages/performance/Performance";
 import { goBack, pageTop, pointerLed, restore, takeBack } from "./nav";
 import { Web } from "./pages/Web";
 import { SignIn } from "./pages/SignIn";
@@ -201,8 +199,11 @@ function SceneFeed() {
   // Wired during the commit, so a part clicked the instant the page draws isn't lost before effects run.
   // Closing a part (All parts, Escape, a click on nothing) is a step back to the parts list, so it lands where the list
   // was; the address says so first, and the list follows it.
+  const telling = useRef(false);
   useLayoutEffect(() => {
     getStage().onSelect = (id) => {
+      // Rig told the view, not the person: the page already knows.
+      if (telling.current) return;
       if (!id && /^#pc\/./.test(location.hash)) { goBack("pc"); return; }
       // Away from My PC only the page lets go of a part (below), never over one a link has just picked on its way there.
       if (!id && ui.route !== "pc") return;
@@ -224,20 +225,20 @@ function SceneFeed() {
   useEffect(() => { built.current = theme; scene.setPC(drawn, theme); }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (built.current !== theme) { built.current = theme; scene.setTheme(theme); } }, [theme, scene]);
   useEffect(() => { scene.update(drawn); }, [drawn, scene]);
-  useEffect(() => { scene.setTempUnit(ui.tempUnit); }, [ui.tempUnit, scene]);
   useEffect(() => {
     const onPC = ui.route === "pc";
     scene.setExploded(onPC && ui.exploded);
   }, [ui.route, ui.exploded, scene]);
-  // A part this PC doesn't have (a link from another PC) isn't picked: the view would let go of it as if it were closed,
-  // a step back that Back would return to. My PC opens the parts list in its place.
+  // The view shows what the page is about: the part whose page is open, alone, and the whole PC on every other page,
+  // however the person got there (the sidebar, Back, a link). Told again after the PC is drawn afresh, which forgets it.
+  const alone = ui.route === "pc" && ui.selected && pc.parts?.[ui.selected] ? ui.selected : null;
   useEffect(() => {
-    if (ui.route === "pc" && ui.selected && pc.parts?.[ui.selected]) scene.select(ui.selected);
-    else if (ui.route !== "pc") {
-      const had = ui.selected;
-      scene.select(null);
-      if (had) set((u) => (u.selected === had ? { selected: null } : {}));
-    }
+    telling.current = true;
+    try { scene.select(alone); } finally { telling.current = false; }
+  }, [alone, shape, scene]);
+  // Another page leaves no part picked behind it.
+  useEffect(() => {
+    if (ui.route !== "pc" && ui.selected) set((u) => (u.route !== "pc" && u.selected ? { selected: null } : {}));
   }, [ui.route, pc.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
@@ -314,7 +315,7 @@ function Root() {
     if (newRoute || !at || at === document.body) main()?.focus({ preventScroll: true });
   }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const Page = { overview: Overview, pc: PCPage, chat: Chat, changes: Changes, tune: Tune, windows: WindowsSettings, upgrades: PCPage, games: Games, history: Readings, logs: Readings, recorded: RecordingsView, events: EventLog, running: RightNow, manuals: PCPage, safety: PCPage, devices: PCPage, sleep: PCPage, apps: PCPage, test: PCPage, web: Web, signin: Overview, settings: Settings }[ui.route];
+  const Page = { overview: Overview, pc: PCPage, chat: Chat, changes: Changes, tune: Tune, windows: WindowsSettings, upgrades: PCPage, games: Performance, history: Performance, logs: Performance, recorded: Performance, events: EventLog, running: Performance, performance: Performance, manuals: PCPage, safety: WindowsSettings, devices: PCPage, sleep: WindowsSettings, apps: WindowsSettings, test: Tune, web: Web, signin: Overview, settings: Settings }[ui.route];
   return (
     <>
       <SceneFeed />
@@ -333,6 +334,7 @@ function Root() {
       <SlowLoudSheet />
       <CanItRunSheet />
       <Palette />
+      <Menus />
       <UpdateNotice />
       <SafeModeNotice />
       <WatchOpener />

@@ -51,7 +51,7 @@ Get-Content "$env:LOCALAPPDATA\app.rig.desktop\logs\Rig.log" -Tail 80
 Each line says where it came from:
 
 - `start:` is each step of the first read, timed. A step that never says "took" is where Rig is stuck. After 45 seconds the screen names that step too.
-- `helper:` is the helper being started (with or without admin) and each call to it. The sensor reading every few seconds (`snapshot`) only shows when it takes a second or more, or fails.
+- `helper:` is the helper being started (with or without admin) and each call to it. The sensor reading every second (`snapshot`) only shows when it takes a second or more, or fails. A slow read (Windows' event log, the parts, the running apps) runs beside the sensors and says `aside`; it shows when it took two seconds or more. `sensors: a reading every ...`, two minutes after a start and every six hours, says how far apart readings really came, how long one takes, how much of one core that is, and the slowest parts. The self-test has the same figures under `snapshotCost`.
 - `server:` is each call to the Rig server with its status and time. Ids and codes are left out.
 - `sensors:` is when readings stop or come back. `update:` is the auto-updater, which only runs in installed builds.
 

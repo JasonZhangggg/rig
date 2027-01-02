@@ -11,7 +11,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { linesOf } = await import("./storage-sheet");
+const { linesOf, cellsOf } = await import("./storage-sheet");
 
 async function openStorage(client = new DemoClient({ newDrive: true })) {
   location.hash = "pc";
@@ -24,7 +24,7 @@ async function openStorage(client = new DemoClient({ newDrive: true })) {
 /** The new drive's box on the map. */
 const newDrive = async () => {
   const group = await screen.findByRole("group", { name: /: new drive, not set up yet$/ }, { timeout: 4000 });
-  return { group, box: group.closest("li")! };
+  return { group, box: group.closest("tr")! };
 };
 
 let pace = 1;
@@ -36,10 +36,7 @@ describe("Setting up a new drive", () => {
     await openStorage();
     const { group, box } = await newDrive();
     const row = within(box);
-    expect(group.textContent).toMatch(/^932 GBSamsung 990 EVO PlusNot set up yet/);
-    // How it connects and why File Explorer doesn't show it are on its card.
-    fireEvent.pointerEnter(group, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")!.textContent).toMatch(/Samsung 990 EVO Plus 1 TB.*M\.2 NVMe SSD, slot M2_2.*File Explorer doesn't show it/);
+    expect(box.textContent).toMatch(/^Samsung 990 EVO PlusNot set up yet, M\.2 NVMe SSD, slot M2_2.*932 GB/);
     const go = within(group).getByRole("button", { name: "Set up this drive…" });
     expect(go.className).toBe("btn primary sm");
     // Nothing on it yet, so there's no sheet to open.
@@ -118,7 +115,8 @@ describe("Setting up a new drive", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("group", { name: /new drive, not set up yet/ })).toBeNull());
     const line = (await linesOf("Drives")).find((b) => /990 EVO Plus/.test(b.textContent!))!;
-    expect(line.textContent).toMatch(/^931 GB freeE: 990 EVO Plus/);
+    expect(line.textContent).toBe("E: 990 EVO Plus");
+    expect(cellsOf(line).Free.textContent).toMatch(/^931 GB of/);
     expect(screen.queryByText(/a new drive to set up/)).toBeNull();
   }, 20_000);
 

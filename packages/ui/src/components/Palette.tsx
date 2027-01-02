@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { codeHelp, codeIn, problemsFor, eventTitle, findChats, gameLibrary, insightContext, machineWord, memoryGbOf, settingGroups, sheetOf, unitsOf, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PC, type PCEvent, type Route, type Upgrade } from "@rig/core";
 import { useApp, useTemp, useTempText, useUI } from "../state";
 import { lastOnly } from "../heatWords";
-import { focusSection, introOf, settingsSections } from "../pages/settings/sections";
+import { focusSection, settingsSections } from "../pages/settings/sections";
 import { clock, customWord, kindWord, minutes, shortDay, stateWord, whenRan } from "../pages/logs/words";
 import { eventAbout, eventQuestion } from "../pages/logs/Events";
 import { askAbout } from "../askAbout";
@@ -28,19 +28,21 @@ import { tunedParts } from "../pages/tuning/useTuning";
 /** What a page is about, so a search in a person's own words finds it. */
 const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
   overview: ["Your dashboard: health, temperatures and things to look at", "home dashboard overview health summary tiles customize"],
-  pc: [`Your ${word} in 3D with every part and how warm it runs`, "my pc laptop 3d parts specs components hardware temperature"],
-  games: ["In Logs: how your games ran and how warm they got", "games fps gaming performance tuning"],
+  pc: [`Your ${word} in 3D with every part and what it is`, "my pc laptop 3d parts specs components hardware"],
+  performance: ["Task Manager and more: every app and part now, and back to the last month", "performance task manager monitor live graphs charts cores per core utilization usage load clock hwinfo"],
+  games: ["On Performance: how your games ran and how warm they got", "games fps gaming performance tuning"],
   upgrades: [`On My ${word}: parts that fit, with prices`, "upgrades buy parts price prices compatible compatibility ram memory ssd storage graphics card gpu cpu processor cooler fan power supply psu wattage"],
   manuals: [`On My ${word}: every part's manual, drivers and BIOS`, "manuals manual diagrams pdf drivers driver bios update updates newest latest version"],
-  safety: [`On My ${word}: Windows updates, virus protection, the firewall and backup`, "safety safe secure security up to date windows update updates restart antivirus anti-virus virus defender malware firewall backup backups backed up onedrive file history system image windows backup recovery options advanced startup protection system restore points safe mode bitlocker encryption"],
+  safety: [`On Windows: Windows updates, virus protection, the firewall and backup`, "safety safe secure security up to date windows update updates restart antivirus anti-virus virus defender malware firewall backup backups backed up onedrive file history system image windows backup recovery options advanced startup protection system restore points safe mode bitlocker encryption"],
   devices: [`On My ${word}: monitors, mice, keyboards, audio, controllers, USB and Bluetooth`, "devices device manager monitor monitors second dual external screen display refresh rate hz hdr mouse mice keyboard audio headset headphones speakers microphone controller gamepad usb port drive bluetooth battery driver problem code not working"],
-  sleep: [`On My ${word}: what keeps it awake, what wakes it at night, and wake timers`, "sleep wake wakes up woke night won't sleep wont sleep stays awake keeps waking turns on by itself powers on random power requests powercfg wake timers network card wake on lan mouse wakes lastwake insomnia"],
-  apps: [`On My ${word}: update every app at once, WSL and Linux, Windows features, your PATH, and Access denied on a folder`, "apps app update updates update all upgrade winget software programs outdated wsl linux ubuntu debian hyper-v hyperv virtual machine sandbox .net 3.5 net framework windows features path environment variable variables add to path access denied permission permissions folder take ownership owner icacls takeown old drive old pc developer dev setup"],
-  test: [`On My ${word}: test drive speed, and the processor and graphics card under load`, "test my pc benchmark speed test disk drive ssd nvme slow speed read write mb/s stress test load test burn in throttle throttling heat temperature clock overclock stable stability check upgrade worked"],
+  sleep: [`On Windows: what keeps it awake, what wakes it at night, and wake timers`, "sleep wake wakes up woke night won't sleep wont sleep stays awake keeps waking turns on by itself powers on random power requests powercfg wake timers network card wake on lan mouse wakes lastwake insomnia"],
+  apps: [`On Windows: update every app at once, WSL and Linux, Windows features, your PATH, and Access denied on a folder`, "apps app update updates update all upgrade winget software programs outdated wsl linux ubuntu debian hyper-v hyperv virtual machine sandbox .net 3.5 net framework windows features path environment variable variables add to path access denied permission permissions folder take ownership owner icacls takeown old drive old pc developer dev setup"],
+  test: [`On Tune: test drive speed, and the processor and graphics card under load`, "test my pc benchmark speed test disk drive ssd nvme slow speed read write mb/s stress test load test burn in throttle throttling heat temperature clock overclock stable stability check upgrade worked"],
   chat: [`Ask Rig anything about your ${word}`, "ask chat chats help question past previous history conversation"],
-  logs: ["Every sensor, live or back to the last month", "logs readings live now real time realtime sensors temperature history temps heat chart graph day week month usage load cpu gpu memory ram fans performance task manager hwmonitor recordings recorded background log closer look custom log yesterday"],
-  events: ["In Logs: everything that happened, newest first", "events log feed tail alerts windows event log crash crashed crashes crashing errors blue screen bsod stop error driver shutdown restarted rebooted problems closer look freeze froze frozen freezing hang hung"],
-  running: ["In Logs: what each app is using right now, with End and Lower priority", "right now running apps processes task manager end task kill close app frozen froze not responding hung stuck slow cpu hog processor memory ram disk graphics network priority lower priority"],
+  logs: ["On Performance: every sensor, live or back to the last month", "logs readings live now real time realtime sensors temperature history temps heat chart graph day week month usage load cpu gpu memory ram fans hwmonitor yesterday"],
+  recorded: ["On Performance: what Rig recorded, and your custom logs", "recordings recorded recording background log logs closer look custom log"],
+  events: ["What Rig found, and every crash and error, newest first", "events log feed tail alerts windows event log crash crashed crashes crashing errors blue screen bsod stop error driver shutdown restarted rebooted problems closer look freeze froze frozen freezing hang hung"],
+  running: ["On Performance: every app, process, service and startup app", "right now running apps processes task manager end task kill close app frozen froze not responding hung stuck slow cpu hog processor memory ram disk graphics network priority lower priority services service details users pid efficiency mode affinity cores app history"],
   changes: ["What Rig or you changed, with undo", "changes undo fixes applied review"],
   tune: [`Make your ${word} faster or quieter, and see what each change gained`, "tune faster speed speed up slow quiet quieter noise noisy loud fan fans startup background apps widgets power plan boost performance optimize lighter memory"],
   windows: ["Privacy, File Explorer, the taskbar, sleep and the rest, one page", "windows settings privacy ads start menu taskbar explorer look performance updates sleep network browsers"],
@@ -168,7 +170,7 @@ function score(i: Item, terms: string[], query: string, loose = false): number {
   return (slipped ? total / 10 : total) / (1 + missed * 3);
 }
 
-const kindLabel: Record<Kind, string> = { problems: "Problems", check: "Check", pages: "Pages", parts: "Parts", chats: "Chats", events: "Events", manuals: "Manuals", changes: "Changes", games: "Games", upgrades: "Upgrades", logs: "Logs", windows: "Windows settings", settings: "Settings" };
+const kindLabel: Record<Kind, string> = { problems: "Problems", check: "Check", pages: "Pages", parts: "Parts", chats: "Chats", events: "Events", manuals: "Manuals", changes: "Changes", games: "Games", upgrades: "Upgrades", logs: "Recordings", windows: "Windows settings", settings: "Settings" };
 const recTone = { pending: "muted", recording: "info", done: "ok", cancelled: "muted", failed: "warn" } as const;
 const icon: Record<Kind, string> = {
   problems: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.8 9.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.8-1.1 1.6M12 16.2h.01",
@@ -289,15 +291,15 @@ function OpenPalette() {
     const items: Item[] = [];
     const word = machineWord(pc.kind);
     const words = pageWords(word);
-    items.push({ id: "slow-loud", kind: "check", title: `Why is ${pc.name} slow or loud?`, sub: `Checks ${pc.name}'s readings and busiest apps now`, keys: "slow loud noisy noise fan fans laggy lag sluggish stutter hot busy why check now pc computer laptop freeze froze frozen freezing hang hangs stuck not responding", run: () => { set({ slowLoud: true }); close(); } });
-    items.push({ id: "whats-wrong", kind: "check", title: `What's wrong with ${pc.name}?`, sub: "Pick a problem, and Rig gives you one thing to try at a time", keys: "whats wrong problem problems trouble troubleshoot troubleshooter fix fixes broken help diagnose repair guide", run: () => { close(); openGuides(); } });
-    items.push({ id: "can-run", kind: "check", title: `Can ${pc.name} run a game?`, sub: `Compares a game's minimum and recommended specs with this ${word}`, keys: "can it run game games requirements specs system requirements minimum recommended play will run fps", run: () => { set({ canRun: "" }); close(); } });
+    items.push({ id: "slow-loud", kind: "check", title: `Why is ${pc.name} slow or loud?`, sub: "", keys: "slow loud noisy noise fan fans laggy lag sluggish stutter hot busy why check now pc computer laptop freeze froze frozen freezing hang hangs stuck not responding", run: () => { set({ slowLoud: true }); close(); } });
+    items.push({ id: "whats-wrong", kind: "check", title: `What's wrong with ${pc.name}?`, sub: "", keys: "whats wrong problem problems trouble troubleshoot troubleshooter fix fixes broken help diagnose repair guide", run: () => { close(); openGuides(); } });
+    items.push({ id: "can-run", kind: "check", title: `Can ${pc.name} run a game?`, sub: "", keys: "can it run game games requirements specs system requirements minimum recommended play will run fps", run: () => { set({ canRun: "" }); close(); } });
     // "can it run forza", "requirements for cs2": the check for that game, whatever else matches.
     const named = canRunGame(q);
-    if (named) items.push({ id: "can-run-named", kind: "check", title: `Can ${pc.name} run ${named}?`, sub: `Compares its minimum and recommended specs with this ${word}`, hit: true, rank: 100, searchOnly: true, run: () => { set({ canRun: named }); close(); } });
+    if (named) items.push({ id: "can-run-named", kind: "check", title: `Can ${pc.name} run ${named}?`, sub: "", hit: true, rank: 100, searchOnly: true, run: () => { set({ canRun: named }); close(); } });
     for (const [route] of navItems) {
       const [sub, keys] = words[route] ?? ["", ""];
-      items.push({ id: `page-${route}`, kind: "pages", title: navLabel(route, word), sub, keys, searchOnly: true, run: () => open(route, route === "logs" || route === "events" ? { recordingId: null } : {}) });
+      items.push({ id: `page-${route}`, kind: "pages", title: navLabel(route, word), sub, keys, searchOnly: true, run: () => open(route, route === "recorded" || route === "events" ? { recordingId: null } : {}) });
     }
     // What's wrong, as people say it, each to what Rig already found about it or the check that finds out.
     for (const p of problemsFor(pc)) items.push({
@@ -308,18 +310,18 @@ function OpenPalette() {
     const code = codeIn(q), says = code && codeHelp(code, pc);
     if (says) items.push({ id: `code-${says.code}`, kind: "problems", title: says.title, sub: says.known ? "What it means, and what to do" : "What to try, and asking Rig", hit: true, rank: 100, searchOnly: true, run: () => { close(); openDetail(FINDING, `code:${says.id}`); } });
     // Read-only checks that run on the PC and answer in a dialog.
-    items.push({ id: "check-network", kind: "check", title: netCheckQuestion(word), sub: `Checks ${pc.name}'s connection, your router and the internet`, keys: "internet slow wifi wi-fi wireless network connection lag ping latency router modem dns vpn ethernet cable signal", run: () => { close(); set({ netCheck: true }); } });
-    items.push({ id: "share-report", kind: "check", title: "Share a report", sub: `${pc.name}'s specs, health, crashes and drivers, to paste on a forum`, keys: "share report forum reddit post help specs export copy markdown text file send friend system info dxdiag speccy", run: () => { close(); set({ shareReport: true }); } });
+    items.push({ id: "check-network", kind: "check", title: netCheckQuestion(word), sub: "", keys: "internet slow wifi wi-fi wireless network connection lag ping latency router modem dns vpn ethernet cable signal", run: () => { close(); set({ netCheck: true }); } });
+    items.push({ id: "share-report", kind: "check", title: "Share a report", sub: "Specs, health, crashes and drivers as text", keys: "share report forum reddit post help specs export copy markdown text file send friend system info dxdiag speccy", run: () => { close(); set({ shareReport: true }); } });
     const startup = pc.settings?.startup;
     if (startup) {
       const on = startup.filter((a) => a.enabled).length;
-      items.push({ id: "startup-apps", kind: "pages", title: "Startup apps", sub: `Choose which apps start with Windows, ${on} of ${startup.length} on`, keys: "startup apps start with windows boot slow autostart sign in login background", searchOnly: true, run: () => { close(); set({ startupApps: true }); } });
+      items.push({ id: "startup-apps", kind: "pages", title: "Startup apps", sub: `${on} of ${startup.length} on`, keys: "startup apps start with windows boot slow autostart sign in login background", searchOnly: true, run: () => { close(); set({ startupApps: true }); } });
     }
     // The drive's Free up space list, which Tune lists only when the drive is nearly full.
-    if (pc.drives?.length) items.push({ id: "free-space", kind: "pages", title: "Free up space", sub: `See what fills ${pc.name}'s drives and what's safe to clear`, keys: "disk space storage full drive full low on space clean up cleanup clear delete junk temp files big files", searchOnly: true, run: () => { openFreeSpace({ set, go }); close(); } });
+    if (pc.drives?.length) items.push({ id: "free-space", kind: "pages", title: "Free up space", sub: "Storage", keys: "disk space storage full drive full low on space clean up cleanup clear delete junk temp files big files", searchOnly: true, run: () => { openFreeSpace({ set, go }); close(); } });
     // The places people look for by name that are a tab or a sheet of their own.
-    if (pc.parts?.motherboard && pc.board) items.push({ id: "bios", kind: "pages", title: "BIOS", sub: "Its version, its settings, and a restart into it", keys: "bios uefi update flash version newer firmware setup secure boot tpm xmp expo memory speed settings", searchOnly: true, run: () => open("pc", { selected: "motherboard", tab: "bios" }) });
-    if (pc.security) items.push({ id: "restore-points", kind: "pages", title: "Restore points", sub: "On Safety: go back to how Windows was, or make one", keys: "system restore point points roll back rollback go back protection", searchOnly: true, run: () => { openDetail("safety", "restore"); open("safety"); } });
+    if (pc.parts?.motherboard && pc.board) items.push({ id: "bios", kind: "pages", title: "BIOS", sub: "Motherboard", keys: "bios uefi update flash version newer firmware setup secure boot tpm xmp expo memory speed settings", searchOnly: true, run: () => open("pc", { selected: "motherboard", tab: "bios" }) });
+    if (pc.security) items.push({ id: "restore-points", kind: "pages", title: "Restore points", sub: "Safety", keys: "system restore point points roll back rollback go back protection", searchOnly: true, run: () => { openDetail("safety", "restore"); open("safety"); } });
     // Each Windows setting Rig knows opens its own sheet, and the apps Windows came with have a list of their own.
     for (const g of settingGroups(null, { kind: pc.kind, memoryGb: memoryGbOf(pc), os: pc.os, cpu: pc.parts?.cpu?.name, managed: pc.settings?.managed })) for (const { recipe: r } of g.rows) {
       items.push({ id: `w-${r.id}`, kind: "windows", title: r.title, sub: `In Windows settings, ${g.title}`, keys: `${r.when} ${typeof r.does === "string" ? r.does : Object.values(r.does).join(" ")}`, searchOnly: true, run: () => { openDetail("windows", r.id); open("windows"); } });
@@ -328,7 +330,7 @@ function OpenPalette() {
     items.push({ id: "w-apps", kind: "windows", title: "Apps that come with Windows", sub: "Remove the ones you don't use", keys: "uninstall remove delete app apps program bloatware store", searchOnly: true, run: () => { close(); location.hash = "windows/apps"; } });
     for (const [id, p] of Object.entries(pc.parts ?? {})) {
       items.push({
-        id: `p-${id}`, kind: "parts", title: p.name, ...partNames(id, p.type), sub: [p.type, p.temp !== undefined ? `${temp(p.temp)} ${lastOnly(pc) ? "at the last reading" : "now"}` : p.sub].filter(Boolean).join(", "),
+        id: `p-${id}`, kind: "parts", title: p.name, ...partNames(id, p.type), sub: [p.type, p.temp !== undefined ? `${temp(p.temp)}${lastOnly(pc) ? " at the last reading" : ""}` : p.sub].filter(Boolean).join(", "),
         // Said when Home lists something on it as needing a look, whatever that is, as its page says why.
         badge: looks.some((i) => i.part === id) ? { text: "Needs a look", tone: "warn" } : undefined,
         ask: { q: `How is ${pc.name}'s ${p.type.toLowerCase()} doing?`, about: askAbout.part(id, p) },
@@ -375,7 +377,7 @@ function OpenPalette() {
     });
     for (const u of extra.upgrades) {
       const part = partOf(u, pc);
-      items.push({ id: `u-${u.title}`, kind: "upgrades", title: u.title, sub: [u.part, u.price].filter(Boolean).join(", "), badge: u.fit === "fits" ? { text: "Fits", tone: "ok" } : u.fit === "check" ? { text: "Check first", tone: "warn" } : undefined, ask: part ? { q: `${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, about: askAbout.upgrade(part, u.title) } : undefined, run: () => open("upgrades", { shopCat: part ? shopCatOf[part] ?? null : null }) });
+      items.push({ id: `u-${u.title}`, kind: "upgrades", title: u.title, sub: [u.part, u.price].filter(Boolean).join(", "), badge: u.fit === "fits" ? undefined : u.fit === "check" ? { text: "Check first", tone: "warn" } : undefined, ask: part ? { q: `${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, about: askAbout.upgrade(part, u.title) } : undefined, run: () => open("upgrades", { shopCat: part ? shopCatOf[part] ?? null : null }) });
     }
     // Each as Logs lists it: a recording as one, the background recorder's logs and custom logs as logs, never as recordings.
     for (const r of data.recordings) {
@@ -383,7 +385,7 @@ function OpenPalette() {
       const what = r.custom ? "custom log" : r.background ? "background log" : "recording";
       items.push({
         id: `r-${r.id}`, kind: "logs", title: label, keys: r.headline,
-        sub: r.custom ? `Custom log, ${customWord(r.custom.state).toLowerCase()}` : r.background ? `Background log, in Readings and Events. ${whenRan(r)}` : `Recording for ${minutes(r.minutes)}. ${whenRan(r)}`,
+        sub: r.custom ? `Custom log, ${customWord(r.custom.state).toLowerCase()}` : r.background ? `Background log. ${whenRan(r)}` : `Recording for ${minutes(r.minutes)}. ${whenRan(r)}`,
         badge: r.custom || r.background ? undefined : { text: stateWord[r.state], tone: recTone[r.state] },
         ask: { q: `Look at the ${what} "${label}". What did it find?`, about: askAbout.recording(r.id, label) }, run: () => { openRecording(r.id); close(); },
       });
@@ -399,7 +401,7 @@ function OpenPalette() {
     }
     for (const sec of settingsSections) {
       if (sec.show && !sec.show(ctx)) continue;
-      items.push({ id: `s-${sec.id}`, kind: "settings", title: sec.title, sub: `In Settings: ${introOf(sec, word)}`, keys: sec.keywords, searchOnly: true, run: () => { focusSection(sec.id); open("settings"); } });
+      items.push({ id: `s-${sec.id}`, kind: "settings", title: sec.title, sub: "Settings", keys: sec.keywords, searchOnly: true, run: () => { focusSection(sec.id); open("settings"); } });
     }
     return items;
   }, [pc, data.changes, data.recordings, extra, eventItems, temp, manuals, pages.hits, q]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -502,7 +504,7 @@ function OpenPalette() {
             </button>
           </div>
         </div>
-        <div className="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Ctrl</kbd><kbd>Enter</kbd> to ask Rig{askLit ? " about it" : ""}</span></div>
+        <div className="pal-foot"><span><kbd>Ctrl</kbd><kbd>Enter</kbd> to ask Rig{askLit ? " about it" : ""}</span></div>
       </div>
     </div>
   );

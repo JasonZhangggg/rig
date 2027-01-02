@@ -175,10 +175,10 @@ describe("the sidebar's mark for the page you're on", () => {
     expect(ink.style.transform).toBe("translate(12px, 0px)");
     expect(ink.style.transition).toBe("none");
     await point(/^Changes/);
-    expect(ink.style.transform).toBe("translate(12px, 240px)");
+    expect(ink.style.transform).toBe("translate(12px, 280px)");
     expect(ink.style.transition).toBe("");
-    await key(/^Logs/);
-    expect(ink.style.transform).toBe("translate(12px, 80px)");
+    await key(/^Problems/);
+    expect(ink.style.transform).toBe("translate(12px, 120px)");
     expect(ink.style.transition).toBe("none");
   });
 });

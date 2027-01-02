@@ -32,25 +32,29 @@ public static class RecorderSetup
         {
             string data = RecorderPaths.Data, program = RecorderPaths.Program;
             Log(data, $"install from {Environment.ProcessPath} for {appDir ?? "(no app folder)"}");
+            SetupLimit.Doing("stopping the recorder that's running", l => Log(data, l));
             StopService(TimeSpan.FromSeconds(20));
+            SetupLimit.Doing("copying the recorder", l => Log(data, l));
 
             Directory.CreateDirectory(program);
             string exe = Path.Combine(program, RecorderPaths.ExeName);
             string self = Environment.ProcessPath ?? throw new InvalidOperationException("Can't tell where RigHelper is.");
-            if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(exe), StringComparison.OrdinalIgnoreCase))
-                Retry(() => File.Copy(self, exe, overwrite: true));
+            // One that Windows couldn't end is moved aside, as the helper's own copy is.
+            Retry(() => HelperTask.CopyTo(self, program, exe));
 
             SecureDataFolder(data);
             if (appDir != null) SetInstallDirs(data, InstallDirs(data).Append(Path.GetFullPath(appDir)));
 
             Scm.CreateOrUpdate(RecorderPaths.ServiceName, RecorderPaths.SelfTest ? "Rig self-test recorder" : "Rig background recorder", $"\"{exe}\" {RecorderPaths.ServiceArgs}",
                 "Keeps a log of temperatures, load, crashes and power events for Rig, even while the Rig app is closed. It also turns back on a Windows protection that Rig turned off for a while. It makes no other change.");
-            using var sc = new ServiceController(RecorderPaths.ServiceName);
-            if (sc.Status != ServiceControllerStatus.Running)
+            SetupLimit.Doing("starting the recorder", l => Log(data, l));
+            if (!SetupLimit.Within(TimeSpan.FromSeconds(45), () =>
             {
+                using var sc = new ServiceController(RecorderPaths.ServiceName);
+                if (sc.Status == ServiceControllerStatus.Running) return;
                 sc.Start();
                 sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(30));
-            }
+            })) throw new InvalidOperationException("Windows didn't start the recorder within 45 seconds.");
             Log(data, "installed and running");
             return Ok;
         }
@@ -236,15 +240,25 @@ public static class RecorderSetup
 
     static void StopService(TimeSpan wait)
     {
+        if (!IsInstalled()) return;
+        // Asking one that doesn't answer keeps the asker waiting for minutes, and then fails with the same exception as
+        // asking one that isn't there, so the asking itself is only waited for so long.
+        bool stopped = false;
         try
         {
-            using var sc = new ServiceController(RecorderPaths.ServiceName);
-            if (sc.Status is ServiceControllerStatus.Stopped) return;
-            if (sc.Status is not ServiceControllerStatus.StopPending) sc.Stop();
-            sc.WaitForStatus(ServiceControllerStatus.Stopped, wait);
+            stopped = SetupLimit.Within(wait, () =>
+            {
+                using var sc = new ServiceController(RecorderPaths.ServiceName);
+                if (sc.Status is ServiceControllerStatus.Stopped) return;
+                if (sc.Status is not ServiceControllerStatus.StopPending) sc.Stop();
+                sc.WaitForStatus(ServiceControllerStatus.Stopped, wait);
+            });
         }
-        catch (InvalidOperationException) { /* not installed */ }
-        catch (System.ServiceProcess.TimeoutException) { KillStrays(); }
+        catch (InvalidOperationException) { }
+        catch (System.ServiceProcess.TimeoutException) { }
+        if (stopped) return;
+        SetupLog("the recorder didn't stop, so it's ended");
+        KillStrays();
     }
 
     /// A recorder that won't stop in time: end it, so its program file can be replaced or removed.

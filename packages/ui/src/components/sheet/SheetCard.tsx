@@ -1,6 +1,6 @@
 // A card of a part's sheet: what it's about, its one drawing if it has one, and its rows. `of` lists every fact the card
-// answers for. One with no value is in the page's Not reported list, so the card leaves it out. Inside a place
-// (Places.tsx) the same card stands on the bare page, with no box.
+// answers for. One with no value is in the page's Not reported list, so the card leaves it out. In an lv-flat
+// the same card stands on the bare page, with no box.
 import { useId, useMemo, type ReactNode } from "react";
 import { rowsOf, useSheet } from "./context";
 import { FactRows, type RowWords } from "./FactRows";
@@ -39,3 +39,5 @@ export function SheetCard({ title, of, drawn = [], words, note, chip, children, 
 /** Columns of cards. A card belongs to a stack in the code, so opening one pushes only what's under it. */
 export const Stacks = ({ children }: { children: ReactNode }) => <div className="ps-stacks">{children}</div>;
 export const Stack = ({ children }: { children: ReactNode }) => <div className="ps-stack">{children}</div>;
+/** A part's facts in three columns, two when it's narrower, then one. */
+export const Cols = ({ children }: { children: ReactNode }) => <div className="lv-cols">{children}</div>;

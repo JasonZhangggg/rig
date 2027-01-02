@@ -7,7 +7,9 @@ import postcss, { type Rule } from "postcss";
 import selectorParser from "postcss-selector-parser";
 
 const stylesDir = join(dirname(fileURLToPath(import.meta.url)), "../src/styles/");
-const files = [...readFileSync(join(stylesDir, "index.css"), "utf8").matchAll(/@import "\.\/([^"]+)"/g)].map((m) => m[1]);
+/** A stylesheet's file and before it the ones it imports, in the order a browser reads them. */
+const read = (f: string): string[] => [...[...readFileSync(join(stylesDir, f), "utf8").matchAll(/^@import "(\.[^"]+)"/gm)].flatMap((m) => read(join(dirname(f), m[1]))), f];
+const files = read("index.css");
 
 interface Decl { prop: string; value: string; important: boolean }
 interface Entry { rule: Rule; media: string[]; page: string[]; order: number; decls: Decl[] }
@@ -85,6 +87,7 @@ export function computed(el: Element, prop: string, w: Window = { width: 1440 },
   const short = /^(padding|margin)-(top|right|bottom|left)$/.exec(prop);
   let best: { rank: number[]; value: string } | undefined;
   for (const e of entries) {
+    if (!e.decls.some((d) => d.prop === prop || (short && d.prop === short[1]))) continue;
     if (!e.media.every((m) => holds(m, w)) || !e.page.every((p) => holds(p, { ...w, width: pageWidth(w) }))) continue;
     for (const sel of e.rule.selectors) {
       if (pseudo ? !sel.endsWith(pseudo) : sel.includes("::")) continue;

@@ -1,4 +1,4 @@
-// What needs nothing: set right already, or out of reach on this PC. Folded, a short line each.
+// What needs nothing: set right already, or out of reach on this PC. A short line each, folded while there's something to try.
 import { useId, useState } from "react";
 import { machineWord, type Advice } from "@rig/core";
 import { useAppSelector } from "../../state";

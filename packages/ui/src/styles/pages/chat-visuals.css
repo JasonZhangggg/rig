@@ -5,22 +5,22 @@
 .viz > * { min-width: 0; }
 .viz-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .viz-head > div { display: grid; gap: 1px; min-width: 0; }
-.viz-head b { font-size: 15px; font-weight: 600; }
-.viz-head span { color: var(--text-3); font-size: 13px; }
-.viz-open { flex: none; font-size: 13px; }
-.viz-note { margin: 0; color: var(--text-3); font-size: 13px; }
+.viz-head b { font-size: var(--fs-lead); font-weight: 600; }
+.viz-head span { color: var(--text-3); font-size: var(--fs); }
+.viz-open { flex: none; font-size: var(--fs); }
+.viz-note { margin: 0; color: var(--text-3); font-size: var(--fs); }
 
 /* The key is the figures too: each line's name with its highest. */
-.viz-keys { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.viz-keys { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; padding: 0; list-style: none; font-size: var(--fs); }
 .viz-keys li { display: flex; align-items: baseline; gap: 8px; color: var(--text-2); }
 .viz-keys i { flex: none; align-self: center; width: 14px; height: 3px; border-radius: 2px; background: var(--p-cpu); }
 .viz-keys i.lg-gpu { background: var(--p-gpu); }
-.viz-keys small { margin-left: 6px; color: var(--text-3); font-size: 12px; }
+.viz-keys small { margin-left: 6px; color: var(--text-3); font-size: var(--fs); }
 .viz-fig { color: var(--text-3); white-space: nowrap; }
 .viz-fig b { color: var(--text); font-weight: 600; }
 .viz .chart { height: 200px; }
-.chart-spot text { fill: var(--text); font: 600 13px/1 var(--font); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
-.viz-marks { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: 13px; }
+.chart-spot text { fill: var(--text); font: 600 var(--fs)/1 var(--font); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.viz-marks { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: var(--fs); }
 .viz-marks li { display: flex; gap: 8px; }
 .viz-marks li > b { min-width: 12px; font-weight: 600; }
 .viz-marks li > span { color: var(--text-3); }
@@ -31,12 +31,12 @@
 }
 
 /* Rows of bars (Bars, Pairs) and columns (Columns): names on the left, figures on the right, the answer in the one blue. */
-.viz-rows { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.viz-rows { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: var(--fs); }
 .viz-rows > li { display: grid; align-items: center; gap: 4px 16px; }
 .viz-rows .bar { height: 8px; background: var(--s-track); }
 .viz-rows .bar i { width: var(--w); background: var(--data-quiet); }
 .viz-name { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
-.viz-name small, .viz-val small { color: var(--text-3); font-size: 12px; }
+.viz-name small, .viz-val small { color: var(--text-3); font-size: var(--fs); }
 .viz-name small { display: block; }
 .viz-rows b { font-weight: 600; }
 
@@ -45,7 +45,7 @@
 .viz-val { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; white-space: nowrap; }
 .viz-bars .is-lead .bar i { background: var(--hi); }
 .viz-bars .is-look .bar i { background: var(--look); }
-.viz-limit > span { grid-column: 2; justify-self: end; color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.viz-limit > span { grid-column: 2; justify-self: end; color: var(--text-3); font-size: var(--fs); white-space: nowrap; }
 
 .viz-pairs { gap: 18px; }
 .viz-pairs > li { grid-template-columns: minmax(0, 34%) minmax(0, 1fr); align-items: start; }
@@ -55,9 +55,9 @@
 .viz-pairs .is-now b { color: var(--text); font-weight: 600; }
 .viz-pairs .is-now .bar i { background: var(--hi); }
 .viz-pairs .viz-limit > div { grid-column: 2; }
-.viz-pairs .viz-limit .bar-row span { grid-column: 2; justify-self: end; font-size: 12px; }
+.viz-pairs .viz-limit .bar-row span { grid-column: 2; justify-self: end; font-size: var(--fs); }
 
-.viz-cols { font-size: 13px; }
+.viz-cols { font-size: var(--fs); }
 .viz-cols .viz-free { margin-bottom: 14px; }
 .viz-cols-lead { margin: 0 0 6px; color: var(--text-3); white-space: nowrap; }
 .viz-cols-lead > span { position: relative; left: var(--x); display: inline-block; transform: translateX(calc(-1 * var(--x))); }
@@ -67,7 +67,7 @@
 .viz-plot > span > i { width: 66%; max-width: 32px; height: var(--w); border-radius: 3px 3px 0 0; background: var(--data-quiet); }
 .viz-plot > .is-lead > i { background: var(--hi); }
 .viz-plot > .is-unknown > i { height: 6px; border-radius: 0; background: var(--s-dim); }
-.viz-unknown { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--text-3); font-size: 12px; }
+.viz-unknown { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--text-3); font-size: var(--fs); }
 .viz-unknown i { flex: none; width: 12px; height: 6px; background: var(--s-dim); }
 
 @container viz (max-width: 420px) {
@@ -89,20 +89,22 @@
 .viz-events .rows.timeline > .row:not(:last-child)::after { top: 26px; bottom: -10px; left: 3.25px; }
 .viz-events .rows.timeline > .row:has(.viz-moment)::before { background: var(--hi); }
 .viz-moment { font-weight: 600; }
-.viz-times { color: var(--text-3); font-size: 13px; font-weight: 400; }
+.viz-times { color: var(--text-3); font-size: var(--fs); font-weight: 400; }
 
-.viz-free { margin: 0; color: var(--text-2); font-size: 14px; }
-.viz-free b { font-size: 20px; font-weight: 600; }
+.viz-free { margin: 0; color: var(--text-2); font-size: var(--fs); }
+.viz-free b { font-size: var(--fs-mid); font-weight: 600; }
 .viz-free .is-look { color: var(--look-text); }
 /* The bar's free end is the card's own color, which would leave the bar with no end. */
-.viz .sbar > .sbar-free { background: var(--card-well); }
-.viz-parts { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: 14px; }
+/* The parts and what's in them are the list under the blocks. */
+.viz .smap-row { grid-template-columns: minmax(0, 1fr); }
+.viz .smap > .smap-free { background: var(--card-well); }
+.viz-parts { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: var(--fs); }
 .viz-parts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 16px; }
 .viz-parts b { font-weight: 400; }
-.viz-parts small { grid-column: 1 / -1; color: var(--text-3); font-size: 13px; overflow-wrap: anywhere; }
+.viz-parts small { grid-column: 1 / -1; color: var(--text-3); font-size: var(--fs); overflow-wrap: anywhere; }
 .viz-parts .is-lead > :not(small) { color: var(--text); font-weight: 600; }
 
-.viz-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.viz-table { width: 100%; border-collapse: collapse; font-size: var(--fs); }
 .viz-table :is(th, td) { padding: 7px 0 7px 20px; text-align: left; vertical-align: top; font-weight: 400; }
 .viz-table :is(th, td):first-child { padding-left: 0; }
 .viz-table thead th { padding-top: 0; color: var(--text-3); font: var(--t-label); vertical-align: bottom; }
@@ -111,7 +113,7 @@
 .viz-table .is-fig { text-align: right; }
 .viz-table td.is-fig { white-space: nowrap; }
 .viz-table td { color: var(--text-2); }
-.viz-table th small { display: none; color: var(--text-3); font-size: 13px; font-weight: 400; }
+.viz-table th small { display: none; color: var(--text-3); font-size: var(--fs); font-weight: 400; }
 /* The dot hangs in the card's margin, so the names stay in one line down. */
 .viz-table .is-lead th { position: relative; font-weight: 600; }
 .viz-table .is-lead th::before { content: ""; position: absolute; top: 14px; left: -12px; width: 6px; height: 6px; border-radius: 50%; background: var(--hi); }
@@ -124,6 +126,14 @@
 
 /* The board (Board.tsx): My PC's own drawing of it, everything stepped back but the spot, its line and its name. The
    names keep the height of the drawing, so each stands level with the end of its line. */
+/* The board's drawing (board/BoardPlan.tsx): dark in both themes, with everything but the picked spot stepped back. */
+.bp-plan .pcb { fill: var(--obj-1); stroke: var(--obj-3); vector-effect: non-scaling-stroke; } .bp-plan .hole { fill: var(--surface); }
+.bp-plan [data-look="dim"] { opacity: .45; }
+.bp-plan .p { fill: var(--obj-3); stroke: var(--obj-4); stroke-width: .5; }
+.bp-plan :is(.met, .port, .cell, .ic) { fill: var(--obj-4); }
+.bp-plan .fin { fill: none; stroke: var(--obj-4); stroke-width: .7; } .bp-plan .pin { fill: var(--obj-1); }
+.bp-plan [data-look="pick"] :is(.p, .cell) { fill: var(--obj-hi); fill-opacity: 1; stroke: var(--obj-hi); }
+.bp-plan .ld { pointer-events: none; } .bp-plan .ld path { fill: none; vector-effect: non-scaling-stroke; }
 .viz-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 270px) minmax(0, 1fr); gap: 14px; }
 .viz-board .bp-plan { grid-area: 1 / 2; }
 .viz-board-names { grid-area: 1 / 3; }
@@ -137,13 +147,13 @@
 .viz-board .bp-plan .ld path { stroke: var(--obj-hi); stroke-width: 1.5; }
 .viz-board .bp-plan .ld circle { fill: var(--obj-hi); }
 .viz-board-names { position: relative; }
-.viz-board-names b { position: absolute; inset-inline: 0; margin-top: -10px; font-size: 14px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+.viz-board-names b { position: absolute; inset-inline: 0; margin-top: -10px; font-size: var(--fs); font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
 
 /* A header's pins (Pins.tsx): a dark part as on the board, with the names on the page around it. */
-.viz-pins { --gap: 8px; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 84px)); justify-content: center; font-size: 13px; line-height: 18px; }
+.viz-pins { --gap: 8px; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 84px)); justify-content: center; font-size: var(--fs); line-height: 18px; }
 .viz-pins[data-on-end] { grid-template-columns: none; grid-auto-rows: 42px; }
 .viz-pins-base { border-radius: 8px; background: var(--obj-1); }
-.viz-pin { display: grid; place-items: center; place-self: center; width: 28px; height: 28px; margin: 7px; border-radius: 50%; background: var(--obj-4); color: var(--obj-ink); font-size: 12px; font-style: normal; font-weight: 600; line-height: 1; }
+.viz-pin { display: grid; place-items: center; place-self: center; width: 28px; height: 28px; margin: 7px; border-radius: 50%; background: var(--obj-4); color: var(--obj-ink); font-size: var(--fs); font-style: normal; font-weight: 600; line-height: 1; }
 .viz-pin[data-first] { border-radius: 4px; }
 .viz-pin[data-empty] { background: none; box-shadow: inset 0 0 0 1px var(--obj-4); color: var(--obj-5); font-weight: 400; }
 .viz-pin[data-lit] { background: var(--obj-hi); color: var(--obj-0); }
@@ -159,7 +169,7 @@
 .viz-pins[data-on-end] .viz-pin-name[data-side="before"][data-wide] { border-width: 0 1px 0 0; }
 
 /* Ports (Ports.tsx). */
-.viz-ports { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr)); gap: 18px 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 18px; }
+.viz-ports { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr)); gap: 18px 12px; margin: 0; padding: 0; list-style: none; font-size: var(--fs); line-height: 18px; }
 .viz-ports li { display: grid; align-content: start; min-width: 0; }
 .viz-ports svg { width: 65px; height: 35px; margin-left: -11px; }
 .viz-ports path { fill: none; stroke: var(--data-quiet); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -178,14 +188,14 @@
 .viz-page canvas { display: block; background: var(--paper); }
 .viz-page[data-state="opening"] canvas { visibility: hidden; }
 .viz-page-ring { position: absolute; box-sizing: content-box; margin: -5px -7px; padding: 3px 5px; border: 2px solid var(--accent-on-paper); border-radius: 6px; }
-.viz-page-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); font-size: 13px; }
+.viz-page-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); font-size: var(--fs); }
 .viz-page-none { margin: 0; color: var(--text-2); }
 
 @container viz (max-width: 420px) {
   .viz-board { grid-template-columns: 0 minmax(0, 1fr) 84px; column-gap: 7px; }
   .viz-board[data-side="left"] { grid-template-columns: 84px minmax(0, 1fr) 0; }
-  .viz-board-names b { font-size: 13px; }
-  .viz-pins { font-size: 12px; line-height: 16px; }
+  .viz-board-names b { font-size: var(--fs); }
+  .viz-pins { font-size: var(--fs); line-height: 16px; }
   .viz-ports { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .viz-ports li { grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 10px; }
   .viz-ports svg { width: 52px; height: 28px; margin: 0 -5px; }

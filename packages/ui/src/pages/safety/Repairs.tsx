@@ -23,7 +23,7 @@ export function Repairs() {
   const [open, setOpen] = useOpenJob("repair");
   return (
     <>
-      <p className="sf-say">Use one only for the problem it fixes: none of them can be undone.</p>
+      <p className="sf-say">These can't be undone. Use one only for the problem it fixes.</p>
       <ul className="sf-list">
         {REPAIR_BUTTONS.map((r) => {
           const title = recipeOf(r.id)!.title;
@@ -43,7 +43,7 @@ export function Repairs() {
       </ul>
       <h3 className="safety-sub">If Windows won't start right</h3>
       <RecoveryRestart />
-      <p className="faint sf-note">It has Startup Repair, System Restore and Safe Mode, from outside Windows. The {word} restarts into it once; the next restart starts Windows as usual.</p>
+      <p className="faint sf-note">Startup Repair, System Restore and Safe Mode. The {word} restarts into it once.</p>
     </>
   );
 }

@@ -3,11 +3,27 @@
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { downloadPlace, isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes, type StepProgress, type HelperTestStart, type HelperTestState, type UpdatesCheck } from "@rig/core";
+import { ASIDE, readAside, downloadPlace, isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, type SnapshotCost, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes, type StepProgress, type HelperTestStart, type HelperTestState, type UpdatesCheck } from "@rig/core";
+import { log } from "./log";
 
 export const inTauri = "__TAURI_INTERNALS__" in window;
 
-const call = <T>(method: string, params?: unknown) => invoke<T>("helper_call", { method, params: params ?? null });
+const direct = (method: string, params?: unknown) => invoke<unknown>("helper_call", { method, params: params ?? null });
+/** A read aside goes in the log by its own name when it takes this long, as the Rust side does for the other calls. */
+const SLOW_MS = 2000;
+/** One call to the helper. A slow read runs aside there, so the sensors are read in between (aside.ts). */
+const call = async <T>(method: string, params?: unknown): Promise<T> => {
+  if (!ASIDE.has(method)) return await direct(method, params) as T;
+  const t = performance.now(), took = () => Math.round(performance.now() - t);
+  try {
+    const got = await readAside<T>(direct, method, params);
+    if (took() >= SLOW_MS) log("info", `helper: ${method} took ${took()} ms, aside`);
+    return got;
+  } catch (e) {
+    log("warn", `helper: ${method} failed after ${took()} ms, aside: ${e instanceof Error ? e.message : String(e)}`);
+    throw e;
+  }
+};
 
 /** The elevated helper, started by the Rust side on first use. */
 export const tauriLink: HelperLink = {
@@ -15,11 +31,13 @@ export const tauriLink: HelperLink = {
   inventory: () => call<Inventory>("inventory"),
   facts: () => call<SystemFacts>("facts"),
   snapshot: () => call<Snapshot>("snapshot"),
+  cost: () => call<SnapshotCost>("sensors.cost"),
   apply: (c: ActionCall) => call<FixApplied>("apply", { call: c }),
   readFix: (c: ActionCall) => call<FixNow>("fix.read", { call: c }),
   events: (sinceMs: number) => call<RawEvent[]>("events", { sinceMs }),
   processes: () => call<ProcessUse[]>("processes", { top: 8 }),
   running: () => call<unknown>("running"),
+  apps: (what, params) => call<unknown>(`apps.${what}`, params ?? null),
   storage: (fresh?: boolean) => call<StorageScan>("storage", { fresh: !!fresh }),
   cleanupSizes: () => call<CleanupSizes>("cleanup.sizes"),
   network: (start: boolean) => call<NetworkCheckState>("network", { start }),
@@ -61,6 +79,7 @@ export const tauriRecorder: RecorderLink = {
   read: (from: number, cursor: RecorderCursor | null) => invoke("recorder_read", { from, cursor }),
   set: (on: boolean) => invoke<void>("recorder_set", { on }),
   record: (req: RecordEdit) => call("recorder.record", req),
+  recent: (ask: boolean) => call<{ off?: true; lines?: unknown[] }>("recorder.recent", { ask }).then((r) => (r.off ? null : r)),
   probes: (req: ProbeEdit) => call<ProbeSpec[]>("recorder.probes", req),
   // The hash is of the script as shown; the helper refuses it if the text it's handed is any different.
   approveAdmin: async (probe: ProbeSpec) => {

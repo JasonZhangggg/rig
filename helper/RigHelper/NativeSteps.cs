@@ -341,9 +341,13 @@ public static class NativeWorker
                 // A folder's biggest children and duplicates: what the person could open themselves, so they're read as them.
                 "space" => new JsonObject { ["text"] = Space.Folder(read["path"]?.ToString()).ToJsonString() },
                 "dupes" => new JsonObject { ["text"] = Space.Dupes().ToJsonString() },
+                // A window in front, a folder, a file's properties or the Run box: opened as the person, by File Explorer (AppShow.cs).
+                AppShow.Kind => Shown(read),
                 _ => throw new RigException("Rig's worker was asked for something it doesn't do."),
             }
             : throw new RigException("Rig's worker was asked for something it doesn't do.");
+
+    static JsonObject Shown(JsonObject read) { AppShow.Work(read); return new JsonObject { ["text"] = "" }; }
 
     /// Does one part of an op that needs admin rights here, in the helper: Rig's own code calling Windows, nothing loaded.
     public static Answer Here(INativeStep step, string verb, JsonObject op, JsonObject? held, JsonObject? back)

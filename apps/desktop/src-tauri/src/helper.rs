@@ -53,6 +53,8 @@ const APPLY_TIMEOUT: Duration = Duration::from_secs(COMMAND_PARSE_SECS + 2 * LON
 fn limit(method: &str) -> Duration {
     match method {
         "step.apply" | "command.apply" | "step.undo" | "command.undo" => APPLY_TIMEOUT,
+        // Windows' record of what apps used comes from a snapshot of the drive.
+        "apps.used" => COMMAND_TIMEOUT,
         m if m.starts_with("command.") || m.starts_with("step.") || m.starts_with("screen.") => COMMAND_TIMEOUT,
         _ => CALL_TIMEOUT,
     }
@@ -217,10 +219,11 @@ impl Helper {
 }
 
 /// Whether a call may bring the window it acts in to the front. Windows lets only the program in front do that, or one it
-/// names: Rig is in front while the person presses Allow on a step's card, so it names the helper for that one step.
+/// names: Rig is in front while the person presses Allow on a step's card, or asks to see an app's window, folder or
+/// properties, so it names the helper for that one call.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn brings_forward(method: &str) -> bool {
-    method == "screen.act"
+    method == "screen.act" || method == "apps.show"
 }
 
 /// One line per helper call. Calls run every few seconds, so only slow or failed ones reach the log file;
@@ -616,14 +619,17 @@ mod tests {
         assert_eq!(limit("step.preview"), COMMAND_TIMEOUT);
         assert_eq!(limit("command.read"), COMMAND_TIMEOUT);
         assert_eq!(limit("screen.look"), COMMAND_TIMEOUT);
+        assert_eq!(limit("apps.used"), COMMAND_TIMEOUT);
+        assert_eq!(limit("apps.look"), CALL_TIMEOUT);
         assert!(limit("step.apply") > Duration::from_secs(2 * 30 * 60));
         assert_eq!(limit("step.undo"), limit("command.apply"));
     }
 
     #[test]
-    fn only_an_act_brings_its_window_forward() {
+    fn only_an_act_or_a_show_brings_its_window_forward() {
         assert!(brings_forward("screen.act"));
-        for m in ["screen.classify", "screen.shot", "screen.open", "step.apply", "snapshot"] {
+        assert!(brings_forward("apps.show"));
+        for m in ["screen.classify", "screen.shot", "screen.open", "step.apply", "snapshot", "apps.look"] {
             assert!(!brings_forward(m), "{m}");
         }
     }

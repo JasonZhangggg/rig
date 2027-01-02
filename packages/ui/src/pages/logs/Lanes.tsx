@@ -9,6 +9,7 @@ import { PartSummary, partLines, type Device } from "./PartSummary";
 import { Icon } from "../../components/common";
 import { useScrollFade } from "../../components/scrollFade";
 import { useKept } from "../../nav";
+import { ChartMenu } from "../simple/Charts";
 
 type Temp = ReturnType<typeof useTemp>;
 
@@ -492,6 +493,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   const picked = (i: number) => (hover != null ? hover === i : pinned.has(i));
   const focus = (paths: { i: number }[]) => paths.some((p) => picked(p.i));
   if (!points.length) return null;
+  const inView = (kind: Band["kind"]) => bands.some((b) => b.kind === kind && b.to > t0 && b.from < t1), played = inView("game"), looked = shown.some((m) => m.look && m.n == null) || inView("look");
   return (
     <div ref={ref} className={`ln${side ? " side" : ""}`} style={side ? { "--ln-w": `${w}px` } as CSSProperties : undefined} onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType !== "touch") away(); }}>
       {drawn.map(({ lane, h, y, grid, paths, sc, fams }, li) => {
@@ -505,8 +507,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
           ? told.reduce((b, p) => (Math.abs(y(valOf(p)) - pt.y) < Math.abs(y(valOf(b)) - pt.y) ? p : b))
           : told[0];
         const reads = at && over === li && told.length > 0;
-        // With sensor rows, they read the moment beside or under the chart, so no card covers the lines.
-        const card: TipContent | null = reads && !rows ? {
+        const card: TipContent | null = reads ? {
           title: whenAt(at.t),
           rows: told.map((p) => ({ name: p.name, value: reading(temp, lane.type, at.v[p.i]), color: hue[p.cls], on: p === near })),
         } : null;
@@ -554,6 +555,8 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             {shown.map((m) => <line key={m.t} x1={x(m.t)} x2={x(m.t)} y1={0} y2={h} className={`ln-mark${m.look ? " look" : ""}`} />)}
             <g clipPath={live ? `url(#${clip}-${li})` : drawIn ? `url(#${clip}-in-${li})` : undefined}>
               <g className="ln-move" data-was={sc.was}>
+                {/* One line is tinted down to the bottom, as every chart of one line is. Several aren't: the tints would lie over each other. */}
+                {paths.length === 1 && tint(paths[0].d, h).map((d) => <path key={d} d={d} className="ln-wash" />)}
                 {[...paths].reverse().map((p) => <path key={p.i} d={p.d} className={`ln-line ${p.cls}${focus(paths) ? (picked(p.i) ? " on" : " dim") : ""}`} />)}
                 {/* The one hue for trouble: the stretch of any line over the part's limit, in terracotta. */}
                 {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && (
@@ -582,7 +585,6 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             ))}
           </LaneSvg>
           {rows && axisAt(`a${li}`, mine)}
-          {rows && reads && <span className="sr-only" role="status">{whenAt(at.t)}: {told.map((p) => `${p.name} ${reading(temp, lane.type, at.v[p.i])}`).join(", ")}</span>}
           {rows && <SensorRows lane={lane} drawn={paths} fams={fams} rows={rows} sc={sc} at={mine ? at : null} near={reads ? near?.i : undefined} when={whenAt} live={live} compact={compact} pinned={pinned} onPin={pin} onHover={setHover}
             isOpen={(k) => open.has(`${lane.title}|${k}`)} onOpen={(g) => {
               toggle(`${lane.title}|${g.key}`);
@@ -593,13 +595,14 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
         );
       })}
       {!rows && axisAt("axis")}
-      {/* The grey lines and shading, said once: they're the closer looks Rig took by itself. */}
-      {(shown.some((m) => m.look && m.n == null) || bands.some((b) => b.kind === "look" && b.to > t0 && b.from < t1)) && (
-        <p className="legend ln-legend"><span><i className="ln-key-look" />Rig took a closer look</span></p>
-      )}
+      {/* The grey shading, said once: games, and the closer looks Rig took by itself. */}
+      {(played || looked) && <p className="legend ln-legend">{played && <span><i className="ln-key-game" />Playing a game</span>}{looked && <span><i className="ln-key-look" />Rig took a closer look</span>}</p>}
     </div>
   );
 }
+
+/** The space under a line, a shape for each stretch of it with no gap. */
+const tint = (d: string, h: number) => d.split("M").flatMap((run) => { const at = run.match(/-?[\d.]+/g); return at && at.length > 2 ? [`M${run}L${at[at.length - 2]} ${h}L${at[0]} ${h}Z`] : []; });
 
 /** Sensors of one kind that differ only by a number, like a core each: listed as one row until opened. */
 interface Family { key: string; label: string; members: LaneSeries[] }
@@ -631,7 +634,7 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, near: nearest, when, live
   isOpen: (key: string) => boolean; onOpen: (g: Family) => void;
 }) {
   const temp = useTemp();
-  const word = at ? when(at.t) : live ? "Now" : "Last";
+  const word = at ? when(at.t) : live ? "Current" : "Last";
   const stat = (i: number) => rows[i] ?? { last: null, min: null, max: null };
   const nowOf = (i: number) => (at ? at.v[i] ?? null : stat(i).last);
   const read = (i: number) => stat(i).last != null;
@@ -681,7 +684,7 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, near: nearest, when, live
         <th scope="col">{word}</th><th scope="col">Lowest</th><th scope="col">Highest</th>
         {!compact && <th scope="col" className="ln-track-h" aria-hidden="true"><div>
           <span className="num">{endLabel(sc.lo)}</span>
-          <span className="ln-track-key"><i className="ln-key-span" />Lowest to highest<i className="ln-key-now" />{word === "Now" || word === "Last" ? word : `At ${word}`}</span>
+          <span className="ln-track-key"><i className="ln-key-span" />Lowest to highest<i className="ln-key-now" />{word === "Current" || word === "Last" ? word : `At ${word}`}</span>
           <span className="num">{endLabel(sc.hi)}</span>
         </div></th>}
       </tr></thead>
@@ -1036,11 +1039,13 @@ function ShowPicker({ pick, onPick, parts, kinds }: {
  * on each part's row as on Home over its main charts; one part, with all of its sensors; or one kind of reading across
  * every part. A search finds any sensor on the PC.
  */
-export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, bands, marks, compact, live, liveSpan, week, device, stretch }: {
+export function AllSensors({ only, tall, onAskFans, r, whole, from, to, limits, bands, marks, compact, live, liveSpan, week, device, stretch }: {
+  /** The one part it's about, on that part's own page: its charts alone, with nothing to pick another by. */
+  only?: string;
+  /** One chart at a time is drawn tall, where the page is about it. */
+  tall?: boolean;
   /** Names the stretch on screen, like the span and day picked: a new one draws its lines in. */
   stretch?: string;
-  /** The part to open on, from a part's "See history". */
-  startPart?: string;
   /** Asks Rig why the fans ran as they did over this stretch. */
   onAskFans?: () => void;
   r: Recorded; /** Every reading, not thinned, so the lowest and highest are exact. */ whole?: Recorded | null;
@@ -1052,7 +1057,7 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   /** A laptop's words and battery for the part rows. */
   device?: Device;
 }) {
-  const [picked, setPick] = useKept<Pick>("lanes.pick", { part: startPart && r.parts.some((p) => p.id === startPart) ? startPart : "all" });
+  const [picked, setPick] = useKept<Pick>("lanes.pick", { part: "all" });
   const [query, setQuery] = useKept("lanes.search", "");
   // Sensors ticked in the search's list, charted together in place of what the picker shows.
   const [chosen, setChosen] = useKept<ReadonlySet<number>>("lanes.chosen", () => new Set());
@@ -1061,7 +1066,7 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   const finding = query.trim();
   const ticked = chosen.size > 0;
   const kinds = useMemo(() => sharedKinds(r, limits), [r.sensors, r.parts, limits.cpu, limits.gpu]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pick: Pick = "kind" in picked && !kinds.some((k) => k.type === picked.kind) ? { part: "all" } : picked;
+  const pick: Pick = only ? { part: only } : "kind" in picked && !kinds.some((k) => k.type === picked.kind) ? { part: "all" } : picked;
   const part = "part" in pick ? pick.part : "all";
   const kind = "kind" in pick ? pick.kind : null;
   const one = part !== "all" && !finding && !ticked;
@@ -1083,7 +1088,7 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   const choose = (p: Pick) => { setPick(p); setQuery(""); setChosen(new Set()); setLaneOn(null); };
   // One part or one kind of reading has a way back to the whole PC beside its charts, and Escape takes it too. The
   // keyboard lands on the part's row it came from.
-  const away = !overview && !finding && !ticked;
+  const away = !only && !overview && !finding && !ticked;
   const card = useRef<HTMLElement>(null);
   const backTo = useRef<string | null>(null);
   const back = () => { backTo.current = part; choose({ part: "all" }); };
@@ -1109,25 +1114,27 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   // part's kinds of reading. A search or ticked sensors chart everything they found.
   const switched = !finding && !ticked && lanes.length > 1;
   const active = switched ? lanes.find((l) => l.title === laneOn) ?? lanes[0] : null;
+  const alone = active ?? (lanes.length === 1 ? lanes[0] : null), drawn = alone ? [tall && !compact ? { ...alone, h: 330 } : alone] : lanes;
   return (
     <div className="ln-all">
       {overview && lines.length > 0 && <PartSummary lines={lines} span={to - from} live={live} device={device} onPick={(id) => { fromRow.current = true; choose({ part: id }); }} />}
-      <section ref={card} className={`ln-card${switched ? " switched" : ""}`} aria-label="Charts" style={hold ? { minHeight: hold } : undefined}
+      <section ref={card} className={`ln-card${switched || only ? " switched" : ""}`} aria-label="Charts" style={hold ? { minHeight: hold } : undefined}
         onKeyDown={(e) => { if (e.key === "Escape" && away && !e.defaultPrevented) { e.preventDefault(); back(); } }}>
         <div className="ln-bar">
           {away && <button ref={backBtn} type="button" className="btn ghost sm ln-back" onClick={back}><Icon d="M12 4 6 10l6 6" />{parts[0].name}</button>}
-          {switched && (
+          {only && alone && <ChartMenu of={lanes.map((l) => ({ id: l.title, title: l.title }))} at={{ id: alone.title, title: alone.title }} onPick={setLaneOn} />}
+          {switched && !only && (
             <div className="seg ln-switch" role="group" aria-label="Chart">
               {lanes.map((l) => <button key={l.title} type="button" aria-pressed={l === active} onClick={() => setLaneOn(l.title)}>{l.title}</button>)}
             </div>
           )}
-          <div className="ln-tools">
+          {!only && <div className="ln-tools">
             <ShowPicker pick={pick} onPick={choose} parts={parts} kinds={kinds} />
             <SensorFind r={r} query={query} onQuery={setQuery} chosen={chosen} onChosen={setChosen} nowOf={nowOf} />
-          </div>
+          </div>}
         </div>
         {finding && !ticked && !lanes.length ? <p className="muted ln-none">No sensor matches “{finding}”. Try a part, like processor, a kind, like voltage, or a sensor, like core 3.</p>
-          : <Lanes key={`${stretch ?? ""}|${finding || ticked ? "find" : kind ?? part}|${active?.title ?? ""}`} reveal={reveal} points={shown.points} lanes={active ? [active] : lanes} t0={from} t1={to} cursor={cursor} onCursor={setCursor} bands={bands} marks={marks} compact={compact} live={live} liveSpan={liveSpan} gapMs={live ? 20_000 : undefined} rows={stats} onAskFans={onAskFans} />}
+          : <Lanes key={`${stretch ?? ""}|${finding || ticked ? "find" : kind ?? part}|${active?.title ?? ""}`} reveal={reveal} points={shown.points} lanes={drawn} t0={from} t1={to} cursor={cursor} onCursor={setCursor} bands={bands} marks={marks} compact={compact} live={live} liveSpan={liveSpan} gapMs={live ? 20_000 : undefined} rows={stats} onAskFans={onAskFans} />}
       </section>
     </div>
   );

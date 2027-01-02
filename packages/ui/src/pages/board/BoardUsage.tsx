@@ -1,13 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { laneSpeed, manualPageFor, planKinds, planUpgrade, rearPanel, specLine, sharesOf, type BoardCheck, type BoardItem, type BoardShape, type DriveRow, type HeatSpot, type PlanKind, type RearPortUse, type SlotUse, type UsageGroup } from "@rig/core";
+import { laneSpeed, manualPageFor, planKinds, planUpgrade, rearPanel, specLine, sharesOf, type BoardCheck, type BoardItem, type BoardShape, type DriveRow, type PlanKind, type RearPortUse, type SlotUse, type UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { Close } from "../../components/common";
 import { useManuals } from "../../manuals/useManuals";
 import { openManual } from "../../manuals/viewerState";
-import { useActions, useApp, useData, useStillPC, useTemp, useAppSelector } from "../../state";
+import { useActions, useApp, useData, useStillPC } from "../../state";
 import { askAboutSlot, boardStage, useBoardFocused, useBoardPointed, useBoardShape } from "./boardStage";
-import { describe, useBoardChecks, useBoardHeat, useLanes, useUsage } from "./BoardView";
-import { heatWords, lastOnly } from "../../heatWords";
+import { describe, useBoardChecks, useLanes, useUsage } from "./BoardView";
 import { useTip, type TipContent } from "../../components/Tip";
 import { useKept } from "../../nav";
 
@@ -121,7 +120,6 @@ function showOnBoard(id: string) {
 export function BoardUsage() {
   const board = useBoardShape();
   const groups = useUsage(board);
-  const heat = useBoardHeat(board);
   const checks = useBoardChecks(board);
   const pointed = useBoardPointed();
   const [toggled, setToggled] = useKept<Record<string, boolean>>("board.open", {});
@@ -139,7 +137,6 @@ export function BoardUsage() {
   return (
     <div className="bu">
       <ul className="bu-groups" aria-label="Slots and headers">
-        {heat.length > 0 && <Heat heat={heat} pointed={pointed} />}
         {groups.map((g) => <Group key={g.key} g={g} board={board} checks={checks.filter((c) => c.group === g.key)} pointed={pointed} open={toggled[g.key] ?? startsOpen(g)} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? startsOpen(g)) }))} />)}
         <RearGroup board={board} pointed={pointed} toggled={toggled.rear} onToggle={(open) => setToggled((t) => ({ ...t, rear: open }))} />
       </ul>
@@ -323,44 +320,6 @@ function SlotCard({ item, use, brief = false }: { item: BoardItem; use: SlotUse;
         {brief && close}
       </form>
     </section>
-  );
-}
-
-/**
- * The board's warm spots as one row of cells: the socket, the power delivery and the chipset with their temperatures
- * now. Pointing at a cell lights its heatsink on the board, where a warm one glows. The count stays quiet until one runs near its limit.
- */
-function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
-  const t = useTip();
-  const temp = useTemp();
-  const ids = heat.flatMap((h) => h.items);
-  const words = heat.map(heatWords), last = useAppSelector((c) => lastOnly(c.pc), Object.is);
-  const warm = heat.filter((_, i) => words[i].look);
-  const count = warm.length
-    ? <span className="bu-count is-warm">{warm.map((h) => h.short).join(", ")} near {warm.length > 1 ? "their limits" : "its limit"}</span>
-    : <span className="bu-count faint">{last ? "At the last reading" : "Normal"}</span>;
-  return (
-    <Fold id="bu-heat" title="Heat" count={count} lit={pointed != null && ids.includes(pointed)}
-      onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
-      cells={
-        <div className="bu-cells">
-          {heat.map((h, i) => {
-            const tip = t.on({ title: h.label, note: words[i].text });
-            const show = h.items.length > 0;
-            return (
-              <button key={h.key} type="button" className={`bu-cell is-heat${words[i].look ? " is-warm" : ""}${show && h.items.includes(pointed ?? "") ? " is-lit" : ""}`}
-                aria-label={`${h.label}: ${temp(h.temp)}, ${words[i].text.toLowerCase()}.${show ? " Show on the board" : ""}`}
-                onPointerEnter={(e) => { boardStage.hover(h.items); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
-                onPointerDown={tip.onPointerDown}
-                onFocus={(e) => { boardStage.hover(h.items); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
-                onClick={() => { if (show) showOnBoard(h.items[0]); }}>
-                {h.short} <span className="num">{temp(h.temp, { mark: "degree" })}</span>
-              </button>
-            );
-          })}
-          {t.node}
-        </div>
-      } />
   );
 }
 

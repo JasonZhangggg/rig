@@ -26,9 +26,9 @@
 .pcl-name { min-width: 0; display: grid; gap: 1px; }
 .pcl-name b { overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 /* What the PC is wraps rather than cut, so the Windows version always shows; it breaks before Windows, not inside it. */
-.pcl-name span { color: var(--text-3); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.pcl-name span { color: var(--text-3); font-size: var(--fs); line-height: 16px; overflow-wrap: anywhere; }
 .pcl-os { display: inline-block; }
-.pcl-sum { min-width: 0; color: var(--text-2); font-size: 13px; }
+.pcl-sum { min-width: 0; color: var(--text-2); font-size: var(--fs); }
 .pcl-row > .chip { justify-self: start; }
 /* Health: Home's ring in miniature with the score inside, so the rows can be compared at a glance. */
 .pcl-health { position: relative; justify-self: end; display: grid; place-items: center; width: 32px; height: 32px; }
@@ -38,7 +38,7 @@
 .pcl-health .vl { stroke: var(--hi); stroke-linecap: round; }
 .pcl-health[data-level="look"] .vl { stroke: var(--look); }
 .pcl-health[data-level="off"] .vl { stroke: var(--data-quiet); }
-.pcl-health b { font-size: 12px; font-weight: 600; letter-spacing: -.02em; }
+.pcl-health b { font-size: var(--fs); font-weight: 600; letter-spacing: -.02em; }
 /* The rings fill once as the list opens, one row after another; a new reading only moves the line. */
 @keyframes pcl-ring-in { from { stroke-dasharray: 0 100; } }
 @media (prefers-reduced-motion: no-preference) {

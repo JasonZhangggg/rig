@@ -62,8 +62,8 @@ describe("the owner's PC", () => {
   it("names the volts to try once it has seen the card work", () => {
     const { advice } = shown(owner, { ...week(hot), volts });
     const a = find(advice, "gpu.undervolt");
-    expect(adviceLine(a)).toBe("try Undervolt: Clock at 950 mV 1,860 MHz -> 1,905 MHz | Same speed, less heat | crash");
-    expect(a.steps[0]).toBe("Ctrl+F, then Shift-drag the 950 mV dot up to 1,905 MHz.");
+    expect(adviceLine(a)).toBe("try Undervolt: Clock at 950 mV 1860 MHz -> 1905 MHz | Same speed, less heat | crash");
+    expect(a.steps[0]).toBe("Ctrl+F, then Shift-drag the 950 mV dot up to 1905 MHz.");
   });
   it("tells a 650 W supply is enough and a 450 W one isn't", () => {
     expect(shown(owner, { psuWatts: 650 }).lines).toContain("right Power supply: 650 W, needs about 425 W");

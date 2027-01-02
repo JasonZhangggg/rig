@@ -30,14 +30,15 @@ describe("on a PC with an idle Optane module", () => {
     const row = await waitFor(() => { const r = document.querySelector<HTMLElement>('.part-list [data-part="ssd"]'); if (!r) throw new Error("no row"); return r; });
     expect(row.textContent).toMatch(/Seagate FireCuda 520 1 TB and 2 more/);
     await go("pc/ssd");
-    const [first] = within(await screen.findByRole("list", { name: "Drives" })).getAllByRole("button");
-    expect(first.textContent).toMatch(/^512 GB freeC: FireCuda 520/);
+    const [first] = within(await screen.findByRole("table", { name: "Drives" })).getAllByRole("button");
+    expect(first.textContent).toBe("C: FireCuda 520");
     expect(document.body.textContent).not.toMatch(/MEMPEK/);
     // Its board has no slot faster than PCIe 3.0, so the drive isn't called slow in one.
-    expect(first.textContent).not.toMatch(/slower than it could/i);
+    expect(first.closest("tr")!.textContent).toContain("512 GB of");
+    expect(first.closest("tr")!.textContent).not.toMatch(/slower than it could/i);
     expect(screen.getByRole("heading", { level: 2, name: "Seagate FireCuda 520 1 TB" })).toBeTruthy();
     const link = screen.getByRole("heading", { name: "Interface" }).closest("section")!;
-    expect(link.textContent).toMatch(/Link nowPCIe 3\.0 x4.*Slot at mostx4 3\.0/);
+    expect(link.textContent).toMatch(/LinkPCIe 3\.0 x4.*Slot at mostx4 3\.0/);
     expect(screen.queryByRole("list", { name: "Worth a look" })).toBeNull();
   });
 });
@@ -48,16 +49,16 @@ describe("a part said to run warm", () => {
     const row = await waitFor(() => { const r = document.querySelector<HTMLElement>('.part-list [data-part="ssd"]'); if (!r) throw new Error("no row"); return r; });
     expect(row.textContent).toMatch(/Needs a look/);
     expect(row.textContent).not.toMatch(/running warm/);
-    // The line over the tabs counts what the list marks, and Windows' crashes, which are no one part's.
+    // The line over the list counts what the list marks.
     const marked = document.querySelectorAll(".part-list .part-look").length;
     const sub = document.querySelector(".pc-line")!.textContent!;
     expect(marked).toBeGreaterThan(1);
-    expect(sub).toMatch(new RegExp(`^${marked + 1} things need a look\\.`));
+    expect(sub).toMatch(new RegExp(`^${marked} things need a look\\.`));
   });
 });
 
 describe("Fans", () => {
-  it("counts every fan drawn under it", async () => {
+  it("counts every fan listed under it", async () => {
     // The card's fans turn, whatever time of day the demo runs at.
     class Spinning extends DemoClient {
       override watch(id: string, cb: (pc: PC) => void) {
@@ -69,11 +70,13 @@ describe("Fans", () => {
       }
     }
     await open("demo-atlas", "pc/fans", new Spinning());
-    const line = await screen.findByText(/^All \d+ turning$/);
-    // The card's two turn on one cooler, each drawn.
-    const drawn = (await screen.findByRole("group", { name: "Fans" })).querySelectorAll(".fan-blades").length;
-    expect(line.textContent).toBe(`All ${drawn} turning`);
-  });
+    // The card's two have a line each, beside the board's own.
+    const table = await screen.findByRole("table", { name: "Fans" }, { timeout: 10_000 }), drawn = within(table).getAllByRole("button").length;
+    expect(table.textContent).toMatch(/Card.*fan/);
+    cleanup();
+    await open("demo-atlas", "pc", new Spinning());
+    expect((await screen.findByRole("button", { name: /^Cooling/ }, { timeout: 10_000 })).textContent).toContain(`${drawn} fans`);
+  }, 20_000);
 });
 
 describe("the Storage line", () => {

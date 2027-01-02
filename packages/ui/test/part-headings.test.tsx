@@ -31,7 +31,7 @@ describe("A part's headings", { timeout: 60000 }, () => {
     for (const part of parts) {
       await act(async () => { location.hash = `pc/${part}`; window.dispatchEvent(new HashChangeEvent("hashchange")); });
       const name = (await screen.findByRole("heading", { level: 1 })).textContent!;
-      // The page's own tabs. A page can have more inside one, for its places.
+      // The page's own tabs.
       const tabs = () => { const row = screen.queryByRole("tablist", { name: /details$/ }); return row ? within(row).getAllByRole("tab") : []; };
       for (const tab of tabs().map((t) => t.textContent!)) {
         fireEvent.click(tabs().find((t) => t.textContent === tab)!);

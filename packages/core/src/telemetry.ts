@@ -196,6 +196,10 @@ export interface Snapshot {
   graphics?: string;
 }
 
+/** What reading the sensors costs (Sensors.cs Cost): snapshots since it was last asked, how long one takes, how much of one core they kept busy, and the slowest parts. */
+export interface SnapshotCost { snapshots: number; ms: number; worstMs: number; corePercent: number; parts: { name: string; ms: number; cpuMs: number; everyMs: number }[] }
+export const costWords = (c: SnapshotCost): string => `${c.snapshots} snapshots of ${c.ms} ms, ${c.worstMs} ms at most, ${c.corePercent}% of one core; slowest: ${c.parts.map((p) => `${p.name} ${p.ms} ms (${p.cpuMs} of work) every ${+(p.everyMs / 1000).toFixed(1)} s`).join(", ")}`;
+
 /** Settings Rig can read and change, read from the PC on request. */
 /** Windows 11's power mode: Best power efficiency, Balanced or Best performance. */
 export type PowerMode = "efficiency" | "balanced" | "performance";

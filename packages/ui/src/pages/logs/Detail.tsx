@@ -133,7 +133,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
       {info.state === "pending" && <section className="card card-pad"><p className="muted">Waiting for the Rig app on {pc.name} to pick this up. It starts within about five minutes while the {word} is on and signed in.</p></section>}
       {info.error && <div className="callout warn">{info.error}</div>}
 
-      {rec === undefined || (caught && history === null) ? <Loading>Loading the recording…</Loading> : !rec || !sum ? <p className="muted">Rig couldn't load this recording. Go back to Logs and open it again.</p> : caught ? (
+      {rec === undefined || (caught && history === null) ? <Loading>Loading the recording…</Loading> : !rec || !sum ? <p className="muted">Rig couldn't load this recording. Go back and open it again.</p> : caught ? (
         <>
           <CaughtLead caught={caught} />
           <CaughtChart samples={rec.samples} caught={caught} limit={limits[caught.part]} guess={limits[`${caught.part}Guess`]} minutes={sum.minutes} kind={pc.kind} />

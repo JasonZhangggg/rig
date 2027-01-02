@@ -38,13 +38,13 @@ public static class CpuFacts
         if (arm) s.WhyAll(PartFacts.Fields("cpu").Where(OnlyCpuid), No.Unsupported, "Arm processors don't have this");
 
         var kinds = Try(() => Kinds(id, top)) ?? [];
-        Cores(s, id, top, kinds);
         if (id != null) Identity(s, id, brand);
         Board(s, bios);
         Microcode(s);
         Caches(s, top, kinds);
         if (id != null) Features(s, id);
         Limits(s, id, top, kinds);
+        Cores(s, id, top, kinds);
         s.Put("cpu.npu", Try(Npu), No.Unsupported).Why("cpu.npu", No.Unsupported, "This processor has none, or its driver isn't in");
         var guards = Try(() => CpuMitigations.Read(id?.Amd == true));
         if (guards is { Count: > 0 }) s.Table("cpu.mitigations", CpuMitigations.Cols, guards);
@@ -112,9 +112,11 @@ public static class CpuFacts
         s.Put("cpu.coreKinds", KindsText(kinds));
         s.Put("cpu.smt", SmtText(kinds, id?.ThreadsPerCoreMade, Vm(id)));
         s.Put("cpu.packages", (long?)Math.Max(1, top.Packages)).Put("cpu.numa", (long?)Math.Max(1, top.Numa.Count));
+        // With one kind of core, what the whole chip says is that kind's.
+        double? Whole(string field) => kinds.Count == 1 && s.Has(field) ? s.Facts[field].GetValue<double>() : null;
         string? Cache(Kind k, int level, string kind) => k.Caches.FirstOrDefault(c => c.Level == level && c.Kind == kind) is { } c ? CpuId.Size(c.Kb) : null;
         s.Table("cpu.kinds", ["Kind", "Cores", "Threads", "Base MHz", "Boost MHz", "L1 data", "L1 instruction", "L2"],
-            kinds.Select(k => new object?[] { k.Name, k.Cores.Count, k.Cores.Sum(c => c.On.Count), k.BaseMhz, k.BoostMhz, Cache(k, 1, "data"), Cache(k, 1, "instruction"), Cache(k, 2, "") }));
+            kinds.Select(k => new object?[] { k.Name, k.Cores.Count, k.Cores.Sum(c => c.On.Count), k.BaseMhz ?? Whole("cpu.baseMhz"), k.BoostMhz ?? Whole("cpu.boostMhz"), Cache(k, 1, "data"), Cache(k, 1, "instruction"), Cache(k, 2, "") }));
 
         var l3 = top.Caches.Where(c => c.Level == 3).ToList();
         var rank = Try(() => Ranks(id, top)) ?? [];
@@ -294,6 +296,8 @@ public static class CpuFacts
     {
         s.Put("cpu.baseMhz", id?.BaseMhz ?? Try<double?>(() => Reg("~MHz") is int mhz && mhz is >= 200 and <= 9000 ? mhz : null), No.Unsupported);
         s.Put("cpu.boostMhz", id?.MaxMhz, No.Unsupported);
+        // Windows' own hypervisor (memory integrity, Hyper-V) answers this one with nothing.
+        if (id is { Intel: true, MaxMhz: null, UnderHypervisor: true }) s.Why("cpu.boostMhz", No.Unsupported, "Windows hides it while memory integrity or Hyper-V is on");
         if (id?.BusMhz is double bus) s.Put("cpu.busMhz", bus);
         s.Why("cpu.busMhz", No.Unsupported, "The board doesn't say");
         if (id == null) { s.WhyAll([.. IntelOnly, .. AmdOnly, .. Msrs, "cpu.tdp"], No.Unsupported); return; }
@@ -344,7 +348,7 @@ public static class CpuFacts
         bool oneKind = kinds.Count == 1;
         if (i.Turbo.Length > 0 && i.MinRatio is int min) s.Put("cpu.multiplier", $"{min}x to {i.Turbo.Max()}x");
         // Server chips and mixed ones use the register's bytes for groups of cores, not for how many are busy.
-        if (oneKind && cores <= 8 && !Server(id)) s.Put("cpu.turboRatios", CpuPower.TurboText(i.Turbo, cores));
+        if (oneKind && cores <= 8 && !Server(id)) { s.Put("cpu.turboRatios", CpuPower.TurboText(i.Turbo, cores)); if (i.Turbo.Length > 0) s.Put("cpu.boostMhz", i.Turbo[0] * 100.0); }
         else s.Why("cpu.turboRatios", No.Unsupported, oneKind ? "This processor groups its cores in a way Rig doesn't read" : "On processors with two kinds of core, Rig doesn't read this yet");
     }
     /// Intel's server and high-end desktop designs: Haswell-E, Broadwell-E and D, Skylake-X, Ice Lake, Sapphire and Emerald Rapids, Granite Rapids.

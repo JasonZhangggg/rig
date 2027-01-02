@@ -2,47 +2,47 @@
   "part": "windows",
   "groups": [
     { "id": "version", "title": "Windows", "fields": [
-      { "id": "windows.edition", "label": "Edition", "from": ["pc"] },
-      { "id": "windows.version", "label": "Version", "from": ["pc"], "what": "Big updates carry the year and half they came out in, like 24H2." },
-      { "id": "windows.build", "label": "Build", "from": ["pc"], "what": "The number after the dot goes up with each monthly update." },
-      { "id": "windows.bits", "label": "Type", "from": ["pc"] },
-      { "id": "windows.channel", "label": "Update channel", "from": ["pc"], "what": "Insider builds get new things early, and break more often." },
-      { "id": "windows.installed", "label": "Installed", "as": "date", "from": ["pc"], "what": "The day this version went on, so a big update counts as an install." },
-      { "id": "windows.uptime", "label": "Running since", "from": ["pc"], "what": "With fast startup on, shutting down doesn't count: only a restart does." }
+      { "id": "windows.edition", "label": "Edition", "from": ["pc"], "is": "own" },
+      { "id": "windows.version", "label": "Version", "from": ["pc"], "is": "own", "what": "Big updates carry the year and half they came out in, like 24H2." },
+      { "id": "windows.build", "label": "Build", "from": ["pc"], "is": "own", "what": "The number after the dot goes up with each monthly update." },
+      { "id": "windows.bits", "label": "Type", "from": ["pc"], "is": "own" },
+      { "id": "windows.channel", "label": "Update channel", "from": ["pc"], "is": "own", "what": "Insider builds get new things early, and break more often." },
+      { "id": "windows.installed", "label": "Installed", "as": "date", "from": ["pc"], "is": "own", "what": "The day this version went on, so a big update counts as an install." },
+      { "id": "windows.uptime", "label": "Running since", "from": ["pc"], "is": "now", "what": "With fast startup on, shutting down doesn't count: only a restart does." }
     ] },
     { "id": "start", "title": "Start and protection", "fields": [
-      { "id": "windows.bootMode", "label": "Starts in", "from": ["pc"], "what": "UEFI is the way since about 2012. Legacy (CSM) can't use Secure Boot." },
-      { "id": "windows.secureBoot", "label": "Secure Boot", "from": ["pc"], "what": "Starts only system files signed by someone the board trusts." },
-      { "id": "windows.vbs", "label": "Virtualization-based security (VBS)", "from": ["pc"], "what": "Keeps parts of Windows in a sealed area of their own. It can cost games a few percent." },
-      { "id": "windows.hvci", "label": "Memory integrity (HVCI)", "from": ["pc"], "what": "Checks every driver from inside that sealed area. Old drivers can keep it off." },
-      { "id": "windows.credentialGuard", "label": "Credential Guard", "from": ["pc"], "what": "Keeps sign-in secrets in the sealed area, mostly on work PCs." },
-      { "id": "windows.stackProtection", "label": "Kernel stack protection", "from": ["pc"], "what": "Uses the processor's shadow stack to guard Windows itself." },
-      { "id": "windows.hypervisor", "label": "Hyper-V hypervisor", "from": ["pc"], "what": "The layer under Windows that VBS, WSL and virtual machines run on. Some overclocking tools can't work above it." },
-      { "id": "windows.iommu", "label": "VT-d or AMD-Vi (IOMMU)", "from": ["pc"], "what": "Keeps devices out of memory they weren't given. Some anti-cheat asks for it. It's a BIOS setting." }
+      { "id": "windows.bootMode", "label": "Starts in", "from": ["pc"], "is": "now", "what": "UEFI is the way since about 2012. Legacy (CSM) can't use Secure Boot." },
+      { "id": "windows.secureBoot", "label": "Secure Boot", "from": ["pc"], "is": "now", "what": "Starts only system files signed by someone the board trusts." },
+      { "id": "windows.vbs", "label": "Virtualization-based security (VBS)", "from": ["pc"], "is": "now", "what": "Keeps parts of Windows in a sealed area of their own. It can cost games a few percent." },
+      { "id": "windows.hvci", "label": "Memory integrity (HVCI)", "from": ["pc"], "is": "now", "what": "Checks every driver from inside that sealed area. Old drivers can keep it off." },
+      { "id": "windows.credentialGuard", "label": "Credential Guard", "from": ["pc"], "is": "now", "what": "Keeps sign-in secrets in the sealed area, mostly on work PCs." },
+      { "id": "windows.stackProtection", "label": "Kernel stack protection", "from": ["pc"], "is": "now", "what": "Uses the processor's shadow stack to guard Windows itself." },
+      { "id": "windows.hypervisor", "label": "Hyper-V hypervisor", "from": ["pc"], "is": "now", "what": "The layer under Windows that VBS, WSL and virtual machines run on. Some overclocking tools can't work above it." },
+      { "id": "windows.iommu", "label": "VT-d or AMD-Vi (IOMMU)", "from": ["pc"], "is": "now", "what": "Keeps devices out of memory they weren't given. Some anti-cheat asks for it. It's a BIOS setting." }
     ] },
     { "id": "graphics", "title": "Graphics and runtimes", "fields": [
-      { "id": "windows.directx", "label": "DirectX", "from": ["pc"], "what": "What Windows itself has. What the graphics card can do of it is on its own page." },
-      { "id": "windows.opengl", "label": "OpenGL and Vulkan", "from": ["pc"], "what": "The files Windows and graphics drivers put in for them." },
-      { "id": "windows.dotnet", "label": ".NET", "as": "list", "from": ["pc"], "what": "What many apps are built on. Several versions side by side are normal." }
+      { "id": "windows.directx", "label": "DirectX", "from": ["pc"], "is": "own", "what": "What Windows itself has. What the graphics card can do of it is on its own page." },
+      { "id": "windows.opengl", "label": "OpenGL and Vulkan", "from": ["pc"], "is": "own", "what": "The files Windows and graphics drivers put in for them." },
+      { "id": "windows.dotnet", "label": ".NET", "as": "list", "from": ["pc"], "is": "own", "what": "What many apps are built on. Several versions side by side are normal." }
     ] },
     { "id": "memory", "title": "Page file", "fields": [
-      { "id": "windows.pageFile", "label": "Page file", "from": ["pc"], "what": "Space on a drive Windows uses when memory gets tight. Games can crash without one." },
-      { "id": "windows.pageFileUse", "label": "In use", "from": ["pc"], "what": "Now, and the most since Windows started." }
+      { "id": "windows.pageFile", "label": "Page file", "from": ["pc"], "is": "now", "what": "Space on a drive Windows uses when memory gets tight. Games can crash without one." },
+      { "id": "windows.pageFileUse", "label": "In use", "from": ["pc"], "is": "now", "what": "Now, and the most since Windows started." }
     ] },
     { "id": "errors", "title": "Hardware errors", "fields": [
-      { "id": "windows.whea", "label": "Hardware errors (WHEA)", "from": ["pc"], "what": "Faults the processor, memory or a slot reported to Windows. A few corrected ones can come from a loose card or an overclock." },
-      { "id": "windows.wheaList", "label": "The last ones", "as": "table", "from": ["pc"] }
+      { "id": "windows.whea", "label": "Hardware errors (WHEA)", "from": ["pc"], "is": "now", "what": "Faults the processor, memory or a slot reported to Windows. A few corrected ones can come from a loose card or an overclock." },
+      { "id": "windows.wheaList", "label": "The last ones", "as": "table", "from": ["pc"], "is": "now" }
     ] },
     { "id": "name", "title": "This PC", "deep": true, "fields": [
-      { "id": "windows.computer", "label": "Computer name", "from": ["pc"], "here": "serial" },
-      { "id": "windows.user", "label": "Signed in", "from": ["pc"], "here": "serial" },
-      { "id": "windows.vm", "label": "Virtual machine", "from": ["pc"] }
+      { "id": "windows.computer", "label": "Computer name", "from": ["pc"], "is": "own", "here": "serial" },
+      { "id": "windows.user", "label": "Signed in", "from": ["pc"], "is": "now", "here": "serial" },
+      { "id": "windows.vm", "label": "Virtual machine", "from": ["pc"], "is": "now" }
     ] },
     { "id": "timers", "title": "Timers", "deep": true, "fields": [
-      { "id": "windows.clock", "label": "Main timer", "from": ["pc"], "what": "The clock games and Windows measure time with. Anything but the processor's own counter is slower, and can cost frames." },
-      { "id": "windows.hpet", "label": "HPET", "from": ["pc"], "what": "An older timer on the board. Modern Windows leaves it alone, so there's little reason to change it." },
-      { "id": "windows.timer", "label": "Timer step", "from": ["pc"], "what": "How finely Windows can wake programs now, and at best." },
-      { "id": "windows.acpi", "label": "ACPI version", "from": ["pc"], "what": "The language the board and Windows use for power and devices." }
+      { "id": "windows.clock", "label": "Main timer", "from": ["pc"], "is": "now", "what": "The clock games and Windows measure time with. Anything but the processor's own counter is slower, and can cost frames." },
+      { "id": "windows.hpet", "label": "HPET", "from": ["pc"], "is": "now", "what": "An older timer on the board. Modern Windows leaves it alone, so there's little reason to change it." },
+      { "id": "windows.timer", "label": "Timer step", "from": ["pc"], "is": "now", "what": "How finely Windows can wake programs now, and at best." },
+      { "id": "windows.acpi", "label": "ACPI version", "from": ["pc"], "is": "own", "what": "The language the board and Windows use for power and devices." }
     ] }
   ]
 }

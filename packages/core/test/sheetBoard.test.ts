@@ -22,7 +22,7 @@ describe("the processor's sheet", () => {
   });
   it("gives its clocks, limits, caches and exact identity", () => {
     expect(seen(i79700)).toMatchObject({
-      baseMhz: "3,000 MHz", boostMhz: "4,700 MHz", busMhz: "100 MHz", multiplier: "8x to 47x", pl1: "65 W", pl2: "130 W", tau: "28 s", tjmax: "100°C",
+      baseMhz: "3000 MHz", boostMhz: "4700 MHz", busMhz: "100 MHz", multiplier: "8x to 47x", pl1: "65 W", pl2: "130 W", tau: "28 s", tjmax: "100°C",
       revision: "R0", microcode: "0xFC", microcodeNewest: "0x104", signature: "000906ED", bus: "DMI", ppt: "(Only on AMD processors)", vminFix: "(Not needed: only some 13th and 14th Gen desktop processors)",
     });
   });

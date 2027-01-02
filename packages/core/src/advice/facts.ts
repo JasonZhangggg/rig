@@ -1,5 +1,5 @@
 // A PC as the rules read it: facts by their id, the main unit first, with nothing when there's no value.
-import { groupsFor, factOf, unitsOf } from "../sheet/sheet";
+import { factRow, groupsFor, unitsOf } from "../sheet/sheet";
 import { isTable, type FactTable, type FactValue, type SheetPart, type UnitFacts } from "../sheet/model";
 import { readingDefs, readingsFor } from "../sheet/readings";
 import type { AdviceInput } from "./model";
@@ -22,7 +22,7 @@ const partOf = (id: string) => id.slice(0, id.indexOf(".")) as SheetPart;
 
 export function factsOf(input: AdviceInput): Facts {
   const units = (part: SheetPart) => unitsOf(input.pc.units, part);
-  const value: Facts["value"] = (id, unit) => factOf(unit ?? units(partOf(id)).find((u) => groupsFor(u).some((g) => g.fields.some((f) => f.id === id))), id);
+  const value: Facts["value"] = (id, unit) => factRow(unit ?? units(partOf(id)).find((u) => groupsFor(u).some((g) => g.fields.some((f) => f.id === id))), id)?.value;
   const as = <T extends FactValue>(is: (v: FactValue) => v is T) => (id: string, unit?: UnitFacts): T | undefined => { const v = value(id, unit); return v !== undefined && is(v) ? v : undefined; };
   return {
     input, units, value,

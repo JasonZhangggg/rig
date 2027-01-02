@@ -145,7 +145,7 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   const when = (t: number) => momentText(t, span);
   const range = (l: PartLine, a: number, b: number) => (Math.round(a) === Math.round(b) ? said(l, b) : `${said(l, a)} to ${said(l, b)}`);
   const t = useTip();
-  const now = live && !device?.last ? "Now" : "Last";
+  const now = live && !device?.last ? "Current" : "Last";
   const limitWords = (d: number) => {
     const by = temp(Math.abs(Math.round(d)), { delta: true, mark: "degree" });
     return Math.round(d) > 0 ? `${by} under its limit` : Math.round(d) === 0 ? "at its limit" : `${by} past its limit`;

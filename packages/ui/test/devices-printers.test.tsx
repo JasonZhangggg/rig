@@ -1,4 +1,4 @@
-// What the Devices tab's side sheets do for speakers, microphones, printers and devices, from the demo PCs. Atlas plays through its desk
+// What the Devices tab's pop-ups do for speakers, microphones, printers and devices, from the demo PCs. Atlas plays through its desk
 // speakers with a headset beside them, its HP OfficeJet is offline with three jobs stuck, its controller stopped with
 // code 43 and its headset is paired over Bluetooth. Pebble's Brother laser is ready; Comet has only Windows' PDF printer.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";

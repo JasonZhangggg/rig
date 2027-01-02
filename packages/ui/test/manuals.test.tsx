@@ -167,7 +167,7 @@ describe("Manuals", () => {
     // Atlas's owner picked the card on its page, so its row is that card and Rig doesn't ask for the model again.
     const gpu = await card(/^Graphics card:/);
     expect(gpu.getByRole("heading", { level: 3 }).textContent).toBe("MSI RTX 4070 SUPER Ventus 2X OC");
-    expect(gpu.getByText("Graphics card. Rig hasn't looked for this one yet.")).toBeTruthy();
+    expect(gpu.getByText("Graphics card. Not looked for yet")).toBeTruthy();
     expect(gpu.getByRole("button", { name: "Find manual" }).className).not.toContain("primary");
     expect(list.getAllByRole("listitem").at(-1)!.textContent).toMatch(/^Add a manual/);
   });
@@ -256,7 +256,7 @@ describe("Manuals", () => {
     read.pages = renderSampleManual(sampleLaptopGuide("ASUS", "Zenbook 14 OLED UX3405MA")).pages;
     await partTab("Laptop");
     const laptop = await card(/^Laptop:/);
-    expect(laptop.getByText("Rig hasn't looked for this one yet.")).toBeTruthy();
+    expect(laptop.getByText("Not looked for yet")).toBeTruthy();
     fireEvent.click(laptop.getByRole("button", { name: "Find manual" }));
     expect(await laptop.findByText(/^6 pages, from /, {}, { timeout: 3000 })).toBeTruthy();
     openGroups(laptop);
@@ -271,7 +271,7 @@ describe("Manuals", () => {
     fireEvent.click(screen.getByRole("button", { name: "Find manual" }));
     const found = await card(/^Case:/);
     expect(await found.findByText(/Rig couldn't find this manual on Fractal Design's site\./)).toBeTruthy();
-    expect(found.getByText(/download it from Fractal Design's support page for this model and add it here/)).toBeTruthy();
+    expect(found.getByText(/Download it from Fractal Design's support page and add it here/)).toBeTruthy();
     // Rig has no support page for this maker, so it offers none.
     expect(found.queryByRole("link", { name: /support page/ })).toBeNull();
   });
@@ -305,7 +305,7 @@ describe("Manuals", () => {
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "C301 GLASS" } });
     fireEvent.click(screen.getByRole("button", { name: "Find manual" }));
     const found = await card(/^Case:/);
-    expect(await found.findByText(/Find it on Gigabyte's page for this model, and Rig keeps the PDF you open there\./)).toBeTruthy();
+    expect(await found.findByText(/Find it on Gigabyte's site, and Rig keeps the PDF you open there\./)).toBeTruthy();
     // In the desktop app the maker's page opens inside Rig, not in the browser.
     expect(found.queryByRole("link", { name: /support page/ })).toBeNull();
     fireEvent.click(found.getByRole("button", { name: "Find it on Gigabyte's site" }));

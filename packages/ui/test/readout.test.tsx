@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { homeWithout } from "./home";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DemoClient } from "@rig/core/demo";
 import type { PC } from "@rig/core";
@@ -24,7 +25,7 @@ class Calm extends DemoClient {
 }
 
 describe("Home's head", { timeout: 20_000 }, () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); homeWithout("todo"); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   it("greets, says how the PC is doing under it, and offers Ask, Customize and then What's wrong? at the right edge", async () => {
@@ -42,7 +43,14 @@ describe("Home's head", { timeout: 20_000 }, () => {
     expect(h1.closest("header")!.querySelector(".f-verdict")!.textContent).toBe("Atlas needs a look. Windows crashed twice in two weeks. One more thing needs a look.");
   });
 
-  // On a Home someone arranged, Things to look at can sit below the first screen, or be hidden.
+  it("leaves what needs a look to Things to look at while that's on Home", async () => {
+    localStorage.clear();
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText("Things to look at");
+    expect(document.querySelector(".f-verdict")).toBeNull();
+  });
+
+  // On a Home someone arranged, Things to look at can be hidden.
   it("opens everything that needs a look from the line at the top, wherever Things to look at is", async () => {
     render(<RigApp client={new DemoClient()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
@@ -72,7 +80,7 @@ describe("the 3D PC's part blocks", () => {
 
   it("puts each main part's name, model and temperature inside its block over the model, with no row of temperatures under it", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const blocks = within((await pc3d()).getByRole("group", { name: "Parts and their temperatures now" })).getAllByRole("button");
+    const blocks = within((await pc3d()).getByRole("group", { name: "Parts and their temperatures" })).getAllByRole("button");
     expect(blocks.map((b) => b.querySelector(".f-block-type")!.textContent)).toEqual(["Processor", "Graphics card", "Memory", "Motherboard"]);
     expect(blocks[0].textContent).toMatch(/^ProcessorRyzen 7 7800X3D$|^Processor\d+°Ryzen 7 7800X3D$/);
     expect(blocks[0].querySelector(".f-block-temp")!.textContent).toMatch(/^\d+°$/);
@@ -83,7 +91,7 @@ describe("the 3D PC's part blocks", () => {
 
   it("opens a block's part in My PC", async () => {
     render(<RigApp client={new DemoClient()} />);
-    fireEvent.click(within((await pc3d()).getByRole("group", { name: "Parts and their temperatures now" })).getAllByRole("button")[0]);
+    fireEvent.click(within((await pc3d()).getByRole("group", { name: "Parts and their temperatures" })).getAllByRole("button")[0]);
     expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
     expect(location.hash).toBe("#pc/cpu");
   });

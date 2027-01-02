@@ -11,7 +11,7 @@ const { RigApp } = await import("../src/App");
 const { KIND_ORDER } = await import("../src/pages/overview/layout");
 
 const KEY = "rig.dashboard.v1:demo";
-const NEW = ["Last hour", "Drive health", "Changes", "Windows events", "Games", "Next upgrade", "Drivers", "Logs", "Manuals"];
+const NEW = ["Last hour", "Drive health", "Changes", "Windows events", "Games", "Next upgrade", "Drivers", "Recordings", "Manuals"];
 const kinds = ["trend", "drives", "changes", "events", "games", "upgrade", "drivers", "logs", "manuals"];
 
 /** A saved Home that shows only these widgets, in this order. */
@@ -63,6 +63,6 @@ describe("widgets for every part of Rig", () => {
   it("says what to do when a list is switched to show nothing", async () => {
     localStorage.setItem(KEY, JSON.stringify({ v: 1, widgets: [{ id: "trend", kind: "trend", hidden: false, size: "wide", opts: { cpu: false, gpu: false } }] }));
     render(<RigApp client={new DemoClient()} />);
-    expect(await screen.findByText("Both lines are switched off. Turn one back on in this widget's options.")).toBeTruthy();
+    expect(await screen.findByText("Both lines are off in this widget's options")).toBeTruthy();
   });
 });

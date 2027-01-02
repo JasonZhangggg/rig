@@ -164,7 +164,7 @@ export function laneMap({ units, drives = [], board }: LaneInput): LaneGroup[] |
   const sata = ssds.filter((u) => u.kind === "sata");
   const oneSide = new Set(sataAt.map((s) => s.side)).size === 1 ? sataAt[0].side : "unknown";
   for (const u of sata) {
-    const speed = (f: string) => { const v = u.facts[f]; const m = typeof v === "string" ? /([\d.]+) Gb\/s/.exec(v) : null; return m ? Number(m[1]) : undefined; };
+    const speed = (f: "ssd.linkNow" | "ssd.linkMax") => { const v = u.facts[f]; const m = typeof v === "string" ? /([\d.]+) Gb\/s/.exec(v) : null; return m ? Number(m[1]) : undefined; };
     const now = speed("ssd.linkNow"), can = speed("ssd.linkMax"), letters = lettersOf(u);
     groups[sataAt.find((s) => s.address && s.address === u.facts["ssd.address"])?.side ?? oneSide].push({
       key: `sata-${u.id}`, slot: "SATA", used: true, what: nameOf(u), unit: u.id, ...(letters ? { letters } : {}),

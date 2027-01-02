@@ -1,3 +1,4 @@
+import { Calm } from "./calm";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { AppLink, RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
@@ -8,7 +9,7 @@ import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } f
 import { APP_OPENED, planActions, planCanUndo, type PlanAct } from "./planActions";
 import { AiUnavailable, alertRules, cardReport, type CardReport, reportLine, stepStand, formatTemp, machineWord, checkStep, helperStep, isExtra, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
 
-export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "running", "manuals", "safety", "devices", "sleep", "apps", "test", "web", "signin", "settings"];
+export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "running", "performance", "manuals", "safety", "devices", "sleep", "apps", "test", "web", "signin", "settings"];
 
 /** What the app around the screens can do beyond the client. The desktop app passes these; the website passes none. */
 export interface AppHost {
@@ -195,16 +196,16 @@ export interface UI {
   /** Counts the questions asked from a page, so the Ask panel moves the keyboard in for each one and for nothing else. */
   asked: number;
   /**
-   * Where Logs opens next: a part over a stretch, from a part's "See history" or a mark on a Home chart, or the exact
+   * Where Performance opens next: a part over a stretch, from "See it over the day" or a mark on a Home chart, or the exact
    * stretch an answer cites, with a marker at `at`. `day` is the local midnight of the day the mark was on. Taken once
-   * Logs opens.
+   * it opens.
    */
   logsAt: { part: string; span: "1h" | "day" | "week"; day?: number } | { part?: string; span: "stretch"; from: number; to: number; at?: number } | null;
   /** The Windows event Events shows next, scrolled to and opened. Taken once Events opens. */
   eventAt: { t: number; source: string; id: number } | null;
   /** The change Changes opens next. Taken once Changes opens. */
   changeAt: string | null;
-  /** The recording open on the Logs page. */
+  /** The recording open on Performance or Problems. */
   recordingId: string | null;
   /** Temperatures on screen, saved on this device. */
   tempUnit: TempUnit;
@@ -239,7 +240,7 @@ export interface Data {
   recordings: RecordingInfo[];
   /** Changes made on the on-screen PC that you haven't seen: not made in this window, and since you last opened Changes. */
   unseenChanges: number;
-  /** The on-screen PC's readings as they came in, oldest first, the last ten minutes of them, for the live charts. */
+  /** The on-screen PC's readings as they came in, oldest first, for the live charts: the last hour, thinned past ten minutes. */
   live: LivePoint[];
   /** Changes Claude proposed from the person's own Claude app (MCP), as they stand here, by proposal id. */
   claude: Record<string, Proposal>;
@@ -259,6 +260,8 @@ export type LivePoint = HistoryPoint & { vals: Record<string, number> };
 
 /** How far back the live readings reach: an hour, from the moment Rig opened. */
 export const LIVE_KEEP_MS = 60 * 60_000;
+/** Every reading is kept this long. Past it, one every two seconds is: an hour's chart draws one point every nine. */
+const LIVE_ALL_MS = 10 * 60_000, LIVE_APART_MS = 1_900;
 
 /**
  * The live readings with the PC's newest one added. Kept from the moment the PC is on screen, not from when a page that
@@ -267,13 +270,16 @@ export const LIVE_KEEP_MS = 60 * 60_000;
 export function withLive(prev: LivePoint[], pc: PC): LivePoint[] {
   if (!pc.online || !pc.parts) return prev;
   const t = pc.seenAt ? Date.parse(pc.seenAt) : Date.now();
-  if (!Number.isFinite(t) || (prev.length && prev[prev.length - 1].t >= t)) return prev;
+  if (!Number.isFinite(t) || prev[prev.length - 1]?.t === t) return prev;
   const vals: Record<string, number> = {};
   // Only the ones the live charts draw: an hour of the rest would be kept for nothing.
   for (const r of pc.readings ?? []) if (r.value != null && !isExtra(r)) vals[r.id] = r.value;
-  const from = t - LIVE_KEEP_MS;
-  const keep = prev.length && prev[0].t < from ? prev.filter((p) => p.t >= from) : prev;
-  return [...keep, { ...livePoint(pc, t), vals }];
+  const from = t - LIVE_KEEP_MS, all = t - LIVE_ALL_MS;
+  const keep: LivePoint[] = [];
+  // What a clock set back leaves ahead of now goes.
+  for (const p of prev) if (p.t >= from && p.t < t && (p.t >= all || !keep.length || p.t - keep[keep.length - 1].t >= LIVE_APART_MS)) keep.push(p);
+  keep.push({ ...livePoint(pc, t), vals });
+  return keep;
 }
 
 /** The kind of PC this device last showed, so "Reading your laptop…" is right before the first read. */
@@ -311,7 +317,7 @@ function readSeen(pcId: string): SeenChanges | null {
 }
 const unseenOf = (list: Change[], s: SeenChanges) => list.filter((c) => time(c.at) > time(s.at) && !s.ids.includes(c.id)).length;
 
-/** The views of the Logs page, where a log opens in place. */
+/** The pages where a recording opens in place. */
 const logRoutes: Route[] = ["logs", "recorded", "events"];
 
 /**
@@ -329,7 +335,7 @@ function subFromHash(hash = location.hash): string | null {
   if (!m) return null;
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
-/** The recording open on a Logs view, as its address names it. */
+/** The recording open on one of them, as its address names it. */
 const recordingFromHash = (hash = location.hash) => (logRoutes.includes(routeFromHash(hash)) ? subFromHash(hash) : null);
 /** The part in the address, as "#pc/gpu" names it. */
 const partFromHash = (hash = location.hash) => /^#pc\/(.+)$/.exec(hash)?.[1] ?? null;
@@ -418,7 +424,7 @@ const ActionsCtx = createContext<Actions | null>(null);
 const UICtx = createContext<UI | null>(null);
 const StoreCtx = createContext<Store | null>(null);
 
-/** Everything, kept current. A screen that reads it draws again on every reading (every 2 s): use the hooks below where it needn't. */
+/** Everything, kept current. A screen that reads it draws again on every reading (every second): use the hooks below where it needn't. */
 export const useApp = () => useContext(AppCtx)!;
 /** What the screens can do. Never changes while the same PC is on screen, so it doesn't draw a screen again by itself. */
 export const useActions = () => useContext(ActionsCtx)!;
@@ -604,12 +610,16 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     firstRead.current = null;
     setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], changesRead: "reading", chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], chatsRead: false, away: null, next: null, answered: null, recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
     setUI((u) => ({ ...u, recordingId: null }));
-    const stop = client.watch(id, (next) => setData((d) => {
-      const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, next);
+    const calm = new Calm();
+    const stop = client.watch(id, (next) => {
+      const said = next.readings && next.seenAt && client.traces?.(next.id) ? { ...next, readings: calm.of(next.readings, Date.parse(next.seenAt)) } : next;
+      setData((d) => {
+      const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, said);
       const live = next.id === id ? withLive(d.live, next) : d.live;
       if (pc === d.pc && live === d.live) return d;
       return { ...d, pc, live, pcs: pc === d.pc ? d.pcs : d.pcs.map((p) => (p.id === pc.id ? pc : p)) };
-    }));
+      });
+    });
     const stopRecordings = client.watchRecordings(id, (recordings) => setData((d) => ({ ...d, recordings })));
     let live = true;
     chatStore.list(id).catch(() => []).then((chats) => { if (live) setData((d) => ({ ...d, chats, chatsRead: true })); });
@@ -737,7 +747,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   useEffect(() => {
     for (const r of data.recordings) {
       const active = r.state === "pending" || r.state === "recording";
-      if (!active && wasActive.current.has(r.id) && r.state === "done") toast("Rig finished recording. Open Logs or Ask to see what it found.");
+      if (!active && wasActive.current.has(r.id) && r.state === "done") toast("Rig finished recording. Open Performance or Ask to see what it found.");
       if (active) wasActive.current.add(r.id); else wasActive.current.delete(r.id);
     }
   }, [data.recordings, toast]);

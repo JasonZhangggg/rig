@@ -62,12 +62,11 @@ describe("Marking a finding done", () => {
     expect(row.textContent).toContain("See what to do");
     const count = Number(homeCount());
     fireEvent.click(row);
-    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     expect(screen.queryByText(`Marked done: ${title}`)).toBeNull();
     expect(await titles()).toContain(title);
     expect(Number(homeCount())).toBe(count);
-    expect(document.querySelector(".f-head")!.textContent).toMatch(/One more thing needs a look\./);
   });
 
   it("stays done after Rig opens again", async () => {

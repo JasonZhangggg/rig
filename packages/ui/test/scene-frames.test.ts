@@ -172,13 +172,15 @@ describe("the 3D PC parked out of sight", () => {
 
   it("leaves its labels alone while hidden, and shows the latest reading once it's back", () => {
     const view = open();
-    const cpu = () => host.querySelector('.co-label[data-part="cpu"]')!.textContent;
-    expect(cpu()).toContain("°");
+    // A label names its part, with no reading beside it, and its number is marked when the part needs a look.
+    const cpu = () => host.querySelector('.co-mark[data-id="cpu"]')!.classList.contains("is-warn");
+    expect(host.querySelector('.co-label[data-part="cpu"]')!.textContent).toBe(atlas.parts!.cpu!.type);
+    expect(cpu()).toBe(false);
     hide(true);
     let writes = 0;
     const seen = new MutationObserver((m) => { writes += m.length; });
     seen.observe(host, { subtree: true, childList: true, characterData: true, attributes: true });
-    const hot = (t: number) => ({ ...atlas, parts: { ...atlas.parts, cpu: { ...atlas.parts!.cpu!, temp: t } } });
+    const hot = (t: number) => ({ ...atlas, parts: { ...atlas.parts, cpu: { ...atlas.parts!.cpu!, temp: t, warn: t > 62 } } });
     for (const t of [61, 62, 63]) view.update(hot(t));
     advance(500);
     writes += seen.takeRecords().length;
@@ -186,7 +188,7 @@ describe("the 3D PC parked out of sight", () => {
     expect(writes).toBe(0);
     hide(false);
     wiggle(500);
-    expect(cpu()).toContain("63");
+    expect(cpu()).toBe(true);
     view.dispose();
   });
 });

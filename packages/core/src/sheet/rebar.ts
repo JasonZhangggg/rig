@@ -2,7 +2,7 @@
 // are the sheet's own (fields/gpu.json, "rebar").
 import { builtIn, gpuCard } from "./derive/gpu";
 import type { UnitFacts } from "./model";
-import { factOf } from "./sheet";
+import { factOf, factRow } from "./sheet";
 
 export interface RebarCheck {
   id: "hardware" | "driver" | "os64" | "gpt" | "uefi" | "csm" | "above4g" | "bios";
@@ -49,7 +49,7 @@ export function rebarListed(processor: string | undefined, amdCard: boolean): bo
 }
 
 export function rebarAdvice(unit: UnitFacts, boardName?: string, processor?: string): RebarAdvice {
-  const says = (id: string) => { const v = factOf(unit, `gpu.rebar.${id}`); return typeof v === "boolean" ? v : null; };
+  const says = (id: string) => { const v = factRow(unit, `gpu.rebar.${id}`)?.value; return typeof v === "boolean" ? v : null; };
   const on = says("on"), hardware = says("hardware"), uefi = says("uefi"), gpt = says("gpt");
   const card = gpuCard(unit), laptop = card?.kind === "laptop";
   const board = boardName?.trim() || (laptop ? "this laptop" : "this board");

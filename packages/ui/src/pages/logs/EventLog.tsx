@@ -1,21 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { dumpForEvent, explainedAs, eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } from "@rig/core";
-import { Icon } from "../../components/common";
 import { FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC, useTempText, useUI } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
 import { BY_RIG, Counters, EventRow, EventSheet, MINOR, type EventPick } from "./Events";
-import { LogsHead } from "./Head";
 import { Loading } from "../../components/Loading";
 import { ReadFailed, readValue, useHoldBack } from "../../reads";
 import { useDetail } from "../../components/DetailSheet";
-import { OpenRows } from "../../components/OpenRows";
 import { blueScreen, highlights, serious } from "./summary";
-import { causeMeta, CrashCause, CrashRow, useCrashRead } from "./CrashCause";
-import { StopsRow, useStopsSummary } from "./Stops";
+import { causeMeta, CrashCause, useCrashRead } from "./CrashCause";
+import { Findings } from "./Findings";
 import { alertRows } from "../shared";
-import { useOpenIssue } from "../overview/widgets";
+import { useHomeIssues, useOpenIssue } from "../overview/widgets";
 import { clock, dayName } from "./words";
 
 const DAY = 864e5;
@@ -66,6 +63,7 @@ export function EventLog() {
   const online = useAppSelector((c) => c.pc.online);
   const data = useData("recordings");
   const alerts = useAppSelector((c) => c.pc.alerts ?? []);
+  const { issues } = useHomeIssues();
   const read = useEventsRead(EVENTS_EVERY_MS);
   // Each blue screen's likely driver, from the crash dumps Windows kept.
   const crashes = useCrashRead();
@@ -86,13 +84,14 @@ export function EventLog() {
   const since = Date.now() - DAYS * DAY;
   const windows = useMemo(() => (events ?? []).filter((e) => e.t >= since), [events]); // eslint-disable-line react-hooks/exhaustive-deps
   const entries = useMemo(() => {
+    const onTop = new Set(issues.map((i) => i.id));
     const open = (r: RecordingInfo) => () => openRecording(r.id);
     const { by, used } = caughtBy(windows, data.recordings);
     const out: Entry[] = [];
     for (const e of windows) out.push({ key: eventKey(e), t: e.t, problem: serious(e), title: eventTitle(e), row: null, event: e, look: by.get(e) });
     for (const a of alerts) {
-      // A crash or a sudden shutdown is in the log already, as Windows wrote it.
-      if (a.kind === "stopped") continue;
+      // A crash or a sudden shutdown is in the log already, as Windows wrote it, and one that needs a look is over the log.
+      if (a.kind === "stopped" || onTop.has(`alert-${a.id}`)) continue;
       const t = Date.parse(a.since);
       if (t < since) continue;
       out.push({ key: `a${a.id}`, t, problem: true, title: a.title, row: <AlertRow a={a} /> });
@@ -104,14 +103,14 @@ export function EventLog() {
         const t = Date.parse(r.createdAt);
         if (t < since) continue;
         out.push({ key: r.id, t, problem: true, title: logTitle(r), row: <Row name={logTitle(r)} title={logTitle(r)} time={clock(t)} at={new Date(t).toISOString()}
-          meta={`Closer look, ${clock(r.startedAt)} to ${clock(r.finishedAt ?? r.endsAt ?? r.startedAt)}.`} onOpen={open(r)} /> });
+          meta={`Readings from ${clock(r.startedAt)} to ${clock(r.finishedAt ?? r.endsAt ?? r.startedAt)}`} onOpen={open(r)} /> });
       } else if (r.custom) {
         // What a custom log noted; its rows of readings are on its own page, under Recordings.
-        for (const n of r.custom.notes) if (n.t >= since) out.push({ key: `${r.id}n${n.t}`, t: n.t, problem: false, title: n.text, row: <Row name={n.text} title={n.text} time={clock(n.t)} at={new Date(n.t).toISOString()} meta={`Custom log: ${r.custom!.spec.label}.`} onOpen={open(r)} /> });
+        for (const n of r.custom.notes) if (n.t >= since) out.push({ key: `${r.id}n${n.t}`, t: n.t, problem: false, title: n.text, row: <Row name={n.text} title={n.text} time={clock(n.t)} at={new Date(n.t).toISOString()} meta={`Custom log: ${r.custom!.spec.label}`} onOpen={open(r)} /> });
       }
     }
     return out.sort((a, b) => b.t - a.t);
-  }, [windows, alerts, data.recordings]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [windows, alerts, issues.map((i) => i.id).join(), data.recordings]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => highlights(windows, pc.name), [windows, pc.name]);
   // How often each thing was logged in the stretch, for the rows of one that keeps happening.
   const repeats = useMemo(() => {
@@ -123,7 +122,6 @@ export function EventLog() {
     const d = blueScreen(e) ? dumpForEvent(e, causes) : undefined;
     return d?.cause ? { meta: causeMeta(d.cause), node: <CrashCause cause={d.cause} of={causes!.dumps.length} /> } : undefined;
   };
-  const stops = useStopsSummary();
   // The first time, the log waits for the crash dumps too, so what they say doesn't push it down.
   const hold = useHoldBack(read, crashes);
   const timesOf = (e: PCEvent) => { const n = explainedAs(e) ? 1 : repeats.get(eventTitle(e)) ?? 1; return n > 1 ? `${n} times in ${DAYS} days` : undefined; };
@@ -146,7 +144,7 @@ export function EventLog() {
   if (events == null || hold) {
     return (
       <div className="page lg-page lv-page">
-        <LogsHead />
+        <Head />
         <section className="lv-feed" aria-label="Log" aria-busy="true">
           <h2 className="mt-h">Log</h2>
           <div className="lv-card"><Loading rows={5} shape="event">Reading the logs…</Loading></div>
@@ -156,37 +154,28 @@ export function EventLog() {
   }
   return (
     <div className="page lg-page lv-page">
-      <LogsHead />
+      <Head />
+      <Findings top={top} />
       <section className="lv-feed" aria-label="Log">
         <div className="lv-top">
           <h2 className="mt-h">{read.state === "failed" ? "Log" : problems ? `${problems} ${problems === 1 ? "problem" : "problems"} in the last ${DAYS} days` : `Nothing went wrong in the last ${DAYS} days`}</h2>
-          {/* What keeps the list current, beside what it says. */}
-          {online ? read.state === "read" && !read.failed && <span className="lv-badge on">Live</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
+          {!online && <span className="lv-badge">Offline, last read</span>}
         </div>
         {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
         <ReadFailed read={read} what="the event log" chart={read.state === "failed"} />
-        {(stops || top) && (
-          <div className="dv-card rows-card todo-card lv-look">
-            <OpenRows label="What stands out">
-              {stops && <StopsRow stops={stops} main />}
-              {top && <CrashRow top={top} main={!stops} />}
-            </OpenRows>
-          </div>
-        )}
         {windows.length > 0 && <Counters groups={groups} events={windows} rig={entries.filter((e) => !e.event && e.problem).length} pick={pick} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
         {blue && causes?.dumpsOff && !top && <p className="faint lv-off">Windows keeps no crash dump at a blue screen, so Rig can't tell which driver caused one.</p>}
         {list.length === 0 ? read.state !== "failed" && (
-          // A quiet month is good news, so it reads as one: a tick, then the words.
-          <p className="lv-none"><span className="lv-none-mark"><Icon d="M5 10.5 8.5 14 15 6.5" /></span>{`Nothing logged on ${pc.name} in the last ${DAYS} days.`}</p>
+          problems > 0 && <p className="lv-none">Nothing logged</p>
         ) : (
           // A new filter fades its list in, so the swap reads as one list changing, not the page jumping.
           <div key={pick ?? ""} className="lv-card lv-list">
             {shown.map((g) => (
               <section key={g.day} className="ev-group" aria-label={g.day}>
-                <p className="rows-day">{g.day}{g.list.length > 1 && <span>{g.list.length} entries</span>}</p>
+                <p className="rows-day">{g.day}</p>
                 <Rows>
                   {g.list.map((en) => en.event
-                    ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} cause={crashOf(en.event)?.meta} fresh={fresh(en.key)} cited={en.key === cited} onOpen={() => setDetail(en.key)} />
+                    ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} cause={crashOf(en.event)?.meta} fresh={fresh(en.key)} cited={en.key === cited} look={en.look} onOpen={() => setDetail(en.key)} />
                     : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
                 </Rows>
               </section>
@@ -198,6 +187,12 @@ export function EventLog() {
       {sheet?.event && <EventSheet key={sheet.key} e={sheet.event} crash={crashOf(sheet.event)?.node} look={sheet.look} onClose={() => setDetail(null)} />}
     </div>
   );
+}
+
+/** The page's title, and a report of all of it to share. */
+function Head() {
+  const { set } = useActions();
+  return <div className="page-head"><div><h1>Problems</h1></div><button type="button" className="btn sm ghost" onClick={() => set({ shareReport: true })}>Share a report…</button></div>;
 }
 
 /** Entries split by day, so last night's don't read as this afternoon's. */

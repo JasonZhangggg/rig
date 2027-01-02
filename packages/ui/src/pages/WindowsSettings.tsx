@@ -1,13 +1,13 @@
-// Windows settings: every Windows setting Rig knows that can do something on this PC. The page opens on a search, the
-// changes people make together, and a tile for each group ("#windows/privacy"); a group shows its settings and what
-// each is set to now. The page only shows. A row opens the setting's sheet: what it is, the values to pick, and the same
+// Windows: its settings, its safety, sleep and wake, and the apps on it, a tab each. Settings has every Windows setting Rig
+// knows that can do something on this PC. It opens on a search, the changes people make together, and a tile for each
+// group ("#windows/privacy"); a group shows its settings and what each is set to now. The page only shows. A row opens the setting's sheet: what it is, the values to pick, and the same
 // card the chat shows, read first, made only once approved, and undone from the card or from Changes. Another page
 // opens one with openDetail("windows", recipe id). Ask can make every one of them too.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, GROUP_TITLES, memoryGbOf, readShown, recipeDoes, recipeOf, recipeValueWords, settingApplies, settingChanged, settingGroups, settingNowWords, settingStateWords, settingUnsure, setRow, setRows, setWhy, storeAppRows, storeAppStep,
-  type Change, type Recipe, type RecipeSet, type RecipeStep, type SetRow, type SettingNow, type SettingRow, type SettingsPC, type SettingsRead, type StoreAppRow,
+  type Change, type Recipe, type RecipeSet, type RecipeStep, type Route, type SetRow, type SettingNow, type SettingRow, type SettingsPC, type SettingsRead, type StoreAppRow,
 } from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
 import { DetailSheet, useDetail } from "../components/DetailSheet";
@@ -18,6 +18,10 @@ import { useHere } from "./logs/Recorder";
 import { KeyboardMouse, keyboardMouseShown } from "./windows/KeyboardMouse";
 import { ABOUT, ABOUT_TITLE, useWindowsLine, useWindowsName } from "./windows/WindowsSheet";
 import { ToolRow } from "../components/sheet";
+import { TabsHead } from "../components/TabsHead";
+import { AppsTab } from "./apps/AppsTab";
+import { SafetyTab } from "./safety/SafetyTab";
+import { SleepWakeTab } from "./sleep/SleepWakeTab";
 import { StateLine } from "./PartPage";
 import { useUnits } from "./sheets";
 import { goBack, useKept } from "../nav";
@@ -53,7 +57,20 @@ function choices(r: Recipe): (string | number)[] {
   return "values" in p ? p.values : [p.min, 200, 400].filter((v) => v >= p.min && v <= p.max);
 }
 
+const TABS: readonly [Route, string][] = [["windows", "Settings"], ["safety", "Safety"], ["sleep", "Sleep and wake"], ["apps", "Apps and setup"]];
+
 export function WindowsSettings() {
+  const { route } = useUI();
+  if (route === "windows") return <SettingsTab />;
+  return (
+    <div className="page pg-focus">
+      <TabsHead title="Windows" tabs={TABS} at={route} />
+      {route === "safety" ? <SafetyTab /> : route === "sleep" ? <SleepWakeTab /> : <AppsTab />}
+    </div>
+  );
+}
+
+function SettingsTab() {
   const { client } = useActions();
   const here = useHere();
   const { sub } = useUI();
@@ -119,17 +136,11 @@ function Every({ s }: { s: Settings }) {
   ];
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Windows settings</h1>
-          <p className="sub">Every change is shown to you before it's made.</p>
-        </div>
-        {s.from.state === "read" && <CheckAgain read={s.from} className="btn sm ghost" />}
-      </div>
+      <TabsHead title="Windows" tabs={TABS} at="windows" end={s.from.state === "read" && <CheckAgain read={s.from} className="btn sm ghost" />} />
       <div className="tn-main">
         <div className="ws-search">
           <label className="sr-only" htmlFor={searchId}>Search settings</label>
-          <input id={searchId} className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search, like dark mode or Copilot" maxLength={60} />
+          <input id={searchId} className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search settings, like dark mode or Copilot" maxLength={60} />
         </div>
         <Notes s={s} />
         {typed ? <Found search={search} s={s} onOpen={setOpen} go={go} /> : (
@@ -165,7 +176,7 @@ function Found({ search, s, onOpen, go }: { search: string; s: Settings; onOpen:
   return (
     <PageSection id="ws-found" title={`${n} match${n === 1 ? "es" : ""}`}>
       <PageRows label="Settings found">
-        {keys && <PageRow title="Pointer, keys and text size" line="Keyboards, pointer speed, how held keys repeat, and how big text and the pointer are." goes onOpen={() => go("input")} />}
+        {keys && <PageRow title="Pointer, keys and text size" line="Keyboards, pointer speed, key repeat, text and pointer size" goes onOpen={() => go("input")} />}
         {groups.flatMap((g) => g.rows.map((row) => <SettingLine key={row.recipe.id} row={row} s={s} onOpen={onOpen} />))}
         {apps.map((row) => <StoreAppLine key={row.app.package} row={row} s={s} onOpen={onOpen} />)}
         {temp && <TempLine onOpen={onOpen} />}
@@ -202,7 +213,7 @@ function Group({ id, s }: { id: string; s: Settings }) {
         <div>
           <BackToAll />
           <h1 ref={h} tabIndex={-1}>{title}</h1>
-          <p className="sub">{isApps ? "Remove one you don't use. Undo installs a fresh copy from the Store, without its own data and settings."
+          <p className="sub">{isApps ? "Undo installs a fresh copy, without its data and settings."
             : keys ? "The pointer, keys and sizes change at once, with no signing out."
               : changed ? `${changed} changed from how Windows comes.${unsure ? "" : " The rest are as Windows sets them."}` : s.read && !unsure ? "All as Windows sets them." : `What Windows is set to on ${s.pc.name}.`}</p>
         </div>
@@ -306,7 +317,7 @@ function SetSheet({ row, first, made, s, word, onClose }: { row: SetRow; first: 
   const left = first.unfit ? ` ${first.unfit} ${first.unfit === 1 ? "does" : "do"} nothing on this ${word}, so ${first.unfit === 1 ? "it's" : "they're"} left out.` : "";
   return (
     <DetailSheet title={row.set.title} onClose={onClose}
-      line={!s.read ? undefined : `${first.todo.length ? `${first.todo.length} to change, each on its own. Not now skips just that one.` : `Everything in it is set on this ${word}.`}${left}`}
+      line={!s.read ? undefined : `${first.todo.length ? `${first.todo.length} to change` : `Everything in it is set on this ${word}.`}${left}`}
       actions={made.length > 0 && s.canSet ? <button type="button" className="btn" aria-label={busy ? undefined : `Undo ${row.set.title}`} disabled={busy} onClick={() => void undo()}>{busy ? "Undoing…" : made.length === 1 ? "Undo it" : `Undo all ${made.length}`}</button> : undefined}>
       {!s.canSet ? <><ul className="ws-names">{first.todo.map((x) => <li key={x.id}>{recipeDoes(x)}</li>)}</ul><Elsewhere s={s} /></>
         : !s.read ? <p className="muted">Rig reads what they're set to now first.{s.from.state === "failed" ? " That didn't work this time, so close this and try again." : ""}</p>

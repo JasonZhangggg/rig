@@ -2,22 +2,27 @@
 // themselves: their mark now, their worst, and the limit they fail at. A row is amber or red only past that limit.
 // The rows are a grid, which drops a table's roles in some browsers, so they're written out.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { healthRecord, unitReadings, type HealthRecord as Counters, type UnitFacts } from "@rig/core";
+import { healthRecord, type HealthRecord as Counters, type UnitFacts } from "@rig/core";
 import { DetailSheet } from "../../components/DetailSheet";
-import { useAppSelector, useTempText } from "../../state";
+import { useTempText } from "../../state";
 
-/** The picked drive's record with the temperature its sensor has now, or null away from the PC, which keeps the table. */
+/** Counters of a drive's heat, which moves: NVMe's 02, and SATA's C2 and BE. Performance has it. */
+const HEAT = { nvme: [0x02], sata: [0xc2, 0xbe] };
+
+/** The picked drive's record less its heat, or null away from the PC, which keeps the table. */
 export function useHealthRecord(unit: UnitFacts): Counters | null {
-  const heat = useAppSelector((c) => unitReadings(c.pc, unit).find((r) => r.type === "temperature" && /^(composite )?temperature$/i.test(r.name))?.value ?? undefined, Object.is);
-  return useMemo(() => { const r = healthRecord(unit, heat); return "rows" in r ? r : null; }, [unit, heat]);
+  return useMemo(() => {
+    const r = healthRecord(unit);
+    return "rows" in r ? { ...r, rows: r.rows.filter((x) => !HEAT[r.kind].includes(parseInt(x.id, 16))) } : null;
+  }, [unit]);
 }
 
-/** The whole table in the side sheet, on the counter it was opened from. */
+/** The whole table in the pop-up, on the counter it was opened from. */
 export function HealthSheet({ record, name, at, onClose }: { record: Counters; name: string; at?: string; onClose: () => void }) {
   const [raw, setRaw] = useState(false), ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (at) ref.current?.querySelector(`[data-counter="${at}"]`)?.scrollIntoView?.({ block: "center" }); }, [at]);
   return (
-    <DetailSheet title="Health table" line={`${record.rows.length} counters, ${name}`} onClose={onClose}
+    <DetailSheet title="Health table" line={`${record.rows.length} counters, ${name}`} wide={record.kind === "sata"} onClose={onClose}
       actions={record.rows.some((r) => r.raw) && <button type="button" className="hr-raw" aria-pressed={raw} onClick={() => setRaw(!raw)}>Raw values</button>}>
       <div ref={ref} className="hr-in"><HealthRecord record={record} raw={raw} at={at} facts="ssd.table" /></div>
     </DetailSheet>
@@ -34,7 +39,7 @@ export function HealthRecord({ record, raw = false, at, facts }: { record: Count
         <tr role="row">
           <th role="columnheader" scope="col">Counter</th>
           <th role="columnheader" scope="col" className="hr-n">{raw ? "Raw value" : "Value"}</th>
-          {sata && <><th role="columnheader" scope="col" className="hr-n hr-mark">Now</th><th role="columnheader" scope="col" className="hr-n hr-mark">Worst</th><th role="columnheader" scope="col" className="hr-n hr-mark">Limit</th></>}
+          {sata && <><th role="columnheader" scope="col" className="hr-n hr-mark">Current</th><th role="columnheader" scope="col" className="hr-n hr-mark">Worst</th><th role="columnheader" scope="col" className="hr-n hr-mark">Limit</th></>}
           <th role="columnheader" scope="col" className="hr-says">What it means</th>
         </tr>
       </thead>

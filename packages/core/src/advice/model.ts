@@ -90,6 +90,8 @@ export interface AdviceInput {
   volts?: readonly CardVolts[];
   /** Rig's own load and drive tests, newest first. */
   tests?: readonly TestResult[];
+  /** The memory timings in use, as the person typed them from CPU-Z or the BIOS ("16-18-18-36"). */
+  ramTimings?: string;
   /** What the person typed for their power supply. */
   psuWatts?: number;
 }

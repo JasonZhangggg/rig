@@ -1,5 +1,5 @@
 // Small things a pass over the demo laptops found: each says on screen what's true of a laptop, once.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
@@ -11,6 +11,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { readingsOf } = await import("./part-readings");
 const { homeWith } = await import("./home");
 
 async function open(pc: string) {
@@ -50,15 +51,15 @@ describe("Laptop polish", { timeout: 25000 }, () => {
     }
   });
 
-  it("gives the fans the same figure on their page as their row on Home: the fastest fan", async () => {
+  it("gives the fans the same figure in their readings as their row on Home: the fastest fan", async () => {
     await open("demo-pebble");
     const row = (await screen.findAllByRole("button", { name: /^Fans/ })).find((b) => b.closest(".pbp-list"))!;
     const home = row.querySelector(".pbp-now b")!.textContent!.replace(/\D/g, "");
-    await act(async () => { location.hash = "pc"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("button", { name: /^Cooling/ }, { timeout: 10000 }));
-    // The page's figures are one per fan; the fastest of them is Home's.
-    const drawn = await screen.findByRole("group", { name: "Fans" }, { timeout: 10000 });
-    const fans = [...drawn.querySelectorAll(".fan-says b")].map((e) => Number(e.textContent!.replace(/\D/g, "")));
+    cleanup();
+    readingsOf("fans", new DemoClient());
+    // One line per fan; the fastest of them is Home's.
+    const figs = await waitFor(() => { const all = [...document.querySelectorAll(".pf-main .sp-figs dl > div")].filter((e) => /RPM/i.test(e.textContent!)); expect(all.length).toBeGreaterThan(0); return all; }, { timeout: 10000 });
+    const fans = figs.map((e) => Number(e.querySelector("b, .v")!.textContent!.replace(/\D/g, "")));
     expect(Math.max(...fans)).toBe(Number(home));
   });
 });

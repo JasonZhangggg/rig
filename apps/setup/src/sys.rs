@@ -7,14 +7,16 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, INVALID_HANDLE_VALUE};
+use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE, SYSTEMTIME, WAIT_OBJECT_0};
 use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
 use windows_sys::Win32::System::Environment::GetCommandLineW;
 use windows_sys::Win32::System::Registry::{RegCloseKey, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_SZ};
-use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
-use windows_sys::Win32::UI::Shell::{FOLDERID_Desktop, SHGetKnownFolderPath};
+use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, CREATE_NO_WINDOW};
+use windows_sys::Win32::UI::Shell::{FOLDERID_Desktop, SHGetKnownFolderPath, ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
+use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
 /// Where Tauri's installer records Rig for Settings, Apps (it installs for the current user).
 pub const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Rig";
@@ -121,6 +123,51 @@ pub fn running() -> Vec<String> {
 
 pub fn rig_is_open() -> bool {
     running().iter().any(|n| n == "rig.exe")
+}
+
+/// The time here, as the log writes it.
+pub fn clock() -> String {
+    let mut t: SYSTEMTIME = unsafe { std::mem::zeroed() };
+    unsafe { GetLocalTime(&mut t) };
+    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
+}
+
+/// A program running with admin rights.
+pub struct Elevated(HANDLE);
+// A process handle may be used from any thread.
+unsafe impl Send for Elevated {}
+
+impl Elevated {
+    /// Its exit code once it has ended.
+    pub fn ended(&self) -> Option<i32> {
+        let mut code = 0u32;
+        unsafe { (WaitForSingleObject(self.0, 0) == WAIT_OBJECT_0 && GetExitCodeProcess(self.0, &mut code) != 0).then_some(code as i32) }
+    }
+}
+
+impl Drop for Elevated {
+    fn drop(&mut self) {
+        unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// Runs `program` with admin rights and no window of its own. It returns once the person has answered Windows' prompt, which
+/// comes up in front of `window` (without one, Windows only flashes an icon on the taskbar). The error is Windows' own code:
+/// 1223 when they said No.
+pub fn run_as_admin(program: &Path, args: &str, window: isize) -> Result<Elevated, u32> {
+    let file: Vec<u16> = std::os::windows::ffi::OsStrExt::encode_wide(program.as_os_str()).chain(Some(0)).collect();
+    let (verb, args) = (wide("runas"), wide(args));
+    unsafe {
+        let mut e: SHELLEXECUTEINFOW = std::mem::zeroed();
+        e.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+        e.fMask = SEE_MASK_NOCLOSEPROCESS;
+        e.hwnd = window as _;
+        e.lpVerb = verb.as_ptr();
+        e.lpFile = file.as_ptr();
+        e.lpParameters = args.as_ptr();
+        e.nShow = SW_HIDE;
+        if ShellExecuteExW(&mut e) == 0 || e.hProcess.is_null() { Err(GetLastError()) } else { Ok(Elevated(e.hProcess)) }
+    }
 }
 
 /// The signed-in person's desktop folder, wherever it's been moved to (OneDrive included).

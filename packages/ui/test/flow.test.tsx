@@ -51,20 +51,21 @@ describe("Home's next step", () => {
 });
 
 describe("One verdict", () => {
-  it("My PC says what Home says needs a look, never that nothing is running hot", async () => {
+  it("Problems leads with what Home says needs a look, and the sidebar counts it", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText("Things to look at");
     const top = list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && /warn|bad/.test(b.className))!;
     const title = top.querySelector("b")!.textContent!;
-    location.hash = "pc";
-    const sub = await waitFor(() => { const p = document.querySelector(".pc-line"); expect(p).toBeTruthy(); return p!; });
-    expect(sub.textContent).not.toMatch(/Nothing is running hot/);
-    expect(sub.textContent).toContain(title);
+    const looks = list().getAllByRole("button").filter((b) => b.classList.contains("f-todo-row") && /warn|bad/.test(b.className)).length;
+    expect(screen.getByRole("link", { name: /^Problems/ }).textContent).toContain(String(looks));
+    location.hash = "events";
+    const found = await screen.findByRole("list", { name: "What Rig found" }, { timeout: 10_000 });
+    expect(within(found).getAllByRole("listitem")[0].textContent).toContain(title);
   });
 });
 
 describe("One fan number", () => {
-  it("Logs' summary and Home's Fans card name the same fastest fan", async () => {
+  it("Performance's whole PC and Home's Fans card name the same fastest fan", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 26, 22, 0));
     try {
@@ -73,7 +74,7 @@ describe("One fan number", () => {
       const card = await waitFor(() => { const c = document.querySelector(".bl-fans .pl-stat b, .bl-fans b"); expect(c).toBeTruthy(); return c!; });
       const home = Number(card.textContent!.replace(/[^\d]/g, ""));
       location.hash = "logs";
-      fireEvent.click(await screen.findByRole("button", { name: "Now" }, { timeout: 5000 }));
+      fireEvent.click(await screen.findByRole("radio", { name: "1 min" }, { timeout: 5000 }));
       const row = await waitFor(() => {
         const r = [...document.querySelectorAll<HTMLElement>(".pbp-row, tr, li")].find((e) => /^Fans/.test(e.textContent ?? "") && /rpm/.test(e.textContent ?? ""));
         expect(r).toBeTruthy();
@@ -127,10 +128,10 @@ describe("Changes", () => {
 });
 
 describe("Why was it loud last night", () => {
-  it("Logs shows last night and asks Rig why from the fans chart", async () => {
+  it("Performance shows last night and asks Rig why from the fans chart", async () => {
     location.hash = "logs";
     render(<RigApp client={new DemoClient()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Last night" }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Last night" }, { timeout: 5000 }));
     expect(await screen.findByRole("heading", { name: "Last night" })).toBeTruthy();
     fireEvent.click(within(await screen.findByRole("group", { name: "Chart" }, { timeout: 5000 })).getByRole("button", { name: "Fans" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask why" }, { timeout: 5000 }));
@@ -261,7 +262,7 @@ describe("A finding's question", () => {
     location.hash = "overview";
     await screen.findByText("Things to look at");
     fireEvent.click(list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
-    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     const mine = await waitFor(() => {
       const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);
@@ -286,7 +287,7 @@ describe("Asking about an event in Logs", () => {
 
     location.hash = "events";
     fireEvent.click((await screen.findAllByText("Discord.exe crashed"))[0].closest("button")!);
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     const mine = await waitFor(() => {
       const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);

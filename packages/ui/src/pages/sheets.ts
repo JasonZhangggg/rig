@@ -2,20 +2,16 @@
 // Each part's line stands apart, so pages made side by side don't touch each other's.
 import { useMemo, type ComponentType } from "react";
 import { unitsOf, type Part, type PC, type SheetPart, type UnitFacts } from "@rig/core";
-import { PlainSheet, type Recording, type SheetProps, type TableRow } from "../components/sheet";
+import { PlainSheet, type SheetProps } from "../components/sheet";
 import { useAppSelector } from "../state";
 import { useKept } from "../nav";
 import type { HeadLine } from "./PartPage";
 import { CpuSheet } from "./cpu/CpuSheet";
-import { useCpuLine } from "./cpu/useCpuNow";
-import { cpuRecording } from "./cpu/recording";
 import { MemorySheet } from "./memory/MemorySheet";
 import { GpuSheet } from "./gpu/GpuSheet";
 import { useGpuLine } from "./gpu/useGpuLine";
-import { gpuRecording } from "./gpu/recording";
 import { BoardSheet } from "./board/BoardSheet";
 import { useBoardLine } from "./board/useBoardLine";
-import { boardRecording } from "./board/recording";
 import { WindowsSheet } from "./windows/WindowsSheet";
 import { BatterySheet } from "./battery/BatterySheet";
 import { useBatteryLine } from "./battery/useBatteryLine";
@@ -33,41 +29,37 @@ export interface SheetPageDef {
   Page: ComponentType<SheetProps>;
   /** Several units take turns on the page, by the switch over its name. Otherwise the page shows them together. */
   turns?: true;
-  /** The page's drawing says its readings, so no row of figures goes over it. */
-  live?: true;
   /** It has things of its own to show and do before the helper's answers, or without them from an older one. */
   whole?: true;
-  /** The line under its name: how it is now in 2 to 5 words, and what there is to do. A hook, called on every reading. */
+  /** The line under its name: what there is to do, or a fact in 2 to 5 words. A hook, called on every reading. */
   useHeadLine?: (at: { part: Part; /** The unit the page is about, once the helper's answers are here. */ unit?: UnitFacts; /** It's the part itself, not another unit picked over its name. */ main: boolean }) => HeadLine;
-  /** The readings its recorder draws, on top of its Sensors tab. */
-  recording?: (rows: readonly TableRow[], unit?: UnitFacts) => Recording;
 }
 
 export const sheetPages: Record<string, SheetPageDef> = {
-  gpu: { sheet: "gpu", Page: GpuSheet, turns: true, live: true, useHeadLine: useGpuLine, recording: gpuRecording },
+  gpu: { sheet: "gpu", Page: GpuSheet, turns: true, useHeadLine: useGpuLine },
 
-  cpu: { sheet: "cpu", Page: CpuSheet, live: true, useHeadLine: useCpuLine, recording: cpuRecording },
+  cpu: { sheet: "cpu", Page: CpuSheet },
 
-  ram: { sheet: "ram", Page: MemorySheet, live: true },
+  ram: { sheet: "ram", Page: MemorySheet },
 
-  motherboard: { sheet: "motherboard", Page: BoardSheet, live: true, useHeadLine: useBoardLine, recording: boardRecording },
+  motherboard: { sheet: "motherboard", Page: BoardSheet, useHeadLine: useBoardLine },
 
-  board: { sheet: "motherboard", Page: BoardSheet, live: true, useHeadLine: useBoardLine, recording: boardRecording },
+  board: { sheet: "motherboard", Page: BoardSheet, useHeadLine: useBoardLine },
 
   ssd: { sheet: "ssd", Page: PlainSheet },
 
-  battery: { sheet: "battery", Page: BatterySheet, live: true, whole: true, useHeadLine: useBatteryLine },
+  battery: { sheet: "battery", Page: BatterySheet, whole: true, useHeadLine: useBatteryLine },
 
-  psu: { sheet: "psu", Page: PsuSheet, live: true, whole: true, useHeadLine: usePsuLine },
+  psu: { sheet: "psu", Page: PsuSheet, whole: true, useHeadLine: usePsuLine },
 
-  fans: { sheet: "fans", Page: FansSheet, live: true, whole: true, useHeadLine: useFansLine },
+  fans: { sheet: "fans", Page: FansSheet, whole: true, useHeadLine: useFansLine },
 
   // Opened from the Devices tab (devices/DevicePage.tsx), not from the parts list.
   screen: { sheet: "display", Page: ScreenSheet, turns: true },
 
-  network: { sheet: "network", Page: NetworkSheet, turns: true, live: true },
+  network: { sheet: "network", Page: NetworkSheet, turns: true },
 
-  sound: { sheet: "audio", Page: SoundSheet, turns: true, live: true },
+  sound: { sheet: "audio", Page: SoundSheet, turns: true },
 
   // Not a part of the PC: Windows settings shows it (windows/WindowsSheet.tsx).
   windows: { sheet: "windows", Page: WindowsSheet },

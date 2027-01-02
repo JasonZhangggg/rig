@@ -1,4 +1,4 @@
-// Drivers, in the Devices tab's side sheets and on the graphics card's page: for each device with a maker's driver, the version it
+// Drivers, in the Devices tab's pop-ups and on the graphics card's page: for each device with a maker's driver, the version it
 // uses with its date and maker, when Windows put it in, and every other version still in Windows' driver store, drawn
 // as a short line of versions, oldest on the left (packages/core/src/drivers.ts).
 //

@@ -19,7 +19,7 @@ const PARTS: [RegExp, string][] = [
   [/^CM[A-Z]/, "Corsair"],
   [/^F[345]-\d/, "G.Skill"],
   [/^(KF|KHX|KVR|KCP|KSM)\d/, "Kingston"],
-  [/^(CT|BL)\d/, "Crucial"],
+  [/^(CT|BL[SETM]?)\d/, "Crucial"],
   [/^M[34]\d\d[A-Z0-9]/, "Samsung"],
   [/^HM[A-Z]/, "SK hynix"],
   [/^MT[A-Z]\d/, "Micron"],

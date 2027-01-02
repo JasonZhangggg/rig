@@ -7,7 +7,8 @@ import { isTable, sheetOf, unitsOf, type SheetRow, type UnitFacts } from "@rig/c
 import { DemoClient } from "@rig/core/demo";
 import { rtx3070 as facts } from "../../core/test/fixtures/units/gpu";
 import { rtx3070 as apis } from "../../core/test/fixtures/units/gpuApis";
-import { drawnFacts } from "./facts-drawn";
+import { drawnFacts, opened } from "./facts-drawn";
+import { COMMA_CLOCK } from "../../core/test/commaClock";
 import { deviceKinds } from "../src/pages/devices/deviceKinds";
 import { sheetPages } from "../src/pages/sheets";
 
@@ -53,8 +54,17 @@ const counter = (t: string, r: SheetRow) => (r.text === "None" ? /0/.test(t) : t
 /** The same counter as the drive keeps it, in minutes. */
 const minutes = (t: string, r: SheetRow) => [...t.matchAll(/Minutes busy([\d,]+)/g)].some((m) => Math.abs(Number(m[1].replace(/,/g, "")) / 60 - parseFloat(lead(r))) < 1);
 const sata = (t: string, r: SheetRow) => t.includes(r.text!.replace(/^SATA /, ""));
+const ghz = (t: string, r: SheetRow) => t.includes(((r.value as number) / 1000).toFixed(2));
+/** The card's link rests and wakes all day: the graphics card's page marks it, and the board's has what its slot can do. What the network moves and how strong it is are live on Performance. */
+const READINGS = new Set(["motherboard.gpuLink", "network.received", "network.sent", "network.signal", "network.strength"]);
+/** NVMe's and SATA's counters of heat. */
+const HEAT = /^(02|C2|BE)$/i;
 /** A few facts read better in a picture, a table or a sentence of the page's own. What that has to say, by fact. */
 const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
+  // My PC's figures are in GHz, as a processor is sold.
+  "cpu.baseMhz": ghz, "cpu.boostMhz": ghz, "cpu.tdp": (t, r) => t.includes(r.text!.replace(/ W$/, "")),
+  // The version it runs at is marked in the table of every version.
+  "gpu.bus.now": (t, r) => { const [, v, lanes] = /PCIe (\d\.\d) (x\d+)/.exec(r.text!)!; return t.includes(`${v}, in use`) && t.includes(lanes); },
   "gpu.clock.overclock": (t, r) => /OverclockNone/.test(t) === /^None/.test(r.text!),
   // The page's table says what it can do under the same name.
   "display.hdr": (t, r) => /can't/.test(r.text!) && t.includes("None"),
@@ -66,15 +76,24 @@ const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
   "windows.uptime": (t, r) => { const [, day, , ran] = /-0?(\d+) (\S+) \((\d+ \w+ \d+)/.exec(r.text!)!; return t.includes(ran) && t.includes(` ${day}, `); },
   // "No, as most don't": the page says the first word.
   "psu.link": (t, r) => /^No,/.test(r.text!) && t.includes("No"),
+  // A drive's own counters less its heat, which is on Performance.
+  "ssd.table": (t, r) => isTable(r.value) && r.value.rows.every((row) => HEAT.test(String(row[0])) || t.includes(String(row[0]))),
   "ssd.health": (t, r) => t.includes(/\d+%/.exec(r.text!)?.[0] ?? r.text!),
   "ssd.linkNow": sata, "ssd.linkMax": sata, "ssd.hours": counter, "ssd.busy": minutes, "ssd.warning": counter, "ssd.hot": counter, "ssd.crit": counter,
 };
+
+/** A row by its name, or in a run of alike rows: "Fan #2" in "Fan #1 to 4". A name and its number may stand in cells of their own. */
+function rowSaid(said: string, called: string): boolean {
+  const joined = (s: string) => s.replace(/ (?=[#\d])/g, ""), text = joined(said), name = joined(called);
+  const n = /^(.*?)(\d+)$/.exec(name);
+  return text.includes(name) || (!!n && [...text.matchAll(/(\d+) to\D*(\d+)/g)].some((m) => text.slice(0, m.index).endsWith(n[1]) && Number(m[1]) <= Number(n[2]) && Number(n[2]) <= Number(m[2])));
+}
 
 /** The value as it stands on the page. A unit can be the column's or the line's instead. */
 function says(text: string, r: SheetRow): boolean {
   if (r.text === undefined) return text.trim().length > 0;
   if (OTHERWISE[r.id]?.(text, r)) return true;
-  if (isTable(r.value)) return r.value.rows.every((row) => text.includes(String(row[0] ?? "")));
+  if (isTable(r.value)) return r.value.rows.every((row) => rowSaid(text, String(row[0] ?? "")));
   if (r.serial) return text.includes("Show");
   if (Array.isArray(r.value) && r.value.length > 8) return r.value.every((v) => text.includes(v));
   // A yes or no can be a tick or a dash with its name.
@@ -104,7 +123,8 @@ describe("every fact of every part is on its page", { timeout: 30_000 }, () => {
         else fireEvent.click([...document.querySelectorAll<HTMLElement>("[data-unit]")].find((b) => b.dataset.unit === u.id)!);
       }
       const seen = drawnFacts();
-      const missing = (turns ? [u] : units).flatMap((x) => sheetOf(x).groups.flatMap((g) => g.rows)).filter((r) => !says(seen.get(r.id) ?? "", r));
+      expect(opened.flatMap((t) => COMMA_CLOCK.exec(t)?.[0] ?? [])).toEqual([]);
+      const missing = (turns ? [u] : units).flatMap((x) => sheetOf(x).groups.flatMap((g) => g.rows)).filter((r) => !READINGS.has(r.id) && !says(seen.get(r.id) ?? "", r));
       expect(missing.map((r) => `${u.name}: ${r.id} "${r.text ?? r.say}" drawn as "${(seen.get(r.id) ?? "nothing").trim().slice(0, 80)}"`).join("\n")).toBe("");
     }
   });
@@ -113,19 +133,16 @@ describe("every fact of every part is on its page", { timeout: 30_000 }, () => {
 describe("Jason's RTX 3070", { timeout: 30_000 }, () => {
   /** What his GPU-Z screenshots of 2026-12-24 show, tab by tab, in the words it's written with here. */
   const FIRST_TAB = ["NVIDIA GeForce RTX 3070", "GA104", "rev. A1", "8 nm", "392.5 mm²", "Sep 1, 2020", "17.4 billion", "94.04.3A.40.6A", "10DE 2484 - 10DE 146B", "96", "184", "PCIe 4.0 x16 at 3.0 x16", "5,888", "165.6 GPixel/s", "317.4 GTexel/s",
-    "GDDR6", "Samsung", "256 bit", "8,192 MB", "448 GB/s", "621.47", "32.0.16.2147", "DCH", "Nov 28, 2026", "WHQL", "1,500", "1,725", "1,750", "64-bit", "OpenCL", "CUDA", "DirectCompute", "DirectML", "Vulkan", "Ray tracing", "PhysX", "OpenGL", "4.6", "12_2", "Off"];
+    "GDDR6", "Samsung", "256 bit", "8,192 MB", "448 GB/s", "621.47", "32.0.16.2147", "DCH", "Nov 28, 2026", "WHQL", "1500", "1725", "1750", "64-bit", "OpenCL", "CUDA", "DirectCompute", "DirectML", "Vulkan", "Ray tracing", "PhysX", "OpenGL", "4.6", "12_2", "Off"];
   const open = () => openPart("atlas", "gpu", withUnits((units) => [rtx3070, ...units.filter((u) => u.part !== "gpu")]));
 
-  it("has every value of GPU-Z's first tab under All, one press from the page", async () => {
+  it("has every value of GPU-Z's first tab in view, with nothing to press", async () => {
     await open();
-    fireEvent.click(screen.getByRole("tab", { name: "All" }));
-    expect(document.querySelectorAll(".lv-placed > [inert]")).toHaveLength(0);
     const text = document.querySelector(".part-page")!.textContent!;
     expect(FIRST_TAB.filter((v) => !text.includes(v))).toEqual([]);
   });
   it("says Resizable BAR is off, what's left to do, and what the card opens now", async () => {
     await open();
-    fireEvent.click(screen.getByRole("tab", { name: /^Slot/ }));
     const card = screen.getByRole("heading", { name: "Resizable BAR" }).closest("section")!;
     expect(card.textContent).toMatch(/Off.*256 MB at a time.*8 GB.*Turn on Re-Size BAR Support/s);
     fireEvent.click(screen.getByRole("button", { name: "See the steps" }));
@@ -141,16 +158,15 @@ describe("Jason's RTX 3070", { timeout: 30_000 }, () => {
     expect(document.querySelector(".ps-hits")!.textContent).toMatch(/Nothing called "zzzz"/);
     fireEvent.keyDown(box, { key: "Escape" });
     expect(document.querySelector(".ps-hits")).toBeNull();
-    // Picking one opens the place it's in.
+    // Picking one goes to its row and marks it.
     fireEvent.change(box, { target: { value: "vbios version" } });
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(screen.getByRole("tab", { name: "Driver and IDs" }).getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(document.querySelector('[data-fact="gpu.bios"]')!.classList.contains("is-found")).toBe(true));
   });
   it("copies a row as its name and value, and everything but the serial number", async () => {
     const wrote: string[] = [];
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: async (t: string) => { wrote.push(t); } } }));
     await open();
-    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy VBIOS version: 94.04.3A.40.6A" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy all" }));
     await waitFor(() => expect(wrote).toHaveLength(2));

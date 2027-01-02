@@ -1,6 +1,7 @@
 // The settings a person can move on the Tuning tab, and how far each may go. The limits are here and not on the page: a
 // tool holds only values that are inside them, and every way of moving one (a drag, a key, a button) goes through these
 // functions. What comes out is what to type, so the page, the copied text and the card for a phone say the same.
+import { mhzDigits } from "../units";
 import { VOLT_DOWN } from "../cardVolts";
 import type { Heat } from "./log";
 import type { AdviceChange, NonEmpty, Setting } from "./model";
@@ -207,7 +208,7 @@ export function heldShare(tool: PowerTool, to: number): number | undefined {
 /** One line to type. `on`: it differs from what's set now, or Rig can't see what is. */
 export interface Typed extends Setting { on: boolean }
 
-const mhz = (n: number) => `${n.toLocaleString("en-US")} MHz`;
+const mhz = (n: number) => `${mhzDigits(n)} MHz`;
 export const powerShare = (tool: PowerTool, to: number) => Math.round((to / tool.usual) * 100);
 export const signed = (n: number) => `${n > 0 ? "+" : ""}${n}%`;
 

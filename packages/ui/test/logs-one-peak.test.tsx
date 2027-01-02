@@ -9,7 +9,7 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { thin } = await import("../src/pages/logs/Readings");
+const { thin } = await import("../src/pages/performance/stretch");
 const { AllSensors } = await import("../src/pages/logs/Lanes");
 
 async function open(route: string) {

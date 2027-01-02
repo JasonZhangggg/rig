@@ -31,11 +31,11 @@ function HealthRing({ pc }: { pc: PC }) {
 
 /** Every PC on the account, one row each: whether it's on, what it is, how it's doing, then Open. */
 export function Web() {
-  const { data, pickPC, go, toast, client } = useApp();
+  const { data, pickPC, go, toast } = useApp();
   return (
     <div className="page pcl-page">
       <div className="page-head">
-        <div><h1>Your PCs</h1>{client.kind !== "desktop" && <p className="sub">Each PC sends its readings here from the Rig app.</p>}</div>
+        <div><h1>Your PCs</h1></div>
         <button className="btn sm pcl-add" type="button" onClick={() => toast("Install Rig on the other PC and sign in with the same account. It shows up here on its own.")}><Icon d="M10 4.5v11M4.5 10h11" />Add a PC</button>
       </div>
       <ul className="pcl" aria-label="Your PCs">

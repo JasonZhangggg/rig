@@ -66,7 +66,7 @@ describe("laptop words", () => {
     expect(document.title).toBe("My laptop – Rig");
   });
 
-  it("says Whole laptop in the Logs Show menu", async () => {
+  it("says Whole laptop in Performance's Show menu", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);

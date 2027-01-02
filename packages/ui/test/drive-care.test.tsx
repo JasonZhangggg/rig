@@ -12,7 +12,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { closeSheet, factsOf, linesOf, openSheet } = await import("./storage-sheet");
+const { closeSheet, factsOf, linesOf, saidOf, openSheet } = await import("./storage-sheet");
 
 async function openStorage(client = new DemoClient()) {
   location.hash = "pc";
@@ -147,7 +147,7 @@ describe("Check and tidy", () => {
     localStorage.setItem("rig.pc", "demo-comet");
     const client = await openStorage();
     // It's said in the place that says how the drive is, so nothing in the row moves when it's read.
-    await waitFor(async () => expect((await linesOf("Drives"))[0].querySelector(".rack-said.is-look")?.textContent).toMatch(/^TRIM is off/), { timeout: 4000 });
+    await waitFor(async () => expect(saidOf((await linesOf("Drives"))[0])).toMatch(/^TRIM is off/), { timeout: 4000 });
     await openSheet(/./);
     const off = await screen.findByText("Windows isn't telling this SSD which space is free, so it slows down as it fills.", {}, { timeout: 4000 });
     const where = within(off.closest("section")!);

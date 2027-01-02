@@ -5,6 +5,7 @@ import type { PC, Reading } from "../model";
 import type { SensorType } from "../telemetry";
 import type { SheetPart, UnitFacts } from "./model";
 import { sameChip } from "../limits";
+import { mhzDigits } from "../units";
 import gpu from "./readings/gpu.json";
 import cpu from "./readings/cpu.json";
 import ram from "./readings/ram.json";
@@ -13,6 +14,7 @@ import ssd from "./readings/ssd.json";
 import fans from "./readings/fans.json";
 import battery from "./readings/battery.json";
 import psu from "./readings/psu.json";
+import network from "./readings/network.json";
 
 /** A sort of chip that has sensors of its own, or a reason of its own for lacking one. A name can be several: "Intel UHD Graphics 770" is intel and builtin. */
 export type ChipSort = "nvidia" | "amd" | "intel" | "builtin" | "laptop" | "rtx50";
@@ -45,7 +47,7 @@ export interface ReadingDef {
   own?: boolean;
 }
 
-export const partReadings = { gpu, cpu, ram, motherboard, ssd, fans, battery, psu } as unknown as Partial<Record<SheetPart, ReadingDef[]>>;
+export const partReadings = { gpu, cpu, ram, motherboard, ssd, fans, battery, psu, network } as unknown as Partial<Record<SheetPart, ReadingDef[]>>;
 export const readingDefs = (part: SheetPart): ReadingDef[] => partReadings[part] ?? [];
 
 /** A definition as it stands for a chip of this name. */
@@ -83,7 +85,7 @@ export function sensorRows(part: SheetPart, name: string, readings: readonly Rea
 }
 
 /** The drive a sensor is on, by Windows' number for it, as LibreHardwareMonitor writes it ("/nvme/1/temperature/0"). */
-const driveOf = (id: string) => /^\/[a-z]+\/(\d+)\//i.exec(id)?.[1];
+export const sensorDisk = (id: string) => /^\/[a-z]+\/(\d+)\//i.exec(id)?.[1];
 
 /** One unit's readings: a chip's or a drive's own, named without the drive's name in front. Every other part has them together. */
 export function unitReadings(pc: Pick<PC, "readings" | "otherReadings" | "units">, unit: Pick<UnitFacts, "part" | "id" | "name">): Reading[] {
@@ -91,12 +93,13 @@ export function unitReadings(pc: Pick<PC, "readings" | "otherReadings" | "units"
   if (unit.part === "gpu") return [...all, ...(pc.otherReadings ?? [])].filter((r) => r.part === "gpu" && (!r.unit || sameChip(r.unit, unit.name)));
   if (unit.part === "motherboard") return all.filter((r) => r.part === "motherboard" || r.part === "board");
   const mine = all.filter((r) => r.part === unit.part);
+  if (unit.part === "network") return mine.filter((r) => r.unit === unit.name);
   if (unit.part !== "ssd") return mine;
   // One drive's sensors in a PC with several stay that drive's: never its heat as another's. Where their number is no
   // drive's of this PC, they're the one Windows starts from.
-  const at = new Set(mine.map((r) => driveOf(r.id))), drives = (pc.units ?? []).filter((u) => u.part === "ssd");
+  const at = new Set(mine.map((r) => sensorDisk(r.id))), drives = (pc.units ?? []).filter((u) => u.part === "ssd");
   const whole = at.size < 2 && (drives.length < 2 || (!!drives.find((u) => u.id === unit.id)?.main && !drives.some((u) => at.has(u.id))));
-  return mine.filter((r) => whole || driveOf(r.id) === unit.id).map((r) => (r.unit && r.name.startsWith(`${r.unit} `) ? { ...r, name: r.name.slice(r.unit.length + 1) } : r));
+  return mine.filter((r) => whole || sensorDisk(r.id) === unit.id).map((r) => (r.unit && r.name.startsWith(`${r.unit} `) ? { ...r, name: r.name.slice(r.unit.length + 1) } : r));
 }
 
 /** One unit's sensor rows, for its page. A laptop's card that Windows has switched off says so on every row. */
@@ -118,7 +121,7 @@ export function sensorWords(r: Pick<Reading, "type" | "value" | "text">, value: 
     case "temperature": return `${n(value, 1)}°C`;
     case "load": case "level": case "control": case "humidity": return `${n(value, value > 0 && value < 10 ? 1 : 0)}%`;
     case "fan": return `${n(value, 0)} rpm`;
-    case "clock": return `${n(value, value < 1000 ? 1 : 0)} MHz`;
+    case "clock": return `${value < 1000 ? mhzDigits(value, 1, 1) : mhzDigits(value)} MHz`;
     case "power": return `${n(value, 1)} W`;
     case "voltage": return `${n(value, value < 2 ? 3 : 2)} V`;
     case "current": return `${n(value, 2)} A`;

@@ -4,6 +4,7 @@ import { seedClassicHome } from "./classic-home";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import { computed } from "./cascade";
 import { LAYOUT_VERSION, type Cell } from "../src/pages/overview/layout";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -160,6 +161,74 @@ describe("customizing Home", () => {
     expect(apart()).toBe(true);
   });
 
+  // There was no bar on a card's left or top, only on its right and bottom.
+  it("resizes a card from its left and its top, the edge across from it staying put, and undoes it", async () => {
+    await customize();
+    const box = (id: string) => {
+      const el = document.querySelector<HTMLElement>(`.dg[data-id="${id}"]`)!, s = el.style, held = "hold" in el.dataset;
+      const [x, y] = ((held ? s.getPropertyValue("--hold-t") : s.transform).match(/[-\d.]+/g) ?? []).map(Number);
+      return { x, y, right: x + parseFloat(held ? s.getPropertyValue("--hold-w") : s.width), foot: y + parseFloat(held ? s.getPropertyValue("--hold-h") : s.height) };
+    };
+    const pull = (id: string, side: "w" | "n", dx: number, dy: number, keeps: "right" | "foot") => {
+      const was = box(id), handle = document.querySelector(`.dg[data-id="${id}"] .dw-rh-${side}`)!;
+      fireEvent.mouseDown(handle, { button: 0, clientX: 600, clientY: 400 });
+      for (const k of [0.3, 0.6, 1, 0.5, 1]) {
+        fireEvent.mouseMove(document, { clientX: 600 + dx * k, clientY: 400 + dy * k });
+        expect(box(id)[keeps]).toBeCloseTo(was[keeps], 0);
+      }
+      fireEvent.mouseUp(document, { clientX: 600 + dx, clientY: 400 + dy });
+      expect(box(id)[keeps]).toBeCloseTo(was[keeps], 0);
+    };
+    pull("fans", "w", -100, 0, "right");
+    expect(said()).toBe("Fans is now 6 columns by 5 rows.");
+    expect(at(stored().layouts.lg, "fans")).toMatchObject({ x: 6, w: 6 });
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    expect(tile("Fans").getAttribute("aria-label")).toMatch(/^Fans, Medium, /);
+    pull("storage", "n", 0, -190, "foot");
+    expect(at(stored().layouts.lg, "storage").h).toBe(5);
+    expect(overlapping(stored().layouts.lg)).toBe(false);
+    expect(gaps(stored().layouts.lg)).toBe(0);
+  });
+
+  it("resizes from the left and the top with Control, Shift and an arrow", async () => {
+    await customize();
+    fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft", shiftKey: true, ctrlKey: true });
+    expect(said()).toBe("Fans is now 6 columns by 5 rows.");
+    expect(at(stored().layouts.lg, "fans")).toMatchObject({ x: 6, w: 6 });
+    fireEvent.keyDown(tile("Fans"), { key: "ArrowRight", shiftKey: true, ctrlKey: true });
+    expect(at(stored().layouts.lg, "fans")).toMatchObject({ x: 7, w: 5 });
+    fireEvent.keyDown(tile("Health"), { key: "ArrowUp", shiftKey: true, ctrlKey: true });
+    expect(said()).toBe("Health can't get any taller from the top.");
+  });
+
+  // The way in to Home held each card's animation, so the wiggle was in the stylesheet and never ran.
+  it("wiggles every card while customizing, a pixel or so whatever its size and out of step, and holds it still while it's worked on", async () => {
+    await customize();
+    const cards = [...document.querySelectorAll<HTMLElement>(".dash-grid > .dg")];
+    const wiggles = (el: Element, w = { width: 1440 } as Parameters<typeof computed>[2]) => /dw-jiggle/.test(computed(el, "animation", w) ?? "");
+    for (const dg of cards) {
+      const card = dg.querySelector<HTMLElement>(".dw")!;
+      expect(wiggles(card)).toBe(true);
+      expect(wiggles(card, { width: 1440, reduce: true })).toBe(false);
+      const px = (Math.hypot(parseFloat(dg.style.width), parseFloat(dg.style.height)) / 2) * parseFloat(card.style.getPropertyValue("--jig")) * (Math.PI / 180);
+      expect(px).toBeGreaterThan(0.8);
+      expect(px).toBeLessThan(1.5);
+      // The 3D view stands still and only its edge moves; every other card moves whole.
+      expect(computed(dg, "--jig-on")).toBe("heavy" in dg.dataset ? "none" : undefined);
+    }
+    expect(new Set(cards.map((dg) => dg.querySelector<HTMLElement>(".dw")!.style.getPropertyValue("--jig-d"))).size).toBe(cards.length);
+    const fans = document.querySelector<HTMLElement>('.dg[data-id="fans"]')!;
+    fireEvent.mouseDown(fans.querySelector(".dw-rh-w")!, { button: 0, clientX: 600, clientY: 400 });
+    fireEvent.mouseMove(document, { clientX: 500, clientY: 400 });
+    expect(computed(fans, "--jig-on")).toBe("none");
+    fireEvent.mouseUp(document, { clientX: 500, clientY: 400 });
+    expect(computed(fans, "--jig-on")).toBeUndefined();
+    document.documentElement.dataset.motion = "reduce";
+    try { expect(wiggles(fans.querySelector(".dw")!)).toBe(false); } finally { delete document.documentElement.dataset.motion; }
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(wiggles(fans.querySelector(".dw")!)).toBe(false);
+  });
+
   it("undoes the last change from the note, and with Ctrl Z", async () => {
     await customize();
     fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft" });
@@ -224,7 +293,7 @@ describe("customizing Home", () => {
     // Home as it ships: the PC in 3D with its part blocks, Health in its first tone beside it, what needs a look, and the week.
     expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(false);
     expect(screen.getByRole("heading", { name: "Things to look at" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Parts and their temperatures now" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Parts and their temperatures" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Temperatures this week" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();

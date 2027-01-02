@@ -2,6 +2,7 @@
 import { seedClassicHome } from "./classic-home";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { homeWithout } from "./home";
 import { withAlerts, type Alert, type PC } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 
@@ -77,7 +78,7 @@ describe("alerts in Things to look at", () => {
   it("says what to do about an alert when it's opened, and asks Rig from there", async () => {
     render(<RigApp client={demoWith([hot])} />);
     fireEvent.click(await (await todo()).findByText(hot.title));
-    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask about it" }));
     expect(await screen.findByText(hot.ask!)).toBeTruthy();
   });
 
@@ -89,14 +90,14 @@ describe("alerts in Things to look at", () => {
     expect(list.getByText("192° now, limit 190°")).toBeTruthy();
     expect(list.queryByText(/°C/)).toBeNull();
     fireEvent.click(list.getByText("Graphics card is staying at its 190°F limit"));
-    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask about it" }));
     expect(await screen.findByText("My graphics card has been at 192°F for a while. What should I do?")).toBeTruthy();
   });
 
   it("counts only the kinds left on in Home's status line", async () => {
+    homeWithout("todo");
     render(<RigApp client={demoCounting([full, hot])} />);
-    await (await todo()).findByText(hot.title);
-    const line = screen.getByRole("heading", { level: 1 }).closest("header")!.querySelector(".f-verdict")!;
+    const line = await waitFor(() => { const v = document.querySelector(".f-verdict"); expect(v).not.toBeNull(); return v!; });
     // A part at its limit leads, by name, so the line never says "running well" beside it.
     expect(line.textContent).toBe("Atlas needs a look. Graphics card is staying at its 88°C limit. One more thing needs a look.");
     await act(async () => { setAlertKind("too-hot", false); });

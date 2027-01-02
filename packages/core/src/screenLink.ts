@@ -1,11 +1,11 @@
-// What a screen's page works out to draw: the rates to set side by side, the band its refresh rate can move in, and what a
-// picture takes of its cable. From the screen's own lists, with VESA's timing sum for a picture it doesn't list.
+// What a screen's page works out to draw: the rates to set side by side, and what a picture takes of its cable. From the screen's own lists, with VESA's timing sum for a picture it doesn't list.
 
 import { isTable, type UnitFacts } from "./sheet/model";
-import { factOf } from "./sheet/sheet";
+import type { ReadingId } from "./sheet/factIds";
+import { factOf, limitOf } from "./sheet/sheet";
 
-const text = (u: UnitFacts, id: string) => { const v = factOf(u, id); return typeof v === "string" ? v : undefined; };
-const num = (u: UnitFacts, id: string) => { const v = factOf(u, id); return typeof v === "number" ? v : undefined; };
+const text = (u: UnitFacts, id: ReadingId) => { const v = factOf(u, id); return typeof v === "string" ? v : undefined; };
+const num = (u: UnitFacts, id: ReadingId) => { const v = factOf(u, id); return typeof v === "number" ? v : undefined; };
 const numbers = (s: string | undefined) => (s?.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 
 /** Rates by whole hertz, as Windows and the box have them: 164.96 is 165. */
@@ -28,26 +28,12 @@ export const runsSlow = (now: number, most: number) => most >= 75 && most - now 
 export function motionRates(u: UnitFacts): number[] {
   const now = whole(num(u, "display.refresh") ?? 0);
   if (!now) return [];
-  const most = whole(num(u, "display.refreshMax") ?? now), first = runsSlow(now, most) ? [most, now] : [now];
+  const most = whole(limitOf(u, "display.refreshMax") ?? now), first = runsSlow(now, most) ? [most, now] : [now];
   const has = ratesAt(u, text(u, "display.resolution")), low = first[first.length - 1];
   // A step down worth seeing: 144 beside 165 isn't.
   const step = has.find((r) => r <= low * 0.75 && r > 60), rest = [...(step ? [step] : []), ...(low > 60 ? [60] : [])];
   const all = [...first, ...rest].slice(0, 3);
   return all.length === 1 ? [...all, Math.round(low / 2)] : all;
-}
-
-export interface RateBand { low: number; high: number; /** Under it, the screen shows each frame more than once. */ below: boolean }
-/** Where its refresh rate can follow a game's. Undefined without variable refresh. */
-export function rateBand(u: UnitFacts): RateBand | undefined {
-  const [low, high] = numbers(text(u, "display.adaptive"));
-  return low && high ? { low, high, below: high >= low * 2 } : undefined;
-}
-/** Where a frame rate falls, and how often the screen draws then. */
-export function inBand(b: RateBand, fps: number): { at: "in" | "past" | "under"; times: number; hz: number } {
-  if (fps > b.high + 0.5) return { at: "past", times: 1, hz: b.high };
-  if (fps >= b.low - 0.5) return { at: "in", times: 1, hz: fps };
-  const times = b.below ? Math.ceil(b.low / Math.max(1, fps)) : 1;
-  return { at: "under", times, hz: b.below ? fps * times : b.low };
 }
 
 export interface Picture { w: number; h: number; hz: number; bits: number }

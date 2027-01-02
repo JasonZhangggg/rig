@@ -1,12 +1,13 @@
 export * from "./model";
 export * from "./fields";
+export type { FigureId, ReadingId } from "./factIds";
 export * from "./sheet";
+export * from "./table";
 export * from "./clean";
 export * from "./readings";
 export * from "./rebar";
 export * from "./ask";
 export { builtIn, chipBlocks, memoryClockNow } from "./derive/gpu";
-export { primaries as screenPrimaries } from "./derive/other";
 export * from "./screen";
 export * from "./healthRecord";
 export * from "./lanes";

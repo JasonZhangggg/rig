@@ -1,6 +1,7 @@
 // A processor right now, as its page draws it: the readings its drawing carries, and what keeps it from going faster.
 // Intel's says what that is. For AMD's it's worked out, and only where the watts or the heat stand at their own limit.
-import { factOf } from "./sheet/sheet";
+import type { FigureId } from "./sheet/factIds";
+import { factOf, limitOf } from "./sheet/sheet";
 import type { SensorRow } from "./sheet/readings";
 import type { UnitFacts } from "./sheet/model";
 
@@ -9,8 +10,9 @@ export interface CpuNow {
   temp?: number;
   /** % of all of it. */
   load?: number;
-  /** The fastest core's clock, MHz. */
+  /** Its clock, MHz: all cores on average since the last reading, as Task Manager has it, or with `average` false the fastest core's step of the moment. */
   mhz?: number;
+  average?: boolean;
   watts?: number;
   /** What holds it back. Missing at rest, or when nothing does. `look`: it's worth fixing, where a power limit under full load is normal. */
   hold?: { place: "power" | "heat"; look?: boolean };
@@ -29,22 +31,28 @@ const ALONE = 80, IDLE = 35;
 
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 
+/** Where heat slows it down as it's set, °C: its limit, or lower where the PC's maker set it so ("10° lower: it slows down at 100°C"). */
+export function slowsAt(unit: UnitFacts | undefined): number | undefined {
+  const set = /slows down at (\d+)/.exec(String(factOf(unit, "cpu.tjOffset") ?? ""))?.[1];
+  return set ? Number(set) : limitOf(unit, "cpu.tjmax");
+}
+
 /** `limit`: where heat slows it down, °C. `asBuilt`: it's made to run at that limit under load, so being there is nothing to look at. */
 export function cpuNow(unit: UnitFacts | undefined, rows: readonly SensorRow[], o: { limit?: number; asBuilt?: boolean } = {}): CpuNow {
   const all = (id: string) => rows.flatMap((r) => ((r.id === id || r.id.startsWith(`${id}:`)) && r.reading?.value != null ? [r.reading.value] : []));
   const one = (id: string) => all(id)[0];
-  const fact = (id: string) => { const v = factOf(unit, id); return typeof v === "number" ? v : undefined; };
-  const clocks = all("cpu.clock.cores"), temp = one("cpu.temp.package"), load = one("cpu.load.total"), watts = one("cpu.power.package");
-  const now: CpuNow = { temp, load, watts, ...(clocks.length ? { mhz: Math.max(...clocks) } : {}) };
+  const limitAt = (id: FigureId) => limitOf(unit, id);
+  const steps = all("cpu.clock.cores"), clock = one("cpu.clock.now") ?? (steps.length ? Math.max(...steps) : undefined), temp = one("cpu.temp.package"), load = one("cpu.load.total"), watts = one("cpu.power.package");
+  const now: CpuNow = { temp, load, watts, ...(clock !== undefined ? { mhz: clock, average: one("cpu.clock.now") !== undefined } : {}) };
   if (load === undefined) return now;
 
-  const reason = rows.find((r) => r.id === "cpu.limits")?.reading?.text, heat = fact("cpu.tjmax") ?? o.limit;
-  const ppt = fact("cpu.ppt"), socket = one("cpu.power.ppt") ?? watts;
+  const reason = rows.find((r) => r.id === "cpu.limits")?.reading?.text, heat = slowsAt(unit) ?? o.limit;
+  const ppt = limitAt("cpu.ppt"), socket = one("cpu.power.ppt") ?? watts;
   const hot = reason === undefined ? temp !== undefined && heat !== undefined && temp >= heat - NEAR_HEAT : /temperature/i.test(reason);
   const told = /PROCHOT|told to slow/i.test(reason ?? "");
   const power = reason === undefined ? socket !== undefined && ppt !== undefined && socket >= ppt * NEAR_WATTS : /power limit|current limit/i.test(reason);
   // Which limit it stands at: the lowest one the watts reach.
-  const at = [fact("cpu.pl1"), ppt, fact("cpu.pl2")].find((w) => w !== undefined && watts !== undefined && watts <= w * 1.05 && watts >= w * 0.9);
+  const at = [limitAt("cpu.pl1"), ppt, limitAt("cpu.pl2")].find((w) => w !== undefined && watts !== undefined && watts <= w * 1.05 && watts >= w * 0.9);
   if (load >= REST && told) return { ...now, hold: { place: "heat", look: true }, says: "Slowed down by the board" };
   if (load >= WORKS && hot) return { ...now, hold: { place: "heat", ...(o.asBuilt ? {} : { look: true }) }, says: "Heat limited" };
   if (load >= WORKS && power) return { ...now, hold: { place: "power" }, says: `Power limited${at ? `, ${whole(watts!)} of ${whole(at)} W` : ""}` };

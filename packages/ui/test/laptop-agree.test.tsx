@@ -13,6 +13,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
 const { homeWith } = await import("./home");
+const { readingsOf } = await import("./part-readings");
 
 async function open(pc: string) {
   localStorage.setItem("rig.pc", pc);
@@ -44,18 +45,13 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
   afterEach(() => cleanup());
 
   for (const pc of ["demo-pebble", "demo-atlas"]) {
-    it(`gives ${pc}'s drive the same temperature on Home as on its own page`, async () => {
+    it(`gives ${pc}'s drive the same temperature on Home as in its own readings`, async () => {
       await open(pc);
       const home = degrees((await homeRow(/^Main drive$/)).querySelector(".pbp-now b")!.textContent);
-      await openPart(/^Storage/);
-      // With a map of the drives, Windows' drive is first and its temperature is on its line; without one, it's a figure.
-      const drives = screen.queryByRole("list", { name: "Drives" });
-      let now: string | null | undefined;
-      if (drives) {
-        now = drives.textContent!.match(/\d+°/)![0];
-      } else {
-        now = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")?.querySelector(".big")?.textContent;
-      }
+      cleanup();
+      readingsOf("ssd", new DemoClient());
+      // Windows' drive is first, and its own temperature is one of its figures.
+      const figs = await screen.findByRole("region", { name: "Now" }, { timeout: 10000 }), now = /Temperature(\d+)/.exec(figs.textContent!)![1];
       // A reading can move a degree between the two looks; the hottest sensor and the drive's own differ by several.
       expect(Math.abs(degrees(now) - home)).toBeLessThanOrEqual(1);
     });
@@ -66,21 +62,19 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       await open(pc);
       const usual = (await homeRow(/^Processor$/)).textContent ?? "";
       const [, lo, hi] = /usual (\d+)–(\d+)°/.exec(usual)!;
-      await openPart(/^Processor/);
-      fireEvent.click(await screen.findByRole("tab", { name: "Sensors" }));
-      const ribbon = await screen.findByRole("img", { name: /^Now / }, { timeout: 10000 });
-      const [, plo, phi] = /Usually (\d+)°C to (\d+)°C (in games|when busy)/.exec(ribbon.getAttribute("aria-label")!)!;
+      cleanup();
+      readingsOf("cpu", new DemoClient());
+      const week = await screen.findByRole("region", { name: "Temperature this week" }, { timeout: 10000 });
+      const [, plo, phi] = /Usual (?:in games|when busy)(\d+) to (\d+)°C/.exec(week.textContent!)!;
       expect([plo, phi]).toEqual([lo, hi]);
     });
   }
 
-  it("gives the battery one time left on its page, not two", async () => {
+  it("leaves the battery's time left off its page, which is about what it can hold", async () => {
     await open("demo-pebble");
     await openPart(/^Battery/);
     await screen.findByRole("tab", { name: "Specs", selected: true });
-    const page = document.querySelector(".part-page")!.textContent!;
-    expect(page.match(/\d+ (h|min) left/g)).toHaveLength(1);
-    expect(page).not.toMatch(/at this rate|would last/);
+    expect(document.querySelector(".part-page")!.textContent).not.toMatch(/ left\b|at this rate|would last/);
   });
 
   it("says a night that drained the battery once on Home, where it can be acted on, and once on the battery's page", async () => {
@@ -136,7 +130,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
   }
 
   for (const [pc, word] of [["demo-comet", "Graphics"], ["demo-atlas", "Graphics card"]]) {
-    it(`calls ${pc}'s graphics "${word}" on Home, its own page and Logs`, async () => {
+    it(`calls ${pc}'s graphics "${word}" on Home, its own page and Performance`, async () => {
       await open(pc);
       // Home's part-by-part row.
       const row = await homeRow(/^Graphics/);
@@ -146,9 +140,9 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       const parts = within(await screen.findByRole("list", { name: "Parts" }, { timeout: 10000 }));
       fireEvent.click(parts.getByRole("button", { name: new RegExp(`^${word}( |$)`) }));
       expect((await screen.findByText(word, { selector: ".part-kind" }, { timeout: 10000 })).textContent).toBe(word);
-      // Logs: the part's row over the readings.
+      // Performance: the list and the part's row over the readings.
       await go("logs");
-      fireEvent.click(await screen.findByRole("button", { name: "Now" }));
+      fireEvent.click(await screen.findByRole("radio", { name: "1 min" }));
       const names = await waitFor(() => {
         const found = [...document.querySelectorAll(".pbp-name b")].map((b) => b.textContent);
         expect(found).toContain("Processor");

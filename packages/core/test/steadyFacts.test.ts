@@ -37,7 +37,7 @@ describe("a laptop's battery", () => {
   });
   it("never holds more than all of its first charge", () => {
     const pc = buildPC({ ...comet, battery: { designWh: 73, fullWh: 75.4 } }, null, null);
-    expect(pc.parts!.battery.specs).toContainEqual(["Capacity now", "75.4 Wh of 73 Wh (100%)"]);
+    expect(pc.parts!.battery.specs).toContainEqual(["Capacity", "75.4 Wh of 73 Wh (100%)"]);
   });
 });
 

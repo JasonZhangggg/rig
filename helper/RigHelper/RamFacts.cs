@@ -44,8 +44,10 @@ public static class RamFacts
 
     // ----- What the board says (SMBIOS types 16 and 17, DSP0134 7.17 and 7.18) -----
 
-    /// A filled slot. Speeds are in MT/s, volts are the board's own claim.
-    public sealed record Device(string? Slot, string? Bank, long SizeMb, string? Type, string? Form, bool Soldered, int? DataWidth, int? Ranks, int? Rated, int? Now, string? Maker, string? Serial, string? Part, double? MinVolts, double? MaxVolts, double? Volts);
+    /// A filled slot. The speed is the one it runs at, in MT/s; volts are the board's own claim. SMBIOS has a "maximum
+    /// capable" speed too, but boards write the overclocked one there, so nothing is taken from it: core works out the
+    /// rated speed from the stick's own lists or its part number (derive/ram.ts).
+    public sealed record Device(string? Slot, string? Bank, long SizeMb, string? Type, string? Form, bool Soldered, int? DataWidth, int? Ranks, int? Now, string? Maker, string? Serial, string? Part, double? MinVolts, double? MaxVolts, double? Volts);
 
     public static List<Device> Devices(SmBios.Table? table) => table?.Of(17).Select(Of).Where(d => d != null).Select(d => d!).ToList() ?? [];
 
@@ -61,7 +63,7 @@ public static class RamFacts
         int? Speed(int at, int wide) => s.W(at) switch { null or 0 => null, 0xFFFF => (int?)(s.D(wide) & 0x7FFFFFFF), ushort w => w } is int v && v is > 0 and < 30000 ? Mts(v, type) : null;
         double? Volt(int at) => s.W(at) is ushort mv && mv is >= 500 and <= 3000 ? mv / 1000.0 : null;
         int? width = s.W(10) is ushort b && b is >= 8 and <= 128 ? b : null, ranks = (s.B(27) & 15) is int r and > 0 ? r : null;
-        return new Device(s.S(16), s.S(17), size, type, form, soldered, width, ranks, Speed(21, 84), Speed(32, 88), s.S(23), s.S(24), s.S(26), Volt(34), Volt(36), Volt(38));
+        return new Device(s.S(16), s.S(17), size, type, form, soldered, width, ranks, Speed(32, 88), s.S(23), s.S(24), s.S(26), Volt(34), Volt(36), Volt(38));
     }
 
     /// The slots a stick can go in, in the board's order, each with what it holds. Empty when the board leaves any without a name.
@@ -230,7 +232,10 @@ public static class RamFacts
         {
             var best = stick.Profiles.OrderByDescending(p => p.Rate).FirstOrDefault();
             bool amd = Regex.IsMatch(table?.First(4)?.S(7) ?? "", "AMD|Advanced Micro", RegexOptions.IgnoreCase);
-            if (InUse(now, volts, stick, amd) is { } p)
+            // One profile is said for all of it only where every stick read lists the same one for this speed.
+            var each = match.Where(m => m != null).Select(m => InUse(now, volts, m, amd)).ToList();
+            bool alike = each.All(x => x?.Name == each[0]?.Name && x?.Timings == each[0]?.Timings);
+            if (alike && each[0] is { } p)
             {
                 bool fast = p.Name != "JEDEC";
                 u.Put("ram.profile", fast ? $"{p.Name}, {Listed(stick, p)}" : best != null ? $"Standard speed, {Listed(stick, p)}. {best.Name} is {Listed(stick, best)}" : $"Standard speed, {Listed(stick, p)}");
@@ -241,10 +246,12 @@ public static class RamFacts
             {
                 // Between profiles, or on two at once.
                 string say = now == null ? "The board doesn't say how fast the memory runs"
+                    : !alike ? "The sticks list different timings for this speed"
                     : stick.Profiles.Any(p => Math.Abs(p.Rate - now.Value) < 50) ? "Two of the sticks' profiles share this speed, and the board doesn't say which is on"
                     : "The speed now is in none of the sticks' profiles, so it was likely set by hand";
                 u.WhyAll(["ram.profile", "ram.timings"], No.Unsupported, say);
-                if (best != null && now is int n && n > (stick.Jedec.FirstOrDefault()?.Rate ?? 0)) u.Put("ram.fast", true); else u.Why("ram.fast", No.Unsupported, best == null ? "These sticks have no faster profile" : say);
+                // Faster than its standard speeds isn't a profile: it can be set by hand.
+                u.Why("ram.fast", No.Unsupported, best == null ? "These sticks have no faster profile" : say);
             }
         }
         if (used > 1) u.Put("ram.alike", all.Where(d => !d.Soldered).Select(d => (d.SizeMb, d.Part, d.Maker)).Distinct().Count() == 1);
@@ -275,7 +282,6 @@ public static class RamFacts
         u.Put("ram.size", d.SizeMb);
         Board("ram.kind", d.Type ?? s?.Type);
         Board("ram.form", s?.Form ?? d.Form);
-        Rate("ram.rated", s == null ? d.Rated : s.Profiles.Concat(s.Jedec).Select(p => (int?)p.Rate).DefaultIfEmpty(d.Rated).Max());
         Rate("ram.now", d.Now);
         Board("ram.maker", s?.Maker ?? Maker(d.Maker));
         Board("ram.part", s?.Part ?? d.Part);
@@ -359,11 +365,17 @@ public static class RamFacts
             if (Slots(kit) is not [{ Slot: "ChannelA-DIMM1", Held.SizeMb: 8192 }, { Slot: "ChannelA-DIMM0", Held: null }, { Slot: "ChannelB-DIMM1" }]) yield return "the board's slots read wrong";
             // The stick in the first slot is the one at 53h: its serial number says so.
             if (Of(units[1], "ram.bus") != "\"53h\"" || Of(units[1], "ram.serial") != "\"01020304\"" || Of(units[2], "ram.bus") != "\"51h\"") yield return "the sticks' own chips went to the wrong slots";
-            if (Of(units[1], "ram.rated") != "3000" || Of(units[1], "ram.jedecMax") != "2133" || Of(units[1], "ram.sensor") != "false" || Of(units[2], "ram.sensor") != "true") yield return "the DDR4 stick's own figures read wrong";
+            if (Of(units[1], "ram.jedecMax") != "2133" || Of(units[1], "ram.sensor") != "false" || Of(units[2], "ram.sensor") != "true") yield return "the DDR4 stick's own figures read wrong";
         }
         // The same kit left at its standard speed, and with no way to its chips.
         var slow = kit! with { All = kit!.All.Select(s => { if (s.Type != 17 || s.W(12) == 0) return s; var d = s.Data.ToArray(); BitConverter.GetBytes((ushort)2133).CopyTo(d, 32); BitConverter.GetBytes((ushort)1200).CopyTo(d, 38); return s with { Data = d }; }).ToList() };
         if (Units(slow, chips, (No.Failed, null), 16_310)[0] is var w && (Of(w, "ram.fast") != "false" || !Of(w, "ram.profile").Contains("XMP 1 is DDR4-3000"))) yield return $"a kit at its standard speed reads as {Of(w, "ram.profile")}";
+        if (Maker("859B") != "Crucial" || Maker("04CD") != "G.Skill") yield return $"the maker code 859B reads as {Maker("859B")}";
+        // The same kit set by hand past its profile, on a board that writes that speed as the sticks' own too.
+        var pushed = kit with { All = kit.All.Select(s => { if (s.Type != 17 || s.W(12) == 0) return s; var d = s.Data.ToArray(); BitConverter.GetBytes((ushort)3333).CopyTo(d, 21); BitConverter.GetBytes((ushort)3333).CopyTo(d, 32); return s with { Data = d }; }).ToList() };
+        var hand = Units(pushed, chips, (No.Failed, null), 16_310);
+        if (Of(hand[0], "ram.speed") != "3333" || !Of(hand[0], "ram.fast").Contains("set by hand") || !Of(hand[0], "ram.profile").Contains("set by hand")) yield return $"a kit overclocked by hand reads as {Of(hand[0], "ram.profile")}, XMP {Of(hand[0], "ram.fast")}";
+        if (hand.Any(u => u.Facts.ContainsKey("ram.ratedSpeed"))) yield return "the board's speed was given as the sticks' rated one";
         if (ControllerClock([("Core #1", 5000f), ("Uncore", 3000.2f), ("Fabric", 2000f)]) != "UCLK 3000 MHz, FCLK 2000 MHz" || ControllerClock([("Uncore", 0f), ("Fabric", null)]) != null) yield return "the memory controller's clock reads wrong";
         var none = Units(kit, [], (No.PawnIO, null), 16_310);
         foreach (string p in Gaps("no sensor driver", none)) yield return p;

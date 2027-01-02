@@ -2,7 +2,7 @@
 // (Back, Refresh, Save as, Print), which does nothing useful in an app and
 // looks like a web page. Text fields get Cut, Copy, Paste and Select all;
 // selected text gets Copy; anywhere else, right-click does nothing, like most
-// Windows apps. The menu is the app's own .sh-menu, placed at the pointer (contextmenu.css).
+// Windows apps. An app, a sensor or a chart answers with a menu of its own first (packages/ui Menu.tsx). The menu is the app's own .sh-menu, placed at the pointer (contextmenu.css).
 
 import { invoke } from "@tauri-apps/api/core";
 import "./contextmenu.css";
@@ -113,6 +113,8 @@ function show(list: Item[], x: number, y: number, byKeyboard: boolean) {
 
 export function installContextMenu() {
   addEventListener("contextmenu", (e) => {
+    // What was pressed has its own menu (packages/ui Menu.tsx).
+    if (e.defaultPrevented) { close(false); return; }
     e.preventDefault();
     const f = fieldAt(e.target);
     const list = items(f);

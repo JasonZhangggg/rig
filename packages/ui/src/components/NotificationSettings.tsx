@@ -3,10 +3,6 @@ import { alertRules } from "@rig/core";
 import { SettingRow, SettingsGroup } from "../pages/settings/parts";
 import { setAlertKind, useAlertKindsOff } from "../state";
 
-/** Where alerts show, the line under Notifications' title. The Rig app for Windows also sends them as notifications. */
-export const notifyLine = (desktop: boolean) => desktop
-  ? "Shown on Home, and as Windows notifications while Rig is in the background."
-  : "Shown on Home, and sent by the Rig app on each PC as Windows notifications.";
 
 /**
  * Which alerts Rig raises on this device: a Settings row with a switch for each kind. It keeps its own preferences, so

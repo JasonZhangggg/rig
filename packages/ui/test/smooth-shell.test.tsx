@@ -50,7 +50,7 @@ describe("Upgrades tab", () => {
     render(<RigApp client={client} />);
     // The first test in the file pays for the app's cold start, which takes a few seconds on a busy CI runner.
     const rail = await screen.findByRole("navigation", { name: "Kinds of part" }, { timeout: 5000 });
-    expect(screen.getByText(/^Rig's pick for/)).toBeTruthy();
+    expect(screen.getByText(/^Rig's pick/)).toBeTruthy();
     const first = rail.querySelector('[aria-current="true"]')?.textContent;
     await new Promise((r) => setTimeout(r, 150));
     expect(rail.querySelector('[aria-current="true"]')?.textContent).toBe(first);
@@ -146,7 +146,7 @@ describe("Search", () => {
     await screen.findByRole("region", { name: "Appearance" });
     fireEvent.click(searchButton());
     fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "version" } });
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Search" })).getByRole("button", { name: /^About In Settings/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Search" })).getByRole("button", { name: /^About Settings/ }));
     const about = await screen.findByRole("region", { name: "About" });
     await waitFor(() => expect(document.activeElement).toBe(within(about).getByRole("heading", { level: 1, name: "About" })));
 

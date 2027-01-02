@@ -32,7 +32,7 @@ describe("Tune's rows on the demo desktop", () => {
     expect(trying.map((t) => t.tool)).toEqual(["startupApps", "backgroundApps"]);
     expect(trying[0].meta).toMatch(new RegExp(`^${on} of ${pc.settings!.startup!.length} on`));
     // Widgets is already off, kept from two weeks ago, so the set offers the rest.
-    expect(trying[1].meta).toBe("Edge startup boost, Edge running after it's closed, Store apps in the background. Frees memory and processor time.");
+    expect(trying[1].meta).toBe("Edge startup boost, Edge running after it's closed, Store apps in the background");
     expect(plans.map((p) => [p.name, p.active])).toEqual([["Balanced", true], ["High performance", false], ["Power saver", false]]);
     expect(plans[1].hint).toBe("Keeps the processor fast all the time. The PC runs warmer and a little louder.");
   });

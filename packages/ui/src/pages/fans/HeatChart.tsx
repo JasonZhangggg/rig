@@ -1,5 +1,5 @@
 // One fan against the heat it answers: every reading as a dot, its usual line, and where it is now. Drag along it, or use
-// the arrow keys, and the fan over it turns as it would there. Only the heat it was seen at can be picked.
+// the arrow keys, to read its speed there. Only the heat it was seen at can be picked.
 import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import type { FanHeat, FanStep } from "@rig/core";
 import { useTemp, useTempUnit } from "../../state";

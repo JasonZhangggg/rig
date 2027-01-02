@@ -14,6 +14,7 @@ import { diskKey, driveName } from "./driveName";
 import { optaneOf } from "./optane";
 import { withDriveFacts } from "./smart";
 import { memoryMaker, partNumberOf } from "./memoryMaker";
+import { overRated, ratingByPart, ratingWords } from "./memorySpeed";
 import { batteryHolds, batteryView, batteryWord, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
@@ -77,6 +78,7 @@ function partOf(s: Sensor, laptop: boolean, gpu: true | string | undefined): str
     case "storage": return "ssd";
     case "battery": return "battery";
     case "psu": return "psu";
+    case "network": return "network";
     default: return null;
   }
 }
@@ -151,7 +153,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Processor
   const ct = cpuTemp(snap);
   const cpuLoad = findSensor(snap, "cpu", "load", /total/i);
-  const cpuClock = maxOf(snap, (s) => s.hw === "cpu" && s.type === "clock" && /core/i.test(s.name));
+  // Windows' average, as Task Manager has it. An older helper gives only each core's step of the moment.
+  const cpuClock = findSensor(snap, "cpu", "clock", /^CPU Clock$/)?.value ?? maxOf(snap, (s) => s.hw === "cpu" && s.type === "clock" && /core/i.test(s.name));
   // Only a fan its name calls the processor's: a board's first input is often a case fan or a pump.
   const cpuFan = cpuFanOf(snap);
   // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn, liquid or air as guessCooler reads it.
@@ -214,7 +217,9 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const memUsed = ramSensor(snap, "data", /^memory used$/i);
   const inUse = memUsed?.value != null && memUsed.value <= m.totalMb / 1024 ? memUsed.value : undefined;
   const memTemp = findSensor(snap, "memory", "temperature");
-  const sped = m.modules.find((x) => x.speedMhz);
+  // They all run at one speed, so where the board claims several the slowest is the real one.
+  const sped = [...m.modules].filter((x) => x.speedMhz).sort((a, b) => a.speedMhz! - b.speedMhz!)[0], rating = ratingByPart(m.modules.map((x) => x.partNumber));
+  const makers = [...new Set(m.modules.map((x) => memoryMaker(x)))], madeAll = makers.length === 1 ? makers[0] : undefined;
   // In MT/s, as the sticks list and the board say it, also where the board reports the clock.
   const speed = sped ? transferRate(sped.speedMhz!, sped.partNumber) : undefined;
   // Soldered memory is one amount: Windows can list it as several modules, but none of them is a stick.
@@ -225,13 +230,14 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const partNumbers = [...new Set(m.modules.map((x) => partNumberOf(x.partNumber)).filter((p): p is string => !!p))];
   parts.ram = {
     name: !soldered && m.modules.length > 1 && m.modules.every((x) => x.capacityMb === m.modules[0].capacityMb)
-      ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${memoryMaker(m.modules[0]) ? ` ${memoryMaker(m.modules[0])}` : ""}`
+      ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${madeAll ? ` ${madeAll}` : ""}`
       : `${gb(m.totalMb)} GB`,
     type: "Memory", modelSource: "generic", temp: round(memTemp?.value), load: round(memLoad?.value),
     ...(onBoard === "reported" ? { soldered: true } : onBoard ? { builtIn: true as const } : {}),
     specs: [
       ["Total", `${gb(m.totalMb)} GB`],
-      ...(speed ? [["Speed", `${speed} MT/s`] as [string, string]] : []),
+      ...(speed ? [["Speed", `${speed} MT/s${rating && overRated(speed, rating.mts) ? ", overclocked" : ""}`] as [string, string]] : []),
+      ...(rating ? [["Rated speed", `${ratingWords(rating)}, by the part number`] as [string, string]] : []),
       ...(partNumbers.length ? [[partNumbers.length > 1 ? "Part numbers" : "Part number", partNumbers.join(", ")] as [string, string]] : []),
       ...(m.slotsTotal && !soldered ? [["Slots used", `${m.modules.length} of ${m.slotsTotal}`] as [string, string]] : []),
       ...(inUse != null ? [["In use", `${inUse.toFixed(1)} GB`] as [string, string]] : []),
@@ -294,14 +300,14 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       const wear = batteryHolds(b);
       parts.battery = {
         name: b.designWh ? `${Math.round(b.designWh)} Wh battery` : "Battery", type: "Battery", modelSource: "generic",
-        specs: [...(wear != null ? [["Capacity now", `${b.fullWh!.toFixed(1)} Wh of ${Math.round(b.designWh! * 10) / 10} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
+        specs: [...(wear != null ? [["Capacity", `${b.fullWh!.toFixed(1)} Wh of ${Math.round(b.designWh! * 10) / 10} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
         manual: [],
       };
     }
   } else {
     parts.case = { name: "Your case", type: "Case", modelSource: "generic", specs: [["Model", "Not set yet"]], manual: [] };
     const psuPower = findSensor(snap, "psu", "power");
-    parts.psu = { name: "Power supply", type: "Power supply", modelSource: "generic", specs: psuPower?.value != null ? [["Drawing now", `${Math.round(psuPower.value)} W`]] : [["Model", "Not set yet"]], manual: [] };
+    parts.psu = { name: "Power supply", type: "Power supply", modelSource: "generic", specs: psuPower?.value != null ? [["Power draw", `${Math.round(psuPower.value)} W`]] : [["Model", "Not set yet"]], manual: [] };
   }
 
   // Tiles
@@ -330,12 +336,12 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const reading = (x: Sensor, part: string): Reading[] => {
     if (x.value == null || isSetting(x) || unplugged(x, coolest)) return [];
     const top = Math.max(x.max ?? -Infinity, dayMax[x.id] ?? -Infinity, x.value);
-    const unit = x.hw === "storage" ? (drives.size > 1 ? sensorDrive(x.hwName) : undefined) : x.hw === "gpu" && inv.gpus.length > 1 ? x.hwName : undefined;
+    const unit = x.hw === "storage" ? (drives.size > 1 ? sensorDrive(x.hwName) : undefined) : x.hw === "network" || (x.hw === "gpu" && inv.gpus.length > 1) ? x.hwName : undefined;
     return [{ id: x.id, part, name: x.hw === "storage" && unit ? `${unit} ${x.name}` : sensorName(x), type: x.type, value: x.value, min: x.min ?? null, max: top, ...(x.text ? { text: x.text } : {}), ...(unit ? { unit } : {}) }];
   };
   const readings: Reading[] = sensors.flatMap((x) => {
     const part = partOf(x, laptop, own);
-    return part && parts[part] ? reading(x, part) : [];
+    return part && (parts[part] || part === "network") ? reading(x, part) : [];
   });
   // The other graphics chip's, for the graphics page's switch. `readings` stays the card's alone.
   const otherReadings: Reading[] = sensors.flatMap((x) => (x.hw === "gpu" && partOf(x, laptop, own) == null ? reading(x, "gpu").map((r) => ({ unit: x.hwName, ...r })) : []));

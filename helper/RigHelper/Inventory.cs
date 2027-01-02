@@ -168,7 +168,7 @@ public static class Inventory
 
     static object Memory()
     {
-        const string fields = "Capacity, ConfiguredClockSpeed, Speed, Manufacturer, PartNumber, DeviceLocator";
+        const string fields = "Capacity, ConfiguredClockSpeed, Manufacturer, PartNumber, DeviceLocator";
         // SMBIOSMemoryType is missing from Windows before 10 1709, and asking for it there fails the whole query.
         var rows = Query($"SELECT {fields}, FormFactor, SMBIOSMemoryType FROM Win32_PhysicalMemory").ToList();
         if (rows.Count == 0) rows = Query($"SELECT {fields} FROM Win32_PhysicalMemory").ToList();
@@ -176,7 +176,6 @@ public static class Inventory
             .Select(m =>
             {
                 long speed = Num(m, "ConfiguredClockSpeed");
-                if (speed == 0) speed = Num(m, "Speed");
                 string maker = Str(m, "Manufacturer");
                 return new
                 {

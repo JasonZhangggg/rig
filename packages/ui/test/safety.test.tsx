@@ -38,7 +38,7 @@ describe("safe and up to date", () => {
     // One filled button on the page: the first thing to do.
     expect(document.querySelectorAll(".safety .btn.primary")).toHaveLength(1);
     expect(within(rows[0]).getByRole("button").className).toContain("primary");
-    const tiles = within(screen.getByRole("list", { name: "Everything Rig checks" })).getAllByRole("button");
+    const tiles = within(screen.getByRole("list", { name: "Every check" })).getAllByRole("button");
     expect(tiles.map((t) => [t.querySelector("b")!.textContent, t.querySelector("span")!.textContent, t.hasAttribute("data-look")])).toEqual([
       ["Windows updates", "Restart waiting", true], ["Virus protection", expect.stringMatching(/^On, scanned \d days ago$/), false], ["Firewall", "On", false], ["Backup", "Nothing set up", true],
       ["Restore points", expect.stringMatching(/^4, newest [A-Z]/), false], ["Drive encryption", "On for C:", false], ["Starts by itself", "8 programs, 1 to look at", true], ["Browser extensions", "4, 1 to look at", true],
@@ -179,7 +179,7 @@ describe("safe and up to date", () => {
     show("demo-comet");
     await screen.findByRole("button", { name: "Turn them on: Restore points are off" }, { timeout: 4000 });
     expect(screen.getByRole("button", { name: /^See updates: Updates are paused until / })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Ask Rig about these" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask about these" }));
     const side = await screen.findByRole("complementary", { name: "Ask" });
     expect(location.hash).toBe("#safety");
     expect((await within(side).findAllByText(/^Is Comet safe and up to date\?/)).length).toBeGreaterThan(0);
@@ -239,7 +239,7 @@ describe("safe and up to date", () => {
     expect(within(section).getAllByRole("listitem").map((li) => within(li).getByRole("button").getAttribute("aria-label"))).toEqual([
       "Reset Windows Update", "Reset network settings", "Repair Windows' file store", "Repair system files",
     ]);
-    expect(within(section).getByText(/none of them can be undone/)).toBeTruthy();
+    expect(within(section).getByText(/These can't be undone/)).toBeTruthy();
     fireEvent.click(within(section).getByRole("button", { name: "Reset Windows Update" }));
     // Nothing is read or run until the person asks: the card reads first, as the chat's card does.
     expect(previewStep).not.toHaveBeenCalled();

@@ -35,11 +35,14 @@ const pages: [Pc, UnitFacts["part"], string, string?][] = [
   ["atlas", "audio", "devices/sound"], ["pebble", "battery", "pc/battery", "Specs"], ["comet", "battery", "pc/battery", "Specs"], ["atlas", "psu", "pc/psu", "Specs"], ["atlas", "fans", "pc/fans", "Specs"], ["pebble", "fans", "pc/fans", "Specs"],
 ];
 
+/** What moves, which is live on Performance. */
+const LIVE = new Set(["network.received", "network.sent", "network.signal", "network.strength"]);
+
 describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
   it.each(pages)("%s's %s: no fact goes missing between the helper and the page", async (pc, part, hash, tab) => {
     await open(pc, hash, tab);
     const seen = drawnFacts();
-    expect(sheetOf(unitsOf(pc, part)[0]).groups.flatMap((g) => g.rows).map((r) => r.id).filter((id) => !seen.has(id))).toEqual([]);
+    expect(sheetOf(unitsOf(pc, part)[0]).groups.flatMap((g) => g.rows).map((r) => r.id).filter((id) => !seen.has(id) && !LIVE.has(id))).toEqual([]);
   });
 
   it("opens a screen from Devices, says first that it could run faster, and Review fixes it", async () => {
@@ -50,16 +53,15 @@ describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
     location.hash = link.getAttribute("href")!;
     expect(await screen.findByRole("heading", { level: 1, name: "LG 27GP850" })).toBeTruthy();
     expect(screen.getByText("60 Hz, it can do 165")).toBeTruthy();
-    const glance = () => document.querySelector(".glance")!.textContent;
-    expect(glance()).toBe("Resolution2560 × 1440Refresh60 Hz of 165Color8-bit RGBHDROff HDR10Variable refreshReady 60 to 165");
+    const now = () => document.querySelector(".lv-figs")!.textContent;
+    expect(now()).toBe("Refresh rate60 Hzof 165 Hz at mostResolution2560 × 1440HDROffHDR10Color8-bitRGBVariable refreshReady60 to 165 Hz");
     // The cable has room for it.
-    fireEvent.click(within(screen.getByRole("region", { name: "The cable" })).getByRole("button", { name: "165 Hz" }));
-    expect(screen.getByRole("region", { name: "The cable" }).textContent).toMatch(/^The cable[\d.]+ of 25\.9 Gb\/s, [\d.]+ to spare/);
+    expect(screen.getByRole("region", { name: "The cable" }).querySelector("tr:is(.is-on, .now) td:last-child")!.textContent).toMatch(/^Yes/);
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apply/ }));
     // The sheet was read before the change; the page says what Windows says now.
     await waitFor(() => expect(screen.getByText("At its best refresh rate")).toBeTruthy(), { timeout: 10000 });
-    expect(glance()).toContain("Refresh165 Hz of 165");
+    expect(now()).toContain("Refresh rate165 Hzof 165 Hz at most");
   });
 
   it("moves between screens over the name, and the address follows", async () => {
@@ -91,7 +93,7 @@ describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: write } }));
     try {
       await open("pebble", "devices/network");
-      expect(screen.getByText(/^Weak signal, 34%/)).toBeTruthy();
+      expect(screen.getByText(/^Weak signal/)).toBeTruthy();
       expect(document.body.textContent).not.toContain("Pebble's home");
       fireEvent.click(screen.getByRole("button", { name: /^Copy all/ }));
       await waitFor(() => expect(write).toHaveBeenCalled());

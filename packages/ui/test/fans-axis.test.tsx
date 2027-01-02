@@ -28,7 +28,7 @@ describe("Fans day names", () => {
   // In a narrow tile "Mon" ran into "Now".
   it("names only the days it has room for in a narrow tile, never closer than a name's width or into Now", () => {
     const names = axisAt(100);
-    expect(names.at(-1)!.text).toBe("Now");
+    expect(names.at(-1)!.text).toBe("Today");
     names.slice(1).forEach((n, i) => expect(n.at - names[i].at).toBeGreaterThanOrEqual(30));
   });
 

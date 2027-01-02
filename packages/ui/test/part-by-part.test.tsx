@@ -53,9 +53,9 @@ describe("Your PC, part by part", () => {
     // The first row names its own dot and band, once, in place of a key at the foot: the week's highest and the limit
     // are said in words, not drawn and keyed.
     expect(card.getByText("Its usual while you play")).toBeTruthy();
-    expect(card.getByText("Now")).toBeTruthy();
+    expect(card.getByText("Current")).toBeTruthy();
     expect(widget.getAllByText("Its usual while you play")).toHaveLength(1);
-    expect(widget.getAllByText("Now")).toHaveLength(1);
+    expect(widget.getAllByText("Current")).toHaveLength(1);
     expect(widget.queryByText("Each line runs to where that part slows itself down")).toBeNull();
     expect(widget.queryByText("Highest this week")).toBeNull();
     expect(widget.queryByText("Where it slows itself down")).toBeNull();
@@ -135,12 +135,12 @@ describe("Your PC, part by part", () => {
     expect(widget.queryByText("Its usual while you play")).toBeNull();
   });
 
-  it("opens a part in My PC from its row", async () => {
+  it("opens a part's readings from its row", async () => {
     render(<RigApp client={new DemoClient()} />);
     const { widget } = await partByPart();
     fireEvent.click(widget.getByRole("button", { name: /^Processor/ }));
-    await waitFor(() => expect(location.hash).toBe("#pc"));
-    expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
+    await waitFor(() => expect(location.hash).toBe("#performance/cpu"));
+    expect(await screen.findByRole("heading", { level: 2, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
   });
 
   it("says Rig is still learning each part's usual on a PC with no history yet", async () => {

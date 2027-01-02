@@ -3,7 +3,8 @@
 // helper); memory speed comes from the inventory, against the speed its part number is sold at. Rig changes none of
 // these on a board like MSI's: it reads, explains, opens the manual at the page, and restarts into setup.
 
-import { ratedSpeed, speedGap, transferRate } from "./diagnose";
+import { speedGap, transferRate } from "./diagnose";
+import { overRated, ratingByPart } from "./memorySpeed";
 import type { BootDiskRead } from "./bootDisk";
 import type { BoardFacts } from "./model";
 
@@ -98,10 +99,11 @@ export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: Firm
     const why = `Off, memory runs at a slower standard speed.`;
     const find = amd(cpu) ? ["EXPO", "DOCP", "XMP"] : ["X.M.P.", "XMP", "EXPO"];
     const gap = speedGap(sticks);
-    const rated = Math.max(0, ...sticks.map((m) => ratedSpeed(m.partNumber) ?? 0));
+    const rated = ratingByPart(sticks.map((m) => m.partNumber))?.mts;
     const running = Math.min(...sticks.filter((m) => m.speedMhz).map((m) => transferRate(m.speedMhz!, m.partNumber)));
     const label = `Memory (${profile})`;
     if (gap) rows.push({ key: "memory", name, state: "off", value: `Runs at ${gap.running} MT/s, made for ${gap.rated}`, tile: { value: `${gap.running}`, unit: `of ${gap.rated} MT/s`, label }, why, find, action: "Show me how", ask: `My memory runs at ${gap.running} MT/s but is rated for ${gap.rated}. How do I turn on ${profile} in my BIOS?` });
+    else if (rated && overRated(running, rated)) rows.push({ key: "memory", name, state: "unknown", value: `Runs at ${running} MT/s, overclocked. Rated for ${rated}`, tile: { value: `${running}`, unit: `MT/s, rated ${rated}`, label }, why: "It runs over what its sticks are rated for, so the speed was likely set by hand.", find });
     else if (rated && running >= rated * 0.97) rows.push({ key: "memory", name, state: "on", value: `Runs at ${running} MT/s, its rated speed`, tile: { value: `${running}`, unit: `of ${rated} MT/s`, label }, why, find });
     else if (rated) rows.push({ key: "memory", name, state: "unknown", value: `Runs at ${running} MT/s, made for ${rated}`, tile: { value: `${running}`, unit: `of ${rated} MT/s`, label }, why, find });
     // Without a speed from its part number, Rig can't tell whether the profile is on, so it doesn't guess.

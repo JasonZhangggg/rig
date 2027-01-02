@@ -303,7 +303,7 @@ describe("a question already asked", { timeout: 20_000 }, () => {
     await screen.findByText("Answer to: Second");
     fireEvent.click(screen.getAllByRole("button", { name: "Change your question" })[0]);
     fireEvent.change(screen.getByRole("textbox", { name: "Your question" }), { target: { value: "Why is it loud?" } });
-    expect(screen.getByText(/This replaces what came after it/)).toBeTruthy();
+    expect(screen.getByText(/Replaces what came after it/)).toBeTruthy();
     fireEvent.click(within(document.querySelector<HTMLElement>(".you-edit")!).getByRole("button", { name: "Send" }));
     await screen.findByText("Answer to: Why is it loud?");
     expect(screen.queryByText("Second", { selector: ".bubble" })).toBeNull();

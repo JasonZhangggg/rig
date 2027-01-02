@@ -75,7 +75,7 @@ describe("coming back to a page", () => {
     await go("web");
     fireEvent.click(await screen.findByRole("button", { name: /Pebble/ }));
     await go("sleep");
-    await screen.findByText("Rig is asking Windows what woke it and what keeps it awake.");
+    await screen.findByText("Reading what woke it and what keeps it awake…");
     expect(screen.queryByRole("heading", { name: /^Woke up/ })).toBeNull();
     await act(async () => { client.letGo(); });
     await heading("Sleeps when it should");
@@ -177,7 +177,6 @@ describe("while a page reads, and after a read failed", () => {
 
   it("doesn't say there's nothing worth adding before it has looked, or when it couldn't", async () => {
     const client = await open("pc/ram", (c) => c.held.add("upgrades"));
-    fireEvent.click(await screen.findByRole("tab", { name: "Room for more" }));
     await screen.findByText("Looking for an upgrade…");
     expect(main()).not.toContain("Nothing worth adding");
     client.failing.add("upgrades");
@@ -217,7 +216,7 @@ describe("while a page reads, and after a read failed", () => {
   it("isn't live while it can't read what's running", async () => {
     await open("running", (c) => c.failing.add("runningApps"));
     expect(await screen.findByText(/^Rig couldn't read what's running\./)).toBeTruthy();
-    expect(screen.queryByText("Live, every 2 seconds")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Apps" })).toBeNull();
   }, 20_000);
 
   it("counts the check-up in the Safety tab's title, and calls nothing done before it has checked", async () => {

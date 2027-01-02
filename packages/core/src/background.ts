@@ -60,6 +60,12 @@ export interface RecorderLink {
   set(on: boolean): Promise<void>;
   /** Starts or stops a recording the background log keeps. Missing on an older app. */
   record?(req: RecordEdit): Promise<unknown>;
+  /**
+   * The last five minutes as the recorder holds them in memory, five seconds apart: the log itself has one every half minute.
+   * `ask` asks for them afresh; later calls give `lines`, in the log's own shape, once it has answered. Null where there's no
+   * recorder to ask. Missing on an older app.
+   */
+  recent?(ask: boolean): Promise<{ lines?: unknown[] } | null>;
   /** Adds, changes or lists custom logs. Returns this account's list. */
   probes?(req: ProbeEdit): Promise<ProbeSpec[]>;
   /** Approves a script that runs as admin, behind Windows' own permission prompt. */
@@ -282,6 +288,13 @@ export class BackgroundLog {
     const info = cleanEvents(this.events.filter((e) => e.level === "info"), BACKGROUND_INFO_MAX).filter((e) => e.kind === "power" || e.kind === "change");
     return { problems: cleanEvents(this.events.filter((e) => e.level !== "info")), info };
   }
+}
+
+/** The recorder's last readings (RecorderLink.recent) as snapshots, oldest first. */
+export function recentReadings(lines: unknown[]): Snapshot[] {
+  const log = new BackgroundLog();
+  log.ingest(lines);
+  return sorted(log.samples).map((s) => ({ at: s.t, elevated: true, sensors: log.sensors.map((x, i) => ({ ...x, value: s.all?.[i] ?? null })) }));
 }
 
 const sorted = <T extends { t: number }>(xs: T[]) => [...xs].sort((a, b) => a.t - b.t);

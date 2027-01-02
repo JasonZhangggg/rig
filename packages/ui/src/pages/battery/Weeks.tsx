@@ -4,7 +4,7 @@ import { isTable } from "@rig/core";
 import { useFact } from "../../components/sheet";
 import { dateText } from "../../dateText";
 import { Piece } from "../plainRows";
-import { inWh } from "./BatteryBody";
+import { inWh } from "./capacity";
 
 /** Fewer say nothing of how it's going. */
 const ENOUGH = 4;

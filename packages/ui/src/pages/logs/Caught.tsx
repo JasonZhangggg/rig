@@ -257,7 +257,7 @@ export function CaughtTodo({ caught, info }: { caught: Caught; info: RecordingIn
     client.rename(pc.id, { cleanedAt: new Date().toISOString() }).catch(() => toast("Couldn't save that. Try again.")).finally(() => setCleaning(false));
   };
   const recordRow = (title: string, meta: string) => (
-    <Row name={title} title={title} meta={recording ? "Recording now. It shows in Logs." : meta}
+    <Row name={title} title={title} meta={recording ? "Recording now. It shows in Performance." : meta}
       action={!recording && <button type="button" className="btn ghost sm" disabled={starting} onClick={record}>{starting ? "Starting…" : "Record"}</button>} />
   );
   const heat = caught.cause === "heat";
@@ -275,7 +275,7 @@ export function CaughtTodo({ caught, info }: { caught: Caught; info: RecordingIn
         )}
         {heat ? recordRow("Record your next game", `${info.minutes} minutes, to check it stays in your normal range`) : recordRow("Record the next time you play", `${info.minutes} minutes. Rig keeps the same readings`)}
         {!heat && !info.background && (
-          <Row name="Ask Rig about it" title="Ask Rig about it" meta="It reads this recording and the event log"
+          <Row name="Ask about it" title="Ask about it" meta="It reads this recording and the event log"
             action={<button type="button" className="btn ghost sm" disabled={data.answering} onClick={() => ask(`Look at the recording "${info.reason}". What could have caused ${caught.what}?`, { about: [askAbout.recording(info.id, info.reason)] })}>Ask</button>} />
         )}
       </Rows>

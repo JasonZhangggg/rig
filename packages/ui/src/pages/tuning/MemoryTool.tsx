@@ -28,8 +28,8 @@ export function MemoryTool({ tool, at, onMove }: { tool: Tool; at: MemoryAt; onM
         {steps > 1 && <Choice label="Steps tighter" says="Steps tighter" picks={Array.from({ length: steps }, (_, i) => ({ id: i, text: String(i), ...(memoryAt(tool, at.mts, i).step === i ? {} : { off: "Not at this speed" }) }))} at={at.step} onPick={(step) => onMove(memoryAt(tool, at.mts, step))} />}
       </div>
       <div ref={box} className="tu-read">
-        <OneRead kind="miss" rows={[{ label: `Now, ${now.name}`, timings: now }, { label: `Try, DDR${t.ddr}-${t.mts} ${inWords(t)}`, timings: t }]} />
-        <p className="tu-sooner" data-none={Math.abs(d) < 0.05 || undefined}>{alike ? "Same as now" : `${Math.abs(d).toFixed(1)} ns ${d < 0 ? "sooner" : "later"}`}</p>
+        <OneRead kind="miss" rows={[{ label: `Current, ${now.name}`, timings: now }, { label: `Try, DDR${t.ddr}-${t.mts} ${inWords(t)}`, timings: t }]} />
+        <p className="tu-sooner" data-none={Math.abs(d) < 0.05 || undefined}>{alike ? "No difference" : `${Math.abs(d).toFixed(1)} ns ${d < 0 ? "sooner" : "later"}`}</p>
       </div>
     </>
   );

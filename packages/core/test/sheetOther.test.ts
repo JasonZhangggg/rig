@@ -13,7 +13,7 @@ const first = (u: UnitFacts) => sheetOf(u).groups[0].rows.map((r) => [r.label, r
 describe("a screen's sheet", () => {
   it("opens on how it runs against what it can do", () => {
     expect(first(gamingScreen)).toEqual([
-      ["Resolution", "2560 × 1440"], ["Made for", "2560 × 1440"], ["Refresh rate", "165 Hz"], ["Fastest it can go", "165 Hz"], ["Color depth", "10-bit"], ["Color format", "RGB"], ["HDR", "Off"], ["Variable refresh now", "On"], ["Size of text and apps", "100%"],
+      ["Resolution", "2560 × 1440"], ["Made for", "2560 × 1440"], ["Refresh rate", "165 Hz"], ["Fastest it can go", "165 Hz"], ["Color depth", "10-bit"], ["Color format", "RGB"], ["HDR", "Off"], ["Variable refresh in use", "On"], ["Size of text and apps", "100%"],
     ]);
   });
   it("works out its sharpness, shape and colors, as CIE 1931 areas", () => {

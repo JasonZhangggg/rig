@@ -367,7 +367,7 @@ describe("the desktop client and recordings", () => {
     await vi.waitFor(() => expect(t.uploads.at(-1)).toMatchObject({ id: "chat0001", state: "done" }));
     expect(t.uploads.at(-1)!.samples.length).toBeGreaterThan(8);
     expect(t.uploads.at(-1)!.samples[0].top!.length).toBeGreaterThan(0);
-    expect(t.notes).toEqual([{ title: "Rig finished recording", body: "Open Logs in Rig to see what it found." }]);
+    expect(t.notes).toEqual([{ title: "Rig finished recording", body: "Open Performance in Rig to see what it found." }]);
     expect(lists).toBeGreaterThan(3);
     expect((await t.client.recording(t.client.id, "chat0001"))!.state).toBe("done");
     stop();

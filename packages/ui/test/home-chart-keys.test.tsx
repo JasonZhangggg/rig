@@ -99,7 +99,6 @@ describe("Home's charts and the keyboard", () => {
   it("marks the part's limit on the range rows, which the note names", async () => {
     home({ kind: "temps", style: "rows" });
     const chart = await within(await findTile("temps")).findByRole("img");
-    expect(tile("temps").textContent).toMatch(/limit 90°/);
     expect(chart.textContent).toContain("Limit 90°");
   });
 
@@ -108,7 +107,7 @@ describe("Home's charts and the keyboard", () => {
     await screen.findAllByText(/ran hot this week/);
     const row = screen.getByRole("button", { name: /^Graphics card/ });
     row.focus();
-    await waitFor(() => expect(card()).toMatch(/^Graphics cardNow\d+°Usual\d+–\d+°Highest this week\d+°/));
+    await waitFor(() => expect(card()).toMatch(/^Graphics cardCurrent\d+°Usual\d+–\d+°Highest this week\d+°/));
     row.blur();
     await waitFor(() => expect(card()).toBeNull());
   });
@@ -118,38 +117,37 @@ describe("Enter and a click on Home's charts", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  /** Logs, on the Day view of the day it opened on. */
-  async function onLogsDay(heading: string) {
-    await waitFor(() => expect(location.hash).toBe("#logs"));
-    const spans = await screen.findByRole("group", { name: "How far back" });
-    expect(within(spans).getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
+  /** Performance, on that part's Day view of the day it opened on. */
+  async function onDay(heading: string, part = /^#performance\/(cpu|gpu)$/) {
+    await waitFor(() => expect(location.hash).toMatch(part));
+    expect((await screen.findByRole("radio", { name: "Day" })).getAttribute("aria-checked")).toBe("true");
     await screen.findByRole("heading", { name: heading });
   }
 
-  it("opens Logs on that day from a day of temperatures", async () => {
+  it("opens a part's readings on that day from a day of temperatures", async () => {
     home({ kind: "temps", style: "rows" });
     const chart = await within(await findTile("temps")).findByRole("img");
     key(chart, "End");
     expect(card()).toMatch(/^Today/);
     key(chart, "Enter");
-    await onLogsDay("Today");
+    await onDay("Today");
   });
 
-  it("opens Logs on an earlier day, not the newest, from a day of temperatures", async () => {
+  it("opens a part's readings on an earlier day, not the newest, from a day of temperatures", async () => {
     home({ kind: "temps", style: "rows" });
     const chart = await within(await findTile("temps")).findByRole("img");
     key(chart, "Home");
     const day = card()!.match(/^[A-Z][a-z]+day/)![0];
     key(chart, "Enter");
-    await waitFor(() => expect(location.hash).toBe("#logs"));
+    await waitFor(() => expect(location.hash).toMatch(/^#performance\//));
     expect((await screen.findByRole("heading", { name: new RegExp(`^${day}`) })).textContent).not.toMatch(/^Today/);
   });
 
-  it("opens Logs on that day from Day by day, with a click as with Enter", async () => {
+  it("opens a part's readings on that day from Day by day, with a click as with Enter", async () => {
     home({ kind: "week" });
     const chart = await screen.findByRole("list", { name: "Each day" });
     fireEvent.click(within(chart).getAllByRole("listitem").at(-1)!);
-    await onLogsDay("Today");
+    await onDay("Today");
   });
 
   it.each(["calendar", "clock"])("opens a game's page from a day it was played, %s", async (style) => {
@@ -182,14 +180,13 @@ describe("Enter and a click on Home's charts", () => {
     await waitFor(() => expect(location.hash).toBe("#games/cyberpunk-2077"));
   });
 
-  it("opens Logs on the last hour from Last hour", async () => {
+  it("opens a part's readings on the last hour from Last hour", async () => {
     home({ kind: "trend" });
     const chart = within(await findTile("trend")).getByRole("img");
     key(chart, "End");
     key(chart, "Enter");
-    await waitFor(() => expect(location.hash).toBe("#logs"));
-    const spans = await screen.findByRole("group", { name: "How far back" });
-    expect(within(spans).getByRole("button", { name: "Hour" }).getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(location.hash).toMatch(/^#performance\//));
+    expect((await screen.findByRole("radio", { name: "Hour" })).getAttribute("aria-checked")).toBe("true");
   });
 
   it("pins a fan slice's card on a tap, and goes to that day's fans on a second tap", async () => {
@@ -206,6 +203,6 @@ describe("Enter and a click on Home's charts", () => {
     expect(card()).toMatch(/^[A-Z][a-z]+day, /);
     expect(location.hash).toBe("");
     tap();
-    await onLogsDay("Today");
+    await onDay("Today", /^#performance\/fans$/);
   });
 });

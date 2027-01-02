@@ -13,7 +13,9 @@ import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, 
 import { demoDriverCard, demoDrivers } from "./drivers";
 import { demoUnits } from "./units";
 import { TraceKeeper, TRACE_MS } from "../sensorTrace";
-import { demoAppLine, demoRunning } from "./running";
+import { demoAppAfter, demoAppLine, demoCores, demoRunning } from "./running";
+import { demoAppsUsed, demoLook, demoServiceCard, demoServices, demoStartup, demoUsers } from "./appsMore";
+import type { AppLook, AppShow, AppsUsedRead, PCService, PcUser, StartupEntry } from "../appMore";
 import { APP_PROCESS_WORDS, appTitle, type RunningRead } from "../running";
 import type { DriversReply } from "../drivers";
 import type { UpdateList, UpdatesCheck, WindowsUpdateOp } from "../windowsUpdate";
@@ -406,7 +408,7 @@ export class DemoClient implements RigClient {
       p.trace = new TraceKeeper();
       const now = Date.now(), at = (t: number) => p.trace!.add(simulate(p.inv, t, { dust: p.dust, full: true }));
       for (let t = now - 6 * 36e5; t < now - TRACE_MS; t += HISTORY_WINDOW_MS / 2) at(t);
-      for (let t = now - TRACE_MS + 2000; t < now; t += 2000) at(t);
+      for (let t = now - TRACE_MS + 1000; t < now; t += 1000) at(t);
     }
     return p.trace;
   }
@@ -454,6 +456,23 @@ export class DemoClient implements RigClient {
     await sleep(120 * DemoClient.pace);
     return this.runningNow(p);
   }
+
+  private appsPc(id: string): DemoPC {
+    const p = this.pcs[id];
+    if (!p) throw new Error("Open Rig on that PC to see what's running there.");
+    return p;
+  }
+  async appLook(id: string, pid: number): Promise<AppLook> {
+    const p = this.appsPc(id);
+    await sleep(200 * DemoClient.pace);
+    return demoLook(this.runningNow(p), demoServices(p.changes), pid, p.inv.cpu.threads, demoCores(p.changes, pid));
+  }
+  async services(id: string): Promise<PCService[]> { const p = this.appsPc(id); await sleep(200 * DemoClient.pace); return demoServices(p.changes); }
+  async startupEntries(id: string): Promise<StartupEntry[]> { const p = this.appsPc(id); await sleep(250 * DemoClient.pace); return demoStartup(p.facts.startupApps, this.runningNow(p), Date.now()); }
+  async pcUsers(id: string): Promise<PcUser[]> { return demoUsers(this.runningNow(this.appsPc(id))); }
+  async appsUsed(id: string, from: number, to: number): Promise<AppsUsedRead | null> { this.appsPc(id); await sleep(300 * DemoClient.pace); return demoAppsUsed(Date.now(), from, to); }
+  /** There's no Windows here to show it in. */
+  async showApp(id: string, _show: AppShow, _pid?: number): Promise<void> { this.appsPc(id); }
 
   private emit(id: string) { this.listeners.get(id)?.forEach((cb) => cb(this.view(id))); }
 
@@ -873,7 +892,7 @@ export class DemoClient implements RigClient {
     this.timer ??= setInterval(() => this.listeners.forEach((_, k) => {
       this.emit(k);
       void this.pcs[k].recorder.tick(this.snapshot(this.pcs[k], Date.now()));
-    }), 2000);
+    }), 1000);
     return () => {
       set.delete(cb);
       if ([...this.listeners.values()].every((s) => s.size === 0) && this.timer) { clearInterval(this.timer); this.timer = null; }
@@ -1232,13 +1251,15 @@ export class DemoClient implements RigClient {
     // An app's card is made from what runs on the demo PC now: its state before, and what Apply leaves.
     if (op?.name === "appProcess" && p) {
       const read = this.runningNow(p);
-      const line = demoAppLine(read, op);
-      const exe = op.exe.toLowerCase();
-      const after = op.action === "end" ? `${exe}: not running` : op.action === "restartExplorer" ? line : `${exe}: priority ${op.action === "lower" ? "Below normal" : "Normal"}`;
+      const cores = p.inv.cpu.threads, line = demoAppLine(read, op, cores, demoCores(p.changes, op.pids[0]));
+      const exe = op.exe.toLowerCase(), after = demoAppAfter(op, line, cores);
       const card = rememberDemoCard({ key: `appProcess:${op.action}:${exe}:${Date.now()}`, ask: "", asks: /(?!)/, says: "", title: APP_PROCESS_WORDS[op.action].title(appTitle(op.exe)), op, read: line, values: [], after });
       await sleep(300 * DemoClient.pace);
       return demoPreview(card, tainted);
     }
+    // A service's card is made from what it reads now.
+    const service = p && step.kind === "command" ? demoServiceCard(step.cmd, p.changes, Date.now() % 1e9) : null;
+    if (service) { await sleep(300 * DemoClient.pace); return demoPreview(rememberDemoCard(service), tainted); }
     // A driver op's card is made from what the demo PC reads now, so its Now and After match the picture.
     const made = (p && demoTaskCard(step, demoCheckup(p.inv, {}, Date.now()))) ?? (p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op)
       // The Devices tab's steps are made from what the demo PC reads now, so Now and After match the picture.
@@ -1698,13 +1719,13 @@ export class DemoClient implements RigClient {
         const at = new Date(reset.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
         await say(`Found it. At ${at} Windows logged that the graphics driver stopped responding and recovered. That's the black screen.\n\nIt wasn't random: the graphics card had been climbing for half an hour and was at ${gpu}°C, ${limit - gpu}° under its ${limit}°C limit, running flat out in Cyberpunk 2077. Its load fell to 4% for about twenty seconds, then the game carried on. The same reset is in the log from a week earlier, also on a Cyberpunk evening.\n\nA card that runs this close to its limit at the same settings usually has dust in the way. Clean the intake filters first; if it still happens, a clean install of the graphics driver is the next step.`);
         await doing("Writing out the steps");
-        onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play again and check Logs: the card should stay under 80°C."] });
+        onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play again and check Performance: the card should stay under 80°C."] });
         onEvent({ type: "sources", sources: [
           { label: "Recording, 45 minutes", kind: "Your PC", url: appLink({ kind: "recording", id: rec.id }) },
           { label: `${eventTitle(reset)}, ${at}`, kind: "Your PC", url: appLink({ kind: "event", t: reset.t, source: reset.source, id: reset.id }) },
         ] });
       } else if (done) {
-        await say(`${done.headline ?? "Nothing unusual happened while Rig recorded."} This is the demo, so the readings are made up. Open Logs to see the recording's charts.`);
+        await say(`${done.headline ?? "Nothing unusual happened while Rig recorded."} This is the demo, so the readings are made up. Open Performance, Recordings to see its charts.`);
       } else {
         await say("There's no finished recording yet. When one finishes, I'll go through it here.");
       }
@@ -1754,7 +1775,7 @@ export class DemoClient implements RigClient {
       await doing("Comparing the same game, then and now");
       await say("It's warmer than it used to be in the same game at the same settings, so the card is working the same and cooling worse. That's almost always dust on the intake filters or in the card's fans. It's still under its limit, so nothing is wrong yet, and cleaning takes about ten minutes.");
       await doing("Writing out the steps");
-      onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play the same game again and check Logs: it should be back near its usual."] });
+      onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play the same game again and check Performance: it should be back near its usual."] });
       onEvent({ type: "sources", sources: [{ label: "Your temperature history, 30 days", kind: "Your PC" }] });
     } else if (/what (did|has) rig change|last change|what changed/.test(q)) {
       await doing("Looking at what Rig changed");

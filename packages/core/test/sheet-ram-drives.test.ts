@@ -24,8 +24,8 @@ describe("every sheet", () => {
 describe("memory", () => {
   it("says what's in the PC and whether it runs at the speed it was sold for", () => {
     const u = jasonRam[0];
-    expect(["Total", "Type", "Sticks", "Slots in use", "Channels", "Speed now", "Clock now", "Profile in use", "XMP or EXPO on", "Timings of that profile", "Real wait", "Bandwidth at most"].map((l) => says(u, l))).toEqual([
-      "16 GB", "DDR4", "2 × 8 GB", "2 of 4", "Dual channel (2 × 64-bit)", "3000 MT/s", "1,500 MHz", "XMP 1, DDR4-3000", "Yes", "15-17-17-35", "10 ns", "48 GB/s",
+    expect(["Total", "Type", "Sticks", "Slots in use", "Channels", "Speed", "Clock", "Profile in use", "XMP or EXPO on", "Timings of that profile", "Real wait", "Bandwidth at most"].map((l) => says(u, l))).toEqual([
+      "16 GB", "DDR4", "2 × 8 GB", "2 of 4", "Dual channel (2 × 64-bit)", "3000 MT/s", "1500 MHz", "XMP 1, DDR4-3000", "Yes", "15-17-17-35", "10 ns", "48 GB/s",
     ]);
   });
   it("lists each stick's own chip: who made it, its ranks and every speed it offers", () => {
@@ -59,10 +59,10 @@ describe("drives", () => {
     expect(says(mx500, "Health")).toBe("Healthy, 55% life left");
     expect(says(mx500, "What decided it")).toContain("That's wear from use, not a fault");
     expect(["Powered on", "Unsafe shutdowns", "Written by the PC", "Written to the flash", "Write amplification", "Rated for", "Of that, used"].map((l) => says(mx500, l))).toEqual(["12,242 hours", "118", "42 TB", "176.4 TB", "4.2 times", "180 TB", "23.3%"]);
-    expect(["Link now", "Standard", "Form", "NCQ"].map((l) => says(mx500, l))).toEqual(["SATA 6 Gb/s", "ACS-4, SATA 3.3", "2.5 inch", "Yes"]);
+    expect(["Link", "Standard", "Form", "NCQ"].map((l) => says(mx500, l))).toEqual(["SATA 6 Gb/s", "ACS-4, SATA 3.3", "2.5 inch", "Yes"]);
   });
   it("shows an NVMe drive's link now and at most, its limits and its spare space", () => {
-    expect(["Letters", "Link now", "Link at most", "Standard", "Too warm at", "Spare space left", "Critical warning", "Rated for"].map((l) => says(seagate, l))).toEqual(["C:", "PCIe 3.0 x4", "PCIe 4.0 x4", "NVMe 1.3", "90°C", "100%", "None", "3,600 TB"]);
+    expect(["Letters", "Link", "Link at most", "Standard", "Too warm at", "Spare space left", "Critical warning", "Rated for"].map((l) => says(seagate, l))).toEqual(["C:", "PCIe 3.0 x4", "PCIe 4.0 x4", "NVMe 1.3", "90°C", "100%", "None", "3,600 TB"]);
     expect(says(optane, "Power-loss protection")).toBe("Not needed: it has no write cache to lose");
   });
   it("lists a SATA drive's features only for SATA drives, and NVMe's only for NVMe", () => {

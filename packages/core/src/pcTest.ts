@@ -10,6 +10,7 @@ import type { Snapshot } from "./telemetry";
 import { findSensor } from "./telemetry";
 import { cpuTemp, gpuSensor, gpuTemp, limitText, mobileChip } from "./limits";
 import { DRIVE_SLOWS } from "./diagnose";
+import { mhzDigits } from "./units";
 import { shortDriveName } from "./drivesNow";
 import { graphicsWord } from "./machineWord";
 
@@ -268,12 +269,12 @@ export function testCost(req: TestRequest, kind?: PC["kind"], offs?: string): { 
       stop: "You can stop it any time.",
     };
   }
-  const work = `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm.`;
+  const work = `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}, so fans get loud.`;
   return {
     changes: "Changes nothing: no setting or file.",
     uses: offs ? `${work} ${offs}, and this may make it do it again, so save your work first.${req.target === "both" ? " Test one part at a time: the one it turns off on is where to look." : ""}`
       : `${work} Save your work first: a weak ${kind === "laptop" ? "charger or battery" : "power supply"} can turn it off.`,
-    stop: "Stop it any time. Rig also stops it by itself if a part gets hotter than it's made for.",
+    stop: "Stops by itself if a part gets hotter than it's made for.",
   };
 }
 
@@ -365,7 +366,7 @@ export function diskVerdict(d: Pick<DriveMap, "media" | "link" | "model" | "sold
   }
   const slowsAt = DRIVE_SLOWS[d.media];
   if (o.maxTemp != null && o.maxTemp >= slowsAt) {
-    causes.push({ id: "hot", text: `It reached ${Math.round(o.maxTemp)}°C during the test, where it slows itself down to cool.`, next: "Give it more airflow, or a heatsink: many boards have an M.2 cover that is one." });
+    causes.push({ id: "hot", text: `It reached ${Math.round(o.maxTemp)}°C during the test, where drives like it slow down to cool.`, next: "Give it more airflow, or a heatsink: many boards have an M.2 cover that is one." });
   }
   const linkSlow = causes.some((c) => c.id === "lanes" || c.id === "gen");
   const tooSlow = d.media === "hdd" ? read < expect.read * 0.5 : share < 0.5;
@@ -416,9 +417,9 @@ const median = (xs: number[]) => {
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const vals = (samples: readonly LoadSample[], k: keyof LoadSample) => samples.map((x) => x[k]).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
 
-/** A clock for a sentence: "4.85 GHz", "2,610 MHz" for a graphics core. */
+/** A clock for a sentence: "4.85 GHz", "2610 MHz" for a graphics core. */
 export function clockText(mhz: number, part: "cpu" | "gpu"): string {
-  return part === "cpu" ? `${(mhz / 1000).toFixed(2)} GHz` : `${Math.round(mhz).toLocaleString("en-US")} MHz`;
+  return part === "cpu" ? `${(mhz / 1000).toFixed(2)} GHz` : `${mhzDigits(mhz)} MHz`;
 }
 
 /** Seconds as a test's time: "40 s", "2 min 10 s". */
@@ -513,7 +514,7 @@ export function partVerdict(samples: readonly LoadSample[], p: PartInput): PartV
       next: ["If the processor or memory is overclocked (including XMP or EXPO), set it back to default and test again.", "Update the BIOS.", "Run Windows' memory test."], ask: "Windows logged a hardware error during Rig's load test. What should I check?" };
   }
   if (crash && p.part === "cpu") {
-    return { ...out, look: "bad", headline: "Something crashed during the test", sub: "A crash under load points to heat, power or an unstable setting.", next: ["Look at the crash in Logs, then ask Rig about it."], ask: "Something crashed during Rig's load test. What should I check?" };
+    return { ...out, look: "bad", headline: "Something crashed during the test", sub: "A crash under load points to heat, power or an unstable setting.", next: ["Look at the crash in Problems, then ask Rig about it."], ask: "Something crashed during Rig's load test. What should I check?" };
   }
   if (load != null && load < LOW_LOAD) {
     return { ...out, look: "info", headline: "Didn't reach full load", sub: `It averaged ${Math.round(load)}%, so this test says little. Close other apps and try again.`, next: [] };

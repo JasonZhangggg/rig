@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { gameLibrary, insightContext, playWeek, type Game, type HistoryPoint, type Range, type StillPC } from "@rig/core";
 import { useActions, useStillPC, useUI } from "../state";
 import { ReadFailed, readValue, useHistoryRead, useRead } from "../reads";
@@ -7,19 +7,17 @@ import { Detail } from "./games/Detail";
 import { Library, type GameSort } from "./games/Library";
 import { RecentSessions } from "./games/Summary";
 import { partName } from "./games/words";
-import { LogsHead } from "./logs/Head";
-import { CAN_RUN_ASK } from "../components/CanItRun";
 import { Loading, useArrive } from "../components/Loading";
 import { GameReady } from "./games/GameReady";
 
 /** A game's name as its address has it: "Cyberpunk 2077" is "cyberpunk-2077". */
 export const gameSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "game";
 
-type GameRange = "7d" | "30d";
+export type GameRange = "7d" | "30d";
 const rangeWords: Record<GameRange, string> = { "7d": "this week", "30d": "this month" };
 
 /** The games in the history, in the viewer's local time. Null while history loads. */
-function useLibrary(pc: StillPC, points: HistoryPoint[] | null, range: Range | null) {
+export function useLibrary(pc: StillPC, points: HistoryPoint[] | null, range: Range | null) {
   // The PC object is replaced on every live reading, so the memo keys on the fields the library reads.
   const { kind } = pc;
   const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name, gpuGuess = pc.parts?.gpu?.limitGuess;
@@ -39,11 +37,11 @@ function useTuning() {
   return (name: string) => games.get(name.toLowerCase());
 }
 
-export function Games() {
-  const { ask, set } = useActions();
+/** The games list, and the game that's open in its place. `frame`: the page around the list, for an address that names a game, which has the page to itself once it's found. */
+export function Games({ range: [range, setRange], frame = (list) => list }: { range: [GameRange, (r: GameRange) => void]; frame?: (list: JSX.Element) => ReactNode }) {
+  const { ask } = useActions();
   const pc = useStillPC();
   const ui = useUI();
-  const [range, setRange] = useKept<GameRange>("games.range", "7d");
   // The open game is in the address ("#games/cyberpunk-2077"), so Back goes to the list where it was.
   const open = ui.route === "games" ? ui.sub : null;
   const [sort, setSort] = useKept<GameSort>("games.sort", "played");
@@ -75,9 +73,9 @@ export function Games() {
   const arrive = useArrive(library == null && !failed);
   useEffect(() => {
     if (!open || !settled) return;
-    if (game) { setWidened(open); return; }
-    if (range === "7d" && widened !== open) { setWidened(open); setRange("30d"); return; }
-    replaceHash("games");
+    setWidened(open);
+    if (game) return;
+    if (range === "7d" && widened !== open) setRange("30d"); else replaceHash("games");
   }, [open, settled, game, range]); // eslint-disable-line react-hooks/exhaustive-deps
   const unseen = !!open && settled && !game && widened === open;
   if (game && library) return <Detail key={`${game.name}-${showing}`} game={game} library={library} tuning={tuning(game.name)} when={when} range={seg} onBack={() => show(null)} />;
@@ -85,15 +83,10 @@ export function Games() {
   const part = library?.games.length ? partName(library.subject) : pc.kind === "tower" && pc.parts?.gpu ? "graphics card" : "processor";
   const recorded = !!points?.length;
   const week = showing === "7d";
-  return (
-    <div className="page pg-focus">
-      <LogsHead right={(
-        <div className="gm-tools">
-          <button type="button" className="btn ghost sm" onClick={() => set({ canRun: "" })}>{CAN_RUN_ASK}</button>
-          {/* With games listed, the range sits in the list's own head, beside what it changes. */}
-          {library != null && !library.games.length && seg}
-        </div>
-      )} />
+  return frame(
+    <div className="pf-part">
+      {/* With games listed, the range sits in the list's own head, beside what it changes. */}
+      {library != null && !library.games.length && <div className="gm-tools">{seg}</div>}
       {unseen && <p className="callout" role="status">{range === "30d" ? "Rig hasn't seen that game in the last 30 days." : "Rig didn't see that game this week. Month shows the last 30 days."}</p>}
       {!failed && <ReadFailed read={read.read} what="your games" />}
       {failed ? <ReadFailed read={read.read} what="your games" chart /> : library == null ? <Loading rows={4} shape="game">Loading your games…</Loading> : library.games.length ? (
@@ -125,8 +118,8 @@ export function Games() {
           </div>
         </section>
       )}
-      {library != null && <p className="faint pg-note">Rig reads temperatures only. It never touches the game, so anti-cheat has nothing to flag.</p>}
+      {library != null && <p className="faint pg-note">Rig only reads temperatures, so anti-cheat has nothing to flag.</p>}
       <GameReady />
-    </div>
+    </div>,
   );
 }

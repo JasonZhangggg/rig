@@ -1,6 +1,6 @@
 // What Storage says of how long a drive lasts, and the lines of its life so far.
 import { describe, expect, it } from "vitest";
-import { driveLife, driveStory, hoursADay, paceThrough, writtenPace, yearsLeft, yearsWords, type DriveLife, type UnitFacts, type WrittenLog } from "../src";
+import { driveLife, driveStory, hoursADay, writtenPace, yearsLeft, yearsWords, type DriveLife, type UnitFacts, type WrittenLog } from "../src";
 import { demoUnits } from "../src/demo/units";
 import { jasonDrives } from "./fixtures/units/ssd";
 
@@ -32,10 +32,6 @@ describe("how long a drive lasts", () => {
     expect(driveLife(firecuda).kind).toBe("pace");
     expect(driveLife(facts({ "ssd.life": { why: "unsupported" }, "ssd.model": "Nobody's SSD" }), undefined, 10).kind).toBe("none");
     expect(driveLife(demoUnits("atlas").filter((u) => u.part === "ssd")[1], undefined, 10).kind).toBe("disk");
-  });
-  it("finds the pace whose line ends where the dot was dragged", () => {
-    const l = line(mx500), gb = paceThrough(l, 2, 100);
-    expect(yearsLeft(l, gb)).toBeCloseTo(2);
   });
   it("says a time the way a person would", () => {
     expect([0.02, 0.09, 0.5, 1.4, 1.52, 4.13, 12.6, 140].map(yearsWords)).toEqual(["Under a month", "About 1 month", "About 6 months", "About 17 months", "About 1.5 years", "About 4.1 years", "About 13 years", "Over 100 years"]);

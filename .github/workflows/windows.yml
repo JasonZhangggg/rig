@@ -47,9 +47,14 @@ jobs:
           name: rig-windows-installer
           path: ${{ steps.build.outputs.installer }}
       - uses: actions/upload-artifact@v4
+        id: setup
         with:
           name: rig-windows-setup
           path: ${{ steps.build.outputs.setup }}
+      # Straight to the file: the run's own list of files is at the bottom, and a rerun of one check can leave it out.
+      - name: Link the setup on the run's page
+        shell: bash
+        run: echo "[Download Rig Setup](${{ steps.setup.outputs.artifact-url }}) (sign in to GitHub first)" >> "$GITHUB_STEP_SUMMARY"
       - name: Give the QA build's files their names
         if: steps.qa.outputs.version
         shell: bash
@@ -135,3 +140,12 @@ jobs:
           Start-Sleep 5
           if (Get-Service RigRecorder -ErrorAction SilentlyContinue) { throw "RigRecorder is still installed after uninstall" }
           if (Test-Path "$env:ProgramFiles/Rig/Recorder/RigRecorder.exe") { throw "The recorder's program is still there" }
+      # Setup over the last release while it's open, with one thing after another that doesn't answer.
+      - name: Setup never stands still
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern "Rig-Setup-*-x64.exe" --dir older
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't get the last release" }
+          ./.github/actions/windows-installer/stuck.ps1 -Older (Get-ChildItem older/*.exe)[0].FullName -Setup "${{ steps.build.outputs.setup }}"

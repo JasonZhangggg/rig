@@ -1,5 +1,5 @@
 // The motherboard's facts, Storage's drives and About this Windows, as someone reads them: on the demo PCs, and with what
-// Jason's helper sends for his drives. The board's drawing has its own tests (board-page.test.tsx).
+// Jason's helper sends for his drives. The board's slots have their own tests (board-page.test.tsx).
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -50,8 +50,9 @@ function missing(unit: UnitFacts, skip: string[] = []) {
 describe("the motherboard's page", { timeout: 30000 }, () => {
   it("opens on Specs, and reaches every fact the board has", async () => {
     open("pc/motherboard");
-    await screen.findByRole("region", { name: "The board" });
-    expect(missing((await new DemoClientUnits().of("motherboard"))[0])).toEqual([]);
+    await screen.findByRole("region", { name: "Slots and ports" });
+    // The card's link rests and wakes all day: the graphics card's page marks it.
+    expect(missing((await new DemoClientUnits().of("motherboard"))[0], ["motherboard.gpuLink"])).toEqual([]);
     expect(screen.getByRole("tab", { name: "Specs" }).getAttribute("aria-selected")).toBe("true");
   });
   it("opens every deep group in its own sheet", async () => {
@@ -75,7 +76,7 @@ describe("the motherboard's page", { timeout: 30000 }, () => {
 /** The demo's own units, for what a page is held against. */
 class DemoClientUnits { async of(part: string) { const v = (new DemoClient() as unknown as DemoPCs).view("demo-atlas"); return (v.units as UnitFacts[]).filter((u) => u.part === part); } }
 
-const drives = async () => within(await screen.findByRole("list", { name: "Drives" })).getAllByRole("button");
+const drives = async () => within(await screen.findByRole("table", { name: "Drives" })).getAllByRole("button");
 
 describe("Storage", { timeout: 30000 }, () => {
   it("shows all of the drive Windows starts from, and all of another once it's picked", async () => {
@@ -135,7 +136,7 @@ describe("Storage", { timeout: 30000 }, () => {
   it("still shows what an older helper gives: the drive's space, wear and figures", async () => {
     open("pc/ssd", clientWith(() => undefined));
     await drives();
-    expect(text(screen.getByRole("list", { name: "Drives" }))).toContain("726 GB free");
+    expect(text(screen.getByRole("table", { name: "Drives" }))).toContain("726 GB of");
     expect(document.querySelector(".drv")!.textContent).toMatch(/Written so far14\.2 TB/);
     expect(screen.queryByRole("searchbox", { name: /^Find any/ })).toBeNull();
   });
@@ -145,7 +146,7 @@ describe("About this Windows", { timeout: 30000 }, () => {
   it("is a tile in Windows settings, and draws every fact about Windows but its deep lists", async () => {
     open("windows", clientWith((own) => [...own.filter((u) => u.part !== "windows"), windows11]));
     fireEvent.click(await screen.findByRole("button", { name: /^About this Windows/ }));
-    await screen.findByRole("list", { name: "From power-on up" });
+    await screen.findByRole("region", { name: "This Windows" });
     expect(missing(windows11)).toEqual([]);
     expect(text(document.querySelector('[data-fact="windows.vbs"]'))).toMatch(/^Core isolation \(VBS\)Running/);
     fireEvent.click(screen.getByRole("button", { name: /^Timers/ }));

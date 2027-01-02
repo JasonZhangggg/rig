@@ -66,7 +66,7 @@ describe("Apps and setup", () => {
     expect(within(node).getByLabelText("20.18.0 to 22.12.0")).toBeTruthy();
     expect(within(node).getByText("Big jump")).toBeTruthy();
     expect((within(node).getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
-    expect(s.getByText("2 are big jumps, so they aren't ticked. The app may look or work differently after.")).toBeTruthy();
+    expect(s.getByText("2 are big jumps, so they aren't ticked: the app may look or work differently after")).toBeTruthy();
     expect(s.getByRole("button", { name: "Update 11 apps…" })).toBeTruthy();
     // Ticking all 13 and unticking one leaves 12.
     fireEvent.click(s.getByRole("button", { name: "Tick all" }));

@@ -25,14 +25,14 @@ const sheetOf = async (row: HTMLElement) => {
 };
 const partRow = async (part: string) => within(await screen.findByRole("list", { name: "The last load test" })).getAllByRole("listitem").find((li) => li.querySelector("b")?.textContent === part) as HTMLElement;
 
-describe("the Test tab", () => {
+describe("the Tests tab", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; DemoClient.pace = 0; });
   afterEach(() => { cleanup(); DemoClient.pace = 1; });
 
-  it("is a tab of My PC, and says what needs a look first", async () => {
+  it("is a tab of Tune, and says what needs a look first", async () => {
     await openTab();
-    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Test" }).getAttribute("aria-current")).toBe("page");
+    expect(await screen.findByText("Drive speed")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Tests" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Drive speed", "Under load"]);
   });
 
@@ -70,11 +70,11 @@ describe("the Test tab", () => {
       return () => {};
     };
     await openTab(client);
-    expect(await screen.findByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
+    expect(await screen.findByText("Under load")).toBeTruthy();
     const off = within(within(screen.getByRole("list", { name: "The last load test" })).getAllByRole("listitem")[0]);
     expect(off.getByText(/^The PC turned off/)).toBeTruthy();
     expect(off.getByText(/^Nothing went over 71°C until then\. That points at power more than heat: a power supply/)).toBeTruthy();
-    fireEvent.click(off.getByRole("button", { name: "See what to do" }));
+    fireEvent.click(off.getByRole("button"));
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
@@ -103,14 +103,14 @@ describe("the Test tab", () => {
     await openTab();
     const row = await partRow("Processor"), gpuRow = await partRow("Graphics card");
     expect(row.textContent).toContain("Slowed down at 89°C after 40 s.");
-    expect(gpuRow.textContent).toContain("Ran at full speed: 2,640 MHz.");
+    expect(gpuRow.textContent).toContain("Ran at full speed: 2640 MHz.");
     const cpu = await sheetOf(row);
     expect(cpu.getByRole("button", { name: "Test again" })).toBeTruthy();
     expect(cpu.getByText("Its clock fell from 5.05 GHz to 4.40 GHz to keep it under its limit, so it's slower than it should be.")).toBeTruthy();
     expect(cpu.getByText("limit 89°C")).toBeTruthy();
     expect(cpu.getByText("from 5.05 GHz")).toBeTruthy();
     expect(within(cpu.getByRole("list", { name: "What to do" })).getAllByRole("listitem")[0].textContent).toBe("Clean the dust from the cooler and the case's filters.");
-    expect(cpu.getByRole("img", { name: "Processor: Slowed down at 89°C after 40 s. Graphics card: Ran at full speed: 2,640 MHz." })).toBeTruthy();
+    expect(cpu.getByRole("img", { name: "Processor: Slowed down at 89°C after 40 s. Graphics card: Ran at full speed: 2640 MHz." })).toBeTruthy();
     expect(cpu.getByText("Processor slowed, 40 s")).toBeTruthy();
     fireEvent.click(cpu.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -121,7 +121,7 @@ describe("the Test tab", () => {
     await openTab();
     await sheetOf(await partRow("Processor"));
     const chart = await screen.findByRole("img", { name: /^Processor: Slowed down at 89°C/ });
-    // The graphics card held 2,640 MHz within 15 MHz: its clock line stays in a thin band, not across the whole lane.
+    // The graphics card held 2640 MHz within 15 MHz: its clock line stays in a thin band, not across the whole lane.
     const gpuClock = chart.querySelectorAll("path.tc-line.is-gpu")[1].getAttribute("d")!;
     const ys = [...gpuClock.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Number(m[1]));
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(15);
@@ -156,7 +156,7 @@ describe("the Test tab", () => {
     const setup = (await screen.findByRole("button", { name: "Start load test" })).closest(".pt-setup") as HTMLElement;
     fireEvent.click(within(setup).getByRole("button", { name: "Processor" }));
     fireEvent.click(within(setup).getByRole("button", { name: "10 min" }));
-    expect(within(setup).getByText("Works your processor flat out for 10 minutes. Fans get loud and it gets warm. Save your work first: a weak power supply can turn it off.")).toBeTruthy();
+    expect(within(setup).getByText("Works your processor flat out for 10 minutes, so fans get loud. Save your work first: a weak power supply can turn it off.")).toBeTruthy();
     fireEvent.click(within(setup).getByRole("button", { name: "Start load test" }));
     const stop = await screen.findByRole("button", { name: "Stop test" });
     expect(screen.getByText("Running")).toBeTruthy();
@@ -182,8 +182,8 @@ describe("the Test tab", () => {
     location.hash = "tune";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("button", { name: /^As fast as it should be\?/ }));
-    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("link", { name: "Tests" }));
+    expect(await screen.findByText("Drive speed")).toBeTruthy();
     expect(location.hash).toBe("#test");
     cleanup();
     location.hash = "pc/ssd";
@@ -232,9 +232,9 @@ describe("a test from Ask", () => {
     fireEvent.change(box, { target: { value: "Is my processor throttling?" } });
     fireEvent.keyDown(box, { key: "Enter" });
     const card = within(await screen.findByRole("region", { name: "Load test: processor and graphics card, 3 minutes" }));
-    expect(card.getByText(/Fans get loud and it gets warm/)).toBeTruthy();
+    expect(card.getByText(/fans get loud/)).toBeTruthy();
     fireEvent.click(card.getByRole("button", { name: "Not now" }));
-    expect(card.getByText("Not run. You can start it any time from My PC, Test.")).toBeTruthy();
+    expect(card.getByText("Not run. You can start it any time from Tune, Tests.")).toBeTruthy();
     expect(card.queryByRole("button", { name: "Start" })).toBeNull();
   });
 });

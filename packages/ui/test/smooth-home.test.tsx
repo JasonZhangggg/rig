@@ -199,7 +199,7 @@ describe("the week's charts while history loads", () => {
 
   it("keep their room, so nothing below them jumps when the history arrives", () => {
     const cards = [
-      render(<TempsCard temps={null} name="Atlas" />).container,
+      render(<TempsCard temps={null} />).container,
       render(<WeekCard week={null} recorded={false} name="Atlas" />).container,
       render(<FansCard fans={[{ label: "CPU fan", rpm: 900, max: 2000 }] as never} trend={null} />).container,
     ];

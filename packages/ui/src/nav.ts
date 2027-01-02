@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { closeFront } from "./components/modal";
 
 /**
@@ -38,9 +38,8 @@ function onPress(e: Event) {
 }
 
 function onHash() {
-  if (location.hash === hash) return;
-  const leaving = stepOf(key);
-  const s = stateOf();
+  const s = stateOf(), leaving = stepOf(key);
+  if (location.hash === hash && (typeof s.rigKey !== "string" || s.rigKey === key)) return;
   if (typeof s.rigKey === "string") {
     // Back or Forward to a step already taken.
     key = s.rigKey;
@@ -58,6 +57,14 @@ function onHash() {
   pressed = null;
   hash = location.hash;
 }
+
+/** Back or Forward between two steps with one address (a part now, then its day): the browser changes no address then, so it's heard here. */
+function onPop() {
+  if (location.hash !== hash || stateOf().rigKey === key) return;
+  onHash();
+  for (const cb of [...onSame]) cb();
+}
+const onSame = new Set<() => void>();
 
 /** The browser's own word that it's about to go somewhere (the Navigation API), where it has one. */
 interface NavigateEvent extends Event { navigationType: string; destination: { url: string } }
@@ -79,6 +86,7 @@ export function startNav() {
   hash = location.hash;
   // Heard before the page's own listeners, so the place is read before the next page draws.
   window.addEventListener("hashchange", onHash);
+  window.addEventListener("popstate", onPop);
   (window as { navigation?: EventTarget }).navigation?.addEventListener("navigate", onStep);
   // Where each step was scrolled, as the person left it. The shell's own jump to a new page's top doesn't count: it
   // can land before the address changes.
@@ -187,6 +195,7 @@ export function restore(y: number, from?: Mark, fallback?: () => void) {
 export function useKept<T>(name: string, initial: T | (() => T)): [T, (v: T | ((was: T) => T)) => void] {
   const [v, setV] = useState<T>(() => {
     const { kept } = stepOf(key);
+    if (handed.has(name)) { kept[name] = handed.get(name); handed.delete(name); }
     return name in kept ? kept[name] as T : initial instanceof Function ? initial() : initial;
   });
   const put = useCallback((next: T | ((was: T) => T)) => {
@@ -196,7 +205,23 @@ export function useKept<T>(name: string, initial: T | (() => T)): [T, (v: T | ((
   return [v, put];
 }
 
-const onStepChange = (cb: () => void) => { window.addEventListener("hashchange", cb); return () => window.removeEventListener("hashchange", cb); };
+/** What a link hands to the page it opens, in place of that page's own start: which of two graphics chips it's about. */
+const handed = new Map<string, unknown>();
+export const handOn = (name: string, value: unknown) => { handed.set(name, value); };
+
+/**
+ * What stays picked while a page's parts change under it (the time on Performance): carried from one step to the next, and
+ * on Back what it was on that step. `initial` is for a page come to from elsewhere.
+ */
+export function useCarried<T>(name: string, initial: () => T): [T, (v: T) => void] {
+  const { kept } = stepOf(useStep()), last = useRef<{ v: T } | null>(null), [, draw] = useReducer((n: number) => n + 1, 0);
+  if (!(name in kept)) kept[name] = last.current ? last.current.v : initial();
+  const v = kept[name] as T;
+  last.current = { v };
+  return [v, useCallback((next: T) => { stepOf(key).kept[name] = next; draw(); }, [name])];
+}
+
+const onStepChange = (cb: () => void) => { window.addEventListener("hashchange", cb); onSame.add(cb); return () => { window.removeEventListener("hashchange", cb); onSame.delete(cb); }; };
 /**
  * The step of history the app is on, as a key. For something drawn over every page that keeps state on the step
  * (useKept): the address itself changes a moment before its step does, so a key made of the address would read the

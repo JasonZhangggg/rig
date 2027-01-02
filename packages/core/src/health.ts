@@ -202,7 +202,7 @@ export function findings(input: HealthInput): Finding[] {
     id: "startup", category: "Startup and speed", weight: 10, severity: "info",
     title: slowStart ? bootLine(boot!) : `${on.length} apps start with Windows`,
     ...(boot ? { evidence: [`${bootLine(boot)}, from the last ${boot.count === 1 ? "start" : `${boot.count} starts`} Windows timed`, `${on.length} apps start with Windows`] } : {}),
-    body: canGo ? `Each app that starts with Windows slows startup a little and keeps running in the background. Rig suggests turning off ${canGo} of them.` : "Each app that starts with Windows slows startup a little and keeps running in the background.",
+    body: canGo ? `Rig suggests turning off ${canGo} of them.` : "Each one slows startup a little and keeps running.",
     action: "See startup apps", go: "chat", open: "startup", ask: slowStart ? `Windows takes about ${durationWords(boot!.typicalDesktopMs!)} to start. What can I turn off to make it faster?` : "Which of my startup apps can I safely turn off?",
   });
 
@@ -245,7 +245,7 @@ export function findings(input: HealthInput): Finding[] {
   // No second copy of the person's files at all. Said once here, as Safety says it in red, and never as something wrong with the PC.
   if (backupView(facts?.security, input.now ?? snap?.at ?? Date.now()).verdict === "not") add({
     id: "no-backup", category: "Drivers and updates", weight: 0, severity: "info", part: "windows", confidence: "sure", title: "Your files aren't backed up",
-    body: `If the drive failed or the ${word} was stolen, they'd be gone. Another backup app may still be keeping a copy.`, action: "See what to do", go: "safety",
+    body: `If the drive failed or the ${word} was stolen, they'd be gone, unless another app backs them up.`, action: "See what to do", go: "safety",
   });
 
   diagnose(input, (f) => add(f));

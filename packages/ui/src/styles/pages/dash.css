@@ -123,7 +123,7 @@
   .dw-del { left: -35px; }
   .dw-opt { left: 12px; }
   /* A finger resizes from the corner; the edge pills would sit where the next tile's buttons are. */
-  .dw-rh-e, .dw-rh-s { display: none; }
+  .dw-rh:not(.dw-rh-se) { display: none; }
 }
 /* In the phone's list every button sits in the strip above its tile: hide and options on the left, up and down on the right. */
 .dash[data-cols="1"] .dw-del, .dash[data-cols="1"] .dw-opt, .dash[data-cols="1"] .dw-steps { top: calc(-9px - var(--b, 26px)); }
@@ -137,18 +137,27 @@
 .dw-steps button:disabled { opacity: .35; cursor: default; }
 .dw-steps svg { width: 18px; height: 18px; }
 
-/* Resize handles: a corner bracket and two edge pills, there only while customizing. */
+/* Resize handles: a corner bracket and a pill on each edge, there only while customizing. Each reaches no further past
+   its edge than halfway to the next tile, so two that face each other across a gap never cover one another. */
 .dw-rh { position: absolute; z-index: 6; touch-action: none; opacity: 0; transition: opacity .16s; }
-.dw-rh { --rh: color-mix(in srgb, var(--text) 55%, transparent); }
+.dw-rh { --out: min(12px, var(--dgap) / 2); --rh: color-mix(in srgb, var(--text) 55%, transparent); }
 .dw-rh::before { content: ""; position: absolute; transition: background .15s, border-color .15s, scale .15s var(--spring); }
 .dg.resizing .dw-rh { --rh: var(--text); }
 @media (hover: hover) and (pointer: fine) { .dw-rh:hover { --rh: var(--text); } }
 .dw-rh-se { right: -12px; bottom: -12px; width: 34px; height: 34px; cursor: nwse-resize; }
 .dw-rh-se::before { right: 9px; bottom: 9px; width: 14px; height: 14px; border-right: 3px solid var(--rh); border-bottom: 3px solid var(--rh); border-bottom-right-radius: 8px; }
-.dw-rh-e { top: 50%; right: -12px; width: 24px; height: 64px; margin-top: -32px; cursor: ew-resize; }
-.dw-rh-e::before { top: 18px; left: 10px; width: 4px; height: 28px; border-radius: 2px; background: var(--rh); }
-.dw-rh-s { left: 50%; bottom: -12px; width: 64px; height: 24px; margin-left: -32px; cursor: ns-resize; }
-.dw-rh-s::before { left: 18px; top: 10px; width: 28px; height: 4px; border-radius: 2px; background: var(--rh); }
+.dw-rh:is(.dw-rh-e, .dw-rh-w) { top: 50%; width: calc(12px + var(--out)); height: 64px; margin-top: -32px; cursor: ew-resize; }
+.dw-rh:is(.dw-rh-e, .dw-rh-w)::before { top: 18px; width: 4px; height: 28px; border-radius: 2px; background: var(--rh); }
+.dw-rh-e { right: calc(-1 * var(--out)); }
+.dw-rh-e::before { left: 10px; }
+.dw-rh-w { left: calc(-1 * var(--out)); }
+.dw-rh-w::before { right: 10px; }
+.dw-rh:is(.dw-rh-s, .dw-rh-n) { left: 50%; width: 64px; height: calc(12px + var(--out)); margin-left: -32px; cursor: ns-resize; }
+.dw-rh:is(.dw-rh-s, .dw-rh-n)::before { left: 18px; width: 28px; height: 4px; border-radius: 2px; background: var(--rh); }
+.dw-rh-s { bottom: calc(-1 * var(--out)); }
+.dw-rh-s::before { top: 10px; }
+.dw-rh-n { top: calc(-1 * var(--out)); }
+.dw-rh-n::before { bottom: 10px; }
 .dg.resizing .dw-rh::before { scale: 1.15; }
 @media (hover: hover) and (pointer: fine) { .dw-rh:hover::before { scale: 1.15; } }
 .dg:has(> .tone-dark) .dw-rh { --rh: var(--text-2); }
@@ -156,13 +165,29 @@
 .dash:not(.editing) .dw-rh { display: none; }
 .dash.dragging .dg:not(.resizing) > .dw-rh { opacity: 0; }
 
-/* Customizing: tiles wear a dashed edge, wobble gently like a phone's home screen, and move as a whole. */
-.dash.editing .dw { cursor: grab; animation: dw-jiggle var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite; }
+/* Customizing: tiles wear a dashed edge, wiggle gently like a phone's home screen, and move as a whole. The tile's way in
+   to Home (f-enter, home.css) stays in the list, already over, so neither starting to customize nor a tile coming to rest
+   plays it again. */
+.dash.editing .dw { cursor: grab; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .dash.editing .dg > .dw {
+    animation: f-enter 260ms var(--ease-out) calc(var(--n, 0) * 40ms + 40ms) both, var(--jig-on, dw-jiggle) var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite, var(--fresh, none) 1.5s var(--ease-out);
+  }
+  /* The 3D view stays still, so its scene isn't redrawn at every angle: its dashed edge wiggles for it. */
+  :root:not([data-motion="reduce"]) .dash.editing .dg[data-heavy]:not(.react-draggable-dragging, .resizing, [data-lift]) > .dw:not(:focus-visible)::after { animation: dw-jiggle var(--jig-t, .52s) ease-in-out var(--jig-d, 0s) infinite; }
+}
+/* It holds still while the pointer is on its handles or its buttons. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  :root:not([data-motion="reduce"]) .dash.editing .dg:has(> :is(.dw-rh, .dw-ctl):hover) > .dw { animation-play-state: running, paused, running; }
+  :root:not([data-motion="reduce"]) .dash.editing .dg[data-heavy]:has(> :is(.dw-rh, .dw-ctl):hover) > .dw:not(:focus-visible)::after { animation-play-state: paused; }
+}
+.dash.editing .dg:is([data-heavy], [data-lift], [data-leaving], [data-incoming], .react-draggable-dragging, .resizing), .dash.editing .dw:focus-visible { --jig-on: none; }
+.dash.editing .dg[data-fresh] { --fresh: dw-fresh; }
 .dash.editing .dw::after { content: ""; position: absolute; inset: -7px; z-index: 3; border: 1.5px dashed var(--edit-line); border-radius: calc(var(--dr) + 7px); pointer-events: none; }
-.dash.editing .dw:focus-visible { outline: none; animation: none; }
+.dash.editing .dw:focus-visible { outline: none; }
 .dash.editing .dw:focus-visible::after { border: 2px solid var(--focus); }
 .dash.editing .dw-body { pointer-events: none; user-select: none; }
-.dash.editing .dg[data-lift] > .dw, .dash.editing .dg.react-draggable-dragging > .dw, .dash.editing .dg.resizing > .dw { animation: none; cursor: grabbing; }
+.dash.editing .dg[data-lift] > .dw, .dash.editing .dg.react-draggable-dragging > .dw, .dash.editing .dg.resizing > .dw { cursor: grabbing; }
 .dg.react-draggable-dragging > .dw::after { opacity: 0; }
 .dg.resizing > .dw::after { border-style: solid; border-color: var(--text); }
 .dash.dragging, .dash.dragging * { user-select: none; }
@@ -176,7 +201,6 @@
 @media (prefers-reduced-motion: reduce) {
   .dash { --glide: 0s; }
   .dash-grid > .dg.cssTransforms, .dash-spot, .dash-grid { transition: none; }
-  .dash.editing .dw { animation: none; }
   .dw, .dw-grip, .dw-del, .dw-opt, .dw-rh, .dw-rh::before { transition: none; animation: none; }
   .dg[data-lift] > .dw, .dg.react-draggable-dragging > .dw { scale: none; transition: none; }
 }
@@ -193,10 +217,10 @@
 .dash-dock-in > * { pointer-events: auto; }
 .dash-toast {
   display: flex; align-items: center; gap: 12px; max-width: min(560px, 100%); padding: 6px 6px 6px 14px; border-radius: calc(var(--r-sm) + 2px);
-  background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); color: var(--text); font-size: 13px; font-weight: 500; animation: dash-rise .2s var(--ease-out) backwards;
+  background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); color: var(--text); font-size: var(--fs); font-weight: 500; animation: dash-rise .2s var(--ease-out) backwards;
 }
 .dash-toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dash-toast button { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--accent); font: 600 13px var(--font); cursor: pointer; }
+.dash-toast button { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--accent); font: 600 var(--fs) var(--font); cursor: pointer; }
 @keyframes dash-rise { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 /* Its time up, or Undo pressed, it sinks and fades a little faster than it rose. Its rise holds nothing once done
    (backwards, not both), or it would hold the opacity and this would jump. */
@@ -211,8 +235,8 @@
   padding: 8px 8px 8px 16px; border-radius: var(--r); background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg);
   animation: dash-drop .26s var(--ease-out) both;
 }
-.dash-bar p { flex: 1; min-width: 0; display: grid; gap: 1px; margin-right: 16px; color: var(--text-2); font-size: 12px; font-weight: 400; line-height: 1.35; }
-.dash-bar p b { color: var(--text); font-size: 13px; font-weight: 500; }
+.dash-bar p { flex: 1; min-width: 0; display: grid; gap: 1px; margin-right: 16px; color: var(--text-2); font-size: var(--fs); font-weight: 400; line-height: 1.35; }
+.dash-bar p b { color: var(--text); font-size: var(--fs); font-weight: 500; }
 .dash-bar-tools { display: flex; gap: 6px; }
 @keyframes dash-drop { from { opacity: 0; transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) {
@@ -235,7 +259,7 @@
 
 .dbtn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--ctl); padding: 0 12px; border: 0; border-radius: var(--r-sm);
-  background: transparent; color: var(--text); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; transition: background-color 120ms ease, transform 120ms var(--ease-out);
+  background: transparent; color: var(--text); font: 500 var(--fs) var(--font); white-space: nowrap; cursor: pointer; transition: background-color 120ms ease, transform 120ms var(--ease-out);
 }
 /* Like .btn: one filled ink capsule for what the panel is for, everything else a plain text button. */
 .dbtn:not(:disabled):active { transform: scale(.97); }
@@ -243,14 +267,14 @@
 .dbtn:disabled { opacity: .45; cursor: default; }
 .dbtn.primary { padding: 0 16px; border-radius: var(--r-btn); background: var(--accent); color: var(--accent-text); font-weight: 600; }
 .dbtn.quiet { color: var(--text-2); }
-.dbtn em { min-width: 14px; height: 18px; padding: 0; display: grid; place-items: center; background: none; color: var(--text-3); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
+.dbtn em { min-width: 14px; height: 18px; padding: 0; display: grid; place-items: center; background: none; color: var(--text-3); font-size: var(--fs); font-style: normal; font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) {
   .dbtn:not(:disabled):not(.primary):hover { background: var(--hover); color: var(--text); }
   .dbtn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
 }
 
 .dash-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 32px; border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); }
-.dash-empty p { max-width: 40ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.dash-empty p { max-width: 40ch; color: var(--text-2); font-size: var(--fs-lead); line-height: 1.5; }
 
 /* ----- Panels: a widget's options, the library, the whole dashboard ----- */
 .dpop {
@@ -277,18 +301,18 @@
 .dsec + .dsec { border-top: 1px solid var(--line); }
 .dsec h3 { color: var(--text-3); font: var(--t-cap); }
 .dopt { display: grid; gap: 7px; }
-.dopt-label, .dset legend { color: var(--text); font-size: 13px; font-weight: 500; }
+.dopt-label, .dset legend { color: var(--text); font-size: var(--fs); font-weight: 500; }
 .dseg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border-radius: calc(var(--r-field) + 2px); background: var(--well); }
-.dseg button { min-width: 0; min-height: calc(var(--ctl) - 4px); padding: 0 6px; overflow: hidden; text-overflow: ellipsis; border: 0; border-radius: var(--r-field); background: transparent; color: var(--text-2); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease, transform 120ms var(--ease-out); }
+.dseg button { min-width: 0; min-height: calc(var(--ctl) - 4px); padding: 0 6px; overflow: hidden; text-overflow: ellipsis; border: 0; border-radius: var(--r-field); background: transparent; color: var(--text-2); font: 500 var(--fs) var(--font); white-space: nowrap; cursor: pointer; transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease, transform 120ms var(--ease-out); }
 .dseg button:active:not(:disabled) { transform: scale(.97); }
 @media (hover: hover) and (pointer: fine) { .dseg button:not([aria-pressed="true"], :disabled):hover { color: var(--text); } }
 .dseg button[aria-pressed="true"] { background: var(--raised, var(--surface)); color: var(--text); box-shadow: var(--shadow-sm); }
 .dseg button:disabled { cursor: default; opacity: .5; }
 .dpick { width: 100%; cursor: pointer; }
-.dnote { color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.dnote { color: var(--text-2); font-size: var(--fs); line-height: 1.5; }
 .dtogs, .dset { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
 .dset legend { margin-bottom: 4px; padding: 0; }
-.dtog { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--ctl); color: var(--text); font-size: 13px; cursor: pointer; }
+.dtog { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--ctl); color: var(--text); font-size: var(--fs); cursor: pointer; }
 .dtog input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .dtog i { position: relative; width: 30px; height: 18px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-3) 76%, transparent); transition: background .15s, box-shadow .15s; }
 .dtog i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--paper); box-shadow: var(--shadow-knob); transition: transform .16s var(--ease-out); }
@@ -318,17 +342,17 @@
 @keyframes dgal-in { from { opacity: 0; transform: translate(-50%, -48%) scale(.98); } }
 @keyframes dgal-fade { from { opacity: 0; } }
 .dgal-head { flex: none; display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 12px; padding: 16px 12px 14px 20px; border-bottom: 1px solid var(--line); }
-.dgal-title h2 { font: 600 17px/1.3 var(--font); letter-spacing: -.012em; }
-.dgal-title p { margin-top: 2px; color: var(--text-2); font-size: 13px; }
+.dgal-title h2 { font: 600 var(--fs-mid)/1.3 var(--font); letter-spacing: -.012em; }
+.dgal-title p { margin-top: 2px; color: var(--text-2); font-size: var(--fs); }
 .dgal-find { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; height: var(--ctl); max-width: 360px; padding: 0 11px; border-radius: var(--r-field); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-3); }
 .dgal-find svg { width: 15px; height: 15px; flex: none; }
-.dgal-find input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--text); font: 13px var(--font); outline: none; }
+.dgal-find input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--text); font: var(--fs) var(--font); outline: none; }
 .dgal-find:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--focus); }
 .dgal:focus { outline: none; }
 .dgal-body { min-height: 0; overflow-y: auto; padding: 4px 20px 20px; scrollbar-width: thin; }
 .dgal-body > .dnote { padding: 20px 0; }
 .dgal-shelf { padding-top: 18px; }
-.dgal-shelf h3 { margin-bottom: 12px; color: var(--text-3); font-size: 12px; font-weight: 500; }
+.dgal-shelf h3 { margin-bottom: 12px; color: var(--text-3); font-size: var(--fs); font-weight: 500; }
 .dgal-shelf ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .dgal-card { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line); transition: box-shadow .16s var(--ease-out), opacity .16s; }
 .dgal-card[data-drag] { cursor: grab; -webkit-user-select: none; user-select: none; }
@@ -345,14 +369,14 @@
 /* Add sits on the name's line, so it lines up across a row however long each card's line under the name is. */
 .dgal-meta { display: flex; align-items: flex-start; gap: 12px; padding: 10px 10px 10px 14px; }
 .dgal-meta > span { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.dgal-meta b { font-size: 13px; font-weight: 500; }
-.dgal-meta small { color: var(--text-2); font-size: 12px; line-height: 1.4; }
+.dgal-meta b { font-size: var(--fs); font-weight: 500; }
+.dgal-meta small { color: var(--text-2); font-size: var(--fs); line-height: 1.4; }
 .dgal-meta .dbtn { flex: none; height: var(--ctl-sm); margin-block: -5px; padding: 0 10px 0 6px; gap: 4px; }
 .dgal-meta .dbtn svg { width: 16px; height: 16px; }
 /* What the pointer carries while a widget is dragged out: its name, until it's over Home and the widget itself shows there. */
 .dgal-ghost {
   position: fixed; z-index: 80; top: 0; left: 0; display: flex; align-items: center; gap: 8px; margin: 10px 0 0 12px; padding: 8px 14px 8px 10px;
-  border-radius: var(--r-sm); background: var(--primary); color: var(--primary-text); box-shadow: var(--shadow-lg); font: 500 13px var(--font); pointer-events: none; white-space: nowrap;
+  border-radius: var(--r-sm); background: var(--primary); color: var(--primary-text); box-shadow: var(--shadow-lg); font: 500 var(--fs) var(--font); pointer-events: none; white-space: nowrap;
 }
 .dgal-ghost svg { width: 16px; height: 10px; opacity: .7; }
 :root[data-placing], :root[data-placing] * { cursor: grabbing !important; }

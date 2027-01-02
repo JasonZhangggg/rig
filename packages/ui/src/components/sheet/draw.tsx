@@ -1,60 +1,24 @@
-// The small drawings a sheet's cards share. Each has one blue mark: now, or in use. The rest is grey.
+// The small tables and lists a sheet's cards share. A table marks the one column or row that applies right now, in blue.
 import { useId, useState, type ReactNode } from "react";
 import { Dash, Down, Tick } from "./parts";
 
-const pct = (v: number, max: number) => Math.min(100, Math.max(0, max > 0 ? (v / max) * 100 : 0));
-
-/** A value on its scale: a dot where it is now, ticks where it's set to, or filled from the left for a share in use. */
-export function ScaleLine({ now, fill, ticks = [], max, min = 0, look, text }: {
-  now?: number; fill?: number; ticks?: number[]; max: number; min?: number; look?: boolean;
-  /** The line in words, for a screen reader. */
-  text: string;
-}) {
-  const at = (v: number) => pct(v - min, max - min);
-  return (
-    <div className={`ps-line${look ? " is-look" : ""}`} role="img" aria-label={text}>
-      {fill !== undefined && <span className="ps-fill"><i style={{ transform: `translateX(${at(fill) - 100}%)` }} /></span>}
-      {ticks.map((t) => <u key={t} style={{ left: `${at(t)}%` }} />)}
-      {now !== undefined && <b style={{ transform: `translateX(${at(now)}%)` }}><i /></b>}
-    </div>
-  );
-}
-
-/** What a line's two ends say, under it. */
-export const LineEnds = ({ children }: { children: ReactNode }) => <div className="ps-ends">{children}</div>;
-
-export interface LinkBar { name: string; /** "x16 4.0". */ text: string; rate: number; /** "31.5 GB/s". */ says: string; now?: boolean; look?: boolean; /** The fact drawn. */ fact?: string }
-/** Two or three rates against the best of them: what the card can do, what its slot can, and what runs now. */
-export function LinkBars({ bars, label }: { bars: LinkBar[]; label: string }) {
-  const best = Math.max(...bars.map((b) => b.rate));
-  return (
-    <ul className="ps-link" aria-label={label}>
-      {bars.map((b) => (
-        <li key={b.name} data-fact={b.fact}>
-          <span>{b.name}</span>
-          <span className="ps-meter" aria-hidden="true"><i className={b.look ? "look" : b.now ? "now" : undefined} style={{ transform: `translateX(${pct(b.rate, best) - 100}%)` }} /></span>
-          <b>{b.text}</b><small>{b.says}</small>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export interface MiniCell { text: ReactNode; quiet?: boolean; look?: boolean; /** The fact it shows, by id. */ fact?: string }
-export interface MiniCol { name: string; /** The live column: marked with the blue dot. */ now?: boolean; left?: boolean; width?: string }
-/** A small table with fixed columns, so live figures move nothing. The first column is each row's name. */
-export function MiniTable({ label, cols, rows }: { label: string; cols: MiniCol[]; rows: { key: string; look?: boolean; cells: (MiniCell | string | null)[] }[] }) {
+export interface MiniCol { name: ReactNode; /** The one that applies right now. */ now?: boolean; left?: boolean; width?: string }
+export interface MiniRow { key: string; look?: boolean; /** The picked one, where rows are pressed. */ on?: boolean; /** The one that applies right now. */ now?: boolean; cells: (MiniCell | string | null)[] }
+/** A small table with fixed columns, so a mark that moves shifts nothing. The first column is each row's name. `stack`: on a narrow page a row is its name with its values under it, by their columns' names. `nowWords`: what a screen reader hears of the marked one. */
+export function MiniTable({ label, cols, rows, stack, nowWords = "in use" }: { label: string; cols: MiniCol[]; rows: MiniRow[]; stack?: boolean; nowWords?: string }) {
+  const said = <span className="sr-only">, {nowWords}</span>;
   return (
-    <table className="ps-table" aria-label={label}>
+    <table className={`ps-table${stack ? " is-stack" : ""}`} aria-label={label}>
       <colgroup>{cols.map((c, i) => <col key={i} style={c.width ? { width: c.width } : undefined} />)}</colgroup>
-      <thead><tr>{cols.map((c, i) => <th key={i} scope="col" className={c.now ? "now" : c.left ? "left" : undefined}>{c.name}</th>)}</tr></thead>
+      <thead><tr>{cols.map((c, i) => <th key={i} scope="col" className={c.now ? "now" : c.left ? "left" : undefined}>{c.name}{c.now && said}</th>)}</tr></thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.key} className={r.look ? "is-look" : undefined}>
+          <tr key={r.key} className={[r.look && "is-look", r.on && "is-on", r.now && "now"].filter(Boolean).join(" ") || undefined}>
             {r.cells.map((c, i) => {
               const cell: MiniCell = c === null ? { text: <><span aria-hidden="true">–</span><span className="sr-only">none</span></>, quiet: true } : typeof c === "string" ? { text: c } : c;
-              const cls = [cols[i]?.now && !cell.quiet && "now", cols[i]?.left && "left", cell.quiet && "quiet", cell.look && "look"].filter(Boolean).join(" ") || undefined;
-              return i === 0 ? <th key={i} scope="row" className={cls} data-fact={cell.fact}>{cell.text}</th> : <td key={i} className={cls} data-fact={cell.fact}>{cell.text}</td>;
+              const cls = [cols[i]?.now && "now", cols[i]?.left && "left", cell.quiet && "quiet", cell.look && "look"].filter(Boolean).join(" ") || undefined;
+              return i === 0 ? <th key={i} scope="row" className={cls} data-fact={cell.fact}>{cell.text}{r.now && said}</th> : <td key={i} className={cls} data-fact={cell.fact} data-col={stack ? cols[i]?.name : undefined}>{cell.text}</td>;
             })}
           </tr>
         ))}
@@ -62,6 +26,12 @@ export function MiniTable({ label, cols, rows }: { label: string; cols: MiniCol[
     </table>
   );
 }
+/** What the blue mark means, once on a page: over its first table that has one. */
+export const NowKey = ({ children = "In use" }: { children?: ReactNode }) => <span className="ps-now" aria-hidden="true">{children}</span>;
+/** A row's name as the button that picks the row, pressed anywhere on it. */
+export const RowPick = ({ on, children, ...more }: { on: boolean; onClick: () => void; "aria-label"?: string; "aria-haspopup"?: "dialog"; "data-unit"?: number; children: ReactNode }) => (
+  <button type="button" className="ps-pick" aria-pressed={more["aria-haspopup"] ? undefined : on} {...more}>{children}</button>
+);
 
 export interface HasItem { key: string; has: boolean; text: ReactNode; note?: ReactNode; fact?: string; /** What it is, or why it's missing, under the pointer. */ why?: string }
 /** What a part can do: a tick for each it does, a dash for each it doesn't. */

@@ -331,7 +331,7 @@ export const THROTTLE_SHARE = 0.5;
 
 /** The processor's fastest core now and the fastest any core has run since Rig started, in MHz. Null when the chip reports no core clocks. */
 export function cpuSpeed(s: Snapshot | null | undefined): { now: number; top: number } | null {
-  const clocks = s?.sensors.filter((x) => x.hw === "cpu" && x.type === "clock" && x.value != null && /core/i.test(x.name) && !/bus|ring|uncore|memory/i.test(x.name)) ?? [];
+  const clocks = s?.sensors.filter((x) => x.hw === "cpu" && x.type === "clock" && x.value != null && /core/i.test(x.name) && !/bus|ring|uncore|memory| Clock$/i.test(x.name)) ?? [];
   if (!clocks.length) return null;
   const now = Math.max(...clocks.map((x) => x.value!));
   return { now, top: Math.max(now, ...clocks.map((x) => x.max ?? 0)) };

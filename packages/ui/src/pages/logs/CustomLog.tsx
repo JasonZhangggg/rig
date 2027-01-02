@@ -7,7 +7,7 @@ import { clockSec, isPhone, shortDay } from "./words";
 
 /** How a column a custom log wrote is charted: memory in MB, a share, or a plain number. */
 /** The back link names the tab it goes back to. */
-export const backTo = (route: string) => (route === "events" ? "Events" : route === "recorded" ? "Recordings" : "Logs");
+export const backTo = (route: string) => (route === "events" ? "Problems" : route === "recorded" ? "Recordings" : "Performance");
 
 function columnLane(name: string, i: number, who?: string): Lane {
   const line = who ?? name;
@@ -84,7 +84,7 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
       {figs.length > 0 && (
         <dl className="rc-figs" aria-label="Key readings">
           {figs.slice(0, 2).map((f, k) => (
-            <div key={f.label}><dt>{f.label}, highest</dt><dd className={`num rc-fig${k === 0 ? " look" : ""}`}>{value(temp, f.type, f.max)}</dd><dd className="faint">now {value(temp, f.type, f.last)}</dd></div>
+            <div key={f.label}><dt>{f.label}, highest</dt><dd className={`num rc-fig${k === 0 ? " look" : ""}`}>{value(temp, f.type, f.max)}</dd><dd className="faint">last {value(temp, f.type, f.last)}</dd></div>
           ))}
           <div><dt>Entries</dt><dd className="num rc-fig">{c.total.toLocaleString("en-US")}</dd></div>
         </dl>

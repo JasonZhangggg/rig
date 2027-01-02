@@ -9,7 +9,7 @@ import { driveName } from "./driveName";
 import { andList, sharesWords, type ManualFacts, type ManualLine } from "./manualFacts";
 import { socketOf } from "./socket";
 import { cpuDraw } from "./advice/watts";
-import { factOf, unitsOf } from "./sheet/sheet";
+import { limitOf, unitsOf } from "./sheet/sheet";
 
 export type ShopCategory = "memory" | "storage" | "gpu" | "cpu" | "cooler" | "fans" | "psu";
 
@@ -192,7 +192,7 @@ export function hardwareFacts(inv: Inventory, manual?: ManualFacts | null): Hard
   const first = m.modules[0];
   const speed = first?.speedMhz;
   const socket = socketOf(inv.cpu.name, inv.board.product, laptop);
-  const ddr: 4 | 5 | undefined = socket === "AM5" || socket === "LGA1851" ? 5 : socket === "AM4" ? 4 : speed ? (speed >= 4800 ? 5 : 4) : undefined;
+  const ddr: 4 | 5 | undefined = first?.smbiosType === 26 ? 4 : first?.smbiosType === 34 ? 5 : socket === "AM5" || socket === "LGA1851" ? 5 : socket === "AM4" ? 4 : speed ? (speed >= 4800 ? 5 : 4) : undefined;
   const gpu = inv.gpus.find((g) => !g.integrated);
   const board = boards[boardModel(inv.board.product)];
   const cpuW = wattsOf(inv.cpu.name, cpuWatts, laptop ? 45 : 105);
@@ -254,7 +254,7 @@ export function withManual(f: HardwareFacts, manual?: ManualFacts | null): Hardw
  */
 export function withReadLimits(f: HardwareFacts, units: PC["units"]): HardwareFacts {
   if (f.laptop) return f;
-  const read = cpuDraw(unitsOf(units, "cpu")[0]), limit = factOf(unitsOf(units, "gpu").find((u) => u.main), "gpu.limit.power");
+  const read = cpuDraw(unitsOf(units, "cpu")[0]), limit = limitOf(unitsOf(units, "gpu").find((u) => u.main), "gpu.limit.power");
   const cpu = read && (read.from === "limit" || !cpuWatts.some(([r]) => r.test(f.cpu.name))) ? read.watts : f.draw.cpu;
   const known = !!f.gpu && typeof limit === "number" && limit > 0, gpu = known ? limit : f.draw.gpu;
   const { gpuGuessed, ...draw } = f.draw;

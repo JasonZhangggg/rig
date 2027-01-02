@@ -47,7 +47,7 @@ describe("the graphics card's sensors", () => {
 
   it("reads an Arc A770's plugs and says what Intel's driver leaves out", () => {
     const rows = said(rowsFor("gpu", "Intel(R) Arc(TM) A770 Graphics", arcA770Sensors));
-    expect(rows).toMatchObject({ "Board power": "214.0 W", "GPU chip power": "178.0 W", "8-Pin #1 Power": "96.0 W", "Effective GPU clock": "2,388 MHz", "Memory read": "91.00 GB/s" });
+    expect(rows).toMatchObject({ "Board power": "214.0 W", "GPU chip power": "178.0 W", "8-Pin #1 Power": "96.0 W", "Effective GPU clock": "2388 MHz", "Memory read": "91.00 GB/s" });
     expect(rows["Hot spot"]).toMatch(/hottest sensor as the GPU temperature/);
     expect(rows["Fan speed (%)"]).toMatch(/rpm only/);
   });

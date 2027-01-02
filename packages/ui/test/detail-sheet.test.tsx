@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
+import { computed } from "./cascade";
 import { DetailSheet, openDetail, useDetail } from "../src/components/DetailSheet";
 
 afterEach(cleanup);
@@ -53,4 +54,26 @@ it("stays while a change runs in it", () => {
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   fireEvent.mouseDown(document.querySelector(".detail-scrim")!);
   expect(sheet()).toBeTruthy();
+});
+
+// It was a panel down the window's right side.
+it("stands in the center of the window, no taller than most of it, with its title and buttons in view as its middle scrolls", () => {
+  render(<DetailSheet title="Ports" actions={<button>Copy</button>} onClose={() => {}}><p>One</p></DetailSheet>);
+  const card = document.querySelector(".detail")!, scrim = document.querySelector(".detail-scrim")!, wide = { width: 1280 };
+  expect(computed(scrim, "place-items", wide)).toBe("center");
+  expect(computed(card, "width", wide)).toMatch(/640px/);
+  expect(computed(card, "max-height", wide)).toMatch(/82dvh/);
+  expect(computed(card, "border-radius", wide)).toBe("var(--r-dialog)");
+  expect(computed(card.querySelector(".detail-body")!, "overflow-y", wide)).toBe("auto");
+  for (const part of [".detail-head", ".detail-foot"]) expect(computed(card.querySelector(part)!, "overflow-y", wide)).toBeUndefined();
+  expect(computed(card, "animation", { ...wide, reduce: true })).toBeUndefined();
+  expect(computed(card, "animation", wide)).toMatch(/detail-in/);
+  // On a phone it stays a sheet from the bottom, the window's width.
+  expect(computed(scrim, "place-items", { width: 390 })).toBe("end stretch");
+  expect(computed(card, "width", { width: 390 })).toBe("100%");
+});
+
+it("is wider for a table of many columns", () => {
+  render(<DetailSheet wide title="Devices" onClose={() => {}}><p>One</p></DetailSheet>);
+  expect(computed(document.querySelector(".detail")!, "width", { width: 1280 })).toMatch(/880px/);
 });

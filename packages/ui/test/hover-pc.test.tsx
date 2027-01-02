@@ -52,20 +52,6 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("hover cards on My PC", { timeout: 40000 }, () => {
-  it("names each stretch of the temperature ribbon and its degrees", async () => {
-    await show("pc");
-    await openPart(/^Graphics card/, "Sensors");
-    const box = await screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
-    const ribbon = within(box).getByRole("img");
-    expect(await hover(ribbon.querySelector(".trange-band.busy")!)).toMatch(/^Usual in games\d+ to \d+°C$/);
-    expect(await hover(ribbon.querySelector(".trange-band.rest")!)).toMatch(/^Usual at rest\d+ to \d+°C$/);
-    expect(await hover(ribbon.querySelector(".trange-peak")!)).toBe("YesterdayHottest this week89°C");
-    expect(await hover(ribbon.querySelector(".trange-past")!)).toBe("Limit90°CThe hottest it's made to run.");
-    expect(await hover(ribbon.querySelector(".trange-mark")!)).toMatch(/^Now\d+°C$/);
-    expect(await hover(within(ribbon).getByText("Cool"))).toMatch(/^CoolUnder \d+°C$/);
-    expect(await hover(within(ribbon).getByText("Near the limit"))).toMatch(/^Near the limit\d+ to 90°C$/);
-  });
-
   it("gives each share of a drive its size and share, and the free space its own", async () => {
     await show("pc");
     await openPart(/^Storage/);
@@ -113,17 +99,7 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
     expect(card()).toBeNull();
   });
 
-  it("says a laptop's charge on the battery itself, first on its page", async () => {
-    await show("pc", "demo-pebble");
-    await openPart(/^Battery/);
-    await waitFor(() => expect(document.querySelector(".lp")?.textContent).toMatch(/^58%/));
-  });
-
-  it("says a temperature with its name, and reads each share of the space bar, from an older helper", async () => {
-    await show("pc", undefined, olderHelper());
-    await openPart(/^Power supply/);
-    await waitFor(() => expect(screen.getByRole("region", { name: "Right now" }).textContent).toBe("Right nowTemperature52°C"));
-    cleanup();
+  it("reads each share of the space bar, from an older helper", async () => {
     await show("pc", undefined, olderHelper());
     await openPart(/^Storage/);
     const free = (await screen.findByText("Space")).closest(".space")!.querySelector(".space-bar .free")!;

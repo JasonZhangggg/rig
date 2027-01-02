@@ -9,7 +9,7 @@ export { fanCurveFor, fanUse, quieterBy, type CurvePoint, type FanSample, type F
 export { cpuDraw, lowerLimit, powerNeed, REST_WATTS, supplyAsked, type CardRange } from "./watts";
 export { supplyFit, supplyNeed, type SupplyFit, type SupplyNeed } from "./rules/psu";
 export { CHIPSETS, chipsetOf, menusOf, type BoardMaker, type Menus } from "./boards";
-export { memoryTries, type MemoryTry } from "./tries";
+export { memoryTries, timingsIn, type MemoryTry } from "./tries";
 export * from "./tools";
 export { gbps, inWords, tick, waitNs, type Timings } from "./timings";
 export { logOf, weekLogs, type Heat } from "./log";

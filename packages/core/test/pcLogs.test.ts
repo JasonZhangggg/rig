@@ -189,7 +189,7 @@ describe("a day Rig's app was closed", () => {
     const lib = gameLibrary(points, ctx), week = weekEvenings(points, ctx, 6), story = weekStory({ points }, ctx);
     expect(lib.games.map((g) => [g.name, Math.round(g.hours * 10) / 10, g.peak]).sort()).toEqual([["Halo Infinite", 1, 66], ["Marathon", 1, 71]]);
     const sunday = week.days.find((d) => new Date(d.day).getDay() === 0)!;
-    expect(sunday.sessions.flatMap((s) => s.play.map((p) => p.name)).sort()).toEqual(["Halo Infinite", "Marathon"]);
+    expect(sunday.sessions.flatMap((s) => s.game ?? []).sort()).toEqual(["Halo Infinite", "Marathon"]);
     expect(story.figures.hottest.now).toBe(71);
     expect(new Set([lib.hours, week.hours, story.figures.played.now!].map((h) => h.toFixed(2)))).toEqual(new Set(["2.00"]));
     // A day with nothing read says that, not that nothing ran.

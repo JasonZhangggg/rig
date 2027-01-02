@@ -64,7 +64,7 @@ export const ManualsTab = memo(function ManualsTab() {
               <li className="mn-row mt-add">
                 {adding
                   ? <AddManual kinds={laptop ? laptopAddable : addable} onDone={() => setAdding(false)}
-                      intro={laptop ? "A dock, a monitor, a mouse or anything else you use with it. Tell Rig the model and it finds the maker's manual." : "A monitor, a cooler or anything else Windows can't see. Tell Rig the model and it finds the maker's manual."} />
+                      intro={laptop ? "A dock, a monitor, a mouse or anything else you use with it." : "A monitor, a cooler or anything else Windows can't see."} />
                   : <button type="button" className="btn ghost sm mt-add-btn" onClick={() => setAdding(true)}>Add a manual…<span className="sr-only">, {addHint.toLowerCase()}</span></button>}
                 {!adding && <span className="mt-add-hint" aria-hidden="true">{addHint}</span>}
               </li>
@@ -98,7 +98,7 @@ function Drivers() {
   if (!rows.length) return null;
   const shown = rows.find((r) => r.id === open);
   return (
-    <PageSection id="mt-drv-h" title="Drivers and BIOS" line={laptopDriverNote(pc) ?? "Rig doesn't look for newer ones by itself. Open one to check."}>
+    <PageSection id="mt-drv-h" title="Drivers and BIOS" line={laptopDriverNote(pc)}>
       <PageRows label="Drivers and BIOS">
         {rows.map((r) => {
           const newer = !!r.latest && r.latest !== r.installed;
@@ -130,7 +130,7 @@ function DriverSheet({ r, onClose }: { r: DriverRow; onClose: () => void }) {
             <p className="mt-say">Get {what} from the maker's own site.{model ? <> Search there for <b>{model}</b>.</> : null}</p>
             <a className="btn sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}<OpensOutside /></a>
           </>
-          : <p className="mt-say">{r.installed ? "Windows Update usually brings newer ones. Rig can look for one if you ask." : "Windows Update keeps it up to date."}</p>}
+          : <p className="mt-say">{r.installed ? "Windows Update usually brings newer ones." : "Windows Update keeps it up to date."}</p>}
     </DetailSheet>
   );
 }

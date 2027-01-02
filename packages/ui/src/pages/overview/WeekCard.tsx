@@ -36,7 +36,7 @@ function clockRange(days: readonly EveningDay[], opens: PlayFrom): { from: numbe
   const all = days.flatMap((d) => d.sessions);
   const length = 30 - opens;
   let from = Math.min(18 - opens, ...all.map((s) => Math.floor(s.start + 1e-9)));
-  let to = Math.max(from + MIN_HOURS, ...all.map((s) => Math.ceil(s.start + s.hours - 1e-9)));
+  let to = Math.max(from + MIN_HOURS, ...all.map((s) => Math.ceil(s.end - 1e-9)));
   if (to > length) { to = length; from = Math.min(from, length - MIN_HOURS); }
   return { from, span: to - from };
 }
@@ -151,7 +151,7 @@ function Calendar({ days, opens, grow }: { days: EveningDay[]; opens: PlayFrom; 
                 <span className="ev-col" ref={i ? undefined : col}>
                   {e.sittings.map((x, k) => {
                     const start = x.s.start - from;
-                    const y = start / span, h = (Math.min(span, start + x.s.hours) - start) / span;
+                    const y = start / span, h = (Math.min(span, x.s.end - from) - start) / span;
                     return [
                       <span key={x.from} className={`ev-s ${x.tone}${x.hot ? " hot" : ""}`} style={{ "--y": y, "--h": h } as CSSProperties} {...mark(i, k)}>
                         <span className="sr-only">{spoken(x)}</span>
@@ -203,7 +203,7 @@ function words(opens: PlayFrom, count: number, name: string, recorded: boolean) 
       note: week ? `After ${sixPm()}` : `After ${sixPm()}, last ${count} days`,
       empty: recorded
         ? `Nothing ran on ${name} after ${sixPm()} ${week ? "this week" : "these days"}.`
-        : `Rig is still learning this week. Evenings you play or leave ${name} working show up here.`,
+        : "No readings yet",
     };
   }
   return {
@@ -211,7 +211,7 @@ function words(opens: PlayFrom, count: number, name: string, recorded: boolean) 
     note: week ? "This week" : `Last ${count} days`,
     empty: recorded
       ? `Nothing ran on ${name} ${week ? "this week" : "these days"}.`
-      : `Rig is still learning this week. When you play or leave ${name} working, it shows up here.`,
+      : "No readings yet",
   };
 }
 

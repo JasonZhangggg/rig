@@ -44,7 +44,7 @@ export function DefenderPanel({ v, sec, onScanned }: { v: CheckupView | null; se
                 takes={open === "quick" ? "It takes a few minutes." : undefined} why="You chose to scan from the Safety tab." onClose={() => setOpen(null)} onDone={onScanned} />
             </OpenCard>
           )}
-          <p className="faint sf-note">Quick takes a few minutes. Full checks every file and takes an hour or more. A scan only looks; Defender deals with what it finds.</p>
+          <p className="faint sf-note">Quick takes a few minutes, Full an hour or more.</p>
         </>
       )}
     </>
@@ -197,7 +197,6 @@ export function ExtensionsPanel({ list }: { list: Extension[] }) {
           </ul>
         </div>
       ))}
-      <p className="faint sf-note">Rig reads each extension's own file, never your browser's settings.</p>
     </>
   );
 }

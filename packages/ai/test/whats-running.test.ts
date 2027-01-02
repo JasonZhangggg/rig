@@ -33,6 +33,11 @@ describe("Ending an app from Ask", () => {
   });
 
   it("refuses Windows' own processes and Rig itself, in plain words", async () => {
+    // Another priority and the cores carry what to set, and Realtime is never one of them.
+    const at = async (appProcess: Record<string, unknown>) => JSON.stringify(checkProposal({ title: "x", why: "x", steps: [{ appProcess: { exe: "chrome.exe", pids: [5208], ...appProcess } }] } as unknown as ProposeInput, await context()));
+    expect(await at({ action: "priority", to: "High" })).toContain('"action":"priority","exe":"chrome.exe","pids":[5208],"to":"High"');
+    expect(await at({ action: "cores", cores: [0, 1] })).toContain('"cores":[0,1]');
+    expect(await at({ action: "priority", to: "Realtime" })).toMatch(/to must be High/);
     expect(checkProposal({ title: "x", why: "x", steps: [{ appProcess: { action: "end", exe: "lsass.exe", pids: [700] } }] } as unknown as ProposeInput, await context()))
       .toBe("Step 1: appProcess: lsass.exe is part of Windows itself, so Rig leaves it alone: ending it or changing its priority can crash Windows or sign you out.");
     expect(checkProposal({ title: "x", why: "x", steps: [{ appProcess: { action: "end", exe: "rig.exe", pids: [700] } }] } as unknown as ProposeInput, await context()))

@@ -1,5 +1,5 @@
 /* A change card's result going back to Rig's AI: a small mark and a line in quiet ink, close to the answer under it. */
-.report-line { display: flex; align-items: center; gap: 8px; margin: 0 0 -20px; color: var(--text-3); font-size: 13px; line-height: 1.45; }
+.report-line { display: flex; align-items: center; gap: 8px; margin: 0 0 -20px; color: var(--text-3); font-size: var(--fs); line-height: 1.45; }
 .report-line svg { flex: none; }
 /* The view follows the answer until this line is this far down the window, so the card it's about stays in sight over it
    (Chat.tsx reads this margin). */

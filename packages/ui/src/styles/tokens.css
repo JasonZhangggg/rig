@@ -5,12 +5,14 @@
    played game. Everything else in it stays grey. The hues and grounds are also set from appearance.ts (the page tone, and the set for color blindness), which
    holds the same values, so these are what shows before the app starts. */
 :root {
-  /* IBM Plex Sans, drawn for engineering: Rig reads like a parts sheet. Its width axis is the one flourish. Titles and
-     big readings are set narrow, like the figures on a spec sheet; everything else is the normal width. */
+  /* IBM Plex Sans, drawn for engineering: Rig reads like a parts sheet. */
   --font: "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Code and commands only. Labels and readings stay in --font. */
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --fs: 13px;
+  /* The only four text sizes, each clearly a step up: everything, then a row's or a card's own name, then a heading and the
+     name of a part or dialog, then what's large, which is the page's name and its main figures, all of them the same.
+     --fs follows how close the person likes things (appearance.ts). */
+  --fs: 13px; --fs-lead: 15px; --fs-mid: 18px; --fs-big: 24px;
 
   /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
      Pages are on the surface; --bg is the quiet fill inside them (wells, tracks, a hovered row). */
@@ -87,7 +89,7 @@
 
   /* Readings: graphite ink for every chart, meter, share and usual range, as a drawing's bars are inked. --data-mark is
      its shade for words and figures, --data-soft its light wash for what's secondary. Status hues are for the
-     exceptions only. */
+     exceptions only, and a bar that fills as work gets done is --hi. */
   --data: #3A3A3C; --data-mark: #1D1D1F; --data-soft: color-mix(in srgb, var(--data) 14%, transparent);
   /* Data has three greys, each a step lighter: the lead ink above (gaming, typical, the one series), the quiet series
      (idle, resting, desktop, the second series) and the faint one (background tasks, "other", the third series). */
@@ -126,7 +128,7 @@
      silicon, trace a copper run under the paint. */
   --obj-0: #17171A; --obj-1: #232326; --obj-2: #303034; --obj-3: #414146; --obj-4: #5A5A60; --obj-5: #8E8E93;
   --obj-line: rgba(255, 255, 255, .15); --obj-ink: #F5F5F7; --obj-ink-2: #B4B4BA; --obj-hi: #2997FF; --obj-look: #D68A2C;
-  --gold: #A98B4C; --copper: #8A6A4A; --obj-die: #3C4654; --obj-trace: rgba(255, 255, 255, .13);
+  --gold: #A98B4C;
 
   /* Glass: a panel that floats over the 3D PC or beside it, frosted white. Its fill alone meets contrast for every
      text color, so it reads the same where blur isn't drawn. The blur is small and on few layers. */
@@ -138,29 +140,25 @@
   --r-glass: var(--r-menu);
   --shadow-glass: 0 1px 2px rgba(0, 0, 0, .06), 0 10px 30px rgba(0, 0, 0, .10);
 
-  /* Type: hierarchy comes from size and weight, set with confidence: a page's name, the lede sentence that leads a
-     page and carries its numbers, a section's title, a figure, and labels. Numbers are semibold and tabular, never
-     thin. Body text is --fs. */
-  --t-page: 600 semi-condensed 42px/1.04 var(--font);
-  --t-lede: 500 29px/1.22 var(--font);
-  --t-lede-sm: 500 21px/1.3 var(--font);
-  --t-lead: 600 semi-condensed 22px/1.25 var(--font);
+  /* Type: hierarchy comes from size first, then weight and color: a page's name, the lede sentence that leads a
+     page and carries its numbers, a section's title, a figure, and labels. Numbers are semibold and tabular, never thin. */
+  --t-page: 600 semi-condensed var(--fs-big)/1.15 var(--font);
+  --t-lede: 500 var(--fs-mid)/1.3 var(--font);
+  --t-lede-sm: 500 var(--fs-mid)/1.3 var(--font);
+  --t-lead: 600 var(--fs-mid)/1.25 var(--font);
   /* Home's greeting: the title voice, a step under --t-page. */
-  --t-page-sm: 600 semi-condensed 30px/1.1 var(--font);
+  --t-page-sm: 600 semi-condensed var(--fs-big)/1.15 var(--font);
   /* The line under a page's title: its verdict, in ink. */
-  --t-sub: 400 17px/1.4 var(--font);
+  --t-sub: 400 var(--fs-lead)/1.4 var(--font);
   /* A section's heading with no card round it, clearly above the rows under it. */
-  --t-section: 600 17px/1.3 var(--font);
-  --t-title: 500 14px/1.35 var(--font);
-  --t-figure: 600 semi-condensed 28px/1.1 var(--font);
-  --t-label: 500 12px/1.3 var(--font);
+  --t-section: 600 var(--fs-mid)/1.3 var(--font);
+  --t-title: 500 var(--fs-lead)/1.35 var(--font);
+  --t-figure: 600 semi-condensed var(--fs-big)/1.1 var(--font);
+  --t-label: 500 var(--fs)/1.3 var(--font);
   /* The weight a number takes inside a sentence. */
   --w-n: 650;
-  /* Home's big name, and a big reading beside the PC. */
-  --t-hero: 600 condensed 76px/.95 var(--font);
-  --t-big: 600 condensed 44px/1 var(--font);
   /* A card's label: small and quiet, in sentence case. */
-  --t-cap: 500 12px/16px var(--font);
+  --t-cap: 500 var(--fs)/16px var(--font);
   --cap-space: 0;
 
   /* Corners: panels, dialogs and cards take --r, controls and rows --r-sm. A pill is for a status badge, a switch
@@ -343,12 +341,4 @@
   --shadow-md: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 16px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);
   --shadow-lg: 0 0 0 1px rgba(255, 255, 255, .10), 0 16px 48px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .3);
   color-scheme: dark;
-}
-
-/* On a phone a 40px title takes two lines for most part names, and the lede sentence five: one step down each. */
-@media (max-width: 760px) {
-  :root {
-    --t-page: 600 semi-condensed 32px/1.08 var(--font); --t-lede: 500 20px/1.3 var(--font);
-    --t-page-sm: 600 semi-condensed 26px/1.1 var(--font); --t-sub: 400 15px/1.4 var(--font);
-  }
 }

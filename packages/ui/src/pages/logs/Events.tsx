@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { eventSays, eventTitle, stopNote, type PCEvent, type RecordingInfo } from "@rig/core";
+import { copy } from "../../components/Menu";
+import { searchOnline } from "../../components/searchOnline";
 import { Row } from "../../components/Rows";
 import { useActions, useData, useStillPC } from "../../state";
 import { needsLook, serious, type Highlight } from "./summary";
-import { clock, clockSec, dayName, kindWord, shortDay } from "./words";
+import { clock, clockSec, dayName, shortDay } from "./words";
 import { askAbout } from "../../askAbout";
 import { DetailSheet, openDetail } from "../../components/DetailSheet";
 import { eventHelpId } from "../../components/FindingDetail";
@@ -40,12 +42,19 @@ export const eventQuestion = (e: PCEvent, pcName: string) =>
 export const eventAbout = (e: PCEvent) => askAbout.event(e, `${shortDay(e.t)}, ${clock(e.t)}`);
 
 /** One Windows event: when and what. Pressing it opens its sheet (EventSheet). `seconds` is a recording's own timeline, with a dot for each. */
-export function EventRow({ e, seconds, fresh, cited, times, cause, onOpen }: { e: PCEvent; seconds?: boolean; fresh?: boolean; /** A source in Ask pointed at it. */ cited?: boolean; /** How often the same thing was logged in the list's stretch, as "3 times in 30 days". */ times?: string; /** A blue screen's likely driver, in a few words. */ cause?: string; onOpen: () => void }) {
-  const title = eventTitle(e), note = stopNote(e);
+export function EventRow({ e, seconds, fresh, cited, times, cause, look, onOpen }: { e: PCEvent; seconds?: boolean; fresh?: boolean; /** A source in Ask pointed at it. */ cited?: boolean; /** How often the same thing was logged in the list's stretch, as "3 times in 30 days". */ times?: string; /** A blue screen's likely driver, in a few words. */ cause?: string; /** The recording that caught it. */ look?: RecordingInfo; onOpen: () => void }) {
+  const { ask, openRecording } = useActions();
+  const pc = useStillPC(), title = eventTitle(e), note = stopNote(e);
   return (
-    <Row fresh={fresh} cited={cited} name={title} title={title} time={seconds ? clockSec(e.t) : clock(e.t)} at={new Date(e.t).toISOString()} onOpen={onOpen}
+    <Row menu={() => [
+        { label: "What happened", run: onOpen },
+        look && { label: "The readings around it", run: () => openRecording(look.id) },
+        { label: "Ask about it", run: () => ask(eventQuestion(e, pc.name), { fresh: true, about: [eventAbout(e)] }) },
+        { label: "Search online", run: () => searchOnline(`Windows event ${e.id} ${e.source}`) },
+        "line", { label: "Copy", run: () => copy([`${title}, ${shortDay(e.t)}, ${clockSec(e.t)}`, eventSays(e), `${e.source}, event ${e.id}`].filter(Boolean).join("\n")) },
+      ]} fresh={fresh} cited={cited} name={title} title={title} time={seconds ? clockSec(e.t) : clock(e.t)} at={new Date(e.t).toISOString()} onOpen={onOpen}
       {...(seconds ? { mark: needsLook(e) ? "look" as const : "dot" as const, markLabel: needsLook(e) ? "Needs a look:" : undefined } : {})}
-      meta={[times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind), cause, note].filter(Boolean).join(". ")} />
+      meta={[times, cause, note].filter(Boolean).join(". ") || undefined} />
   );
 }
 
@@ -60,9 +69,9 @@ export function EventSheet({ e, crash, look, onClose }: { e: PCEvent; crash?: Re
   // The other events about the same thing, so a person who knows Event Viewer finds each of them.
   const also = [...new Set((e.also ?? []).map((a) => `${a.source} ${a.id}`))];
   return (
-    <DetailSheet title={eventTitle(e)} line={`${kindWord(e.kind)}, ${dayName(e.t)} at ${clock(e.t)}`} onClose={onClose}
+    <DetailSheet title={eventTitle(e)} line={`${dayName(e.t)}, ${clock(e.t)}`} onClose={onClose}
       actions={<>
-        <button type="button" className="btn ghost" disabled={data.answering} onClick={() => { onClose(); ask(eventQuestion(e, pc.name), { fresh: true, about: [eventAbout(e)] }); }}>Ask Rig about it</button>
+        <button type="button" className="btn ghost" disabled={data.answering} onClick={() => { onClose(); ask(eventQuestion(e, pc.name), { fresh: true, about: [eventAbout(e)] }); }}>Ask about it</button>
         {help && <button type="button" className="btn primary" aria-haspopup="dialog" onClick={() => { onClose(); openDetail(FINDING, help); }}>See what to do</button>}
       </>}>
       <div className="dv-sheet">
@@ -70,11 +79,10 @@ export function EventSheet({ e, crash, look, onClose }: { e: PCEvent; crash?: Re
         {crash}
         {says && <p>{says}</p>}
         {look && (
-          <p>{look.id.startsWith("bg-a-") ? "Rig took a closer look at the time. " : "Rig was recording when it happened. "}
-            <button type="button" className="f-link" onClick={() => openRecording(look.id)}>{look.id.startsWith("bg-a-") ? "See the closer look" : "Open the recording"}</button></p>
+          <p><button type="button" className="f-link" onClick={() => openRecording(look.id)}>{look.id.startsWith("bg-a-") ? "See the closer look" : "Open the recording"}</button></p>
         )}
         {/* Who logged it, and the exact second, are for a closer read: the row says what it was. */}
-        <p className="faint ev-src">Logged by {e.source} at {clockSec(e.t)} as event {e.id}{also.length > 0 && `, and as ${also.join(" and ")}`}</p>
+        <p className="faint ev-src">{e.source}, event {e.id}, {clockSec(e.t)}{also.length > 0 && `. Also ${also.join(", ")}`}</p>
       </div>
     </DetailSheet>
   );

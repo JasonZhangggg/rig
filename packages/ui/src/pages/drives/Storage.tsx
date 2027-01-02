@@ -1,8 +1,8 @@
-// The Storage page: a rack of every drive as it is, and under it all of the picked one: what's on it, how long it'll last,
+// The Storage page: every drive on a line of one table, and under it all of the picked one: what's on it, how long it'll last,
 // its life so far and its facts. The ways to make room and its upkeep open in sheets. A drive from an older helper, with
 // no facts of its own, shows what Rig worked out about it before.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { driveLetters, type Part, type UnitFacts } from "@rig/core";
 import { PartSheet } from "../../components/sheet";
 import { useDetail } from "../../components/DetailSheet";
@@ -14,21 +14,21 @@ import { useUnits } from "../sheets";
 import { BigFiles, useBigDrives } from "./Biggest";
 import { careTrouble, useDriveCare } from "./DriveCare";
 import { DriveDetail, Figures } from "./DriveDetail";
-import { DriveFacts, DriveHead, HowLong, OnIt, SoFar, nameOfDrive } from "./DriveSheet";
+import { DriveFacts, DriveHead, HowLong, OnIt, SoFar } from "./DriveSheet";
+import { DriveTable } from "./DriveTable";
 import { firstDrive } from "./driveState";
 import { FreeSpace, useClearLine } from "./FreeSpace";
 import { HealthSheet, useHealthRecord } from "./HealthRecord";
 import { StateWord } from "./lines";
 import { MakeRoom, useMoveLine } from "./MakeRoom";
 import { OptaneDetail, optaneLine } from "./Optane";
-import { Rack } from "./Rack";
 import { StaySheet, type SheetWork } from "./StaySheet";
 import { driveDetail, kindOf, useDrivesNow, useWarm } from "./StorageMap";
 
 /** The page's name for its details: "clear", "move", "big" ("big:D" opens on D:), "optane", "health" ("health:05" on a counter), and "drive:1" for one drive. */
 export const STORAGE = "storage";
 
-export function Storage({ part, facts }: { part: Part; /** What the board's manual says about drives, under the page. */ facts?: ReactNode }) {
+export function Storage({ part, facts, onDrive }: { part: Part; /** What the board's manual says about drives, under the page. */ facts?: ReactNode; /** Told Windows' number for the picked drive, for the link to its performance. */ onDrive?: (disk: number | undefined) => void }) {
   const drives = useAppSelector((c) => c.pc.drives, Object.is) ?? [];
   const optane = useAppSelector((c) => c.pc.optane, Object.is);
   const [open, setOpen] = useDetail(STORAGE);
@@ -55,10 +55,12 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
   const index = at >= 0 ? at : drives.findIndex((d, i) => driveDetail(d, i) === first.current);
   const d = index >= 0 ? drives[index] : undefined, id = d ? driveDetail(d, index) : null;
 
+  const disk = d?.disk;
+  useEffect(() => { onDrive?.(disk); }, [disk, onDrive]);
+
   const { def, units } = useUnits("ssd");
   const unitOf = (i: number) => units.find((u) => u.id === String(drives[i]?.disk));
   const unit = d && unitOf(index);
-  const named = useMemo(() => drives.flatMap((x, i) => { const u = units.find((y) => y.id === String(x.disk)); return u && !x.blank ? [{ id: driveDetail(x, i), name: nameOfDrive(x, now.get(i)), unit: u }] : []; }), [drives, units, now]);
   const toUnit = useCallback((unitId: string) => { const i = drives.findIndex((x) => !x.blank && String(x.disk) === unitId); if (i >= 0) setPicked(driveDetail(drives[i], i)); return i >= 0; }, [drives, setPicked]);
   const letter = d && driveLetters(d)[0];
   const ways = <Ways move={move} work={work} letter={letter} system={!!d?.system || !drives.some((x) => x.system)} onOpen={setOpen} />;
@@ -67,13 +69,13 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
 
   return (
     <>
-      <Rack care={care} work={work} picked={id} units={units} lanes={lanes} onPick={setPicked} onOptane={() => setOpen("optane")} />
+      <DriveTable care={care} work={work} picked={id} units={units} onPick={setPicked} onOptane={() => setOpen("optane")} />
       {d && id && !d.blank && unit && def ? (
         <PartSheet id="ssd" part={part} sheet="ssd" unit={unit} units={units} onUnit={toUnit}>
           <div key={id} className="drv">
             <DriveHead d={d} now={now.get(index)} warm={warm(now.get(index))} care={careTrouble(d, care && readValue(care))} unit={unit} lanes={lanes} />
             {onIt}
-            <HowLong drives={named} picked={id} onPick={setPicked} />
+            <HowLong unit={unit} />
             <SoFar unit={unit} onOpen={(c) => setOpen(c ? `health:${c}` : "health")} />
             <DriveFacts unit={unit} lanes={lanes} />
           </div>
@@ -113,7 +115,7 @@ function Health({ unit, name, at, onClose }: { unit: UnitFacts; name: string; at
 
 /** The ways to make room on the picked drive, a button each with what it would free. One at work stays until it's been looked at. */
 function Ways({ move, work, letter, system, onOpen }: { move: ReturnType<typeof useMoveLine>; work: Record<string, SheetWork>; /** The picked drive's, which Find big files opens on. */ letter?: string; /** It's Windows' drive, where the leftovers are. */ system: boolean; onOpen: (id: string) => void }) {
-  const clear = useClearLine(), letters = useBigDrives();
+  const { size: _, ...clear } = useClearLine(), letters = useBigDrives();
   return (
     <ul className="drv-ways" aria-label="Ways to make room">
       {(system || work.clear) && <Way title="Clear leftovers" {...clear} work={work.clear} onOpen={() => onOpen("clear")} />}
