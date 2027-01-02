@@ -155,8 +155,9 @@ export interface Recipe {
   /**
    * For a recipe that sets a policy: the value the person's own switch in Windows' Settings writes, which applies while the
    * policy isn't set. Also Windows' own default, kept beside a value that isn't set. Only read, never written. `off` is what it holds when they turned it off; anything else is `set`.
+   * With `forEveryone` it's the other way round: a policy for the whole PC that, when off, wins over what the recipe sets for the person's account.
    */
-  own?: { key: string; name: string; off: string; set: string };
+  own?: { key: string; name: string; off: string; set: string; forEveryone?: true };
   /** Meant to lighten the PC, so its change gets a before-and-after (measure.ts). */
   measure?: true;
   /** A fixed repair script from shorthands/repair.ts, in place of settings. */
