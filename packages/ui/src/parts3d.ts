@@ -169,9 +169,9 @@ function glassShader(m: THREE.MeshStandardMaterial, op: number) {
         vec3 face = normalize((vec4(normal, 0.0) * viewMatrix).xyz), back = reflect(away, face);
         vec3 side = abs(face.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
         vec3 on = at + back * 4.0 / max(0.2, dot(back, face));
-        // One clean edge and a long fade: a second edge, or an even fill, reads as a stripe painted on.
+        // It comes and goes softly: with an edge to it, it reads as a wedge of fog.
         float s = mod(dot(on, side) + on.y * 0.7 - 2.2, 8.0);
-        float lit = smoothstep(0.0, 0.08 + fwidth(s), s) * pow(1.0 - smoothstep(0.08, 1.7, s), 1.5) * smoothstep(0.25, 1.05, at.y / gleamTop);
+        float lit = smoothstep(0.0, 0.9, s) * (1.0 - smoothstep(0.7, 2.6, s)) * smoothstep(0.25, 1.05, at.y / gleamTop);
         float graze = pow(1.0 - saturate(dot(-away, face)), 3.0);
         outgoingLight += gleam * lit * (1.0 + 4.0 * graze) * saturate(diffuseColor.a / glassBase);
       }
@@ -399,6 +399,8 @@ export interface FanLook {
   ring?: boolean;
   /** Blade tips joined in pairs (MSI TORX). */
   pairs?: boolean;
+  /** With `rgb`: the ring has a flat lit face too, for a fan seen mostly from the front. */
+  face?: boolean;
   /** Rubber corner pads. */
   pads?: string;
   /** Frosted rings round the opening, front and back, with a light behind them (RGB fans). */
@@ -587,10 +589,14 @@ function fanFrameGeometry(fw: number, fh: number, thick: number, size: number, h
   return tintedTogether(list);
 }
 /** The opening's flare at the front and the back, from the lip's edge in to the duct. */
-function mouths(size: number, thick: number) {
+function mouths(size: number, thick: number, face = false) {
   const { duct, mouth } = fanRadii(size), zf = thick / 2, flare = thick * 0.2, w = mouth - duct;
   const arc = [0, 1, 2, 3, 4, 5].map((k) => { const a = (k / 5) * (Math.PI / 2); return [mouth + 0.002 - (w + 0.002) * Math.sin(a), zf - 0.001 - flare * (1 - Math.cos(a))] as [number, number]; });
-  return [turned(arc, 64), turned(arc.map(([r, z]) => [r, -z] as [number, number]).reverse(), 64)];
+  const curves = [turned(arc, 64), turned(arc.map(([r, z]) => [r, -z] as [number, number]).reverse(), 64)];
+  if (!face) return curves;
+  // A flat band round each opening too: from in front and a little to the side, the curve alone shows its near half edge on.
+  const band = (z: number, back: boolean) => { const g = new THREE.RingGeometry(mouth + 0.004, mouth + size * 0.022, 64, 1).toNonIndexed(); g.deleteAttribute("uv"); if (back) g.rotateY(Math.PI); return g.translate(0, 0, back ? -z : z); };
+  return [...curves, band(zf + 0.0015, false), band(zf + 0.0015, true)];
 }
 /** One strut from the motor to the duct, leaning as it goes out, rounded along its edges. */
 function strutGeometry(a0: number, r0: number, r1: number, w: number, z0: number, depth: number) {
@@ -675,7 +681,7 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
       cover.userData.gain = 1.5;
       if ("emissiveMap" in cover) { (cover as THREE.MeshStandardMaterial).emissiveMap = ringGlow(); cover.userData.gain = 1.5; }
       // v runs round the flare's curve, from the lip in to the duct
-      g.add(new THREE.Mesh(kept(`fan-rings|${size}|${thick}`, () => setUV(joined(mouths(size, thick)), (x, y) => [0.5, Math.asin(THREE.MathUtils.clamp((mouth + 0.002 - Math.hypot(x, y)) / (mouth + 0.002 - duct), 0, 1)) / (Math.PI / 2)])), cover));
+      g.add(new THREE.Mesh(kept(`fan-rings|${size}|${thick}|${!!look.face}`, () => setUV(joined(mouths(size, thick, look.face)), (x, y) => [0.5, Math.hypot(x, y) > mouth + 0.003 ? 0.45 : Math.asin(THREE.MathUtils.clamp((mouth + 0.002 - Math.hypot(x, y)) / (mouth + 0.002 - duct), 0, 1)) / (Math.PI / 2)])), cover));
     }
   }
   const rotor = new THREE.Group();
@@ -1842,9 +1848,9 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
     name.position.set(-len / 2 + 0.135, th + 0.001, 0);
     g.add(name);
   }
-  const fanLook: FanLook = arctic
+  const fanLook: FanLook = arctic && !c.lit
     ? { blades: 5, blade: "#4a4d53", frame: "#0f1011", hub: "#131416", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 }
-    : { ...(fallbackFan ?? plainFan("#1d1e20", FROST)), ...(fallbackFan?.rgb ? { frame: "#1b1c1e", hub: "#1b1c1e", pads: "#3c3f44" } : {}) };
+    : { ...(fallbackFan ?? plainFan("#1d1e20", FROST)), ...(c.lit ? { rgb: fallbackFan?.rgb ?? kit.accent } : {}), ...(c.lit || fallbackFan?.rgb ? { frame: "#1b1c1e", hub: "#1b1c1e", pads: "#3c3f44" } : {}) };
   for (let k = 0; k < n; k++) {
     const f = makeFan(kit, fan, 0.25, { ...fanLook, w: fan, h: fan });
     f.rotation.x = Math.PI / 2;

@@ -14,7 +14,7 @@ const SHADE = `varying vec2 vUv; uniform vec2 px; uniform float reach; uniform f
 ${DEPTH}
 void main() {
 	float d = texture2D( tDepth, vUv ).x;
-	if ( d >= 1.0 ) { gl_FragColor = vec4( 1.0, 1e3, 0.0, 1.0 ); return; }
+	if ( d >= 1.0 ) { gl_FragColor = vec4( 1.0, 9.0, 0.0, 1.0 ); return; }
 	vec3 p = place( vUv );
 	// The face's direction from its neighbours, on whichever side lies on the same face.
 	vec3 r = place( vUv + vec2( px.x, 0.0 ) ) - p, l = p - place( vUv - vec2( px.x, 0.0 ) ), u = place( vUv + vec2( 0.0, px.y ) ) - p, b = p - place( vUv - vec2( 0.0, px.y ) );
@@ -30,16 +30,20 @@ void main() {
 		float f = max( 1.0 - vv / ( reach * reach ), 0.0 );
 		sum += f * f * max( vn, 0.0 ) / sqrt( vv + 1e-6 );
 	}
-	gl_FragColor = vec4( clamp( 1.0 - sum / 14.0 * 2.6, 0.0, 1.0 ), - p.z, 0.0, 1.0 );
+	gl_FragColor = vec4( clamp( 1.0 - sum / 14.0 * 2.6, 0.0, 1.0 ), fract( - p.z ), 0.0, 1.0 );
 }`;
+/** How much two spots lie at one distance. Only the part past the whole unit is kept, which a half float holds finely enough that
+ *  a slanted wall shows no steps; 9 marks the page behind. */
+const NEAR = `float near( float a, float b ) { return a > 5.0 || b > 5.0 ? 0.0 : max( 0.0, 1.0 - abs( fract( a - b + 0.5 ) - 0.5 ) * 9.0 ); }`;
 /** Evens out the shade's 4 by 4 pattern, on one side of an edge at a time. It reads whole spots, 4 each way, so none of the
  *  pattern is left to beat against the screen's own pixels; that puts the result half a spot up and left, which FINISH undoes. */
 const EVEN = `varying vec2 vUv; uniform sampler2D tShade; uniform vec2 px;
+${NEAR}
 void main() {
 	vec2 c = texture2D( tShade, vUv ).xy; float s = 0.0, w = 0.0;
 	for ( int y = - 2; y < 2; y ++ ) for ( int x = - 2; x < 2; x ++ ) {
 		vec2 t = texture2D( tShade, vUv + vec2( float( x ), float( y ) ) * px ).xy;
-		float k = max( 0.0, 1.0 - abs( t.y - c.y ) * 9.0 ) + 1e-4; s += t.x * k; w += k;
+		float k = near( t.y, c.y ) + 1e-4; s += t.x * k; w += k;
 	}
 	gl_FragColor = vec4( s / w, c.y, 0.0, 1.0 );
 }`;
@@ -59,13 +63,14 @@ void main() {
 const FINISH = `varying vec2 vUv; uniform sampler2D tColor; uniform sampler2D tShade; uniform sampler2D tBloom; uniform vec2 spx; uniform float shade; uniform float bloom; uniform float toneMappingExposure; uniform vec2 cpx; uniform float finer; uniform float toe;
 ${DEPTH}
 ${TONE}
+${NEAR}
 vec3 screen( vec3 c ) { return mix( 1.055 * pow( max( c, 0.0 ), vec3( 0.41666 ) ) - 0.055, c * 12.92, vec3( lessThanEqual( c, vec3( 0.0031308 ) ) ) ); }
 float shadeAt( vec2 uv ) {
 	float d = texture2D( tDepth, uv ).x;
 	if ( shade <= 0.0 || d >= 1.0 ) return 1.0;
 	// The shade is kept at a smaller size: of the spots round this one, those on the same face count.
-	float z = away( d ), s = 0.0, w = 0.0;
-	for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? 0.0 : 1.0, mod( float( i ), 2.0 ) < 0.5 ? 0.0 : 1.0 ); vec2 t = texture2D( tShade, uv + o * spx ).xy; float k = max( 0.0, 1.0 - abs( t.y - z ) * 9.0 ) + 1e-3; s += t.x * k; w += k; }
+	float z = fract( away( d ) ), s = 0.0, w = 0.0;
+	for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? 0.0 : 1.0, mod( float( i ), 2.0 ) < 0.5 ? 0.0 : 1.0 ); vec2 t = texture2D( tShade, uv + o * spx ).xy; float k = near( t.y, z ) + 1e-3; s += t.x * k; w += k; }
 	return mix( 1.0, s / w, shade );
 }
 vec4 spot( vec2 uv, vec3 glow, float dim ) {

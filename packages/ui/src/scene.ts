@@ -324,6 +324,7 @@ export function createScene(
     const alone = fade.kept && fade.kept !== "case" ? fade.t : 0, by = theme().fall ?? 0;
     // Taken apart, the case's white insides stand in the open too: a little less light keeps them from going blank.
     GI.giOut.value.set(theme().outside ?? "#ffffff").multiplyScalar(1 - 0.22 * easeInOut(state.explodeT)).lerp(WHITE, alone);
+    GI.giDeep.value = theme().pool ? 0.6 : 0;
     GI.giFallBy.value = by + (0.72 - by) * alone;
     GI.giFaces.value.set(...(theme().faces ?? [1, 1, 1, 0])).lerp(EVEN, alone);
     GI.giLines.value.set(...(theme().lines ?? [0, 0, 0, 0])).multiplyScalar(1 - alone);
@@ -694,7 +695,7 @@ export function createScene(
     const at = (id: string) => b.board.items.find((i) => i.id === id);
     const mid = (i: { u: number; v: number; w: number; h: number }) => new THREE.Vector3(mm(i.u + i.w / 2), -mm(i.v + i.h / 2), 0);
     const rearIo = b.board.items.find((i) => i.kind === "io"), plug24 = at("atx24");
-    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame, filter: 0.5, shine: th.lamps && new THREE.Color(th.lamps.color).multiplyScalar(th.lamps.blades * 0.35 + 0.08) }, {
+    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame, filter: 0.5, shine: th.lamps && new THREE.Color(th.lamps.color).multiplyScalar(th.lamps.blades * 0.35 + 0.26) }, {
       slots: b.gpu ? gpuSlots(b.gpu) : 0, bracketTo: b.gpu && mid(at("pcie1") ?? PCIE1).y + CARD_UP + gpuBracket(b.gpu).y0, io: rearIo && { v: mm(rearIo.v), h: mm(rearIo.h) },
       boardW: mm(b.board.w), atx: plug24 && -mid(plug24).y, card: b.gpu && { z: -D / 2 + CARD_IN + gpuPlugAt(b.gpu), out: CARD_Z + mm(b.gpu.height) },
     });
@@ -868,16 +869,16 @@ export function createScene(
     spinPart = "fans";
     const fans = new THREE.Group();
     const cf = mm(b.case.fans.size);
-    const row = (n: number, place: (i: number, f: THREE.Group) => void) => {
+    const row = (n: number, place: (i: number, f: THREE.Group) => void, face = false) => {
       for (let i = 0; i < n; i++) {
-        const f = makeFan(kit, cf, 0.25, { ...cs.fan, w: cf + 0.05, h: cf + 0.05 });
+        const f = makeFan(kit, cf, 0.25, { ...cs.fan, face, w: cf + 0.05, h: cf + 0.05 });
         place(i, f);
         fans.add(f);
       }
     };
     const fanX = (-W / 2 + cs.surf) / 2;
     // A radiator's own fans take the place of the case's fans where it's mounted.
-    if (mount?.where !== "front") row(b.case.fans.front, (i, f) => f.position.set(-0.04, H - 0.32 - cf / 2 - i * (cf + 0.06), D / 2 - 0.17));
+    if (mount?.where !== "front") row(b.case.fans.front, (i, f) => f.position.set(-0.04, H - 0.32 - cf / 2 - i * (cf + 0.06), D / 2 - 0.17), true);
     if (dual) row(b.case.fans.bottom, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, cs.floor + 0.17, D / 2 - 0.3 - cf / 2 - i * (cf + 0.06)); });
     else row(b.case.fans.bottom, (_i, f) => { f.rotation.x = Math.PI / 2 + 0.45; f.position.set(fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65); });
     const sideY = sideFanHeights(b.case.fans.side, cf, H);

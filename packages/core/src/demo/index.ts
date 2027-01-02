@@ -326,7 +326,7 @@ export class DemoClient implements RigClient {
     this.pcs = {
       // Atlas's owner already told Rig which graphics card it is, since Windows' ids don't name it, and which cooler: a
       // liquid cooler whose pump and fans run off the board's headers, so no sensor names it.
-      "demo-atlas": mk(fixtures.atlas.inv, fixtures.atlas.facts, { name: "Atlas", accent: "#E8692E", picks: { gpu: "msi-ventus2x-4070s-oc", cooler: "arctic-lf3-360" } }, 1),
+      "demo-atlas": mk(fixtures.atlas.inv, fixtures.atlas.facts, { name: "Atlas", accent: "#E8692E", picks: { gpu: "msi-ventus2x-4070s-oc", cooler: "arctic-lf3-360-argb" } }, 1),
       "demo-pebble": mk(fixtures.pebble.inv, fixtures.pebble.facts, { name: "Pebble", accent: "#3C7BF0" }, 0),
       "demo-comet": mk(fixtures.comet.inv, fixtures.comet.facts, { name: "Comet", accent: "#7C5CE0" }, 0),
       ...(opts.optane ? { "demo-forge": mk(fixtures.forge.inv, fixtures.forge.facts, { name: "Forge", accent: "#C8A13A" }, 2) } : {}),

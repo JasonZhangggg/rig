@@ -159,9 +159,9 @@ describe("Parts Windows can't see, named once", () => {
 
   it("Upgrades goes by the cooler and power supply named in Your parts, and marks the ones the PC has", async () => {
     const sheet = await openEditor();
-    // Atlas's cooler was picked as an Arctic Liquid Freezer III 360: typing the same name keeps it.
-    expect((sheet.getByLabelText("CPU cooler") as HTMLInputElement).placeholder).toBe("Arctic Liquid Freezer III 360");
-    rename(sheet, "CPU cooler", "Arctic Liquid Freezer III 360");
+    // Atlas's cooler was picked as an Arctic Liquid Freezer III 360 A-RGB: typing the same name keeps it.
+    expect((sheet.getByLabelText("CPU cooler") as HTMLInputElement).placeholder).toBe("Arctic Liquid Freezer III 360 A-RGB");
+    rename(sheet, "CPU cooler", "Arctic Liquid Freezer III 360 A-RGB");
     rename(sheet, "Power supply", "Corsair RM850x");
     await waitFor(() => expect((sheet.getByLabelText("Power supply") as HTMLInputElement).value).toBe("Corsair RM850x"));
     fireEvent.click(sheet.getByRole("button", { name: "Done" }));
@@ -172,7 +172,7 @@ describe("Parts Windows can't see, named once", () => {
     expect(cooler.textContent).toContain("Arctic Liquid Freezer III 360");
     expect(cooler.textContent).not.toContain("Windows can't see it");
     fireEvent.click(cooler);
-    expect(screen.getByText(/^Atlas has the Arctic Liquid Freezer III 360, as named in Your parts\./)).toBeTruthy();
+    expect(screen.getByText(/^Atlas has the Arctic Liquid Freezer III 360 A-RGB, as named in Your parts\./)).toBeTruthy();
     const lf3 = screen.getByRole("button", { name: /Arctic Liquid Freezer III 360/, expanded: false }).closest("li")!;
     expect(within(lf3).getByText("You have this")).toBeTruthy();
     expect((within(lf3).getByRole("button", { name: "You have the Arctic Liquid Freezer III 360" }) as HTMLButtonElement).disabled).toBe(true);

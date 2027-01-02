@@ -53,7 +53,9 @@ const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** The cooler in Rig's list a typed name means, so the 3D view draws it: "noctua nh d15 chromax" is the NH-D15. */
 export function coolerIdFor(name: string): string | undefined {
   const n = ` ${plain(name)} `;
-  return Object.entries(coolers).find(([, c]) => n.includes(` ${plain(c.model)} `) || n.includes(` ${plain(c.model.replace(/^\S+\s/, ""))} `))?.[0];
+  // The longest name that fits: "Liquid Freezer III 360 A-RGB" holds the plain one's name too.
+  return Object.entries(coolers).filter(([, c]) => n.includes(` ${plain(c.model)} `) || n.includes(` ${plain(c.model.replace(/^\S+\s/, ""))} `))
+    .sort(([, a], [, b]) => b.model.length - a.model.length)[0]?.[0];
 }
 
 /** The case in Rig's list a typed name means. */

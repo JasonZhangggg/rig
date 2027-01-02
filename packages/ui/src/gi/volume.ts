@@ -16,6 +16,8 @@ export const GI = {
   giAmount: { value: 0 }, giGain: { value: 1 },
   /** The studio's light falls off over what stands in it: from 1 to 0 along this (a direction and an offset), by `giFallBy`. */
   giFall: { value: new THREE.Vector4(0, 1, 0, 0) }, giFallBy: { value: 0 },
+  /** How much deeper the shadows inside go than the light's own fall: 0 by day, more at night, when the lamps should show where they are. */
+  giDeep: { value: 0 },
   /** How much of the studio's light the theme lets on what stands outside the case, by color. */
   giOut: { value: new THREE.Color(1, 1, 1) },
   /** How much of it each way a case can face gets: up, toward the sides, toward the front and back; and the line of light along its rounded edges. */
@@ -199,17 +201,8 @@ export const GI_PARS = `
 uniform highp sampler3D giLight;
 uniform highp sampler3D giLean;
 uniform vec3 giMin; uniform vec3 giMax; uniform vec3 giSize; uniform vec3 giBoxMin; uniform vec3 giBoxMax;
-uniform float giAmount; uniform float giGain; uniform vec3 giOut; uniform vec4 giFall; uniform float giFallBy; uniform vec4 giFaces; uniform vec4 giLines; uniform vec2 giShelf; uniform vec3 giCard[ 2 ];
+uniform float giAmount; uniform float giGain; uniform vec3 giOut; uniform vec4 giFall; uniform float giFallBy; uniform float giDeep; uniform vec4 giFaces; uniform vec4 giLines; uniform vec2 giShelf; uniform vec3 giCard[ 2 ];
 uniform vec3 giStripA[ 2 ]; uniform vec3 giStripB[ 2 ]; uniform vec3 giStripGlow[ 2 ];
-// Between the points the light is read along a curve, not a straight line: straight lines meet in faint stripes on a plain wall.
-vec4 giRead( highp sampler3D from, vec3 uvw ) {
-	vec3 c = uvw * giSize - 0.5, i = floor( c ), f = c - i, r = 1.0 - f;
-	vec3 w0 = r * r * r / 6.0, w3 = f * f * f / 6.0, w1 = 2.0 / 3.0 - 0.5 * f * f * ( 2.0 - f ), g1 = 1.0 - w0 - w1, g0 = w0 + w1;
-	vec3 a = ( i - 0.5 + w1 / g0 ) / giSize, b = ( i + 1.5 + w3 / g1 ) / giSize;
-	return mix(
-		mix( mix( texture( from, a ), texture( from, vec3( b.x, a.yz ) ), g1.x ), mix( texture( from, vec3( a.x, b.y, a.z ) ), texture( from, vec3( b.xy, a.z ) ), g1.x ), g1.y ),
-		mix( mix( texture( from, vec3( a.xy, b.z ) ), texture( from, vec3( b.x, a.y, b.z ) ), g1.x ), mix( texture( from, vec3( a.x, b.yz ) ), texture( from, b ), g1.x ), g1.y ), g1.z );
-}
 float giFacing( float m, vec3 lean, vec3 n ) {
 	float len = length( lean ), r = min( 0.95, len / max( m, 1e-5 ) );
 	if ( len < 1e-6 ) return 1.0;
@@ -234,11 +227,12 @@ export const giFragment = (reach: number) => `
 		if ( wn.z < - 0.7 && hi.z < 0.08 ) from.z -= 2.0 * cell.z;
 		vec3 at = clamp( ( from - giMin ) / ( giMax - giMin ), 0.0, 1.0 );
 		vec3 uvw = ( at * ( giSize - 1.0 ) + 0.5 ) / giSize;
-		vec4 L = giRead( giLight, uvw ) * vec4( vec3( giGain ), 1.0 );
-		vec3 lean = giRead( giLean, uvw ).xyz * giGain;
+		vec4 L = texture( giLight, uvw ) * vec4( vec3( giGain ), 1.0 );
+		vec3 lean = texture( giLean, uvw ).xyz * giGain;
 		// The door's own edges stand in front of the strips beside them, and get next to none of their light.
 		float door = mix( 0.15, 1.0, smoothstep( 0.0, 0.03, lo.x ) ); L.rgb *= door; lean *= door;
 		float m = dot( L.rgb, vec3( 1.0 / 3.0 ) );
+		if ( giDeep > 0.0 ) { float deep = pow( clamp( m * 1.1, 0.02, 1.6 ), giDeep ); L.rgb *= deep; lean *= deep; m *= deep; }
 		// A wall gets a little less than what faces up, and a ceiling less again, so the faces of a white box stay apart in tone.
 		vec3 flat_ = L.rgb * giFacing( m, lean, wn ) * material.diffuseColor * ( 0.68 + 0.34 * wn.y );
 		if ( wp.y < giCard[ 0 ].y ) {
@@ -306,7 +300,7 @@ export const giFragment = (reach: number) => `
 		if ( giFaces.w > 0.0 ) {
 			// A box of one color in one soft light has no faces. A photographer's flags give each its own tone, and a gradient across it.
 			vec3 wn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), q = clamp( ( wp - giBoxMin ) / ( giBoxMax - giBoxMin ), 0.0, 1.0 ), sq = wn * wn;
-			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ) * mix( 1.0, 0.4 + 1.25 * q.z * q.z, giLines.x ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y ) * ( wn.z < 0.0 ? 1.25 : mix( 1.0, 1.4 - q.x, giLines.x ) );
+			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ) * mix( 1.0, 0.55 + 1.05 * q.z * q.z, giLines.x ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y ) * ( wn.z < 0.0 ? 1.25 : mix( 1.0, 1.4 - q.x, giLines.x ) );
 			float up_ = wn.y > 0.0 ? giFaces.x * ( 1.08 - 0.34 * q.x ) : 0.7;
 			// A top bevel too thin to draw breaks its light into dashes: it takes the side's tone instead.
 			up_ = mix( up_, min( up_, side_ ), smoothstep( 0.2, 0.5, length( fwidth( nonPerturbedNormal ) ) ) );
