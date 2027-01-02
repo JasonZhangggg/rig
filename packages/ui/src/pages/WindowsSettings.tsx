@@ -57,7 +57,7 @@ export function WindowsSettings() {
   const { client } = useActions();
   const here = useHere();
   const { sub } = useUI();
-  const pc = useAppSelector((c) => ({ name: c.pc.name, kind: c.pc.kind, memoryGb: memoryGbOf(c.pc), os: c.pc.os, cpu: c.pc.parts?.cpu?.name }), same);
+  const pc = useAppSelector((c) => ({ name: c.pc.name, kind: c.pc.kind, memoryGb: memoryGbOf(c.pc), os: c.pc.os, cpu: c.pc.parts?.cpu?.name, managed: c.pc.settings?.managed }), same);
   const canSet = here && client.caps.applyChanges && !!client.readSettings && !!client.previewStep && !!client.applyStep && !!client.undoStep;
   // A failure says what went wrong in a short line, without PowerShell's lines about where it happened.
   const from = useRead<SettingsRead>("windowsSettings", canSet && ((id, part) => client.readSettings!(id, part).catch((e: unknown) => { throw new Error(readShown(e instanceof Error ? e.message : String(e)).text); })));
@@ -328,7 +328,9 @@ function SettingSheet({ row, s, word, onClose }: { row: SettingRow; s: Settings;
   const name = Object.keys(r.params)[0];
   const now = row.now.kind === "value" || row.now.kind === "own" ? row.now.value : row.now.kind === "windows" ? r.windows : undefined;
   const offered = choices(r);
-  const blocked = (v: string | number) => row.misfit !== null && v !== r.windows;
+  // A policy for the whole PC wins over the person's own setting, so nothing set here would change it.
+  const held = row.now.kind === "own" && !!r.own?.forEveryone;
+  const blocked = (v: string | number) => row.locked || held || (row.misfit !== null && v !== r.windows);
   const free = offered.filter((v) => !blocked(v) && v !== now);
   // Where Rig can't say what it is now, turning it off is what people come for.
   const first = (now === undefined ? free.find((v) => v === "off") : undefined) ?? free.find((v) => v !== r.windows) ?? free[0];
@@ -338,7 +340,8 @@ function SettingSheet({ row, s, word, onClose }: { row: SettingRow; s: Settings;
       <div className="ws-setting">
         <p>{cap(r.when)}.</p>
         {r.fits?.note && <p>{cap(r.fits.note)}.</p>}
-        {row.misfit && <p>{row.misfit}, so Rig doesn't offer the change on this {word}. Putting Windows' own setting back is always open.</p>}
+        {row.locked ? <p>A work or school manages this {word}, and this setting is theirs to change. Ask whoever manages it.</p> : row.misfit && <p>{row.misfit}, so Rig doesn't offer the change on this {word}. Putting Windows' own setting back is always open.</p>}
+        {held && !row.locked && <p>It's turned off for everyone who uses this {word}. If Rig did that, undo it from Changes.</p>}
         {(!s.canSet || !picked) && row.caution && <p>{row.caution}</p>}
         {!s.canSet ? <Elsewhere s={s} /> : (
           <>
@@ -358,7 +361,7 @@ function SettingSheet({ row, s, word, onClose }: { row: SettingRow; s: Settings;
             )}
             {picked
               ? <RecipeCard key={JSON.stringify(picked)} step={picked} title={`${r.title}: ${recipeValueWords(r, picked.params[name])}`} why={WHY} tidy onClose={onClose} onChanged={s.from.again} />
-              : !row.misfit && <p>There's nothing else to change it to.{offered.length === 1 ? " To go back, undo the change from Changes." : ""}</p>}
+              : !row.misfit && !held && <p>There's nothing else to change it to.{offered.length === 1 ? " To go back, undo the change from Changes." : ""}</p>}
           </>
         )}
       </div>

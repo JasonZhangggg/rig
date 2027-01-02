@@ -34,6 +34,8 @@ public static class Facts
             security = Security.Read(owner),
             // How long the last starts took, from Windows' own records: left out until the first read is done.
             boots = Boots.Read(),
+            // How a work or school manages this PC, so a policy change isn't offered there. Null when none does, or Windows didn't say.
+            managed = Try(Managed.By),
         };
     }
 
@@ -95,7 +97,7 @@ public static class Facts
         _ => "auto",
     };
 
-    static T? Try<T>(Func<T> read) where T : class { try { return read(); } catch { return null; } }
+    static T? Try<T>(Func<T?> read) where T : class { try { return read(); } catch { return null; } }
 
     const string PowerSchemes = @"SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes";
 

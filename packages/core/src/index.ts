@@ -50,6 +50,7 @@ export * from "./backups";
 export * from "./fileEdit";
 export * from "./shorthand";
 export * from "./reads";
+export * from "./outside";
 export * from "./activity";
 export * from "./logReads";
 export * from "./gpu";

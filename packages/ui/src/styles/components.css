@@ -677,16 +677,18 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-sum dt { color: var(--text-3); font: var(--t-label); }
 .cc-sum dd { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .cc-sum + .callout { margin: 8px 0 0; }
+/* The arrow beside words (components/Arrow.tsx). On a fold it starts where the card's words do, and turns down when it opens. */
+.row-arrow { flex: none; width: 10px; height: 10px; fill: none; stroke: var(--text-3); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+summary > .row-arrow { margin-left: -2px; transition: transform .15s var(--ease-out); }
+[open] > summary > .row-arrow { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { summary > .row-arrow { transition: none; } }
+:root[data-motion="reduce"] summary > .row-arrow { transition: none; }
 .cc-tech { margin-top: 12px; border-top: 1px solid var(--line); }
 .cc-tech > summary { min-height: 40px; display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; list-style: none; }
 .cc-tech > summary::-webkit-details-marker { display: none; }
-.cc-tech > summary::before { content: "›"; width: 12px; color: var(--text-3); font-size: 16px; line-height: 1; transition: transform .15s var(--ease-out); }
-.cc-tech[open] > summary::before { transform: rotate(90deg); }
 .cc-tech-body { display: grid; gap: 14px; min-width: 0; padding: 2px 0 12px; }
 .cc-tech-body .cc-folds { margin-top: 0; }
 @media (hover: hover) and (pointer: fine) { .cc-tech > summary:hover { color: var(--text); } }
-@media (prefers-reduced-motion: reduce) { .cc-tech > summary::before { transition: none; } }
-:root[data-motion="reduce"] .cc-tech > summary::before { transition: none; }
 /* A step that only looks, like a drive scan: "Nothing" where a change card lists values, and once it ran, what it found
    first, in its colour on a wash of it: sage for nothing wrong, amber for something to fix. */
 .cc-still { margin: 0; font-weight: 500; }
@@ -708,8 +710,6 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-fold:last-child { border-bottom: 0; }
 .cc-fold summary { min-height: 40px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; cursor: pointer; list-style: none; }
 .cc-fold summary::-webkit-details-marker { display: none; }
-.cc-fold summary::before { content: "›"; width: 12px; color: var(--text-3); font-size: 16px; line-height: 1; transition: transform .15s var(--ease-out); }
-.cc-fold[open] > summary::before { transform: rotate(90deg); }
 .cc-script { margin-bottom: 10px; max-height: 320px; }
 /* A setting Rig's own recipe changes, as one line: its name, then Now → After and when it takes effect in grey, the
    buttons on the right. What Rig read and runs opens under it from the quiet "Show what runs". On a phone the buttons
@@ -778,7 +778,6 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
   .cc-values { grid-column: 1; }
   .cc-confirm .input { max-width: none; }
 }
-@media (prefers-reduced-motion: reduce) { .cc-fold summary::before { transition: none; } }
 
 /* "Is it my PC or my internet?" (components/NetCheck.tsx): the chain of what was measured, the findings as rows, then the fixes. */
 /* While the check runs, its heading is the wait: a shade darker than other waiting words, as it's a heading. */

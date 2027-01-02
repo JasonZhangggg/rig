@@ -1,4 +1,4 @@
-import type { PreviewReply, Proposal, StepOutcome } from "@rig/core";
+import type { OutsideKind, PreviewReply, Proposal, StepOutcome } from "@rig/core";
 import { FixCard } from "./FixCard";
 import { waitingOn } from "./order";
 import { Settle } from "./Settle";
@@ -19,6 +19,8 @@ export interface ChangeCardsProps {
   /** False on the website, where changes can't be made. */
   canApply: boolean;
   tainted?: boolean;
+  /** What kinds of outside text were read (Proposal.outside). */
+  outside?: OutsideKind[];
   /** Opens the review sheet for the proposal's catalog fixes. */
   onReviewFixes: () => Promise<void> | void;
   onDecline: () => void;
@@ -33,7 +35,7 @@ export interface ChangeCardsProps {
 }
 
 /** The cards for one proposal: Rig's own fixes as rows, and each command or native step as its own card for its tier. Each card is keyed by its preview, so a fresh read starts it over. Steps run in order. */
-export function ChangeCards({ proposal: p, previews = [], outcomes = [], pcName, word, canApply, tainted, reviewing, onReviewFixes, onDecline, onUndoFixes, onCommandStep, onSteps }: ChangeCardsProps) {
+export function ChangeCards({ proposal: p, previews = [], outcomes = [], pcName, word, canApply, tainted, outside, reviewing, onReviewFixes, onDecline, onUndoFixes, onCommandStep, onSteps }: ChangeCardsProps) {
   const fixes = p.steps.filter((s) => s.kind === "fix").length;
   // A change applied and then undone goes back to waiting, keeping the id of the change it made.
   const fixCard = fixes > 0 && <FixCard title={p.title} rows={p.rows} status={p.status} undone={p.status === "waiting" && !!p.changeId} reviewing={reviewing}
@@ -51,7 +53,7 @@ export function ChangeCards({ proposal: p, previews = [], outcomes = [], pcName,
       {fixCard && <Settle>{fixCard}</Settle>}
       {/* The card's place stays put across a fresh read, so it eases to the new card's height. */}
       {p.steps.map((s, i) => s.kind !== "fix" && (
-        <Settle key={i}><StepCard key={nonce(i)} step={s} preview={previews[i]} outcome={outcomes[i]} pcName={pcName} word={word} canApply={canApply} tainted={tainted} looks={p.looks}
+        <Settle key={i}><StepCard key={nonce(i)} step={s} preview={previews[i]} outcome={outcomes[i]} pcName={pcName} word={word} canApply={canApply} tainted={tainted} outside={outside} looks={p.looks}
           declined={p.status === "declined"} place={places[i]} waitsFor={waits(i) ?? undefined}
           onRead={() => onCommandStep(i, "read")} onApply={() => onCommandStep(i, "apply")} onUndo={(force) => onCommandStep(i, force ? "forceUndo" : "undo")} onDecline={onDecline} onSteps={() => onSteps(i)} /></Settle>
       ))}

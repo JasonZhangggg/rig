@@ -2,7 +2,7 @@
 // itself read on a maker's page in this answer, on a maker's own site. Whatever a web page says, and whatever Claude
 // writes, the file comes from that host and goes where Rig says.
 import { describe, expect, it } from "vitest";
-import { buildPC, type ChatEvent, type PcRead, type PcReadResult } from "@rig/core";
+import { buildPC, outsideNotice, type ChatEvent, type PcRead, type PcReadResult } from "@rig/core";
 import { SimulatedLink, fixtures } from "@rig/core/demo";
 import { SYSTEM, answer, checkProposal, sawPage, toolDefinitions, type ChatContext, type Progress } from "../src/chat";
 import { fakeClaude, type FakeRound } from "../src/testing";
@@ -165,5 +165,29 @@ describe("an answer that stops for the PC's reads", () => {
     const third: ChatEvent[] = [];
     await answer(fakeClaude(rounds.slice(1)).client, ctx, { history: [{ from: "you", text: "Download the Intel RST driver." }], resume: { progress: old as Progress, results } }, (e) => { third.push(e); });
     expect(of(third, "proposal")).toEqual([]);
+  });
+
+  it("still names on its card what it read before the stop, when it goes on", async () => {
+    const rounds: FakeRound[] = [
+      { blocks: [makerPage], tool: { name: "read_pc", input: { kind: "cim", class: "Win32_BaseBoard", properties: ["Product"] } } },
+      propose([download()]),
+      { text: "I put a card above." },
+    ];
+    let kept: Progress | undefined;
+    const ctx = await context({ pause: async (p) => { kept = JSON.parse(JSON.stringify(p)); return "resume-note"; } });
+    const history = [{ from: "you" as const, text: "Download the Intel RST driver." }];
+    await answer(fakeClaude(rounds).client, ctx, { history }, () => {});
+    const notice = async (progress: Progress) => {
+      const events: ChatEvent[] = [];
+      await answer(fakeClaude(rounds.slice(1)).client, ctx, { history, resume: { progress, results: progress.reads.map((r) => ({ id: r.id, ok: true, text: "{}" })) } }, (e) => { events.push(e); });
+      const { proposal } = of(events, "proposal")[0];
+      expect(proposal.tainted).toBe(true);
+      return outsideNotice(proposal.outside);
+    };
+    const copy = () => JSON.parse(JSON.stringify(kept)) as Progress;
+    expect(await notice(copy())).toBe("Rig read a web page before suggesting this. Check it's what you asked for.");
+    // What an older Rig kept says only that something was read.
+    const { outside: _o, ...old } = copy();
+    expect(await notice(old as Progress)).toBe("This was suggested after reading outside text, like a web page. Check it's what you asked for.");
   });
 });

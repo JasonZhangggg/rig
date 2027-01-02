@@ -50,6 +50,7 @@ import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
 import type { StopReason } from "./oneEach";
 import type { Plan } from "./plan";
+import type { OutsideKind } from "./outside";
 import type { CardVolts } from "./cardVolts";
 import type { SensorTraces } from "./sensorTrace";
 import type { PcReadResult } from "./reads";
@@ -72,6 +73,8 @@ export interface Proposal {
   outcomes?: (StepOutcome | null)[];
   /** Rig read text from outside this PC earlier in the conversation. */
   tainted?: boolean;
+  /** What kinds of text that was, for what the card says (`outsideNotice`). Missing on cards from before Rig kept it. */
+  outside?: OutsideKind[];
   /** The looks its screen steps came from, as the helper answered them: the app, the path and the value, all in the app's own words. */
   looks?: ScreenLook[];
   /** Who proposed it, set by Rig's own code: Rig's own chat, a Claude Code run in it, or an AI app over MCP. Only Rig's own chat's cards run on their own in Auto. */

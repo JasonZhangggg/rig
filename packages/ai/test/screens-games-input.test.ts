@@ -1,7 +1,7 @@
 // Screens, keyboard and mouse, and Ready for games from Ask: the {display}, {input} and {directx} steps keep only Rig's
 // own fields, the reads that come first, and what the prompt tells Ask about each.
 import { describe, expect, it } from "vitest";
-import { buildPC, checkRead } from "@rig/core";
+import { buildPC, checkRead, checkStep, helperStep, type RecipeStep } from "@rig/core";
 import { SimulatedLink, fixtures } from "@rig/core/demo";
 import { checkProposal, SYSTEM, toolDefinitions, type ChatContext } from "../src/chat";
 
@@ -41,6 +41,23 @@ describe("Screens, keyboard and mouse, and games from Ask", () => {
     expect((input as { tier: number }).tier).toBe(1);
     const dx = JSON.stringify(await propose([{ directx: { setting: "windowedGames", on: true } }]));
     expect(dx).toContain('"op":{"name":"directx","setting":"windowedGames","on":true}');
+  });
+
+  // A game starting without Game Bar makes Windows ask for an app to open an ms-gamingoverlay link. Ask answered it with a
+  // policy for everyone on the PC.
+  it("answers the ms-gamingoverlay pop-up with a change to the person's own account, never a policy, and promises nothing", async () => {
+    expect(SYSTEM).toMatch(/ms-gamingoverlay.*gameRecording recipe/);
+    expect(SYSTEM).toMatch(/\{policy\} for one value.*own account/);
+    const tool = JSON.stringify(toolDefinitions.find((t) => t.name === "propose_change")!);
+    expect(tool).toMatch(/gameRecording \(Game Bar recording\):[^.]*\.[^.]*may also stop[^.]*ms-gamingoverlay/);
+    const p = (await propose([{ recipe: { id: "gameRecording", params: { state: "off" } } }])) as { tier: number; steps: RecipeStep[] };
+    expect(p.tier).toBe(2);
+    expect(p.steps).toHaveLength(1);
+    expect(checkStep(p.steps[0])).toMatchObject({ status: "allowed", admin: false });
+    const step = helperStep(p.steps[0]);
+    const touches = typeof step !== "string" && step.kind === "command" ? step.cmd.touches : [];
+    expect(touches).toHaveLength(2);
+    for (const t of touches) expect(t.kind === "registry" && t.key).toMatch(/^HKCU\\(?!Software\\Policies)/);
   });
 
   it("refuses what Rig doesn't offer, in plain words", async () => {

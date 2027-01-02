@@ -3,7 +3,7 @@
 // as the helper sees it.
 
 import { describe, expect, it } from "vitest";
-import { RECIPES, RECIPE_SETS, canonicalRecipe, recipeCaution, recipeMisfit, cardTier, setSteps, checkStep, commandHash, helperStep, recipeCommand, recipeSetting, stepHash, stepsTitle, takesEffectWords, type Command, type RecipeStep } from "../src";
+import { RECIPES, RECIPE_SETS, canonicalRecipe, recipeCaution, recipeMisfit, cardTier, setSteps, checkStep, commandHash, helperStep, recipeCommand, recipeSetting, stepHash, stepsTitle, takesEffectWords, writesPolicy, type Command, type RecipeStep } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const recipe = (id: string, params: Record<string, unknown>) => ({ kind: "recipe", id, params }) as RecipeStep;
@@ -72,6 +72,22 @@ describe("Rig's recipes", () => {
     expect(helperStep(step)).toEqual({ kind: "command", cmd });
   });
 
+  it("turn Game Bar recording on or off for the person's own account, with no admin rights and no policy", () => {
+    for (const [state, n] of [["off", 0], ["on", 1]] as const) {
+      const step = recipe("gameRecording", { state });
+      const cmd = built(recipeCommand(step));
+      expect(cmd.touches).toEqual([
+        { kind: "registry", key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", value: "AppCaptureEnabled" },
+        { kind: "registry", key: "HKCU\\System\\GameConfigStore", value: "GameDVR_Enabled" },
+      ]);
+      expect(cmd.run).toContain(`-Name 'AppCaptureEnabled' -Type DWord -Value ${n}`);
+      expect(cmd.run).toContain(`-Name 'GameDVR_Enabled' -Type DWord -Value ${n}`);
+      expect(`${cmd.read}\n${cmd.run}`).not.toMatch(/HKLM|Policies/);
+      expect(cmd.does).toMatch(/your account/);
+      expect(checkStep(step)).toMatchObject({ status: "allowed", tier: 2, admin: false });
+    }
+  });
+
   it("set every value a recipe lists, and write a number param as the type wants", () => {
     const dark = built(recipeCommand(recipe("darkMode", { state: "dark" })));
     expect(dark.touches.map((t) => t.kind === "registry" && t.value)).toEqual(["AppsUseLightTheme", "SystemUsesLightTheme"]);
@@ -81,7 +97,6 @@ describe("Rig's recipes", () => {
     expect(built(recipeCommand(recipe("menuDelay", { ms: 250 }))).run).toContain("-Name 'MenuShowDelay' -Type String -Value '250'");
     expect(built(recipeCommand(recipe("sysMain", { state: "off" }))).run).toBe("Set-Service -Name 'SysMain' -StartupType Disabled");
     const web = built(recipeCommand(recipe("startWebSearch", { state: "off" })));
-    expect(web.run).toMatch(/^if \(Get-CimInstance .*PartOfDomain/);
     expect(web.touches).toEqual([{ kind: "registry", key: "HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer", value: "DisableSearchBoxSuggestions" }]);
   });
 
@@ -164,7 +179,7 @@ describe("Rig's recipe sets", () => {
       { kind: "registry", key: "HKLM\\Software\\Policies\\Microsoft\\Dsh", value: "AllowNewsAndInterests" },
       { kind: "registry", key: "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppPrivacy", value: "LetAppsRunInBackground" },
     ]);
-    for (const c of cmds) expect(c.run).toContain("managed by a work or school");
+    for (const c of cmds) expect(writesPolicy(c)).toBe(true);
     expect(cmds[3].run).toContain("-Name 'LetAppsRunInBackground' -Type DWord -Value 2");
     expect(built(recipeCommand(recipe("backgroundStoreApps", { state: "on" }))).run).toContain("-Value 0");
   });

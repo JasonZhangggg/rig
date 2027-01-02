@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, DOWNLOAD_WORDS, helperStep, taintedReason, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
+import { checkStep, currentCommand, DOWNLOAD_WORDS, helperStep, outsideNotice, outsideReason, taintedReason, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type OutsideKind, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
 import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, NativeWhat } from "./native";
 import { stale } from "./order";
 import { DownloadDone, keptBy } from "./DownloadDone";
@@ -24,6 +24,8 @@ export interface StepCardProps {
   canApply: boolean;
   /** Rig read text from outside this PC earlier in the conversation. */
   tainted?: boolean;
+  /** What kinds of text that was (Proposal.outside). */
+  outside?: OutsideKind[];
   /** The person's own choice from a button of the app's, never from the chat: Keep it off on Changes, Storage Sense, the battery's charge limit. */
   byPerson?: boolean;
   /** A command the app built from Rig's own list, like removing a Store app on Windows settings: its title, and its sentence shown as Rig's, never as Claude's. */
@@ -96,9 +98,7 @@ function Frame({ tone, title, chips, place, lead, focus, now, bare, children }: 
   );
 }
 
-const OutsideText = () => (
-  <p className="cc-note cc-outside">This was suggested after reading outside text, like a web page. Check it's what you asked for.</p>
-);
+const OutsideText = ({ read }: { read?: OutsideKind[] }) => <p className="cc-note cc-outside">{outsideNotice(read)}</p>;
 
 const ElsewhereFoot = ({ pcName }: { pcName: string }) => (
   <div className="proposal-foot"><span className="faint">Changes are made in the Rig app on {pcName}. Open Rig there to apply this.</span></div>
@@ -257,11 +257,11 @@ function Summary({ look, ready, risk, undo, noUndo }: { look: Look; ready?: Read
 }
 
 /** What Rig read and checked about one step: the glance, Claude's sentence and what Rig read. */
-function Body({ look, ready, tainted, retry, risk, undo, noUndo, tidy, saved, techOpen, brief, tier }: TierProps & { risk: ReactNode; undo: ReactNode; noUndo: boolean; saved?: boolean; techOpen?: boolean; brief?: boolean; /** The risk, in a word, on a chat card. A red card says it over everything else. */ tier?: ReactNode }) {
+function Body({ look, ready, tainted, outside, retry, risk, undo, noUndo, tidy, saved, techOpen, brief, tier }: TierProps & { risk: ReactNode; undo: ReactNode; noUndo: boolean; saved?: boolean; techOpen?: boolean; brief?: boolean; /** The risk, in a word, on a chat card. A red card says it over everything else. */ tier?: ReactNode }) {
   if (tidy) {
     return (
       <>
-        {tainted && <OutsideText />}
+        {tainted && <OutsideText read={outside} />}
         <Summary look={look} ready={ready} risk={risk} undo={saved ? "Yes. Rig saves how it was first, and Undo puts it back." : undo} noUndo={noUndo} />
         {retry && <p className="cc-note" role="status">{retry}</p>}
         <TechFold open={techOpen}>
@@ -279,7 +279,7 @@ function Body({ look, ready, tainted, retry, risk, undo, noUndo, tidy, saved, te
     const undoes = noUndo ? null : saved ? "Can be undone" : null;
     return (
       <>
-        {tainted && <OutsideText />}
+        {tainted && <OutsideText read={outside} />}
         <p className="cc-does">{said ?? "The AI didn't say what this does."}{said && !look.own && <span className="faint"> (the AI's words)</span>}{look.when && <span className="faint"> {look.when}</span>}</p>
         <BriefChanges changes={look.brief(ready)} />
         {look.caution && <p className="callout warn"><strong>Read first:</strong> {look.caution}</p>}
@@ -304,7 +304,7 @@ function Body({ look, ready, tainted, retry, risk, undo, noUndo, tidy, saved, te
   return (
     <>
       {/* The plain sentence first; the paths and values it touches come after it. */}
-      {tainted && <OutsideText />}
+      {tainted && <OutsideText read={outside} />}
       {look.says && <div className="cc-facts">{look.says}</div>}
       <GlanceFrame label={look.whatLabel} what={look.what(ready)} risk={risk} undo={undo} noUndo={noUndo} />
       <div className="cc-facts">
@@ -427,7 +427,7 @@ function PlainCard(p: TierProps & { recipe: RecipeStep }) {
           </div>
         )}
       </div>
-      {p.tainted && <OutsideText />}
+      {p.tainted && <OutsideText read={p.outside} />}
       {recipeCaution(p.recipe) && <p className="callout warn"><strong>Read first:</strong> {recipeCaution(p.recipe)}</p>}
       {!p.look.amber.saved && <p className={`cc-note${p.look.amber.noUndo ? " cc-no" : ""}`}>{p.look.amber.undo}</p>}
       {p.retry && <p className="cc-note" role="status">{p.retry}</p>}
@@ -486,7 +486,7 @@ function RedCard(p: TierProps) {
   const [busy, run] = useBusy();
   const id = useId();
   const { kind } = p.look.red;
-  const reasons = saidOnce(p.look.red.reasons, kind, p.look.title, p.look.does, p.look.red.instead);
+  const reasons = saidOnce(p.look.red.reasons, kind, p.look.title, p.look.does, { ...p.look.red.instead, [taintedReason]: outsideReason(p.outside) ?? taintedReason });
   const words = p.look.red.words ?? redWords(kind, p.word);
   const tick = p.look.confirm(p.ready);
   const ok = typed.trim().toLowerCase() === words.word && (!tick || ticked);
@@ -596,6 +596,8 @@ interface HelperCardProps extends StepCardProps { step: HelperStep; recipe?: Rec
 
 /** One command, native or recipe step: the card for its tier, a refusal, or what happened after Apply. A recipe is shown as the command it compiles to, under its own title. */
 export function StepCard(p: StepCardProps) {
+  // Until it's made, a change an older Rig wrote shows the script that would run now.
+  if (p.step.kind === "command" && !p.outcome) return <HelperCard {...p} step={{ ...p.step, cmd: currentCommand(p.step.cmd) }} />;
   if (p.step.kind !== "recipe") return <HelperCard {...p} step={p.step} />;
   const step = helperStep(p.step);
   if (typeof step === "string") return <RefusedCard step={p.step} verdict={refusal(`${step}.`)} place={p.place} onSteps={p.onSteps} />;

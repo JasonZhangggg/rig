@@ -7,6 +7,7 @@
 import { checkScript, readNeedsAdmin, textOnNeverList } from "./check";
 import { ADMIN_READ_WORDS } from "./adminRead";
 import { gpuApp, gpuSetting, GPU_VENDORS, type GpuVendor } from "./gpu";
+import type { OutsideKind } from "./outside";
 import { checkLogRead, logTaints, logWhat, type LogRead } from "./logReads";
 import { screenApp, screenNeverName, screenWords, type ScreenLookReply } from "./screen";
 import rulesJson from "./rules/reads.json";
@@ -140,6 +141,16 @@ export function readTaints(r: PcReadSpec): boolean {
       return logTaints(r);
     default:
       return true;
+  }
+}
+
+/** What a read that counts as outside text (`readTaints`) brought back, for what the card says. */
+export function readOutside(r: PcReadSpec): OutsideKind {
+  switch (r.kind) {
+    case "cmdlet": case "script": return "command";
+    case "log": return "log";
+    case "screen": return "app";
+    default: return "setting";
   }
 }
 

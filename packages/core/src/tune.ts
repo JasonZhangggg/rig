@@ -8,8 +8,9 @@ import { spaceText } from "./space";
 import { machineWord } from "./machineWord";
 import { measurable, type Measure, type MeasureLine } from "./measure";
 import type { DriveMap, PC, PCSettings } from "./model";
-import { recipeCommand, recipeOf, setSteps, type RecipeStep } from "./shorthand";
+import { recipeCommand, recipeOf, setSteps, withoutOldGuard, type RecipeStep } from "./shorthand";
 import { suggestedOff } from "./startup";
+import { settingLocked } from "./windowsSettings";
 
 /** A change kept from a tool that lightens the PC, with what it gained in a few words. */
 export interface KeptTune { change: Change; measure?: Measure; gained: string; verdict: "lighter" | "same" | "heavier" | "mixed" | "waiting" }
@@ -24,7 +25,7 @@ export interface PowerPlanRow { guid: string; name: string; active: boolean; hin
 export interface TuneRows { kept: KeptTune[]; trying: TryTune[]; plans: PowerPlanRow[] }
 
 export interface TuneInput {
-  pc: { kind: PC["kind"]; settings?: Partial<Pick<PCSettings, "startup" | "powerPlans">>; drives?: readonly Pick<DriveMap, "system" | "freeGb" | "sizeGb">[] };
+  pc: { kind: PC["kind"]; settings?: Partial<Pick<PCSettings, "startup" | "powerPlans" | "managed">>; drives?: readonly Pick<DriveMap, "system" | "freeGb" | "sizeGb">[] };
   changes: readonly Change[];
   /** How much memory the PC has (memoryGbOf), to say a saving in MB or GB rather than as a share. */
   memoryGb?: number;
@@ -72,7 +73,7 @@ export function gainedText(m: Measure | undefined, gb?: number): Pick<KeptTune, 
 
 const ranStep = (c: Change, step: RecipeStep) => {
   const cmd = recipeCommand(step);
-  return typeof cmd !== "string" && c.applied.some((a) => a.step.kind === "command" && a.step.cmd.run === cmd.run);
+  return typeof cmd !== "string" && c.applied.some((a) => a.step.kind === "command" && withoutOldGuard(a.step.cmd.run) === cmd.run);
 };
 
 const PLAN_HINT: Record<string, (word: string) => string> = {
@@ -95,7 +96,7 @@ export function tuneRows({ pc, changes, measures, memoryGb: gb }: TuneInput): Tu
     const on = apps.filter((a) => a.enabled).length, off = suggestedOff(apps).length;
     trying.push({ tool: "startupApps", title: "Startup apps", meta: `${on} of ${apps.length} on${off ? `. Rig suggests turning ${off} off` : ""}` });
   }
-  const left = setSteps(BACKGROUND_SET).filter((s) => !applied.some((c) => ranStep(c, s)));
+  const left = setSteps(BACKGROUND_SET).filter((s) => !settingLocked(s.id, { kind: pc.kind, managed: pc.settings?.managed }) && !applied.some((c) => ranStep(c, s)));
   if (left.length) {
     const names = left.map((s) => recipeOf(s.id)!.title);
     trying.push({ tool: "backgroundApps", title: "Stop background apps", meta: `${names.join(", ")}. Frees memory and processor time.`, steps: left });

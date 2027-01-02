@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { checkChange, driftLine, durationWords, fixSteps, measurable, measureChange, recipeDoes, settingStepOf, type AppliedStep, type ChangeCheck, type HistoryPoint, type Measure, type PCEvent, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
+import { checkChange, currentCommand, withoutOldGuard, driftLine, durationWords, fixSteps, measurable, measureChange, recipeDoes, settingStepOf, type AppliedStep, type ChangeCheck, type HistoryPoint, type Measure, type PCEvent, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
 import { namesLine, nativeNoUndo, recordRuns, RecipeCard, SetCards, StepCard, StepRecord, undoReach } from "../components/change";
 import { DetailSheet, useDetail } from "../components/DetailSheet";
@@ -343,8 +343,8 @@ function KeepOff({ revert, onClose, onDone }: { revert: OpenRevert; onClose: () 
 function madeAgain(c: Change, changes: readonly Change[]): Set<string> {
   const since = c.drift ? Date.parse(c.drift.at) : Infinity;
   const newer = changes.filter((x) => x.id !== c.id && x.status === "applied" && Date.parse(x.at) >= since);
-  const runs = new Set(newer.flatMap((x) => x.applied.flatMap((a) => (a.step.kind === "command" ? [a.step.cmd.run] : []))));
-  return new Set(c.applied.flatMap((a) => (a.step.kind === "command" && a.undo.kind === "command" && runs.has(a.step.cmd.run) ? [a.undo.id] : [])));
+  const runs = new Set(newer.flatMap((x) => x.applied.flatMap((a) => (a.step.kind === "command" ? [withoutOldGuard(a.step.cmd.run)] : []))));
+  return new Set(c.applied.flatMap((a) => (a.step.kind === "command" && a.undo.kind === "command" && runs.has(withoutOldGuard(a.step.cmd.run)) ? [a.undo.id] : [])));
 }
 
 /** Whether this screen can make a change again: the Rig app on the PC itself, not the website or another PC. */
@@ -372,7 +372,7 @@ function MakeAgain({ c }: { c: Change }) {
     <div className="ch-drift">
       <p>{driftLine(c.drift!)}</p>
       {can ? shown.map((a) => (
-        <AgainCard key={a.undo.id} step={a.step} title={c.title} place={drifted.length > 1 ? `${drifted.indexOf(a) + 1} of ${drifted.length}` : undefined}
+        <AgainCard key={a.undo.id} step={{ ...a.step, cmd: currentCommand(a.step.cmd) }} title={c.title} place={drifted.length > 1 ? `${drifted.indexOf(a) + 1} of ${drifted.length}` : undefined}
           onOpen={() => setOpened((o) => new Set(o).add(a.undo.id))} />
       )) : <p className="muted">You can make it again from Rig on that {word}.</p>}
     </div>
@@ -426,8 +426,8 @@ function settingsToRedo(c: Change, changes: readonly Change[]): RecipeStep[] | n
   if (c.status !== "undone" || !c.applied.length) return null;
   const steps = c.applied.map((a) => settingStepOf(a.step));
   if (steps.some((s) => !s)) return null;
-  const runs = new Set(changes.filter((x) => x.id !== c.id && x.status === "applied" && x.at > c.at).flatMap((x) => x.applied.flatMap((a) => (a.step.kind === "command" ? [a.step.cmd.run] : []))));
-  if (c.applied.every((a) => a.step.kind === "command" && runs.has(a.step.cmd.run))) return null;
+  const runs = new Set(changes.filter((x) => x.id !== c.id && x.status === "applied" && x.at > c.at).flatMap((x) => x.applied.flatMap((a) => (a.step.kind === "command" ? [withoutOldGuard(a.step.cmd.run)] : []))));
+  if (c.applied.every((a) => a.step.kind === "command" && runs.has(withoutOldGuard(a.step.cmd.run)))) return null;
   return steps as RecipeStep[];
 }
 

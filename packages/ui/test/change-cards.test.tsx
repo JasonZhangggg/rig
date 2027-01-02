@@ -133,6 +133,15 @@ describe("the amber card", () => {
     expect(screen.getByText(/This was suggested after reading outside text/)).toBeTruthy();
   });
 
+  it("names what was read, and no web page when none was", () => {
+    show(demoProposal(card("registry")), { tainted: true, outside: ["command"] });
+    expect(screen.getByText("Rig read what a command on this PC printed before suggesting this. Check it's what you asked for.")).toBeTruthy();
+    expect(screen.queryByText(/web page/)).toBeNull();
+    cleanup();
+    show(demoProposal(card("registry")), { tainted: true, outside: ["log", "web", "command"] });
+    expect(screen.getByText("Rig read a web page, logs on this PC and more before suggesting this. Check it's what you asked for.")).toBeTruthy();
+  });
+
   it("can be turned down", () => {
     const on = show(demoProposal(card("registry")));
     fireEvent.click(button("Not now")!);
@@ -177,6 +186,14 @@ describe("one of Rig's recipes", () => {
     cleanup();
     show(step("on"));
     expect(screen.queryByText("Read first:")).toBeNull();
+  });
+
+  it("turns Game Bar recording off for the person's own account, without asking for admin", () => {
+    show({ id: "p", title: "x", steps: [{ kind: "recipe" as const, id: "gameRecording", params: { state: "off" } }], tier: 2 as const, rows: [], status: "waiting" as const });
+    expect(screen.getByRole("heading", { name: "Game Bar recording" })).toBeTruthy();
+    expect(screen.getByText(/^Stops Xbox Game Bar/).textContent).toContain("for your account only.");
+    expect(glance("How risky")).toBe("Medium: it changes your files or settings and changes a setting for your account.");
+    expect(document.body.textContent).not.toMatch(/admin|everyone|HKLM/);
   });
 
   it("is refused in plain words when this copy of Rig doesn't have it", () => {
@@ -292,6 +309,16 @@ describe("the red card", () => {
     expect(apply.disabled).toBe(false);
     fireEvent.click(apply);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
+  });
+});
+
+describe("why a red card asks for its word, when the chat read outside text", () => {
+  it("names what was read, and no web page when none was", () => {
+    const c = card("uninstall");
+    show({ ...demoProposal(c), previews: [demoPreview(c, true)] }, { tainted: true, outside: ["command"] });
+    expect(screen.getByText("In this chat Rig read what a command on this PC printed, so it asks you to type the word before this runs.")).toBeTruthy();
+    expect(screen.queryByText(/web page/)).toBeNull();
+    expect((button("Apply") as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
