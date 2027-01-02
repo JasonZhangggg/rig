@@ -1,6 +1,6 @@
 // The Windows settings page's reads: every setting read at once by short read-only scripts, and each row's value now.
 import { describe, expect, it } from "vitest";
-import { RECIPES, STORE_APPS, settingApplies, type SettingsPC, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead, readShown, settingStateWords, settingNowWords, recipeChangeWords, recipeValueWords, recipeSetting, settingChanged, settingUnsure, settingStepOf, type Command, type RecipeStep, type TouchChange } from "../src";
+import { RECIPES, STORE_APPS, settingApplies, type SettingsPC, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead, readShown, settingStateWords, settingNowWords, recipeChangeWords, recipeValueWords, recipeSetting, settingChanged, settingUnsure, settingStepOf, type Command, type RecipeStep, type SettingsRead, type TouchChange } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const r = (id: string) => recipeOf(id)!;
@@ -395,6 +395,33 @@ describe("what the page and its dialog say", () => {
     const todo = (printed: string) => setRows(parseSettingsRead(printed), { kind: "tower" }).find((x) => x.set.id === set.id)!.todo.map((x) => x.id);
     expect(todo("")).toContain("feedbackPrompts");
     expect(todo(`o${at}=0`)).not.toContain("feedbackPrompts");
+  });
+
+  // Game Bar recording is set for the person's own account. An earlier Rig, or someone else, may have turned it off for
+  // everyone with a policy, which Windows follows whatever the account says.
+  it("says whether Game Bar records for this person, and never On while it's off for everyone here", () => {
+    const game = r("gameRecording");
+    const lines = settingsReadScripts().join("\n").split("\n");
+    const printed = (o: { capture?: string; dvr?: string; policy?: string }) => lines.flatMap((l) => {
+      const is = l.includes("'AppCaptureEnabled'") ? o.capture : l.includes("'GameDVR_Enabled'") ? o.dvr : l.includes("'AllowGameDVR'") ? o.policy : undefined;
+      return is === undefined ? [] : [`${/'(o?\d+=)'/.exec(l)![1]}${is}`];
+    }).join("\n");
+    const rows = (read: SettingsRead) => settingGroups(read, { kind: "tower" }).flatMap((g) => g.rows).find((x) => x.recipe === game)!.now;
+    const row = (o: Parameters<typeof printed>[0]) => settingStateWords(game, rows(parseSettingsRead(printed(o))));
+    expect(row({})).toBe("On");
+    expect(settingNowWords(game, rows(parseSettingsRead("")))).toBe("On (Windows default)");
+    expect(row({ capture: "1", dvr: "1" })).toBe("On");
+    expect(row({ capture: "1" })).toBe("On");
+    expect(row({ capture: "0", dvr: "0" })).toBe("Off");
+    expect(row({ capture: "0" })).toBe("Partly off, set outside Rig");
+    expect(row({ dvr: "0" })).toBe("Partly off, set outside Rig");
+    expect(row({ capture: "1", dvr: "0" })).toBe("Mixed, set outside Rig");
+    for (const account of [{}, { capture: "1", dvr: "1" }, { capture: "0" }, { capture: "0", dvr: "0" }]) expect(row({ ...account, policy: "0" })).toBe("Off, set for everyone here");
+    expect(row({ policy: "1" })).toBe("On");
+    // The policy is read by a later script than the two values: until it has run, the row says nothing.
+    const parts = settingsReadScripts().map((): string | null => "");
+    parts[settingsReadScripts().findIndex((x) => x.includes("'AllowGameDVR'"))] = null;
+    expect(settingStateWords(game, rows(parseSettingsRead(parts)))).toBe("Not read");
   });
 
   // The dialog used to say "Now: Windows default." without saying whether extensions were shown or hidden.

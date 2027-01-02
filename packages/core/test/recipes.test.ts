@@ -72,6 +72,22 @@ describe("Rig's recipes", () => {
     expect(helperStep(step)).toEqual({ kind: "command", cmd });
   });
 
+  it("turn Game Bar recording on or off for the person's own account, with no admin rights and no policy", () => {
+    for (const [state, n] of [["off", 0], ["on", 1]] as const) {
+      const step = recipe("gameRecording", { state });
+      const cmd = built(recipeCommand(step));
+      expect(cmd.touches).toEqual([
+        { kind: "registry", key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", value: "AppCaptureEnabled" },
+        { kind: "registry", key: "HKCU\\System\\GameConfigStore", value: "GameDVR_Enabled" },
+      ]);
+      expect(cmd.run).toContain(`-Name 'AppCaptureEnabled' -Type DWord -Value ${n}`);
+      expect(cmd.run).toContain(`-Name 'GameDVR_Enabled' -Type DWord -Value ${n}`);
+      expect(`${cmd.read}\n${cmd.run}`).not.toMatch(/HKLM|Policies/);
+      expect(cmd.does).toMatch(/your account/);
+      expect(checkStep(step)).toMatchObject({ status: "allowed", tier: 2, admin: false });
+    }
+  });
+
   it("set every value a recipe lists, and write a number param as the type wants", () => {
     const dark = built(recipeCommand(recipe("darkMode", { state: "dark" })));
     expect(dark.touches.map((t) => t.kind === "registry" && t.value)).toEqual(["AppsUseLightTheme", "SystemUsesLightTheme"]);

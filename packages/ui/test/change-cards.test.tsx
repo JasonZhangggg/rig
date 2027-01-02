@@ -188,6 +188,14 @@ describe("one of Rig's recipes", () => {
     expect(screen.queryByText("Read first:")).toBeNull();
   });
 
+  it("turns Game Bar recording off for the person's own account, without asking for admin", () => {
+    show({ id: "p", title: "x", steps: [{ kind: "recipe" as const, id: "gameRecording", params: { state: "off" } }], tier: 2 as const, rows: [], status: "waiting" as const });
+    expect(screen.getByRole("heading", { name: "Game Bar recording" })).toBeTruthy();
+    expect(screen.getByText(/^Stops Xbox Game Bar/).textContent).toContain("for your account only.");
+    expect(glance("How risky")).toBe("Medium: it changes your files or settings and changes a setting for your account.");
+    expect(document.body.textContent).not.toMatch(/admin|everyone|HKLM/);
+  });
+
   it("is refused in plain words when this copy of Rig doesn't have it", () => {
     show({ id: "p", title: "x", steps: [{ kind: "recipe", id: "hdr", params: { state: "off" } }], tier: 2, rows: [], status: "waiting" });
     expect(screen.getByRole("heading", { name: "Rig won't make this change" })).toBeTruthy();
