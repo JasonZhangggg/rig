@@ -115,14 +115,16 @@ type Rect = { u: number; v: number; w: number; h: number };
 const inside = (r: Rect, u: number, v: number, pad = 0) => u > r.u - pad && u < r.u + r.w + pad && v > r.v - pad && v < r.v + r.h + pad;
 const meets = (a: Rect, b: Rect, pad = 0) => a.u < b.u + b.w + pad && a.u + a.w > b.u - pad && a.v < b.v + b.h + pad && a.v + a.h > b.v - pad;
 
-/** Where the ATX standoffs go for this board, kept clear of anything on it. */
+/** Where the ATX standoffs go for this board: in their usual places, or the nearest spot clear of anything on it. */
 export function mountHoles(board: BoardShape): [number, number][] {
-  const us = [6, board.w * 0.5, board.w - 6], vs = [10, board.h * 0.54, board.h - 10];
+  const us = [6.4, board.w > 200 ? 163.8 : board.w - 6, board.w - 6], vs = [10.2, Math.min(165.1, board.h - 10), board.h - 10];
   const out: [number, number][] = [];
-  for (const u of us) for (const v of vs) {
-    let pu = u, pv = v;
-    for (let k = 0; k < 12 && board.items.some((it) => inside(it, pu, pv, 4)); k++) { pv += 4; pu += k % 2 ? -3 : 3; }
-    if (!board.items.some((it) => inside(it, pu, pv, 4))) out.push([pu, pv]);
+  for (const u of new Set(us)) for (const v of new Set(vs)) {
+    for (let d = 0; d <= 12; d += 3) {
+      const near = Array.from({ length: d ? 8 : 1 }, (_, k): Pt => [u + Math.cos((k * Math.PI) / 4) * d, v + Math.sin((k * Math.PI) / 4) * d]);
+      const free = near.find(([a, b]) => a > 5 && b > 5 && a < board.w - 5 && b < board.h - 5 && !board.items.some((it) => inside(it, a, b, 4.5)));
+      if (free) { out.push(free); break; }
+    }
   }
   return out;
 }
@@ -193,7 +195,7 @@ function extras(board: BoardShape, tower: boolean): Extras {
   // Sound, in the rear bottom corner of every board: its chip under a small cover, and its capacitors.
   const av = Math.max(low + 20, H * 0.66), ah = H - 14 - av;
   if (ah > 30) {
-    out.audio = { u: 2, v: av, w: 36, h: H - av - 2 };
+    out.audio = { u: 2, v: av, w: 34, h: H - av - 2 };
     const c = take({ u: 7, v: av + 8, w: 13, h: 13 }, 9);
     if (c) out.codec = c;
     for (let row = 0; row < 2; row++) for (let i = 0; i < 4; i++) {
@@ -306,7 +308,7 @@ function pcbTexture(board: BoardShape, ppm: number, x: Extras, tower: boolean) {
     if (x.audio) {
       const a = x.audio;
       g.strokeStyle = "rgba(205,190,150,0.55)"; g.lineWidth = P(0.9);
-      line([[a.u - 2, a.v], [a.u + a.w - 9, a.v], [a.u + a.w, a.v + 9], [a.u + a.w, board.h]]); g.stroke();
+      line([[a.u - 2, a.v], [a.u + a.w - 9, a.v], [a.u + a.w, a.v + 9], [a.u + a.w, board.h - 13]]); g.stroke();
     }
 
     // Tiny surface-mounted parts: each a body between two soldered ends, in rows
@@ -347,7 +349,9 @@ function pcbTexture(board: BoardShape, ppm: number, x: Extras, tower: boolean) {
       if (tv > board.h - 2) tv = it.v - 3;
       if (tu + tw > board.w - 1) tu = board.w - 1 - tw;
       if (it.kind === "pcie") { tu = it.u; tv = it.v - 3; }
-      g.fillText(it.name, P(tu), P(tv));
+      // Squeezed, as boards do it, where the next header along stands close
+      const next = Math.min(board.w, ...board.items.filter((n) => n.u > it.u && Math.abs(n.v - it.v) < 4).map((n) => n.u)) - tu - 1.2;
+      g.fillText(it.name, P(tu), P(tv), P(Math.max(5, Math.min(tw, next))));
     }
     for (const it of board.items.filter((i) => i.kind === "dimm")) {
       g.save(); g.translate(P(it.u + it.w / 2), P(it.v + it.h + 4)); g.rotate(-Math.PI / 2);
@@ -661,7 +665,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         if (L > 0.4 && T > 0.12) {
           const left = slice(plan, -L, a - 0.014, SLANT);
           const lg = chamferSlab(pts(left), 0.034, 0.006).translate(0, 0, 0.034);
-          b.add(planarUV(lg, -L / 2, -L / 2 + T * 2, -T / 2, T / 2), M("#ffffff", { rough: 0.5, map: plateArt(`m2-${it.name}`, 512, 256, TONE.sink, [{ text: it.name.replace("_", " "), x: 0.13, y: 0.52, size: 62, color: "#a9adb3", align: "left" }]) }), turn);
+          b.add(planarUV(lg, -L / 2, -L / 2 + T * 2, -T / 2, T / 2), M("#ffffff", { rough: 0.5, map: plateArt(`m2-${it.name}`, 512, 256, TONE.sink, [{ text: it.name, x: 0.13, y: 0.52, size: 62, color: "#a9adb3", align: "left" }]) }), turn);
           for (let k = 0; k < n; k++) put(slice(plan, a + k * (w + 0.014), a + k * (w + 0.014) + w, SLANT), 0.034, 0.066, body);
           put(slice(plan, e, L, SLANT), 0.034, 0.068, body);
           put(slice(rect(-L / 2, L / 2 - 0.1, -T / 2 + 0.018, T / 2 - 0.018), e + 0.02, e + 0.055, SLANT), 0.064, 0.074, M(TONE.plate, { rough: 0.5 }));
@@ -738,7 +742,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
           const inset = it.kind === "fan" ? 0.002 : 0;
           b.add(chamferSlab(cutRect(bw - inset * 2, bh - inset * 2, 0.003), 0.027, 0.003), plastic());
           if (it.kind === "fan") {
-            const wall = M("#b9bbbd", { rough: 0.55 });
+            const wall = M("#8f9296", { rough: 0.55 });
             if (rows === 1) { b.box(-bw / 2, bw / 2, bh / 2, bh / 2 + 0.008, 0, 0.075, wall); b.box(-bw / 2, bw / 2, -bh / 2 - 0.004, bh / 2, 0, 0.025, wall); }
             else { b.box(bw / 2, bw / 2 + 0.008, -bh / 2, bh / 2, 0, 0.075, wall); b.box(-bw / 2 - 0.004, bw / 2, -bh / 2, bh / 2, 0, 0.025, wall); }
           }
