@@ -73,22 +73,17 @@ await Promise.all([
     await p.context().close();
   }),
 ]);
-if (name === "before") {
-  // Every other page, to look for long rows of codes: how many short all-capital or coded buttons and chips stand in one wrapping box.
-  const pages = ["#pc/motherboard", "#pc/cpu", "#pc/gpu", "#pc/ram", "#pc/ssd", "#pc/fans", "#pc/psu", "#pc/network", "#pc/sound", "#pc/screen", "#pc", "#logs", "#devices", "#storage", "#games", "#settings", "#changes", "#tune", "#upgrades", "#windows"], found = {};
-  const scan = (p) => p.evaluate(() => [...document.querySelectorAll("#main *")].flatMap((el) => {
-    const kids = [...el.children].filter((k) => k.offsetWidth && k.textContent.trim() && k.textContent.trim().length <= 24);
-    const s = getComputedStyle(el); if (kids.length < 8 || !/flex|grid|inline|block/.test(s.display)) return [];
-    const tops = new Set(kids.map((k) => Math.round(k.getBoundingClientRect().top)));
-    if (tops.size < 2 || tops.size > kids.length / 2) return [];
-    return [`${el.className || el.tagName} (${kids.length} in ${tops.size} rows): ${kids.slice(0, 14).map((k) => k.textContent.trim()).join(" | ")}`];
-  }));
-  for (let i = 0; i < pages.length; i += 5) await Promise.all(pages.slice(i, i + 5).map((h) => step(h, async () => {
-    const p = await open(wide, { hash: h }); const tabs = p.locator(".part-tabs [role=tab]"); const n = await tabs.count(); found[h] = await scan(p);
-    for (let t = 1; t < n; t++) { const label = await tabs.nth(t).textContent(); await tabs.nth(t).click(); await p.waitForTimeout(500); for (const b of await p.locator('.bu-toggle[aria-expanded="false"]').all()) await b.click().catch(() => {}); await p.waitForTimeout(150); found[`${h} ${label}`] = await scan(p); if (h === "#pc/motherboard" || (h === "#pc/gpu" && label === "Ports")) await p.screenshot({ path: `${out}/audit-${h.slice(4)}-${label}.png`, fullPage: true }); }
-    await p.screenshot({ path: `${out}/audit${h.replace(/\W/g, "-")}.png` }); await p.context().close();
-  })));
-  fs.writeFileSync(`${out}/audit.json`, JSON.stringify(found, null, 1));
-}
+await step("slots", async () => {
+  if (name !== "after") return;
+  const p = await open(wide, { board: "b650", hash: "#pc/motherboard" }); await p.getByRole("tab", { name: "Slots" }).click(); await p.waitForTimeout(500);
+  for (const t of ["Fan headers", "Front panel, USB, audio and lighting"]) await p.getByRole("button", { name: t }).click();
+  await p.waitForTimeout(300); await p.screenshot({ path: `${out}/slots-b650.png`, fullPage: true });
+});
+await step("big", async () => {
+  // Text at 150%, as the app's Largest or a person's own browser zoom.
+  const p = await open({ width: 853, height: 573 }); await manual(p); await shot(p, "zoomed-manual");
+  if (name === "after") { await btn(p).click(); await p.waitForTimeout(300); await shot(p, "zoomed-open"); for (let i = 0; i < 12; i++) await p.keyboard.press("ArrowDown"); await p.waitForTimeout(200); await shot(p, "zoomed-keys"); await p.keyboard.type("zzz"); await p.waitForTimeout(200); await shot(p, "none"); }
+  await p.context().close();
+});
 fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(facts, null, 1));
 await browser.close(); await server.close(); process.exit(0);
