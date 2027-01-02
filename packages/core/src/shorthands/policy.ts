@@ -17,12 +17,13 @@ export interface PolicyShorthand {
   value: RegistryShorthand["value"];
 }
 
-const MANAGED = "This PC is managed by a work or school (it is joined to a domain or enrolled in device management), so Rig won't change its policies. Ask whoever manages it.";
+/** What the script says when it stops on a PC a work or school manages. */
+export const MANAGED_WORDS = "This PC is managed by a work or school (it is joined to a domain or enrolled in device management), so Rig won't change its policies. Ask whoever manages it.";
 
 /** Stops the run on a PC joined to a domain or enrolled in device management, before anything is written. */
 export const managedGuard = [
-  `if (Get-CimInstance -ClassName Win32_ComputerSystem -Filter 'PartOfDomain = TRUE') { throw ${quote(MANAGED)} }`,
-  `if (Get-ChildItem -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Enrollments' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object -Property EnrollmentState -EQ -Value 1 | Where-Object -Property ProviderID -Match -Value '.') { throw ${quote(MANAGED)} }`,
+  `if (Get-CimInstance -ClassName Win32_ComputerSystem -Filter 'PartOfDomain = TRUE') { throw ${quote(MANAGED_WORDS)} }`,
+  `if (Get-ChildItem -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Enrollments' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object -Property EnrollmentState -EQ -Value 1 | Where-Object -Property ProviderID -Match -Value '.') { throw ${quote(MANAGED_WORDS)} }`,
 ].join("\n");
 
 /** A command that sets one policy value, unless a work or school manages this PC. */

@@ -50,6 +50,7 @@ import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
 import type { StopReason } from "./oneEach";
 import type { Plan } from "./plan";
+import type { CardReport } from "./cardReport";
 import type { CardVolts } from "./cardVolts";
 import type { SensorTraces } from "./sensorTrace";
 import type { PcReadResult } from "./reads";
@@ -70,6 +71,8 @@ export interface Proposal {
   previews?: (PreviewReply | null)[];
   /** What happened to each command step once the person applied it. */
   outcomes?: (StepOutcome | null)[];
+  /** The steps the person chose to skip, by their place in `steps`: the ones after them can still run. */
+  skipped?: number[];
   /** Rig read text from outside this PC earlier in the conversation. */
   tainted?: boolean;
   /** The looks its screen steps came from, as the helper answered them: the app, the path and the value, all in the app's own words. */
@@ -92,6 +95,11 @@ export interface ChatMessage {
   id: string;
   from: "you" | "rig";
   text: string;
+  /**
+   * Set on a message Rig sent in the person's place once a card settled, with what came of it (cardReport.ts): `text` is
+   * the short line the chat shows. Never their own words, so it's no approval of anything.
+   */
+  report?: CardReport;
   /** What the person was looking at when they asked, shown as chips over the question. Only on theirs. */
   context?: AskContext[];
   /** Pictures and files the person showed Rig with the question, read once as they were attached. Only on theirs. */

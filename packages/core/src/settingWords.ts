@@ -1,0 +1,73 @@
+// What a command's registry value means to a person: its plain name and its value in words, where Rig knows them, and
+// the value a command writes, where Rig can prove it. Rig only trusts a script it can write again itself, letter for
+// letter: anything else in it, and the card says only what the script shows.
+
+import type { Command, Touch } from "./change";
+import { RECIPES, registryCommand, registryWord, type Recipe, type RegistryType } from "./shorthand";
+import { managedGuard } from "./shorthands/policy";
+
+interface Known { title: string; words: Record<string, string>; /** The recipe's own reading of a value, like one bit of it. */ read?: (v: string) => string | undefined }
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+const ON_OFF = { "0": "Off", "1": "On" };
+
+/** Values no recipe sets, that Ask is often asked about. */
+const MORE: { key: string; name: string; known: Known }[] = [
+  { key: "HKCU\\System\\GameConfigStore", name: "GameDVR_Enabled", known: { title: "Game recording", words: ON_OFF } },
+  { key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", name: "AppCaptureEnabled", known: { title: "Game Bar capture", words: ON_OFF } },
+];
+
+const keyOf = (r: Recipe) => [
+  ...(r.registry ?? []).map((v) => ({ v, key: v.key })),
+  ...(r.policy ?? []).map((v) => ({ v, key: `${v.scope === "machine" ? "HKLM" : "HKCU"}\\Software\\Policies\\${v.key}` })),
+];
+
+function known(t: Touch): Known | null {
+  if (t.kind !== "registry" || !t.value) return null;
+  const mine = MORE.find((m) => same(m.key, t.key) && same(m.name, t.value!));
+  if (mine) return mine.known;
+  for (const r of RECIPES) {
+    const at = keyOf(r), hit = at.find(({ v, key }) => same(key, t.key) && same(v.name, t.value!));
+    // One of several values a recipe sets together isn't the whole setting, so it keeps its own name.
+    if (!hit || (at.length > 1 && !hit.v.main) || r.service) continue;
+    return { title: r.title, words: hit.v.names ?? {}, read: (v) => { const w = registryWord(hit.v, v); return w === undefined ? undefined : r.labels?.[w] ?? cap(w); } };
+  }
+  return null;
+}
+
+/** A touch's plain name, when Rig has one: "Game recording" for GameDVR_Enabled. */
+export const settingName = (t: Touch): string | null => known(t)?.title ?? null;
+
+/** A value read at a touch, in words: "Off", "Not set", or the value itself where Rig has no word for it. */
+export function settingValue(t: Touch, read: string | null): string {
+  if (read === null || read === "") return t.kind === "registry" ? "Not set" : "Not there";
+  const k = known(t);
+  return k?.read?.(read) ?? k?.words[read] ?? read;
+}
+
+const SET = /^Set-ItemProperty -LiteralPath '(HKCU|HKLM):\\((?:[^']|'')+)' -Name '((?:[^']|'')+)' -Type (DWord|QWord|String|ExpandString) -Value (\d{1,20}|'(?:[^']|'')*')$/;
+const TYPES: Record<string, RegistryType> = { DWord: "dword", QWord: "qword", String: "string", ExpandString: "expandString" };
+const unquote = (s: string) => s.replaceAll("''", "'");
+
+/**
+ * The registry values a command writes, by key and name, when the whole change script is Rig's own registry or policy
+ * shorthand. Null when it holds anything Rig didn't write, since then what it ends up writing is only the script's to say.
+ */
+export function writtenValues(cmd: Command): { touch: Touch; to: string }[] | null {
+  const run = cmd.run.startsWith(`${managedGuard}\n`) ? cmd.run.slice(managedGuard.length + 1) : cmd.run;
+  const out: { touch: Touch; to: string }[] = [];
+  const again: string[] = [];
+  for (const line of run.split("\n")) {
+    const m = SET.exec(line);
+    if (!m) continue;
+    const name = unquote(m[3]) === "(default)" ? "" : unquote(m[3]);
+    const text = m[5].startsWith("'");
+    const type = TYPES[m[4]];
+    const made = registryCommand({ key: `${m[1]}\\${unquote(m[2])}`, name, type, value: text ? unquote(m[5].slice(1, -1)) : type === "qword" ? m[5] : Number(m[5]) });
+    if (typeof made === "string") return null;
+    again.push(...made.run.split("\n"));
+    out.push({ touch: made.touches[0], to: text ? unquote(m[5].slice(1, -1)) : m[5] });
+  }
+  return out.length && [...new Set(again)].join("\n") === run ? out : null;
+}

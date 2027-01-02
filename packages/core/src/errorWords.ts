@@ -1,0 +1,29 @@
+// Why a change failed, in one plain line, from what PowerShell printed. PowerShell wraps its error at the console's
+// width and follows it with where it happened and its own codes, so the reason is the words before those.
+
+import { MANAGED_WORDS } from "./shorthands/policy";
+
+export interface ErrorReason {
+  /** The reason, on one line. Empty when nothing was printed. */
+  words: string;
+  /** The words are Rig's own, from a check it put in the script, so they carry nothing from outside. */
+  own: boolean;
+  /** Who runs this PC doesn't let this change happen, so another way round it isn't Rig's to take. */
+  blocked: boolean;
+}
+
+const REASON_MAX = 300;
+/** Where PowerShell's message ends: "At C:\…ps1:3 char:231", "At line:1", or its "+ ..." lines. */
+const AFTER = /^(At (line:\d|[A-Za-z]:\\|\\\\)|\s*\+ )/;
+
+export function errorReason(printed: string): ErrorReason {
+  const lines = printed.replace(/\r\n?/g, "\n").split("\n");
+  const end = lines.findIndex((l) => AFTER.test(l));
+  // With PowerShell's own marks, the message is the lines just before them: what ran earlier may have printed too.
+  let from = 0;
+  if (end > 0) for (let i = end - 1; i >= 0; i--) if (!lines[i].trim()) { from = i + 1; break; }
+  const kept = (end < 0 ? lines : lines.slice(from, end)).map((l) => l.trim()).filter(Boolean);
+  const text = (end < 0 ? kept.slice(-3) : kept).join(" ").replace(/\s+/g, " ").trim();
+  const own = text === MANAGED_WORDS;
+  return { words: text.length > REASON_MAX ? `${text.slice(0, REASON_MAX - 1).trimEnd()}…` : text, own, blocked: own };
+}
