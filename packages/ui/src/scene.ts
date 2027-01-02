@@ -24,7 +24,7 @@ import { IO_CLEARANCE, makeCase, makePsu, rearFanX } from "./case3d";
 import { cableRuns, makeCables } from "./cables3d";
 import { BOARD, LAPTOP, makeLaptopBody } from "./laptop3d";
 import { createFinish } from "./post3d";
-import { createBaker, floorPicture, GI, guess, soupOf, volumeOf, type LightVolume } from "./gi/volume";
+import { createBaker, GI, guess, showLight, soupOf, type LightShown } from "./gi/volume";
 import type { FloorSpec, Grid, Lamp, Sky } from "./gi/bake";
 import type { TableTones } from "./table3d";
 
@@ -279,11 +279,11 @@ export function createScene(
   const rig = lightRig(scene);
   // The light inside this PC's case (gi/) belongs to this view alone, so its materials read it only while it draws:
   // another view (a close-up of the card or the board) drawn with the same kind of material is lit by its own studio.
-  const inside = { volume: null as LightVolume | null, box: new THREE.Box3(), lamps: [] as Lamp[] };
+  const inside = { volume: null as LightShown | null, box: new THREE.Box3(), lamps: [] as Lamp[] };
   scene.onBeforeRender = (_r, _s, cam) => {
     facePanels(cam.position);
     const v = inside.volume;
-    if (!v) return;
+    if (!v || inside.box.isEmpty()) return;
     GI.giLight.value = v.light; GI.giLean.value = v.lean;
     GI.giMin.value.fromArray(v.grid.min); GI.giMax.value.fromArray(v.grid.max); GI.giSize.value.fromArray(v.grid.n);
     GI.giBoxMin.value.copy(inside.box.min); GI.giBoxMax.value.copy(inside.box.max);
@@ -291,14 +291,8 @@ export function createScene(
     GI.giAmount.value = (1 - easeInOut(state.explodeT)) * (fade.kept && fade.kept !== "case" ? 1 - fade.t : 1);
   };
   scene.onAfterRender = () => { GI.giAmount.value = 0; };
-  let lit = false;
-  const baker = createBaker((b, job, done) => {
-    inside.volume?.light.dispose(); inside.volume?.lean.dispose();
-    inside.volume = inside.box.isEmpty() ? null : volumeOf(b, job.grid);
-    setFloor(floorPicture(b.floor, job.floor));
-    lit = done;
-    invalidate();
-  });
+  let baked = false, lighting = false;
+  const baker = createBaker((b, done) => { inside.volume?.to(b); baked = done; invalidate(); });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -345,11 +339,6 @@ export function createScene(
     };
   };
   fadeAtEdges(blob.material);
-  const setFloor = (tex: THREE.Texture) => {
-    const m = blob.material as THREE.MeshBasicMaterial;
-    if (m.alphaMap !== blobTex) m.alphaMap?.dispose();
-    m.alphaMap = tex;
-  };
 
   // Round soft dot used for halos
   const dotTex = (() => {
@@ -664,7 +653,7 @@ export function createScene(
     ];
     // What takes the case's own light: everything between its panels' inner faces, never along one (AO_REACH), as far back
     // as the tray's face.
-    inside.box.set(new THREE.Vector3(-W / 2 + 0.027, cs.floor + 0.0075, -D / 2 + 0.02), new THREE.Vector3(cs.surf + 0.07, H - 0.06, D / 2 - 0.035));
+    inside.box.set(new THREE.Vector3(-W / 2 + 0.027, cs.floor + 0.0075, -D / 2 + 0.02), new THREE.Vector3(cs.surf + 0.07, H - 0.063, D / 2 - 0.035));
     // Light strips tucked behind the door's frame, along its top and down its front edge. Real ones are there; the view doesn't draw them.
     const strip = th.inside?.strip ?? 0, white = (k: number): Vec3 => [k, k, k];
     inside.lamps = [
@@ -1014,7 +1003,6 @@ export function createScene(
     const min = none ? [0, 0, 0] as Grid["min"] : [b.min.x - 0.04, b.min.y + pad, b.min.z + pad] as Grid["min"], max = none ? [1, 1, 1] as Grid["max"] : at(b.max, -pad);
     const grid: Grid = { min, max, n: [0, 1, 2].map((a) => (none ? 2 : Math.max(2, Math.round((max[a] - min[a]) / cell) + 1))) as Grid["n"] };
     GI.giGain.value = look.gain;
-    inside.volume?.light.dispose(); inside.volume?.lean.dispose();
     const turning = new Set(state.rotors.map((r) => r.rotor));
     // A fan with lit blades lights the case as a glowing disc would, from both its sides.
     const lamps = [...inside.lamps];
@@ -1027,9 +1015,11 @@ export function createScene(
         lamps.push({ at: [0, 1, 2].map((i) => m[12 + i] + 0.13 * m[8 + i]) as Vec3, u: [0, 1, 2].map((i) => m[i] * k) as Vec3, v: [0, 1, 2].map((i) => m[4 + i] * k) as Vec3, glow: [c.r, c.g, c.b].map((x) => x * th.lamps!.blades * 5) as Vec3 });
       }
     }
-    inside.volume = none ? null : guess(grid, look.sky, lamps);
+    const shown = inside.volume = showLight(guess(grid, look.sky, lamps, floor), grid, floor);
+    blob.material.alphaMap = shown.floor;
     const soup = soupOf(root, LOOK.blackLevel.value, (o) => turning.has(o) || !!o.userData.shade);
-    baker.start({ soup, lamps, sky: look.sky, grid, floor, rays: 0, bounces: 3 }, [20, 180]);
+    const had = baker.start({ soup, lamps, sky: look.sky, grid, floor, rays: 0, bounces: 3 }, [20, 180]);
+    if (had) { shown.to(had, true); baked = true; }
   }
   let framing: Framing | null = null;
   let stopSorting = () => {};
@@ -1057,7 +1047,8 @@ export function createScene(
     LOOK.edgeStrength.value = th.edgeLight ?? 0;
     LOOK.blackLevel.value = th.blackLevel ?? 0;
     inside.box.makeEmpty(); inside.lamps = [];
-    baker.stop(); lit = false;
+    baker.stop(); baked = false;
+    inside.volume?.dispose(); inside.volume = null;
     renderer.toneMappingExposure = real ? th.exposure ?? 1 : 1;
     finish.look.shade = real ? th.finishing?.shade ?? 0 : 0;
     finish.look.bloom = real ? th.finishing?.bloom ?? 0 : 0;
@@ -1093,7 +1084,7 @@ export function createScene(
     blob.scale.set(size.x + 2 * reach, size.z + 2 * reach, 1);
     blob.position.set(mid.x, sy, mid.z);
     blob.visible = !!th.transparent;
-    setFloor(blobTex);
+    blob.material.alphaMap = blobTex;
     // Only the PC's own parts get outlines; the stage, shadows and halos stay clean. A flat sheet (a printed label, a
     // vent, the board's print) gets none either: its outline is the same sheet turned away from the camera, a draw call
     // that shows nothing from the front and a dark patch from behind.
@@ -1776,6 +1767,7 @@ export function createScene(
       clear = clearBoxes(); clearStale = false; clearedAt = now;
       if ((clear && JSON.stringify(clear)) !== was) relabel = true;
     }
+    lighting = !!inside.volume?.step(still ? 1 : dt);
     const target = state.exploded ? 1 : 0;
     const exploding = state.explodeT !== target;
     if (exploding) {
@@ -1839,6 +1831,7 @@ export function createScene(
     if (changing) shadowsStale = true;
     const ms = performance.now();
     if (moved || changing || shift) { settleUntil = ms + SETTLE_MS; lookAgain(); }
+    if (lighting) settleUntil = ms + SETTLE_MS;
     const settling = ms < settleUntil;
     drewLast = settling || controls.moving || (pace > 0 && (fans || pulsing || hold.v > 0));
     let drawn = ms, done = ms;
@@ -1878,7 +1871,7 @@ export function createScene(
       controls.place(new THREE.Vector3().setFromSpherical(s).add(controls.target));
       invalidate();
     },
-    lit: () => lit,
+    lit: () => baked && !lighting,
     holdQuality(level) { heldQuality = level; invalidate(); },
     motionStats() { log ??= new MotionLog(); return log.read(); },
     setPC(pc, t) {
@@ -1957,7 +1950,7 @@ export function createScene(
       controls.dispose();
       labels.dispose();
       baker.stop();
-      inside.volume?.light.dispose(); inside.volume?.lean.dispose();
+      inside.volume?.dispose();
       finish.dispose();
       freeTree(scene);
       for (const t of keep) t.dispose();

@@ -17,45 +17,73 @@ const empty = (() => { const t = new THREE.Data3DTexture(new Uint16Array(4), 1, 
 GI.giLight.value = GI.giLean.value = empty;
 
 const half = THREE.DataUtils.toHalfFloat;
-function picture(data: Float32Array, n: Grid["n"]) {
-  const h = new Uint16Array(data.length);
-  for (let i = 0; i < data.length; i++) h[i] = half(Math.max(-60000, Math.min(60000, data[i])));
-  const t = new THREE.Data3DTexture(h, ...n);
+function picture(n: Grid["n"]) {
+  const t = new THREE.Data3DTexture(new Uint16Array(n[0] * n[1] * n[2] * 4), ...n);
   t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType;
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping;
   t.unpackAlignment = 2;
-  t.needsUpdate = true;
   return t;
 }
 
-export interface LightVolume { light: THREE.Data3DTexture; lean: THREE.Data3DTexture; grid: Grid }
-export const volumeOf = (b: Pick<Baked, "light" | "lean">, grid: Grid): LightVolume => ({ light: picture(b.light, grid.n), lean: picture(b.lean, grid.n), grid });
+/** How long a new answer takes to ease in over the last one, seconds. */
+const EASE = 0.7;
+/** The light as it's shown: it eases from each answer to the next, so the case never changes its light in one frame. */
+export interface LightShown {
+  readonly grid: Grid; readonly light: THREE.Data3DTexture; readonly lean: THREE.Data3DTexture; readonly floor: THREE.DataTexture;
+  /** What to ease to; `now` shows it at once. */
+  to(b: Baked, now?: boolean): void;
+  /** Moves on by dt seconds; true while there's further to go. */
+  step(dt: number): boolean;
+  dispose(): void;
+}
+export function showLight(first: Baked, grid: Grid, spec: FloorSpec): LightShown {
+  const light = picture(grid.n), lean = picture(grid.n), floor = new THREE.DataTexture(new Uint8Array(spec.nx * spec.nz * 4), spec.nx, spec.nz);
+  floor.minFilter = floor.magFilter = THREE.LinearFilter;
+  let from = first, goal = first, k = 1;
+  const mixed = (a: Float32Array, b: Float32Array, i: number, e: number) => a[i] + (b[i] - a[i]) * e;
+  const show = () => {
+    const e = k * k * (3 - 2 * k), l = light.image.data as unknown as Uint16Array, d = lean.image.data as unknown as Uint16Array, f = floor.image.data;
+    for (let i = 0; i < l.length; i++) { l[i] = half(Math.max(-60000, Math.min(60000, mixed(from.light, goal.light, i, e)))); d[i] = half(Math.max(-60000, Math.min(60000, mixed(from.lean, goal.lean, i, e)))); }
+    for (let i = 0; i < goal.floor.length; i++) { const s = 255 * mixed(from.floor, goal.floor, i, e); f[i * 4] = f[i * 4 + 1] = f[i * 4 + 2] = s; f[i * 4 + 3] = 255; }
+    light.needsUpdate = lean.needsUpdate = floor.needsUpdate = true;
+  };
+  show();
+  return {
+    grid, light, lean, floor,
+    to(b, now) {
+      const e = k * k * (3 - 2 * k);
+      // From what shows now, if the last one was still easing in.
+      const at = (x: Float32Array, y: Float32Array) => (k >= 1 ? y : y.map((_, i) => mixed(x, y, i, e)));
+      from = { light: at(from.light, goal.light), lean: at(from.lean, goal.lean), floor: at(from.floor, goal.floor) };
+      goal = b; k = now ? 1 : 0;
+      show();
+    },
+    step(dt) { if (k >= 1) return false; k = Math.min(1, k + dt / EASE); show(); return k < 1; },
+    dispose() { light.dispose(); lean.dispose(); floor.dispose(); },
+  };
+}
 
-/** A stand-in until the bake is back: light coming in through the glass (-x), dimmer away from it. */
-export function guess(grid: Grid, sky: Sky, lamps: Lamp[] = []): LightVolume {
+/** How far from the middle of the floor's square a spot is, 0 to 1 at its edge, and the shadow's own fade toward that edge. */
+const faded = (i: number, j: number, f: FloorSpec) => { const a = Math.hypot((i + 0.5) / f.nx * 2 - 1, (j + 0.5) / f.nz * 2 - 1), k = Math.min(1, Math.max(0, (1 - a) / 0.7)); return { a, fade: k * k * (3 - 2 * k) }; };
+
+/** A stand-in until the bake is back: light coming in through the glass (-x), dimmer away from it, and a round shadow. */
+export function guess(grid: Grid, sky: Sky, lamps: Lamp[], f: FloorSpec): Baked {
   // The lamps' light, spread over the walls it falls on: bright at the top, where most of them are.
   const [W, H, D] = [0, 1, 2].map((a) => grid.max[a] - grid.min[a]), walls = 2 * (W * H + W * D + H * D);
   const sent = lamps.reduce((a, l) => a + (4 * Math.hypot(...l.u) * Math.hypot(...l.v) * (l.glow[0] + l.glow[1] + l.glow[2])) / 3, 0) / walls;
-  const n: Grid["n"] = [4, 4, 4], light = new Float32Array(256), lean = new Float32Array(256);
-  for (let i = 0; i < 64; i++) {
-    const x = (i % 4) / 3, y = (Math.floor(i / 4) % 4) / 3, v = sky.side * (0.85 - 0.4 * x) * (0.7 + 0.3 * y) + sent * (0.5 + y);
+  const [nx, ny, nz] = grid.n, light = new Float32Array(nx * ny * nz * 4), lean = new Float32Array(light.length), floor = new Float32Array(f.nx * f.nz);
+  for (let i = 0; i < nx * ny * nz; i++) {
+    const x = (i % nx) / (nx - 1), y = (Math.floor(i / nx) % ny) / (ny - 1), v = sky.side * (0.85 - 0.4 * x) * (0.7 + 0.3 * y) + sent * (0.15 + 0.5 * y);
     light.set([v, v, v, 0.4], i * 4); lean.set([-0.4 * v, 0.2 * v, 0.05 * v, 0], i * 4);
   }
-  return volumeOf({ light, lean }, { ...grid, n });
+  for (let j = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++) { const { a, fade } = faded(i, j, f); floor[j * f.nx + i] = 0.5 * Math.exp(-7 * a * a) * fade; }
+  return { light, lean, floor };
 }
 
-/** The floor's shadow as an alpha picture, faded out before its edge. */
-export function floorPicture(v: Float32Array, f: FloorSpec) {
-  const d = new Uint8Array(f.nx * f.nz * 4);
-  for (let j = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++) {
-    const a = Math.hypot((i + 0.5) / f.nx * 2 - 1, (j + 0.5) / f.nz * 2 - 1), k = Math.min(1, Math.max(0, (1 - a) / 0.7)), s = Math.round(255 * Math.min(1, Math.max(0, 1 - v[j * f.nx + i])) ** 1.35 * k * k * (3 - 2 * k));
-    d.set([s, s, s, 255], (j * f.nx + i) * 4);
-  }
-  const t = new THREE.DataTexture(d, f.nx, f.nz);
-  t.minFilter = t.magFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
+/** The bake's floor is how much light each spot gets; what's drawn is the shadow, faded out before the picture's edge. */
+export function shadowOf(v: Float32Array, f: FloorSpec) {
+  return v.map((l, k) => Math.min(1, Math.max(0, 1 - l)) ** 1.35 * faded(k % f.nx, Math.floor(k / f.nx), f).fade);
 }
 
 const c = new THREE.Color(), v = new THREE.Vector3();
@@ -119,17 +147,33 @@ export function soupOf(root: THREE.Object3D, black: number, skip: (o: THREE.Obje
 }
 
 /** Bakes in a worker; only the newest job's answers count. Without workers (a test, an old page) the guess stands. */
-export function createBaker(onBaked: (b: Baked, job: BakeJob, done: boolean) => void) {
+/** The last few answers, so the same PC opened on another page has its light at once. */
+const known = new Map<string, Baked>();
+/** What a job's answer depends on, in a few letters. */
+function nameOf({ soup, ...rest }: BakeJob) {
+  let h = 2166136261;
+  for (const a of [new Uint32Array(soup.tri.buffer, soup.tri.byteOffset, soup.tri.length), soup.mat, new Uint32Array(soup.mats.buffer, soup.mats.byteOffset, soup.mats.length)]) for (let i = 0; i < a.length; i++) h = Math.imul(h ^ a[i], 16777619);
+  return `${h >>> 0} ${soup.tri.length} ${JSON.stringify(rest)}`;
+}
+
+export function createBaker(onBaked: (b: Baked, done: boolean) => void) {
   let worker: Worker | null = null, id = 0;
   const stop = () => { worker?.terminate(); worker = null; };
   return {
-    start(job: BakeJob, passes: number[]) {
+    /** Starts on a job; an answer it already has comes back at once, as its return. */
+    start(job: BakeJob, passes: number[]): Baked | undefined {
       stop();
+      const me = ++id, name = nameOf(job), had = known.get(name);
+      if (had) return had;
       if (typeof Worker === "undefined") return;
-      const me = ++id;
       try { worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }); } catch { return; }
       let left = passes.length;
-      worker.onmessage = ({ data }: MessageEvent<Baked & { id: number }>) => { if (data.id !== id) return; left--; onBaked(data, job, !left); if (!left) stop(); };
+      worker.onmessage = ({ data }: MessageEvent<Baked & { id: number }>) => {
+        if (data.id !== id) return;
+        const b = { light: data.light, lean: data.lean, floor: shadowOf(data.floor, job.floor) };
+        if (!--left) { stop(); known.set(name, b); if (known.size > 4) known.delete(known.keys().next().value!); }
+        onBaked(b, !left);
+      };
       worker.onerror = stop;
       worker.postMessage({ id: me, job, passes }, [job.soup.tri.buffer, job.soup.mat.buffer, job.soup.mats.buffer]);
     },
