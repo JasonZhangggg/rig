@@ -161,6 +161,22 @@ describe("the AI picker", () => {
     expect(await picker()).toBeTruthy();
   });
 
+  it("sends the question when Rig couldn't check Claude Code, instead of holding it", async () => {
+    const ai = createDemoAi(fast);
+    await ai.host.setMode("claude-code");
+    ai.ai.status = async () => ({ mode: "claude-code", state: "error", message: "Rig couldn't check Claude Code on this PC: It didn't answer within 20 seconds." });
+    const client = new DemoClient();
+    client.shelf.delay = 0;
+    render(<RigApp client={client} host={{ ai }} />);
+    await go("chat");
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    fireEvent.change(box, { target: { value: "Why is it loud?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(await screen.findByText("Why is it loud?", { selector: ".bubble" })).toBeTruthy();
+    expect(screen.queryByText(/Your question waits below/)).toBeNull();
+  });
+
   it("sends a put-off question by itself once a way is set, and clears it from the box", async () => {
     open();
     fireEvent.click(within(await picker()).getByRole("button", { name: "Choose later" }));

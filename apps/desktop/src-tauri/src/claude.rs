@@ -665,6 +665,59 @@ mod tests {
         assert!(choice_problem(r"\\wsl.localhost\Ubuntu\usr\bin\claude").unwrap_err().contains("inside WSL"));
     }
 
+    /// A stand-in for the claude program: a shell script, in a folder removed when the test ends.
+    #[cfg(unix)]
+    fn fake(script: &str) -> (RunDir, PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = RunDir::new().unwrap();
+        let exe = dir.0.join("claude");
+        std::fs::write(&exe, format!("#!/bin/sh\n{script}\n")).unwrap();
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        (dir, exe)
+    }
+
+    #[cfg(unix)]
+    async fn run_fake(script: &str, quiet_limit: Duration) -> (Result<Done, String>, Vec<String>) {
+        let (_dir, exe) = fake(script);
+        let lines = Mutex::new(Vec::new());
+        let r = run_exe(&exe, &Runs::default(), "r".into(), req(json!({ "prompt": "Hi", "system": "s", "builtIn": [] })), quiet_limit, |l| lines.lock().unwrap().push(l)).await;
+        (r, lines.into_inner().unwrap())
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_run_that_never_says_anything_is_stopped_with_what_to_do() {
+        let (r, lines) = run_fake("sleep 30", Duration::from_millis(200)).await;
+        assert!(r.unwrap_err().contains("Try again"));
+        assert!(lines.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_run_that_has_started_may_be_quiet_for_longer_than_the_limit() {
+        let (r, lines) = run_fake("echo started; sleep 1; echo answered", Duration::from_millis(600)).await;
+        assert_eq!(r.unwrap().code, 0);
+        assert_eq!(lines, ["started", "answered"]);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn not_hearing_whether_its_signed_in_isnt_signed_out() {
+        let (_dir, exe) = fake("case $1 in --version) echo '2.1.358 (Claude Code)';; *) sleep 30;; esac");
+        assert!(ask_info(&exe, Duration::from_millis(500)).await.unwrap_err().contains("Check again"));
+        let (_dir, exe) = fake("case $1 in --version) echo '2.1.358 (Claude Code)';; *) echo '{\"loggedIn\": false}'; exit 1;; esac");
+        assert_eq!(ask_info(&exe, Duration::from_secs(5)).await.unwrap().logged_in, Some(false));
+    }
+
+    #[test]
+    fn claude_desktops_alias_isnt_claude_code() {
+        // Claude Desktop from the Store leaves a claude.exe here that opens the app, often before Claude Code's folder on PATH.
+        let alias = r"C:\Users\me\AppData\Local\Microsoft\WindowsApps\claude.exe";
+        assert!(opens_claude_desktop(Path::new(alias)));
+        assert!(!opens_claude_desktop(Path::new(r"C:\Users\me\.local\bin\claude.exe")));
+        assert!(!opens_claude_desktop(Path::new(r"C:\Users\me\AppData\Roaming\npm\claude.cmd")));
+    }
+
     #[test]
     fn keeps_the_end_of_stderr() {
         assert_eq!(tail("abcdef", 3), "def");

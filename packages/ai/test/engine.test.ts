@@ -188,7 +188,7 @@ const SIGNED_IN: ClaudeCodeInfo = { installed: true, version: "2.1.334", loggedI
  * The person's Claude Code, replaying stream-json lines. When a line hands a call to one of Rig's tools back to Claude,
  * the call goes to Rig over MCP first, from `caller` (by default a peer for the run's own session), as Claude Code does.
  */
-function claudeCode(script: (run: ClaudeCodeRun) => Lines, o: { info?: ClaudeCodeInfo; caller?: (run: ClaudeCodeRun) => McpPeer; unplaced?: true; bridge?: ReturnType<typeof bridge> } = {}) {
+function claudeCode(script: (run: ClaudeCodeRun) => Lines, o: { info?: ClaudeCodeInfo | Promise<never>; cantStart?: string; caller?: (run: ClaudeCodeRun) => McpPeer; unplaced?: true; bridge?: ReturnType<typeof bridge> } = {}) {
   const b = o.bridge ?? bridge();
   const runs: ClaudeCodeRun[] = [];
   const answers: unknown[] = [];
@@ -196,6 +196,7 @@ function claudeCode(script: (run: ClaudeCodeRun) => Lines, o: { info?: ClaudeCod
     info: async () => o.info ?? SIGNED_IN,
     openSignIn: async () => {},
     async run(req, onLine, signal) {
+      if (o.cantStart) throw new Error(o.cantStart);
       runs.push(req);
       const peer = req.rigTools && (o.caller?.(req) ?? { id: `cc-${runs.length}`, session: req.rigTools.session, since: "2026-12-02T12:00:00.000Z" });
       if (peer) { b.connect(peer); await b.rpc(peer.id, "initialize", { protocolVersion: "2025-11-25", clientInfo: { name: "claude-code" } }); }
@@ -368,12 +369,21 @@ describe("your own Claude Code", () => {
     expect(of(await collect(b.ai, b.live), "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
   });
 
+  it("answers and looks things up while checking Claude Code is too slow to say anything", async () => {
+    const slow = new Promise<never>(() => {});
+    const asked = await claudeCodeAi(claudeCode(() => captured(), { info: slow }));
+    expect(said(await collect(asked.ai, asked.live))).toBe("Game Mode is off, so I put a card above to turn it on.");
+    const looked = await claudeCodeAi(claudeCode(() => result({ structured_output: { found: true, url: BOARD_PDF, title: "Manual" } }), { info: slow }));
+    expect(await looked.ai.findManual(board)).toEqual({ url: BOARD_PDF, title: "Manual" });
+  });
+
   it("says plainly when Claude Code is missing, signed out or out of its limit", async () => {
-    const missing = await claudeCodeAi(claudeCode(() => [], { info: { installed: false } }));
+    const missing = await claudeCodeAi(claudeCode(() => [], { info: { installed: false }, cantStart: "Claude Code isn't installed on this PC. Install it from Settings." }));
     expect(await missing.ai.status()).toEqual({ mode: "claude-code", state: "missing" });
     const chosen = await claudeCodeAi(claudeCode(() => [], { info: { ...SIGNED_IN, path: "D:\\Tools\\claude.exe", chosen: true } }));
     expect(await chosen.ai.status()).toEqual({ mode: "claude-code", state: "ready", version: "2.1.334", account: "Claude subscription", path: "D:\\Tools\\claude.exe", chosen: true });
     await expect(missing.ai.ask(missing.live, () => {})).rejects.toMatchObject({ name: "AiUnavailable", message: expect.stringContaining("isn't installed") });
+    await expect(missing.ai.findManual(board)).rejects.toMatchObject({ name: "AiUnavailable", message: expect.stringContaining("isn't installed") });
 
     const out = await claudeCodeAi(claudeCode(() => [{ type: "result", subtype: "success", is_error: true, api_error_status: 429, result: "Claude AI usage limit reached" }]));
     const events = await collect(out.ai, out.live);
