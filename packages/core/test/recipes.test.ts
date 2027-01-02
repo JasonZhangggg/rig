@@ -3,7 +3,7 @@
 // as the helper sees it.
 
 import { describe, expect, it } from "vitest";
-import { RECIPES, RECIPE_SETS, canonicalRecipe, recipeCaution, recipeMisfit, cardTier, setSteps, checkStep, commandHash, helperStep, recipeCommand, recipeSetting, stepHash, stepsTitle, takesEffectWords, type Command, type RecipeStep } from "../src";
+import { RECIPES, RECIPE_SETS, canonicalRecipe, recipeCaution, recipeMisfit, cardTier, setSteps, checkStep, commandHash, helperStep, recipeCommand, recipeSetting, stepHash, stepsTitle, takesEffectWords, writesPolicy, type Command, type RecipeStep } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const recipe = (id: string, params: Record<string, unknown>) => ({ kind: "recipe", id, params }) as RecipeStep;
@@ -163,7 +163,7 @@ describe("Rig's recipe sets", () => {
       { kind: "registry", key: "HKLM\\Software\\Policies\\Microsoft\\Dsh", value: "AllowNewsAndInterests" },
       { kind: "registry", key: "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppPrivacy", value: "LetAppsRunInBackground" },
     ]);
-    for (const c of cmds) expect(c.run).toContain("managed by a work or school");
+    for (const c of cmds) expect(writesPolicy(c)).toBe(true);
     expect(cmds[3].run).toContain("-Name 'LetAppsRunInBackground' -Type DWord -Value 2");
     expect(built(recipeCommand(recipe("backgroundStoreApps", { state: "on" }))).run).toContain("-Value 0");
   });

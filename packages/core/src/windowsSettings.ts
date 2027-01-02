@@ -3,7 +3,7 @@
 
 import { CLEAR_TEMP_WORDS, type Command, type HelperStep, type TouchChange } from "./change";
 import type { Change } from "./client";
-import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, policyOwner, recipeCommand, recipeCaution, recipeMisfit, registryWord, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
+import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, policyOwner, recipeCommand, recipeCaution, recipeMisfit, registryWord, withoutOldGuard, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
 
 /** One value a recipe sets: a registry value (policies included) or how a service starts, with what each param value writes. */
 type Place =
@@ -197,7 +197,7 @@ function nowIn(r: Recipe, read: SettingsRead | null): SettingNow {
 }
 
 /** The PC a setting is judged for. `os` is Windows as it names itself ("Windows 11 Pro"), `cpu` the processor's name. */
-export interface SettingsPC { kind: "tower" | "laptop"; memoryGb?: number; os?: string; cpu?: string }
+export interface SettingsPC { kind: "tower" | "laptop"; memoryGb?: number; os?: string; cpu?: string; /** A work or school manages it. */ managed?: boolean }
 
 /** Policies only Windows Enterprise and Education follow, by the recipe that sets them. */
 const ENTERPRISE_ONLY = new Set(["consumerFeatures", "lockScreen"]);
@@ -206,8 +206,12 @@ const ELEVEN_ONLY = new Set(["taskbarAlignment", "widgets", "startLayout", "star
 /** Processors from before Copilot+ PCs, which Recall needs. One Rig doesn't know counts as able to have it. */
 const BEFORE_COPILOT = /\bi[3579]-\d|\bRyzen(?:\(TM\))? (?:Threadripper |[3579] )(?:PRO )?\d{4}|\bXeon\b|\bPentium\b|\bCeleron\b/i;
 
+/** Whether a work or school decides a setting on this PC: it's a policy, and they manage the PC. Rig changes it neither way. */
+export const settingLocked = (id: string, pc: SettingsPC): boolean => !!pc.managed && !!RECIPES.find((r) => r.id === id)?.policy?.length;
+
 /** Why a setting's change does nothing on this PC, or isn't meant for it, in a few words, or null. */
 export function settingMisfit(step: RecipeStep, pc: SettingsPC): string | null {
+  if (settingLocked(step.id, pc)) return "Your work or school decides it";
   const no = recipeMisfit(step, pc);
   if (no) return no;
   const leaves = Object.values(step.params)[0] !== RECIPES.find((r) => r.id === step.id)?.windows;
@@ -226,6 +230,8 @@ export interface SettingRow {
   now: SettingNow;
   /** Why the change isn't meant for this PC, or null. Putting Windows' own value back is always open. */
   misfit: string | null;
+  /** A work or school decides it, so Windows' own value can't be put back from here either. */
+  locked: boolean;
   /** The cost of the change, shown on the row before the person opens it. */
   caution?: string;
 }
@@ -245,7 +251,7 @@ export function settingGroups(read: SettingsRead | null, pc: SettingsPC, search 
     rows: SETTING_RECIPES.filter((r) => r.group === group && words.every((w) => text(r).includes(w) || GROUP_TITLES[group].toLowerCase().includes(w))).map((recipe) => {
       const first = Object.entries(recipe.params)[0];
       const change: RecipeStep = { kind: "recipe", id: recipe.id, params: first ? { [first[0]]: "values" in first[1] ? first[1].values.find((v) => v !== recipe.windows) ?? first[1].values[0] : first[1].max } : {} };
-      return { recipe, now: nowIn(recipe, read), misfit: settingMisfit(change, pc), caution: recipeCaution(change) };
+      return { recipe, now: nowIn(recipe, read), misfit: settingMisfit(change, pc), locked: settingLocked(recipe.id, pc), caution: recipeCaution(change) };
     }),
   })).filter((g) => g.rows.length > 0);
 }
@@ -333,7 +339,7 @@ function settingByRun(run: string): RecipeStep | undefined {
       return [(recipeCommand(step) as Command).run, step];
     }) : [];
   }));
-  const found = byRun.get(run);
+  const found = byRun.get(withoutOldGuard(run));
   if (found) return found;
   // A number setting: try each number in the script.
   for (const r of SETTING_RECIPES) {
