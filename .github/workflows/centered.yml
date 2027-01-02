@@ -1,0 +1,28 @@
+# Scratch: measures icon and arrow alignment on Windows. Never merged.
+name: Centered arrows, measured
+on: { push: { branches: [claude/centered-arrows-shots], paths: ["centered/go", ".github/workflows/centered.yml"] } }
+permissions: { contents: write }
+jobs:
+  measure:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    strategy:
+      fail-fast: false
+      matrix: { include: [ { name: main, ref: main }, { name: fixed, ref: claude/centered-arrows }, { name: build, ref: claude/every-click } ] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tool }
+      - uses: actions/checkout@v4
+        with: { path: app, ref: "${{ matrix.ref }}" }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: app/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd app && pnpm install --frozen-lockfile
+      - run: mkdir run && cd run && npm init -y && npm i playwright-core@1.63.0 && cp ../tool/centered/audit.mjs . && node ../tool/centered/seed.mjs ../app
+      - run: cd run && CHANNEL=msedge node audit.mjs ../app ../out ${{ matrix.name }}
+        timeout-minutes: 20
+      - if: always()
+        run: |
+          cd tool && mkdir -p centered/out && cp -r ../out/. centered/out/ && git config user.name Claude && git config user.email noreply@anthropic.com
+          git add centered/out && git commit -qm "measured: ${{ matrix.name }}" && for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep 4; done
