@@ -154,6 +154,7 @@ export interface ValueRow { name: string; code?: string; before?: string; after?
 /** The values a change touches, one line each: "Game recording: On → Off". Past a few, how many more wait below. */
 export function ValueRows({ rows, label, max = 4 }: { rows: ValueRow[]; label: string; max?: number }) {
   const names = useAppNames();
+  if (!rows.length) return null;
   const shown = rows.slice(0, max), more = rows.length - shown.length;
   return (
     <ul className="vr-list" aria-label={label}>

@@ -175,7 +175,8 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
           {unknown && <span className="faint">The new value is in the change script below.</span>}
         </Row>
         {look.checked && ready && <Row label="Rig checked">{look.checked(ready)}</Row>}
-        <Row label="Undo" tone={noUndo ? "cc-no" : undefined}>{!red && look.amber.saved ? "Yes. Rig saves how it is now, and Undo puts it back." : undo}</Row>
+        {/* A change the helper makes says its own undo: a download has nothing to save first, Undo deletes the file. */}
+        <Row label="Undo" tone={noUndo ? "cc-no" : undefined}>{!red && look.amber.saved && !look.plainWhat ? "Yes. Rig saves how it is now, and Undo puts it back." : undo}</Row>
         <Row label="Risk" tone={red ? "cs-risk is-high" : t.verdict.status === "allowed" && t.verdict.tier <= 1 ? "cs-risk is-low" : "cs-risk"}>{red ? look.red.risk : look.amber.risk}</Row>
       </dl>
       {look.caution && <p className="callout warn"><strong>Read first:</strong> {look.caution}</p>}

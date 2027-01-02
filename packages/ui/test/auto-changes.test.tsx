@@ -39,7 +39,7 @@ async function askIn(client: DemoClient, q: string) {
 
 /** The card is up and waiting for the person, and nothing was applied. */
 async function waits(apply: { mock: { calls: unknown[] } }) {
-  await screen.findByRole("button", { name: /Show what runs|Read current settings|^Apply$/ });
+  await screen.findByRole("button", { name: /^(Review|Apply)$/ });
   await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
   expect(apply.mock.calls).toHaveLength(0);
   expect(screen.queryByText(RAN)).toBeNull();
@@ -57,7 +57,7 @@ describe("Auto runs a green card from Rig's own chat", () => {
     const card = note.closest("section")!;
     expect(apply).toHaveBeenCalledTimes(1);
     expect(apply.mock.calls[0][2]).toMatchObject({ by: "rig" });
-    expect(within(card).getByText("Applied")).toBeTruthy();
+    expect(within(card).getByText("It worked. Rig checked it afterwards.")).toBeTruthy();
     expect(within(card).getByRole("button", { name: /^Undo/ })).toBeTruthy();
   });
 });

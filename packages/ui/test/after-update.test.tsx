@@ -18,7 +18,7 @@ async function show(route: string, client: DemoClient, pc = "demo-atlas", host?:
   render(<RigApp client={client} host={host} />);
   await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
 }
-beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; window.scrollBy = () => {}; });
 afterEach(() => cleanup());
 const pcsOf = (c: DemoClient) => (c as unknown as { pcs: Record<string, { changes: Change[] }> }).pcs;
 function fast() { const pace = DemoClient.pace; DemoClient.pace = 0; onTestFinished(() => { DemoClient.pace = pace; }); }
@@ -44,9 +44,11 @@ const meta = (row: HTMLElement) => within(row).getByText(/ By you\./).textConten
 
 async function makeAgain(row: HTMLElement, idx = 0) {
   fireEvent.click(within(row).getAllByRole("button", { name: "Make it again…" })[idx]);
-  fireEvent.click(await within(row).findByRole("button", { name: "Read current settings" }));
-  fireEvent.click(await within(row).findByRole("button", { name: "Show what runs" }));
-  const apply = within(row).getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+  fireEvent.click(await within(row).findByRole("button", { name: "Review" }));
+  const apply = await within(row).findByRole("button", { name: "Apply" }) as HTMLButtonElement;
+  // The sheet shows the script it ran the first time too; this is the card's own, open to read before Apply.
+  const script = within(apply.closest("section")!).getByRole("region", { name: "Change script" });
+  expect([...row.querySelectorAll("details")].filter((d) => d.contains(script) && !d.open)).toEqual([]);
   await waitFor(() => expect(apply.disabled).toBe(false));
   fireEvent.click(apply);
 }
@@ -63,7 +65,7 @@ describe("a change an update put back", () => {
     await makeAgain(sheet);
     await waitFor(() => expect(meta(row)).toBe("By you. You made it again after the update."));
     expect(within(sheet).queryByRole("button", { name: "Apply" })).toBeNull();
-    expect(within(sheet).getByRole("region", { name: "Changes a registry value" })).toBeTruthy();
+    expect(within(sheet).getByRole("region", { name: "Change one setting" })).toBeTruthy();
     expect(document.activeElement).not.toBe(document.body);
   });
 
@@ -93,7 +95,7 @@ describe("a change an update put back", () => {
     const row = await keptRow();
     const sheet = opened(row);
     await makeAgain(sheet, 0);
-    await within(sheet).findByRole("region", { name: "Changes a registry value" });
+    await within(sheet).findByRole("region", { name: "Change one setting" });
     await waitFor(() => expect(pcsOf(client)["demo-atlas"].changes.filter((c) => c.title === "Kept change")).toHaveLength(2));
     await new Promise((r) => setTimeout(r, 50));
     expect(within(sheet).getAllByRole("button", { name: "Make it again…" })).toHaveLength(1);
@@ -120,7 +122,7 @@ describe("a change an update put back", () => {
     const again = within(sheet).getByRole("button", { name: "Make it again…" });
     again.focus();
     fireEvent.click(again);
-    await within(sheet).findByRole("button", { name: "Read current settings" });
+    await within(sheet).findByRole("button", { name: "Review" });
     expect(document.activeElement).toBe(again);
     expect(again.textContent).toBe("Close");
     fireEvent.click(within(sheet).getByRole("button", { name: "Not now" }));
