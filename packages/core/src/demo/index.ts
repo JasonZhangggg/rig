@@ -1444,6 +1444,7 @@ export class DemoClient implements RigClient {
   async addManualLink(id: string, target: ManualTarget, url: string): Promise<Manual> { return this.shelf.link(id, target, url); }
   async addManualFile(id: string, target: ManualTarget, file: { name: string; bytes: number }): Promise<Manual> { return this.shelf.add(id, target, file); }
   async manualFile(id: string, mid: string): Promise<ArrayBuffer> { await sleep(300); return this.shelf.file(id, mid); }
+  async manualAtHand(id: string, mid: string): Promise<ArrayBuffer | null> { return this.shelf.file(id, mid).catch(() => null); }
   async saveManualPages(id: string, mid: string, pages: ManualPage[], diagrams: ManualDiagram[]): Promise<Manual> { return this.shelf.save(id, mid, pages, diagrams); }
   async searchManuals(id: string, q: string, opts?: { manualId?: string; limit?: number }): Promise<ManualHit[]> { return this.shelf.search(id, q, opts); }
   async manualPage(id: string, mid: string, n: number): Promise<ManualPage | null> { return this.shelf.page(id, mid, n); }

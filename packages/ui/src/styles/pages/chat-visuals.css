@@ -28,3 +28,71 @@
   .viz-keys { display: grid; gap: 6px; }
   .viz-keys .viz-fig { margin-left: auto; }
 }
+
+/* The board (Board.tsx): My PC's own drawing of it, everything stepped back but the spot, its line and its name. The
+   names keep the height of the drawing, so each stands level with the end of its line. */
+.viz-board { display: grid; grid-template-columns: minmax(0, 270px) 170px; justify-content: center; gap: 14px; }
+.viz-board[data-side="left"] { grid-template-columns: 170px minmax(0, 270px); }
+.viz-board[data-side="left"] .viz-board-names { order: -1; text-align: right; }
+.viz-board .bp-plan { position: static; display: block; width: 100%; height: auto; margin: 0; }
+.viz-board .bp-plan .it { cursor: default; }
+.viz-board .bp-plan text { display: none; }
+.viz-board .bp-plan [data-look="pick"] .p { stroke-width: 2; }
+.viz-board .bp-plan .ld { display: inline; }
+.viz-board .bp-plan .ld path { stroke: var(--obj-hi); stroke-width: 1.5; }
+.viz-board .bp-plan .ld circle { fill: var(--obj-hi); }
+.viz-board-names { position: relative; }
+.viz-board-names b { position: absolute; inset-inline: 0; margin-top: -10px; font-size: 14px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+
+/* A header's pins (Pins.tsx): a dark part as on the board, with the names on the page around it. */
+.viz-pins { --gap: 8px; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 84px)); justify-content: center; font-size: 13px; line-height: 18px; }
+.viz-pins[data-on-end] { grid-template-columns: none; grid-auto-rows: 42px; }
+.viz-pins-base { border-radius: 8px; background: var(--obj-1); }
+.viz-pin { display: grid; place-items: center; place-self: center; width: 28px; height: 28px; margin: 7px; border-radius: 50%; background: var(--obj-4); color: var(--obj-ink); font-size: 12px; font-style: normal; font-weight: 600; line-height: 1; }
+.viz-pin[data-first] { border-radius: 4px; }
+.viz-pin[data-empty] { background: none; box-shadow: inset 0 0 0 1px var(--obj-4); color: var(--obj-5); font-weight: 400; }
+.viz-pin[data-lit] { background: var(--obj-hi); color: var(--obj-0); }
+.viz-pin-name { align-self: start; margin: var(--gap) 4px 0; padding-top: 5px; border: 0 solid var(--line-strong); color: var(--text-2); text-align: center; text-wrap: balance; }
+.viz-pin-name[data-side="before"] { align-self: end; margin: 0 4px var(--gap); padding: 0 0 5px; }
+.viz-pin-name[data-wide] { border-top-width: 1px; }
+.viz-pin-name[data-side="before"][data-wide] { border-width: 0 0 1px; }
+.viz-pins[data-picked] .viz-pin-name { color: var(--text-3); }
+.viz-pins .viz-pin-name[data-lit] { color: var(--text); font-weight: 600; }
+.viz-pins[data-on-end] .viz-pin-name { align-self: center; margin: 0 0 0 var(--gap); padding: 4px 0 4px 8px; text-align: left; }
+.viz-pins[data-on-end] .viz-pin-name[data-side="before"] { margin: 0 var(--gap) 0 0; padding: 4px 8px 4px 0; text-align: right; }
+.viz-pins[data-on-end] .viz-pin-name[data-wide] { align-self: stretch; display: grid; align-content: center; margin-block: 8px; border-width: 0 0 0 1px; }
+.viz-pins[data-on-end] .viz-pin-name[data-side="before"][data-wide] { border-width: 0 1px 0 0; }
+
+/* Ports (Ports.tsx). */
+.viz-ports { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr)); gap: 18px 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 18px; }
+.viz-ports li { display: grid; align-content: start; min-width: 0; }
+.viz-ports svg { width: 65px; height: 35px; margin-left: -11px; }
+.viz-ports path { fill: none; stroke: var(--data-quiet); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.viz-ports [data-state="used"] path { fill: var(--data-quiet); }
+.viz-ports [data-state="maybe"] path { stroke-dasharray: 4 3; }
+.viz-ports [data-pick] path { fill: var(--hi-wash); stroke: var(--hi); }
+.viz-ports [data-state="used"][data-pick] path { fill: var(--hi); }
+.viz-ports b { font-weight: 500; }
+.viz-ports [data-pick] b { font-weight: 600; }
+.viz-ports span { color: var(--text-3); overflow-wrap: anywhere; }
+
+/* A manual's page (Page.tsx): white paper in both themes, in a frame that keeps its height while the page opens. */
+.viz-page { position: relative; display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: var(--r-btn); background: var(--surface-2); cursor: pointer; }
+.viz-page::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); }
+.viz-page-sheet { position: absolute; }
+.viz-page canvas { display: block; background: var(--paper); }
+.viz-page[data-state="opening"] canvas { visibility: hidden; }
+.viz-page-ring { position: absolute; box-sizing: content-box; margin: -6px; padding: 4px; border: 2px solid var(--accent-on-paper); border-radius: 6px; }
+.viz-page-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); font-size: 13px; }
+.viz-page-none { margin: 0; color: var(--text-2); }
+
+@container viz (max-width: 420px) {
+  .viz-board { grid-template-columns: minmax(0, 1fr) 84px; }
+  .viz-board[data-side="left"] { grid-template-columns: 84px minmax(0, 1fr); }
+  .viz-board-names b { font-size: 13px; }
+  .viz-pins { font-size: 12px; line-height: 16px; }
+  .viz-ports { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .viz-ports li { grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 10px; }
+  .viz-ports svg { width: 52px; height: 28px; margin: 0 -5px; }
+  .viz-ports span { text-align: right; }
+}

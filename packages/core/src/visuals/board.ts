@@ -42,8 +42,11 @@ const lower = (s: string) => s.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()
 
 const inIt = (s: SlotUse | undefined) => (!s || s.state === "unknown" ? "Rig can't see what's in it" : s.state === "free" ? "free" : `in use${s.what ? `, ${s.what}` : ""}`);
 
-function show(d: VisualData, board: BoardShape, title: string, spots: readonly BoardItem[], note: string | undefined, more: readonly (string | undefined)[]): Built {
-  const own = ownLayout(board), names = spots.map((i) => spotName(i, own)), notes = [note, own ? undefined : TYPICAL].filter(Boolean);
+/** As many names as fit down one side of the drawing. */
+const MOST = 10;
+
+function show(d: VisualData, board: BoardShape, title: string, all: readonly BoardItem[], note: string | undefined, more: readonly (string | undefined)[]): Built {
+  const own = ownLayout(board), spots = all.slice(0, MOST), names = spots.map((i) => spotName(i, own)), notes = [note, own ? undefined : TYPICAL].filter(Boolean);
   const visual: BoardVisual = {
     kind: "board", title, sub: boardName(d.view), board: drawn(board), spots: spots.map((i) => i.id), label: listed([...new Set(names)]),
     ...(notes.length ? { note: notes.join(" ") } : {}), open: appLink({ kind: "part", part: "motherboard", tab: "slots" }),
