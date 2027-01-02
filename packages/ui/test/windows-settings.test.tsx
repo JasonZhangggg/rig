@@ -252,6 +252,20 @@ describe("Windows settings", () => {
     expect((await dialog("Update timing").findAllByText(/driver/i)).length).toBeGreaterThan(0);
   });
 
+  it("doesn't offer Game Bar recording on while a policy holds it off for everyone, and says how it goes back", async () => {
+    fast();
+    const client = new DemoClient();
+    const full = await client.readSettings("demo-atlas");
+    Object.assign(client, { readSettings: async () => new Map([...full, ["gameRecording", ["1", "1"]], ["own:gameRecording", ["0"]]]) });
+    await show(client, "demo-atlas", "windows/performance");
+    await waitFor(() => expect(stateOf("Game Bar recording").textContent).toBe("Off, set for everyone here"));
+    press("Game Bar recording");
+    const sheet = dialog("Game Bar recording");
+    expect((sheet.getByRole("radio", { name: /^On/ }) as HTMLInputElement).disabled).toBe(true);
+    expect(sheet.getByText("It's turned off for everyone who uses this PC. If Rig did that, undo it from Changes.")).toBeTruthy();
+    expect(sheet.queryByRole("button", { name: /Read current|Apply|Show what runs/ })).toBeNull();
+  });
+
   it("says who decides a policy on a PC a work or school manages, and offers no change to it", async () => {
     fast();
     const client = new DemoClient();

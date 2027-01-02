@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { APPROVE_DECLINED, ApiError, SETTING_RECIPES, settingsReadScripts, windowsRead, SYNC_SEND_ALL, STEP_DIFFERS, checkStep, recipeCommand, stepHash, fixSteps, LocalClient, MemoryStore, type ActionCall, type Allowed, type ApplyReply, type Change, type ChatEvent, type Command, type StepRpc, type HelperLink, type HelperStep, type MachineSync, type PC, type PcRead, type PcReadResult, type PcReadSpec, type PreviewReply, type Snapshot, type Step, type UndoReply } from "../src";
+import { APPROVE_DECLINED, ApiError, SETTING_RECIPES, settingsReadScripts, windowsRead, SYNC_SEND_ALL, STEP_DIFFERS, checkStep, policyCommand, recipeCommand, stepHash, fixSteps, LocalClient, MemoryStore, type ActionCall, type Allowed, type ApplyReply, type Change, type ChatEvent, type Command, type StepRpc, type HelperLink, type HelperStep, type MachineSync, type PC, type PcRead, type PcReadResult, type PcReadSpec, type PreviewReply, type Snapshot, type Step, type UndoReply } from "../src";
 import { SimulatedLink, fixtures } from "../src/demo";
 import type { CloudClient } from "../src/cloud";
 import type { ChatRequest, ReadNow, RigAi } from "../src";
@@ -749,6 +749,16 @@ describe("LocalClient", () => {
       expect((await client.undoStep(client.id, "u1")).outcome).toBe("undone");
       expect((await client.changes(client.id)).map((c) => c.status)).toEqual(["undone"]);
       expect(helper.calls).toEqual(["step.preview", "step.apply", "step.undo"]);
+      client.stop();
+    });
+
+    it("drops an older Rig's look for a work or school from a policy card still waiting, since the helper looks now", async () => {
+      const { client, helper } = withCommands();
+      await client.start();
+      const now = policyCommand({ scope: "machine", key: "Microsoft\\Edge", name: "StartupBoostEnabled", type: "dword", value: 0 }) as Command;
+      const old = { ...now, run: `if (Get-ChildItem -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Enrollments') { throw 'This PC is managed by a work or school (it is joined to a domain or enrolled in device management), so Rig won''t change its policies. Ask whoever manages it.' }\n${now.run}` };
+      await client.previewStep(client.id, { kind: "command", cmd: old }, false);
+      expect((helper.seen[0].params as { step: { cmd: Command } }).step.cmd.run).toBe(now.run);
       client.stop();
     });
 
