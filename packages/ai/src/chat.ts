@@ -1838,6 +1838,8 @@ const failed = (content: string): ToolOutcome => ({ content, isError: true });
 
 const NO_MORE_CARDS = "Rig won't show another change in this answer. Either Rig refused the last one, someone else manages this PC, or it was the last try in a row. Say in words what happened and what the person can do. Don't look for another way to make the change.";
 
+const NO_HANDS = "This answer is about a card's result, not something the person just asked, so nothing is clicked or typed in their apps here. Offer another way on a card, which waits for them, or say what they could ask for.";
+
 /** What the computer tool does that only looks. */
 const LOOKS = ["screenshot", "wait"];
 
@@ -1872,6 +1874,8 @@ export async function runTool(name: string, raw: unknown, ctx: ChatContext, s: T
   const input = (raw ?? {}) as Record<string, unknown>;
   if (taints(name, input)) s.tainted = true;
   if (ctx.afterCard === "last" && offersChange(name, input)) return failed(NO_MORE_CARDS);
+  // Auto may run a step in an app without asking, and a result that comes back by itself isn't the person asking.
+  if (ctx.afterCard && (name === "app_do" || name === "app_input")) return failed(NO_HANDS);
   switch (name) {
     case "show_steps": {
       const steps = Array.isArray(input.steps) ? input.steps.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, 10) : [];
@@ -2357,7 +2361,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
             continue;
           }
           const out = !member(u) ? await runTool(u.name, u.input, ctx, s, show, now)
-            : ctx.afterCard === "last" && !LOOKS.includes(u.name) ? failed(NO_MORE_CARDS)
+            : ctx.afterCard && !LOOKS.includes(u.name) ? failed(ctx.afterCard === "last" ? NO_MORE_CARDS : NO_HANDS)
             : await runToolsetMember(u.name, u.input, ctx, s).finally(() => sayDid(s, show));
           if ("read" in out) continue;
           if (out.isError) broke = true;

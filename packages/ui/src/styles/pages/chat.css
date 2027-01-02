@@ -390,6 +390,8 @@
 
 /* Answers read best at about 65 characters a line. */
 .msg.claude .body > :is(p, ul, ol) { max-width: 68ch; }
+/* Over a change card the words run to the card's own edge, so the two read as one answer. */
+.msg.claude .body:has(> .step-cards, > .plan-card) > :is(p, ul, ol) { max-width: none; }
 
 /* What Rig is doing while it answers, and afterwards the record of it, folded at the top of the answer. */
 .activity { color: var(--text-3); font-size: 13px; line-height: 1.45; }
@@ -515,8 +517,6 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .plan-check td:nth-child(3) { font-weight: 500; }
 .plan-check td:last-child { text-align: right; white-space: nowrap; }
 .plan-check .faint { margin: 0; font-size: 12px; }
-/* The next step's own card sits flat inside the plan's, under a hairline. */
-.plan-body .step-card { padding: 10px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
 .plan-act { margin-top: 0; }
 .plan-together { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r); background: var(--hi-wash); }
 .plan-together .proposal-foot { border-top: 0; padding-top: 4px; }

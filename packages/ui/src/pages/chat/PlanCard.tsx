@@ -3,7 +3,7 @@ import {
   checkRows, helperStep, isRestart, itemState, itemTitle, machineWord, nativeRows, nextIndex, progress, togetherRun, undoOrder,
   type ChangeItem, type CheckItem, type ChatMessage, type DiffRow, type ItemState, type Plan, type PlanItem,
 } from "@rig/core";
-import { StepCard } from "../../components/change";
+import { ChatStep } from "../../components/change";
 import { dateText } from "../../dateText";
 import { planCanUndo, type PlanAct } from "../../planActions";
 import { useActions, useStillPC } from "../../state";
@@ -172,16 +172,15 @@ export function PlanCard({ m }: { m: ChatMessage & { plan: Plan } }) {
                 {i.kind === "change" && i.step.kind === "fix" && i.error && <p className="cc-note cc-no" role="alert">{i.error}</p>}
                 {i.kind === "check" && (i.before || i.after || now) && <CheckTable c={i} word={word} />}
                 {isRestart(i) && (now || st === "restarting") && <AfterRestartLine />}
-                {/* The next step opens its own card, the same card it would have alone. */}
+                {/* The next step opens here, with the same list, buttons and checks it would have on a card of its own. */}
                 {now && i.kind === "change" && !inRun && i.step.kind !== "fix" && typeof helperStep(i.step) !== "string" && (
-                  <StepCard step={i.step} preview={i.preview} outcome={i.outcome} pcName={pc.name} word={word} canApply={canApply} tainted={p.tainted}
-                    place={`Step ${k + 1} of ${total}`}
+                  <ChatStep step={i.step} preview={i.preview} outcome={i.outcome} pcName={pc.name} word={word} canApply={canApply} tainted={p.tainted}
                     onRead={() => go({ kind: "read", index: k })} onApply={() => go({ kind: "apply", index: k })}
                     onUndo={(force) => go({ kind: "undo", index: k, force })} onDecline={() => go({ kind: "decline" })}
                     onSteps={() => ask("Show me the steps to do this myself.")} />
                 )}
                 {!now && st === "restarting" && i.kind === "change" && i.step.kind !== "fix" && (
-                  <StepCard step={i.step} preview={i.preview} outcome={i.outcome} pcName={pc.name} word={word} canApply={canApply} tainted={p.tainted}
+                  <ChatStep step={i.step} preview={i.preview} outcome={i.outcome} pcName={pc.name} word={word} canApply={canApply} tainted={p.tainted}
                     onRead={() => {}} onApply={() => {}} onUndo={(force) => go({ kind: "undo", index: k, force })} onDecline={() => go({ kind: "decline" })} onSteps={() => {}} />
                 )}
                 {now && st === "cancelled" && canApply && (

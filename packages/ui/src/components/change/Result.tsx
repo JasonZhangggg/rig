@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { checkStep, DOWNLOAD_WORDS, recipeChangeWords, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type RecipeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
+import { checkStep, DOWNLOAD_WORDS, errorReason, recipeChangeWords, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type RecipeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
 import { ChangeList, nativeOf } from "./native";
 import { KeepBar, keepAsking } from "./Keep";
 import { useState } from "react";
@@ -20,7 +20,7 @@ export function AlsoChanged({ items }: { items: string[] }) {
 }
 
 /** Everything Rig read about a command that ran: before and after, each place it touched, and what the script printed. */
-function AppliedRead({ reply, pcName }: { reply: Applied; pcName: string }) {
+export function AppliedRead({ reply, pcName }: { reply: Applied; pcName: string }) {
   return (
     <>
       <ReadCompare before={reply.result.before} after={reply.result.after} pcName={pcName} />
@@ -85,7 +85,7 @@ function RolledBackResult({ reply, native, word }: { reply: RolledBack; native: 
           {reply.sentinels.map((s) => (
             <li key={s.sentinel}>{native ? "It" : "The command"} changed {sentinelWords(s.sentinel, word)}, which Rig never lets {native ? "a change touch" : "a command change"}. It went from “{s.before}” to “{s.after}”.</li>
           ))}
-          {reply.error && <li>{native ? "It" : "The command"} stopped with an error: {reply.error}</li>}
+          {reply.error && <li>{errorReason(reply.result.output).words || reply.error}</li>}
         </ul>
       </Fact>
       {saved.length > 0 && <Fact label="Rig put back"><TouchList label="Rig put back" nowWord="to" rows={saved.map((t) => ({ touch: t.touch, now: t.before }))} /></Fact>}
@@ -96,7 +96,7 @@ function RolledBackResult({ reply, native, word }: { reply: RolledBack; native: 
 }
 
 /** `folded`: what Rig read after the undo goes in the card's one Technical details, not here. */
-function Undone({ undo, readLabel, tidy, folded }: { undo: UndoReply; readLabel: string; tidy?: boolean; folded?: boolean }) {
+export function Undone({ undo, readLabel, tidy, folded }: { undo: UndoReply; readLabel: string; tidy?: boolean; folded?: boolean }) {
   return (
     <div className="cc-undone" role="status">
       <p><b>{undoneLine(undo)}</b></p>
@@ -105,6 +105,19 @@ function Undone({ undo, readLabel, tidy, folded }: { undo: UndoReply; readLabel:
       {undo.outcome === "undone" && !folded && (tidy ? <TechFold><Printed label={readLabel} text={undo.printed} /></TechFold> : <Printed label={readLabel} text={undo.printed} />)}
     </div>
   );
+}
+
+interface Pair { name: string; before: string; after: string }
+const moved = (x: Pair) => x.before !== x.after;
+
+/** What a native op or one of Rig's settings changed, in Rig's own words: Hidden → Shown, never its registry value. Null for any other command. */
+export function ownPairs(step: HelperStep, recipe: RecipeStep | undefined, a: Applied, looks?: ScreenLook[]): Pair[] | null {
+  const native = step.kind === "native" ? nativeOf(step.op, looks) : null;
+  const short = native?.part.readBack?.(native.op, a.result.before, a.result.after);
+  if (short) return [short].filter(moved);
+  if (native) return native.part.changes(native.op, a.result.before, a.result.after, native.look).map((c) => ({ name: c.place.split("›").pop()!.replace(/:$/, "").trim(), before: c.before, after: c.after })).filter(moved);
+  const setting = recipe && recipeChangeWords(recipe, a.result.touches);
+  return setting ? [setting].filter(moved) : null;
 }
 
 /** The longest value shown at figure size. */
@@ -117,19 +130,11 @@ const FIGURE_CHARS = 14;
 export function ReadBack({ step, recipe, outcome, looks }: { step: HelperStep; recipe?: RecipeStep; outcome: StepOutcome; looks?: ScreenLook[] }) {
   const a = outcome.apply;
   if (a.outcome !== "applied" || a.result.stopped || outcome.undo?.outcome === "undone") return null;
-  const native = step.kind === "native" ? nativeOf(step.op, looks) : null;
   // A step that only looks, like a scan, leads with what it found: nothing changed to read back.
+  const native = step.kind === "native" ? nativeOf(step.op, looks) : null;
   const found = native?.part.found?.(native.op, a.result);
   if (found) return found.node;
-  // One of Rig's settings reads as the setting, Hidden → Shown; its registry values wait under Technical details.
-  const setting = recipe && recipeChangeWords(recipe, a.result.touches);
-  const short = native?.part.readBack?.(native.op, a.result.before, a.result.after);
-  const pairs = short ? [short]
-    : native
-    ? native.part.changes(native.op, a.result.before, a.result.after, native.look).map((c) => ({ name: c.place.split("›").pop()!.replace(/:$/, "").trim(), before: c.before, after: c.after }))
-    : setting ? [setting]
-    : a.result.touches.map((t) => ({ name: touchShort(t.touch), before: value(t.before), after: value(t.after) }));
-  const changed = pairs.filter((x) => x.before !== x.after);
+  const changed = ownPairs(step, recipe, a, looks) ?? a.result.touches.map((t) => ({ name: touchShort(t.touch), before: value(t.before), after: value(t.after) })).filter(moved);
   if (!changed.length) return null;
   const [first] = changed;
   // A number or a word reads as a figure; anything longer is words, and is never cut short.
@@ -162,21 +167,15 @@ export interface ResultViewProps {
   busy?: boolean;
   /** On a tidy card: what Rig read waits under Technical details. */
   tidy?: boolean;
-  /** On a card in the chat: what else goes under its Details, with everything Rig read. */
-  brief?: ReactNode;
   /** `force` puts it back even though something else changed those places since. */
   onUndo: (force?: boolean) => void;
 }
 
-/** What happened after Apply: before and after, what else changed, a rollback, and Undo with what it can reach. */
-export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply, looks, busy, tidy, brief, onUndo }: ResultViewProps) {
+/** Undo for a change that ran: what it can reach and its button, or Keep and Go back while a screen change waits. */
+export function UndoBar({ step, outcome, runs, pcName, word = "PC", canApply, looks, busy, onUndo }: Omit<ResultViewProps, "tidy">) {
   const a = outcome.apply;
   const [asking, setAsking] = useState(() => a.outcome === "applied" && keepAsking(a.result.keep));
-  if (a.outcome === "expired") return <p className="cc-note">This card was too old to run, so nothing changed on {pcName}. Ask again and Rig will read the settings fresh.</p>;
-  if (a.outcome === "refused") return <p className="cc-note"><b>Rig didn't run this, so nothing changed on {pcName}.</b> {a.verdict.refused}</p>;
-  if (a.outcome === "rolledBack") return <RolledBackResult reply={a} native={step.kind === "native"} word={word} />;
-  if (a.outcome === "limit") return <p className="cc-note" role="status">{limitLine(a.until, pcName)}</p>;
-  if (a.outcome === "declined") return <p className="cc-note" role="status">{declinedLine(pcName)}</p>;
+  if (a.outcome !== "applied") return null;
   const native = step.kind === "native" ? nativeOf(step.op, looks) : null;
   const own = native?.part.red?.(native.op, word);
   const reach = step.kind === "command" ? undoReach(step.cmd, a.undo, runs) : nativeReach(a.undo, own?.words ? own : undefined, native?.part.back?.(native.op, native.look));
@@ -184,35 +183,10 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
   const button = typeof ownButton === "function" ? ownButton(native!.op) : ownButton;
   const again = outcome.undo?.outcome === "failed";
   const drifted = outcome.undo?.outcome === "drifted";
-  const readLabel = step.kind === "command" ? "After undo, the read script printed" : "After undo, Rig read";
   // While a screen change waits for Keep or Go back, Go back is its undo, so the usual Undo waits.
   const waiting = asking && !outcome.undo && canApply;
   return (
     <>
-      {brief ? (
-        // In the chat: what else changed and what an undo did, then one Details for the rest.
-        <>
-          {step.kind === "native" && native?.part.done?.(native.op, a.result, native.look, outcome.undo?.outcome === "undone")}
-          <AlsoChanged items={a.result.alsoChanged} />
-          {outcome.undo && <Undone undo={outcome.undo} folded readLabel={readLabel} />}
-          <TechFold label="Details">
-            {brief}
-            {step.kind === "command" ? <AppliedRead reply={a} pcName={pcName} /> : native && !a.result.stopped && changes(native, a).length > 0 && <Fact label="What changed" note="read by Rig before and after"><ChangeList label="What changed" changes={changes(native, a)} /></Fact>}
-            {outcome.undo?.outcome === "undone" && <Printed label={readLabel} text={outcome.undo.printed} />}
-          </TechFold>
-        </>
-      ) : tidy && step.kind === "command" ? (
-        // On a tidy card the undo's line comes first, then one Technical details for everything Rig read.
-        <>
-          {outcome.undo && <Undone undo={outcome.undo} tidy folded readLabel={readLabel} />}
-          <AppliedResult reply={a} pcName={pcName} tidy undone={outcome.undo?.outcome === "undone" && <Printed label={readLabel} text={outcome.undo.printed} />} />
-        </>
-      ) : (
-        <>
-          {step.kind === "command" ? <AppliedResult reply={a} pcName={pcName} /> : <NativeApplied step={step} reply={a} looks={looks} undone={outcome.undo?.outcome === "undone"} />}
-          {outcome.undo ? <Undone undo={outcome.undo} tidy={tidy} readLabel={readLabel} /> : null}
-        </>
-      )}
       {step.kind === "native" && a.result.keep && !outcome.undo && canApply && <KeepBar keep={a.result.keep} onBack={() => onUndo()} onKept={() => setAsking(false)} />}
       {drifted && canApply && (
         <div className="cc-undo">
@@ -226,6 +200,37 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
           {reach.can && canApply && <button className="btn sm" type="button" disabled={busy} onClick={() => onUndo()}>{busy ? (button ? native?.part.busy ?? "Turning it back on…" : "Undoing…") : again ? (button ? "Try again" : "Try undo again") : button ?? "Undo"}</button>}
         </div>
       )}
+    </>
+  );
+}
+
+/** The label over what was read once Undo ran. */
+export const readLabelOf = (step: HelperStep) => (step.kind === "command" ? "After undo, the read script printed" : "After undo, Rig read");
+
+/** What happened after Apply: before and after, what else changed, a rollback, and Undo with what it can reach. */
+export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply, looks, busy, tidy, onUndo }: ResultViewProps) {
+  const a = outcome.apply;
+  if (a.outcome === "expired") return <p className="cc-note">This card was too old to run, so nothing changed on {pcName}. Ask again and Rig will read the settings fresh.</p>;
+  if (a.outcome === "refused") return <p className="cc-note"><b>Rig didn't run this, so nothing changed on {pcName}.</b> {a.verdict.refused}</p>;
+  if (a.outcome === "rolledBack") return <RolledBackResult reply={a} native={step.kind === "native"} word={word} />;
+  if (a.outcome === "limit") return <p className="cc-note" role="status">{limitLine(a.until, pcName)}</p>;
+  if (a.outcome === "declined") return <p className="cc-note" role="status">{declinedLine(pcName)}</p>;
+  const readLabel = readLabelOf(step);
+  return (
+    <>
+      {tidy && step.kind === "command" ? (
+        // On a tidy card the undo's line comes first, then one Technical details for everything Rig read.
+        <>
+          {outcome.undo && <Undone undo={outcome.undo} tidy folded readLabel={readLabel} />}
+          <AppliedResult reply={a} pcName={pcName} tidy undone={outcome.undo?.outcome === "undone" && <Printed label={readLabel} text={outcome.undo.printed} />} />
+        </>
+      ) : (
+        <>
+          {step.kind === "command" ? <AppliedResult reply={a} pcName={pcName} /> : <NativeApplied step={step} reply={a} looks={looks} undone={outcome.undo?.outcome === "undone"} />}
+          {outcome.undo ? <Undone undo={outcome.undo} tidy={tidy} readLabel={readLabel} /> : null}
+        </>
+      )}
+      <UndoBar step={step} outcome={outcome} runs={runs} pcName={pcName} word={word} canApply={canApply} looks={looks} busy={busy} onUndo={onUndo} />
     </>
   );
 }
