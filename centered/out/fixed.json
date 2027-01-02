@@ -3,7 +3,7 @@
  "browser": "159.0.4402.55",
  "card": {
   "100-light": {
-   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "error": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
    "starter": {
     "arrow": {
      "top": 393,
@@ -24,10 +24,87 @@
     "belowCap": 19.91,
     "fromRow": -0.08,
     "gap": -703.5
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72,
+      "bottom": 78,
+      "left": 117,
+      "right": 121,
+      "mid": 75,
+      "mass": 74.84394904458598
+     },
+     "text": {
+      "cap": 73.5,
+      "x": 75,
+      "left": 128.765625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 74,
+     "belowCap": 1.5,
+     "fromRow": 1,
+     "gap": 7.77
+    },
+    "path": {
+     "arrow": {
+      "top": 104,
+      "bottom": 110,
+      "left": 120,
+      "right": 124,
+      "mid": 107,
+      "mass": 106.97133757961784
+     },
+     "text": {
+      "cap": 106,
+      "x": 107.5,
+      "left": 130.90625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 106,
+     "belowCap": 1,
+     "fromRow": 1,
+     "gap": 6.91
+    },
+    "step1": {
+     "down": -2.5,
+     "right": 0
+    },
+    "step2": {
+     "down": -2,
+     "right": -1.66
+    },
+    "step3": {
+     "down": -2,
+     "right": -1.33
+    },
+    "plus": {
+     "arrow": {
+      "top": 425,
+      "bottom": 434,
+      "left": 1205,
+      "right": 1215,
+      "mid": 429.5,
+      "mass": 429.5679721333082
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.44,
+     "fromRow": -0.81,
+     "gap": -636.02
+    }
    }
   },
   "100-dark": {
-   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "error": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
    "starter": {
     "arrow": {
      "top": 393,
@@ -48,18 +125,95 @@
     "belowCap": 19.91,
     "fromRow": -0.08,
     "gap": -703.5
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72,
+      "bottom": 78,
+      "left": 117,
+      "right": 121,
+      "mid": 75,
+      "mass": 74.86041539401344
+     },
+     "text": {
+      "cap": 73.5,
+      "x": 75,
+      "left": 128.765625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 74,
+     "belowCap": 1.5,
+     "fromRow": 1,
+     "gap": 7.77
+    },
+    "path": {
+     "arrow": {
+      "top": 104,
+      "bottom": 110,
+      "left": 120,
+      "right": 124,
+      "mid": 107,
+      "mass": 106.99005995582203
+     },
+     "text": {
+      "cap": 106,
+      "x": 107.5,
+      "left": 130.90625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 106,
+     "belowCap": 1,
+     "fromRow": 1,
+     "gap": 6.91
+    },
+    "step1": {
+     "down": -1,
+     "right": 0
+    },
+    "step2": {
+     "down": -0.5,
+     "right": -0.16
+    },
+    "step3": {
+     "down": -2,
+     "right": -1.33
+    },
+    "plus": {
+     "arrow": {
+      "top": 425,
+      "bottom": 434,
+      "left": 1205,
+      "right": 1215,
+      "mid": 429.5,
+      "mass": 429.5679721333082
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.44,
+     "fromRow": -0.81,
+     "gap": -636.02
+    }
    }
   },
   "125-light": {
-   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "error": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
    "starter": {
     "arrow": {
-     "top": 392.4,
-     "bottom": 400.4,
-     "left": 1115.6,
-     "right": 1119.6,
-     "mid": 396.4,
-     "mass": 396.6031215970962
+     "top": 392.8,
+     "bottom": 400.8,
+     "left": 1116,
+     "right": 1120,
+     "mid": 396.8,
+     "mass": 397.0031215970962
     },
     "text": {
      "cap": 377.09375,
@@ -69,21 +223,98 @@
      "size": "14px"
     },
     "row": 397.078125,
-    "belowCap": 19.31,
-    "fromRow": -0.68,
-    "gap": -703.1
+    "belowCap": 19.71,
+    "fromRow": -0.28,
+    "gap": -703.5
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72,
+      "bottom": 77.6,
+      "left": 116.8,
+      "right": 120.8,
+      "mid": 74.8,
+      "mass": 74.91419302514193
+     },
+     "text": {
+      "cap": 73.5,
+      "x": 75,
+      "left": 128.765625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 74,
+     "belowCap": 1.3,
+     "fromRow": 0.8,
+     "gap": 7.97
+    },
+    "path": {
+     "arrow": {
+      "top": 104,
+      "bottom": 110.4,
+      "left": 120,
+      "right": 124,
+      "mid": 107.2,
+      "mass": 107.0648109487358
+     },
+     "text": {
+      "cap": 106,
+      "x": 107.5,
+      "left": 130.90625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 106,
+     "belowCap": 1.2,
+     "fromRow": 1.2,
+     "gap": 6.91
+    },
+    "step1": {
+     "down": -0.8,
+     "right": -0.4
+    },
+    "step2": {
+     "down": -0.4,
+     "right": 0.14
+    },
+    "step3": {
+     "down": -0.4,
+     "right": 0.27
+    },
+    "plus": {
+     "arrow": {
+      "top": 424.8,
+      "bottom": 434.4,
+      "left": 1204.8,
+      "right": 1214.4,
+      "mid": 429.6,
+      "mass": 429.7282667320422
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.54,
+     "fromRow": -0.71,
+     "gap": -635.42
+    }
    }
   },
   "125-dark": {
-   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "error": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
    "starter": {
     "arrow": {
-     "top": 392.4,
-     "bottom": 400.4,
-     "left": 1115.6,
-     "right": 1119.6,
-     "mid": 396.4,
-     "mass": 396.60194426441996
+     "top": 392.8,
+     "bottom": 400.8,
+     "left": 1116,
+     "right": 1120,
+     "mid": 396.8,
+     "mass": 397.00194426442
     },
     "text": {
      "cap": 377.09375,
@@ -93,13 +324,90 @@
      "size": "14px"
     },
     "row": 397.078125,
-    "belowCap": 19.31,
-    "fromRow": -0.68,
-    "gap": -703.1
+    "belowCap": 19.71,
+    "fromRow": -0.28,
+    "gap": -703.5
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72,
+      "bottom": 77.6,
+      "left": 116.8,
+      "right": 120.8,
+      "mid": 74.8,
+      "mass": 74.88036080360803
+     },
+     "text": {
+      "cap": 73.5,
+      "x": 75,
+      "left": 128.765625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 74,
+     "belowCap": 1.3,
+     "fromRow": 0.8,
+     "gap": 7.97
+    },
+    "path": {
+     "arrow": {
+      "top": 104,
+      "bottom": 110.4,
+      "left": 120,
+      "right": 124,
+      "mid": 107.2,
+      "mass": 107.06957416169513
+     },
+     "text": {
+      "cap": 106,
+      "x": 107.5,
+      "left": 130.90625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 106,
+     "belowCap": 1.2,
+     "fromRow": 1.2,
+     "gap": 6.91
+    },
+    "step1": {
+     "down": -0.4,
+     "right": -0.4
+    },
+    "step2": {
+     "down": -0.4,
+     "right": 0.14
+    },
+    "step3": {
+     "down": -0.4,
+     "right": 0.27
+    },
+    "plus": {
+     "arrow": {
+      "top": 424.8,
+      "bottom": 434.4,
+      "left": 1204.8,
+      "right": 1214.4,
+      "mid": 429.6,
+      "mass": 429.7282667320422
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.54,
+     "fromRow": -0.71,
+     "gap": -635.42
+    }
    }
   },
   "150-light": {
-   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "error": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
    "starter": {
     "arrow": {
      "top": 393.3333333333333,
@@ -120,10 +428,87 @@
     "belowCap": 19.91,
     "fromRow": -0.08,
     "gap": -704.17
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72.66666666666667,
+      "bottom": 78.66666666666667,
+      "left": 116.66666666666667,
+      "right": 120.66666666666667,
+      "mid": 75.66666666666667,
+      "mass": 75.5200083804735
+     },
+     "text": {
+      "cap": 73.5,
+      "x": 75,
+      "left": 128.765625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 74,
+     "belowCap": 2.17,
+     "fromRow": 1.67,
+     "gap": 8.1
+    },
+    "path": {
+     "arrow": {
+      "top": 104.66666666666667,
+      "bottom": 110.66666666666667,
+      "left": 120,
+      "right": 124,
+      "mid": 107.66666666666667,
+      "mass": 107.63968282146872
+     },
+     "text": {
+      "cap": 106,
+      "x": 107.5,
+      "left": 130.90625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 106,
+     "belowCap": 1.67,
+     "fromRow": 1.67,
+     "gap": 6.91
+    },
+    "step1": {
+     "down": -0.33,
+     "right": 0
+    },
+    "step2": {
+     "down": 0,
+     "right": 0.01
+    },
+    "step3": {
+     "down": 0,
+     "right": -0.33
+    },
+    "plus": {
+     "arrow": {
+      "top": 424.6666666666667,
+      "bottom": 434.6666666666667,
+      "left": 1205.3333333333335,
+      "right": 1214.6666666666665,
+      "mid": 429.6666666666667,
+      "mass": 429.8353342749529
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.6,
+     "fromRow": -0.65,
+     "gap": -635.68
+    }
    }
   },
   "150-dark": {
-   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
+   "error": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Measure the cards').first()\u001b[22m\n",
    "starter": {
     "arrow": {
      "top": 393.3333333333333,
@@ -144,12 +529,89 @@
     "belowCap": 19.91,
     "fromRow": -0.08,
     "gap": -704.17
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72.66666666666667,
+      "bottom": 78.66666666666667,
+      "left": 116.66666666666667,
+      "right": 120.66666666666667,
+      "mid": 75.66666666666667,
+      "mass": 75.48065476190476
+     },
+     "text": {
+      "cap": 73.5,
+      "x": 75,
+      "left": 128.765625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 74,
+     "belowCap": 2.17,
+     "fromRow": 1.67,
+     "gap": 8.1
+    },
+    "path": {
+     "arrow": {
+      "top": 104.66666666666667,
+      "bottom": 110.66666666666667,
+      "left": 120,
+      "right": 124,
+      "mid": 107.66666666666667,
+      "mass": 107.65174985656913
+     },
+     "text": {
+      "cap": 106,
+      "x": 107.5,
+      "left": 130.90625,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "14px"
+     },
+     "row": 106,
+     "belowCap": 1.67,
+     "fromRow": 1.67,
+     "gap": 6.91
+    },
+    "step1": {
+     "down": -0.33,
+     "right": 0
+    },
+    "step2": {
+     "down": 0,
+     "right": 0.01
+    },
+    "step3": {
+     "down": 0,
+     "right": -0.33
+    },
+    "plus": {
+     "arrow": {
+      "top": 424.6666666666667,
+      "bottom": 434.6666666666667,
+      "left": 1205.3333333333335,
+      "right": 1214.6666666666665,
+      "mid": 429.6666666666667,
+      "mass": 429.8353342749529
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.6,
+     "fromRow": -0.65,
+     "gap": -635.68
+    }
    }
   }
  },
  "pages": {
   "div.part-tools > button.btn.ghost > svg": {
-   "n": 26,
+   "n": 28,
    "worst": -9.09,
    "offs": [
     -9,
@@ -161,7 +623,7 @@
    "one": true
   },
   "div.part-tools > div.ps-find > svg": {
-   "n": 13,
+   "n": 14,
    "worst": -9,
    "offs": [
     -9
@@ -170,6 +632,43 @@
    "text": "Copy all",
    "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
    "one": true
+  },
+  "div.pc-title > button.btn.ghost > svg": {
+   "n": 28,
+   "worst": -1.46,
+   "offs": [
+    -0.96,
+    -1.46
+   ],
+   "cap": -1.46,
+   "text": "Atlas",
+   "at": "pc/os",
+   "one": true
+  },
+  "li > button.dv-find > svg.dv-more": {
+   "n": 12,
+   "worst": 1.26,
+   "offs": [
+    0.76,
+    0.74,
+    0,
+    1.26
+   ],
+   "cap": -11.19,
+   "text": "Ran at full speed: 2,640 MHz.",
+   "at": "test / opened",
+   "one": false
+  },
+  "li > button.dv-find > i.dv-dot": {
+   "n": 2,
+   "worst": 1.26,
+   "offs": [
+    1.26
+   ],
+   "cap": 11.2,
+   "text": "Processor",
+   "at": "test / opened",
+   "one": false
   },
   "span.pl-fc-hi > span.warm-mark > svg": {
    "n": 4,
@@ -182,63 +681,91 @@
    "at": "main / opened",
    "one": true
   },
+  "div.fp-group > a.fp-item > svg": {
+   "n": 672,
+   "worst": -1.02,
+   "offs": [
+    0,
+    -0.02,
+    -0.6,
+    -1,
+    -1.02
+   ],
+   "cap": -1.02,
+   "text": "Changes",
+   "at": "pc/os",
+   "one": true
+  },
   "div.fp-brand > button.fp-collapse > svg": {
-   "n": 60,
+   "n": 96,
    "worst": 1,
    "offs": [
-    1
+    1,
+    0.5
    ],
    "cap": -8.5,
    "text": "desktop",
    "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
    "one": false
   },
-  "div.pc-title > button.btn.ghost > svg": {
+  "div.f-issue-acts > button.f-issue-done > svg": {
    "n": 16,
-   "worst": -0.96,
+   "worst": -1,
    "offs": [
-    -0.96
+    0,
+    -1
    ],
-   "cap": -0.96,
-   "text": "Atlas",
-   "at": "test / opened",
+   "cap": -1,
+   "text": "Done",
+   "at": "pc/os",
    "one": true
   },
-  "div.fp-group > button.fp-item > svg": {
-   "n": 14,
+  "div.rc-rec-menu > button.rc-rec-btn > svg": {
+   "n": 12,
+   "worst": -1,
+   "offs": [
+    0,
+    -1
+   ],
+   "cap": -1,
+   "text": "Record",
+   "at": "recorded",
+   "one": true
+  },
+  "div.fp-nav > button.fp-item.fp-search > svg": {
+   "n": 96,
    "worst": -0.8,
    "offs": [
-    -0.8,
-    0
+    0,
+    -0.8
    ],
    "cap": -0.8,
-   "text": "AI",
-   "at": "settings / opened",
+   "text": "Search or ask",
+   "at": "pc/os",
    "one": true
   },
-  "li > button.dv-find > svg.dv-more": {
-   "n": 20,
-   "worst": 0.76,
+  "div.stage-tools > button.btn.ghost > svg": {
+   "n": 54,
+   "worst": -0.75,
    "offs": [
-    0.76,
-    0.74,
-    0
+    0,
+    -0.75
    ],
-   "cap": -10.19,
-   "text": "Ran at full speed: 2,640 MHz.",
-   "at": "test / opened",
-   "one": false
+   "cap": -0.75,
+   "text": "Reset view",
+   "at": "pc/os",
+   "one": true
   },
-  "li > button.dv-find > i.dv-dot": {
-   "n": 4,
-   "worst": 0.76,
+  "div.page-head > button.btn.sm > svg": {
+   "n": 2,
+   "worst": -0.75,
    "offs": [
-    0.76
+    -0.75
    ],
-   "cap": 11.2,
-   "text": "Processor",
-   "at": "test / opened",
-   "one": false
+   "cap": -0.75,
+   "text": "Add a PC",
+   "at": "web / opened",
+   "one": true
   },
   "li > div.dv-find > i.dv-dot": {
    "n": 2,
@@ -252,7 +779,7 @@
    "one": false
   },
   "div.fp-foot > button.fp-me > svg.fp-me-caret": {
-   "n": 62,
+   "n": 96,
    "worst": -0.5,
    "offs": [
     -0.5
@@ -260,6 +787,30 @@
    "cap": -0.5,
    "text": "Demo",
    "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "one": true
+  },
+  "div.f-step > button > svg": {
+   "n": 32,
+   "worst": -0.5,
+   "offs": [
+    0,
+    -0.5
+   ],
+   "cap": -0.5,
+   "text": "6",
+   "at": "pc/os",
+   "one": true
+  },
+  "div.f-issue.bad > p.f-issue-part > i.f-dot.bad": {
+   "n": 16,
+   "worst": -0.5,
+   "offs": [
+    0,
+    -0.5
+   ],
+   "cap": -0.5,
+   "text": "Problem",
+   "at": "pc/os",
    "one": true
   },
   "button.shop-row-main > span.shop-photo > svg": {
@@ -307,6 +858,18 @@
    "at": "history / opened",
    "one": false
   },
+  "li.pcl-row > span.pcl-art > svg": {
+   "n": 8,
+   "worst": -0.5,
+   "offs": [
+    -0.5,
+    -0.31
+   ],
+   "cap": 7.75,
+   "text": "Den PC",
+   "at": "web / opened",
+   "one": false
+  },
   "form.chat-composer.slim > button.chat-attach > svg": {
    "n": 2,
    "worst": -0.32,
@@ -319,14 +882,14 @@
    "one": true
   },
   "li > button.lr-row > svg.lr-chev": {
-   "n": 26,
+   "n": 17,
    "worst": 0.25,
    "offs": [
-    0.25,
-    0
+    0,
+    0.25
    ],
-   "cap": -10.75,
-   "text": "Bluetooth driver 23.60.5.1. Released May",
+   "cap": 10.75,
+   "text": "MSI MAG B650 TOMAHAWK WIFI",
    "at": "manuals / opened",
    "one": false
   },
@@ -397,18 +960,6 @@
    "at": "logs / opened",
    "one": true
   },
-  "li.pcl-row > span.pcl-art > svg": {
-   "n": 8,
-   "worst": 0.19,
-   "offs": [
-    0,
-    0.19
-   ],
-   "cap": 8.94,
-   "text": "Comet",
-   "at": "web / opened",
-   "one": false
-  },
   "div.f-head-tools > button.f-act > svg": {
    "n": 4,
    "worst": -0.17,
@@ -420,60 +971,70 @@
    "at": "main / opened",
    "one": true
   },
-  "button.tu-name > span.tu-risk.is-files > svg": {
-   "n": 2,
-   "worst": -0.13,
-   "offs": [
-    -0.13
-   ],
-   "cap": -0.13,
-   "text": "Can corrupt files",
-   "at": "tune / opened",
-   "one": true
-  },
-  "button.tu-name > span.tu-risk.is-crash > svg": {
-   "n": 2,
+  "span.tu-gain > span.tu-risk.is-crash > svg": {
+   "n": 1,
    "worst": -0.13,
    "offs": [
     -0.13
    ],
    "cap": -0.13,
    "text": "Can crash",
-   "at": "tune / opened",
+   "at": "pc/cpu / Tuning",
    "one": true
   },
-  "button.tu-name > span.tu-risk.is-heat > svg": {
-   "n": 2,
+  "span.tu-gain > span.tu-risk.is-heat > svg": {
+   "n": 1,
    "worst": -0.13,
    "offs": [
     -0.13
    ],
    "cap": -0.13,
    "text": "Runs hotter",
-   "at": "tune / opened",
+   "at": "pc/cpu / Tuning",
    "one": true
   },
-  "div.fp-group > a.fp-item > svg": {
-   "n": 420,
-   "worst": -0.02,
+  "div > span.tu-risk.is-crash > svg": {
+   "n": 1,
+   "worst": -0.13,
    "offs": [
-    0,
-    -0.02
+    -0.13
    ],
-   "cap": -0.02,
-   "text": "Changes",
-   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "cap": -0.13,
+   "text": "Can crash",
+   "at": "pc/cpu / Tuning",
    "one": true
   },
-  "div.fp-nav > button.fp-item.fp-search > svg": {
-   "n": 62,
+  "div > span.tu-risk.is-files > svg": {
+   "n": 1,
+   "worst": -0.13,
+   "offs": [
+    -0.13
+   ],
+   "cap": -0.13,
+   "text": "Can corrupt files",
+   "at": "pc/ram / Tuning",
+   "one": true
+  },
+  "div.chat-acts > button.btn.ghost > svg": {
+   "n": 4,
    "worst": 0,
    "offs": [
     0
    ],
-   "cap": 0.2,
-   "text": "Search or ask",
-   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
+   "cap": 0.25,
+   "text": "New chat",
+   "at": "chat / opened",
+   "one": true
+  },
+  "div.mode-pick > button.mode-pick-btn > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0,
+   "text": "Ask every time",
+   "at": "chat / opened",
    "one": true
   },
   "div.f-head-tools > button.f-act.f-custom > svg": {
@@ -608,105 +1169,6 @@
    "at": "main / opened",
    "one": true
   },
-  "div.f-issue-acts > button.f-issue-done > svg": {
-   "n": 2,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "Done",
-   "at": "pc / opened",
-   "one": true
-  },
-  "div.f-step > button > svg": {
-   "n": 4,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "6",
-   "at": "pc / opened",
-   "one": true
-  },
-  "div.stage-tools > button.btn.ghost > svg": {
-   "n": 6,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0.25,
-   "text": "Reset view",
-   "at": "pc / opened",
-   "one": true
-  },
-  "div.f-issue.bad > p.f-issue-part > i.f-dot.bad": {
-   "n": 2,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "Problem",
-   "at": "pc / opened",
-   "one": true
-  },
-  "div.chat-acts > button.btn.ghost > svg": {
-   "n": 4,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0.25,
-   "text": "New chat",
-   "at": "chat / opened",
-   "one": true
-  },
-  "div.mode-pick > button.mode-pick-btn > svg": {
-   "n": 2,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "Ask every time",
-   "at": "chat / opened",
-   "one": true
-  },
-  "form.chat-composer.slim > button.chat-send > svg": {
-   "n": 2,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "Ask every time",
-   "at": "chat / opened",
-   "one": true
-  },
-  "button.tu-name > span.tu-risk > svg": {
-   "n": 4,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "Low risk",
-   "at": "tune / opened",
-   "one": true
-  },
-  "div.tu-key > span > i.is-try": {
-   "n": 2,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "Worth a try",
-   "at": "tune / opened",
-   "one": true
-  },
   "div.more.shop-sort > button.btn.ghost > svg": {
    "n": 2,
    "worst": 0,
@@ -716,17 +1178,6 @@
    "cap": 0.25,
    "text": "Best fit",
    "at": "upgrades / opened",
-   "one": true
-  },
-  "div.rc-rec-menu > button.rc-rec-btn > svg": {
-   "n": 12,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "Record",
-   "at": "running / opened",
    "one": true
   },
   "div.ln-show > button.ln-show-btn > svg.ln-chev": {
@@ -796,7 +1247,7 @@
    "one": true
   },
   "div.more > button.more-btn > svg": {
-   "n": 2,
+   "n": 1,
    "worst": 0,
    "offs": [
     0
@@ -804,28 +1255,6 @@
    "cap": 0.25,
    "text": "Open manual",
    "at": "manuals / opened",
-   "one": true
-  },
-  "div.safety-foot > button.btn.sm > svg": {
-   "n": 2,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0.65,
-   "text": "Ask Rig about these",
-   "at": "safety / opened",
-   "one": true
-  },
-  "button > span > i.sf-dot": {
-   "n": 8,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "4, 1 to look at",
-   "at": "safety / opened",
    "one": true
   },
   "li > button.dv-line > svg.dv-more": {
@@ -884,7 +1313,7 @@
    "one": true
   },
   "li.sw-night > span.sw-track > i.sw-dot": {
-   "n": 12,
+   "n": 6,
    "worst": 0,
    "offs": [
     0
@@ -895,7 +1324,7 @@
    "one": true
   },
   "ul.sw-legend > li > i.sw-dot": {
-   "n": 2,
+   "n": 1,
    "worst": 0,
    "offs": [
     0
@@ -905,41 +1334,8 @@
    "at": "sleep / opened",
    "one": true
   },
-  "div.page-head > button.btn.sm > svg": {
-   "n": 2,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0.25,
-   "text": "Add a PC",
-   "at": "web / opened",
-   "one": true
-  },
-  "div.fp-brand.fp-set-top > a.fp-item.fp-back > svg": {
-   "n": 2,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "Back to app",
-   "at": "settings / opened",
-   "one": true
-  },
-  "div.fp-group.bare > button.fp-item > svg": {
-   "n": 2,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0,
-   "text": "About",
-   "at": "settings / opened",
-   "one": true
-  },
   "div.part-head-text > button.f-link.part-back > svg": {
-   "n": 18,
+   "n": 42,
    "worst": 0,
    "offs": [
     0
@@ -949,30 +1345,8 @@
    "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
    "one": true
   },
-  "dd > span.ps-open > svg": {
-   "n": 1,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0.5,
-   "text": "4 rows",
-   "at": "pc/ssd",
-   "one": true
-  },
-  "div.ps-doors > button.ps-door > svg": {
-   "n": 19,
-   "worst": 0,
-   "offs": [
-    0
-   ],
-   "cap": 0.5,
-   "text": "3 values",
-   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
-   "one": true
-  },
   "div.part-tools > label.ps-find > svg": {
-   "n": 1,
+   "n": 4,
    "worst": 0,
    "offs": [
     0
@@ -982,8 +1356,41 @@
    "at": "pc/ssd / Sensors",
    "one": true
   },
+  "section.trange > button.f-link.trange-history > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.3,
+   "text": "See history",
+   "at": "pc/cpu / Sensors",
+   "one": true
+  },
+  "div > dt > i.busy": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.5,
+   "text": "Usual in games",
+   "at": "pc/cpu / Sensors",
+   "one": true
+  },
+  "div > dt > i.rest": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.5,
+   "text": "Usual at rest",
+   "at": "pc/cpu / Sensors",
+   "one": true
+  },
   "div > span.tu-risk > svg": {
-   "n": 1,
+   "n": 2,
    "worst": 0,
    "offs": [
     0
@@ -993,15 +1400,70 @@
    "at": "pc/ssd / Tuning",
    "one": true
   },
+  "li.bu-group > div.bu-head > svg.bu-chev": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.25,
+   "text": "1 plug",
+   "at": "pc/gpu / Ports",
+   "one": true
+  },
   "div.mn-title-row > button.more-btn.mn-open-icon > svg": {
-   "n": 1,
+   "n": 10,
    "worst": 0,
    "offs": [
     0
    ],
    "cap": 0.25,
    "text": "MAG B650 TOMAHAWK WIFI sample manual (de",
-   "at": "pc/ssd / Manual",
+   "at": "pc/fans / Manual",
+   "one": true
+  },
+  "div.mn-og > button.mn-og-head > svg.mn-chev": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.5,
+   "text": "Plugging things in",
+   "at": "pc/gpu / opened",
+   "one": true
+  },
+  "div.mn-og > button.mn-og-head > svg.mn-chev.open": {
+   "n": 4,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.9,
+   "text": "About the board",
+   "at": "pc/gpu / opened",
+   "one": true
+  },
+  "dd > span.ps-open > svg": {
+   "n": 2,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.5,
+   "text": "6 rows",
+   "at": "pc/fans",
+   "one": true
+  },
+  "div.ps-doors > button.ps-door > svg": {
+   "n": 17,
+   "worst": 0,
+   "offs": [
+    0
+   ],
+   "cap": 0.5,
+   "text": "3 values",
+   "at": "devices/network/amd-rz616-wi-fi-6e-160mhz / opened",
    "one": true
   }
  },
@@ -1028,8 +1490,21 @@
   "test",
   "web",
   "settings",
-  "main",
+  "pc/os",
+  "pc/cpu",
+  "pc/gpu",
+  "pc/ram",
+  "pc/board",
   "pc/ssd",
+  "pc/hdd",
+  "pc/cooler",
+  "pc/psu",
+  "pc/case",
+  "pc/fans",
+  "pc/monitor",
+  "pc/network",
+  "pc/sound",
+  "main",
   "devices/network/realtek-gaming-2-5gbe-family-controller",
   "devices/network/amd-rz616-wi-fi-6e-160mhz"
  ]
