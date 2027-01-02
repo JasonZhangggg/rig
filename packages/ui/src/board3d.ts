@@ -122,7 +122,7 @@ export function mountHoles(board: BoardShape): [number, number][] {
   for (const u of new Set(us)) for (const v of new Set(vs)) {
     for (let d = 0; d <= 12; d += 3) {
       const near = Array.from({ length: d ? 8 : 1 }, (_, k): Pt => [u + Math.cos((k * Math.PI) / 4) * d, v + Math.sin((k * Math.PI) / 4) * d]);
-      const free = near.find(([a, b]) => a > 5 && b > 5 && a < board.w - 5 && b < board.h - 5 && !board.items.some((it) => inside(it, a, b, 4.5)));
+      const free = near.find(([a, b]) => a > 5 && b > 5 && a < board.w - 5 && b < board.h - 5 && !board.items.some((it) => inside(it.kind === "dimm" ? { ...it, v: it.v - 7, h: it.h + 14 } : it, a, b, 4.5)));
       if (free) { out.push(free); break; }
     }
   }
@@ -541,7 +541,8 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
     const node: BoardNode = { item: it, group: g, mats, pins: null, pinAt: [], top: 0.05 };
     const plastic = () => M(TONE.plastic, { rough: 0.55 });
     const steel = () => satin(M("#a2a6ac", { metal: true, rough: 0.6 }));
-    const gold = () => M("#c9a654", { metal: true, rough: 0.4 });
+    // In the PC a pin is a pixel wide: a duller plating keeps a header from sparkling as the model turns.
+    const gold = () => (tower ? M("#8f7a45", { rough: 0.6 }) : M("#c9a654", { metal: true, rough: 0.4 }));
     switch (it.kind) {
       case "io": {
         // The cover over the rear ports, built lying along X with the ports toward +Y and turned to stand beside them: a
@@ -753,7 +754,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
             node.pinAt.push(new THREE.Vector3((c - (cols - 1) / 2) * PITCH, ((rows - 1) / 2 - r) * PITCH, 0.056));
           }
           if (o.pins) node.pins = new HeaderPins(g, new THREE.BoxGeometry(0.0064, 0.0064, 0.062), metal, node.pinAt, node.pinAt.map((_, i) => !missing.includes(i)));
-          else node.pinAt.forEach((at, i) => { if (!missing.includes(i)) b.box(at.x - 0.0036, at.x + 0.0036, at.y - 0.0036, at.y + 0.0036, 0.024, 0.085, metal); });
+          else node.pinAt.forEach((at, i) => { if (!missing.includes(i)) b.box(at.x - 0.0045, at.x + 0.0045, at.y - 0.0045, at.y + 0.0045, 0.024, 0.07, metal); });
           b.build(g);
           node.top = 0.088;
         } else {

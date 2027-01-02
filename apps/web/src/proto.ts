@@ -6,7 +6,7 @@ import { coolers, gpus, layoutFromReading, resolveBuild, type BuildInput, type L
 import msiRead from "../../../packages/core/test/fixtures/layout-msi-pro-b650-a.json";
 import asrockRead from "../../../packages/core/test/fixtures/layout-asrock-b650m-pro-rs.json";
 import { DemoClient } from "@rig/core/demo";
-import { createBoardScene, createScene, makeCooler, makeGpu, makeRam, plainFan, realMaterial, defaultAppearance, sceneThemeFor, type Kit } from "@rig/ui/proto3d";
+import { createBoardScene, createGpuScene, createScene, makeCooler, makeGpu, makeRam, plainFan, realMaterial, defaultAppearance, sceneThemeFor, type Kit } from "@rig/ui/proto3d";
 
 const presets: Record<string, { title: string; input: BuildInput }> = {
   generic: { title: "Today: one typical tower for every PC", input: {} },
@@ -265,6 +265,14 @@ async function main() {
     if (sel) s.highlight(board.items.some((i) => i.id === sel) ? { id: sel } : { kind: sel as never });
     cap.textContent = `${board.model}${sel ? ` · ${sel}` : ""}`;
     setTimeout(() => { w.__stats = s.stats(); w.__ready = true; }, 3000);
+    return;
+  }
+  if (q.has("card")) {
+    // &card=asus-tuf-4070s-oc, or a preset's own: the card's close-up page, its ports and plugs drawn (&sel=<port or plug id>).
+    const id = q.get("card")!, shape = { source: "picked" as const, ...(presets[id] ? resolveBuild(presets[id].input).gpu! : gpus[id]) };
+    const s = createGpuScene(stage, shape, shape.ports ?? { outputs: [], power: [], from: "", exact: false });
+    if (q.get("sel")) s.focus(q.get("sel")!);
+    cap.textContent = shape.model;
     return;
   }
   const preset = presets[q.get("build") ?? "generic"] ?? presets.generic;

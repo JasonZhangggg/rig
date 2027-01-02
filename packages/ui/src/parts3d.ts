@@ -1216,8 +1216,8 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     // Nickel heatpipes: out from under the rise, along the near stack, over the gap and into the far one
     const pipeMat = fin(["#9a9ea4", true, 0.5]), r = 0.027, room = finTop - finBottom, nPipes = room > 0.27 ? 3 : 2, near = xA - 0.1;
     for (let i = 0; i < nPipes; i++) {
-      const y = finTop - 0.042 - ((room - 0.085) / (nPipes - 1)) * i * 0.8, za = Hc - 0.084, x1 = n0 - 0.04 - i * 0.075;
-      const path = [[near, za], [x1 - 0.085, za], [x1 - 0.02, za - 0.045], [x1, za - 0.16]].map(([x, z]) => new THREE.Vector3(x, y, z));
+      const y = finTop - 0.042 - ((room - 0.085) / (nPipes - 1)) * i * 0.8, za = Hc - 0.084, x1 = n0 - 0.03 - i * 0.03;
+      const path = [[near, za], [x1 - 0.06, za], [x1 - 0.045, za - 0.002], [x1 - 0.014, za - 0.018], [x1, za - 0.05], [x1, za - 0.16]].map(([x, z]) => new THREE.Vector3(x, y, z));
       P.add(pipeMat, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, "centripetal"), 30, r, 10, false));
       for (const z of [Hc - 0.3, Hc - 0.45]) P.add(pipeMat, new THREE.CylinderGeometry(r, r, 0.1, 10).rotateZ(Math.PI / 2).translate((gapA + gapB) / 2, y, z));
     }
@@ -1261,6 +1261,8 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     const band: [number, number][] = [[lo + c1, face0 - 0.02], [lo + c1, Hc - 0.004], [under - 0.025, Hc - 0.004], [under - 0.008, face0 - 0.012], [under - 0.008, face0 - 0.03]];
     along(trimMat, band, xA + 0.012, xA + 0.05, SL, SL, 0.004);
     along(trimMat, band, xB - 0.05, xB - 0.012, SL, SL, 0.004);
+    // Three ribs on the far rise follow the band
+    for (let i = 0; i < 3; i++) along(rimMat, [[wallTop + 0.022, face0 - 0.03], [wallTop + 0.022, face0 - 0.005], [under - 0.045, face0 - 0.005], [under - 0.045, face0 - 0.03]], xB + 0.045 + i * 0.045, xB + 0.066 + i * 0.045, SL, SL, 0.004);
     // A long panel lies on the wall between them; on TUF and Strix cards it is the face's metal trim wrapping round
     const px0 = xA + 0.085, px1 = xB - 0.085, ph0 = lo + c1 + 0.006, ph1 = wallTop - 0.026;
     if (ph1 - ph0 > 0.05) along(look === "tuf" || look === "strix" ? trimMat : rimMat, [[ph0, face0 - 0.02], [ph0, Hc - 0.006], [ph1, Hc - 0.006], [ph1, face0 - 0.02]], px0, px1, SL, SL, 0.004);
@@ -1434,7 +1436,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   if (screws.length) {
     const head = new THREE.LatheGeometry([[0.017, 0], [0.017, 0.005], [0.012, 0.009], [0.006, 0.009], [0.005, 0.006], [0, 0.006]].map(([a, y]) => new THREE.Vector2(a, y)), 14);
     const mat = kit.M("#9b9fa5", { metal: true, rough: 0.5 });
-    for (const q of screws) P.add(mat, q.y < -0.1 ? head.clone().rotateX(Math.PI).translate(q.x, -T + 0.009, q.z) : head.clone().translate(q.x, -0.007, q.z));
+    for (const q of screws) P.add(mat, q.y < -0.1 ? head.clone().rotateX(Math.PI).translate(q.x, -T + 0.009, q.z) : head.clone().translate(q.x, q.x > L * 0.2 && q.x < L * 0.4 ? -0.006 : -0.011, q.z));
     head.dispose();
   }
 
