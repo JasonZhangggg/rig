@@ -14,6 +14,7 @@
 import { askTitle, cardTier, stepsTitle, type CheckContext, type PreviewReply, type Step, type Tier } from "./change";
 import type { StepOutcome } from "./client";
 import type { DiffRow } from "./model";
+import type { OutsideKind } from "./outside";
 import { checkRead, type PcReadResult, type PcReadSpec } from "./reads";
 import { RESTART_SECONDS } from "./restart";
 
@@ -80,6 +81,8 @@ export interface Plan {
   undone?: boolean;
   /** Rig read text from outside this PC earlier in the conversation. */
   tainted?: boolean;
+  /** What kinds of text that was, for what the card says (`outsideNotice`). Missing on cards from before Rig kept it. */
+  outside?: OutsideKind[];
 }
 
 export type ItemState = "waiting" | "ready" | "running" | "done" | "failed" | "refused" | "undone" | "restarting" | "cancelled";

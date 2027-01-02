@@ -14,6 +14,7 @@ import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
 import { firmwareStateOf, type FirmwareState } from "./biosCard";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
 import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StepRpc, type StoredChange, taintedReason, type UndoReply } from "./change";
+import { currentCommand } from "./shorthands/policy";
 import { checkScript, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptySteady, loadLately, READING_GAP_MS, stepSteady, type Steady } from "./steady";
@@ -1874,8 +1875,9 @@ export class LocalClient implements RigClient {
     return this.previewAs(id, step, tainted, false);
   }
 
-  private async previewAs(id: string, step: HelperStep, tainted: boolean, byPerson: boolean): Promise<PreviewReply> {
+  private async previewAs(id: string, asked: HelperStep, tainted: boolean, byPerson: boolean): Promise<PreviewReply> {
     await this.local(id);
+    const step: HelperStep = asked.kind === "command" && asked.cmd ? { ...asked, cmd: currentCommand(asked.cmd) } : asked;
     const helper = this.stepLink();
     const now = this.o.now();
     for (const [k, l] of this.looks) if (!(Date.parse(l.expiresAt) > now)) this.looks.delete(k);

@@ -3,7 +3,7 @@
 
 import { CLEAR_TEMP_WORDS, type Command, type HelperStep, type TouchChange } from "./change";
 import type { Change } from "./client";
-import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, policyOwner, recipeCommand, recipeCaution, recipeMisfit, registryWord, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
+import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, policyOwner, recipeCommand, recipeCaution, recipeMisfit, registryWord, withoutOldGuard, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
 
 /** One value a recipe sets: a registry value (policies included) or how a service starts, with what each param value writes. */
 type Place =
@@ -83,11 +83,11 @@ export function settingsPartRead(printed: string | null | undefined): boolean {
   return lines.length === 0 || lines.some((l) => VALUE_LINE.test(l));
 }
 
-/** The numbered places and apps one read script answers for. */
-function answersFor(script: string): { places: number[]; apps: number[] } {
-  const places: number[] = [], apps: number[] = [];
-  for (const m of script.matchAll(/'(a?)(\d+)='/g)) (m[1] ? apps : places).push(Number(m[2]));
-  return { places, apps };
+/** The numbered places, apps and values of Windows' own one read script answers for. */
+function answersFor(script: string): { places: number[]; apps: number[]; owns: number[] } {
+  const places: number[] = [], apps: number[] = [], owns: number[] = [];
+  for (const m of script.matchAll(/'([ao]?)(\d+)='/g)) (m[1] === "a" ? apps : m[1] === "o" ? owns : places).push(Number(m[2]));
+  return { places, apps, owns };
 }
 
 /**
@@ -97,7 +97,7 @@ function answersFor(script: string): { places: number[]; apps: number[] } {
  */
 export function parseSettingsRead(printed: string | (string | null)[], recipes: Recipe[] = SETTING_RECIPES, apps: StoreApp[] = STORE_APPS): SettingsRead {
   const got = new Map<number, string>(), gotApp = new Map<number, string>(), gotOwn = new Map<number, string>();
-  const unread = new Set<number>(), unreadApp = new Set<number>();
+  const unread = new Set<number>(), unreadApp = new Set<number>(), unreadOwn = new Set<number>();
   const parts = typeof printed === "string" ? [printed] : printed;
   if (typeof printed !== "string") {
     settingsReadScripts(recipes, apps).forEach((script, i) => {
@@ -105,6 +105,7 @@ export function parseSettingsRead(printed: string | (string | null)[], recipes: 
       const a = answersFor(script);
       a.places.forEach((n) => unread.add(n));
       a.apps.forEach((n) => unreadApp.add(n));
+      a.owns.forEach((n) => unreadOwn.add(n));
     });
   }
   for (const line of parts.filter((x): x is string => x != null).join("\n").split(/\r?\n/)) {
@@ -116,7 +117,7 @@ export function parseSettingsRead(printed: string | (string | null)[], recipes: 
   apps.forEach((a, i) => { if (!unreadApp.has(i)) out.set(`app:${a.package}`, [gotApp.get(i) ?? null]); });
   recipes.forEach((r, i) => { if (gotOwn.has(i)) out.set(`own:${r.id}`, [gotOwn.get(i)!]); });
   let n = 0;
-  for (const r of recipes) {
+  for (const [at, r] of recipes.entries()) {
     const first = n;
     const values = placesOf(r).map((p) => {
       const v = got.get(n++);
@@ -124,7 +125,8 @@ export function parseSettingsRead(printed: string | (string | null)[], recipes: 
       // Windows PowerShell reads a dword as a signed number.
       return p.kind === "registry" && p.type === "dword" && /^-\d+$/.test(v) ? String(Number(v) + 2 ** 32) : v;
     });
-    let whole = true;
+    // A policy that may win over the values is part of the answer.
+    let whole = !(r.own?.forEveryone && unreadOwn.has(at));
     for (let i = first; i < n; i++) if (unread.has(i)) whole = false;
     if (whole) out.set(r.id, values);
   }
@@ -138,7 +140,7 @@ export type SettingNow =
   | { kind: "value"; value: string | number }
   /** None of its places are set, so Windows' own setting applies. */
   | { kind: "windows" }
-  /** None of its places are set, and this is what the person chose in Windows' own Settings. */
+  /** None of its places are set, and this is what the person chose in Windows' own Settings; or a policy turns it off for everyone. */
   | { kind: "own"; value: string }
   /** Set, but not to any of the recipe's values: by another app, an organization, or by hand. `is` is what it's set to, in a word, when that can be said. */
   | { kind: "other"; is?: string }
@@ -161,9 +163,13 @@ function otherIs(r: Recipe, places: Place[], read: (string | null)[]): string | 
   return said.length === 1 && said[0] !== undefined ? `Partly ${recipeValueWords(r, said[0]).toLowerCase()}` : "Mixed";
 }
 
-/** `own` is what the person set in Windows' own Settings, for a recipe that sets a policy over it. */
+/** `own` is what the recipe's `own` value reads: the person's switch in Windows' own Settings, or a policy for everyone. */
 export function settingNow(r: Recipe, raw: (string | null)[] | undefined, own?: string | null): SettingNow {
   if (!raw) return { kind: "unread" };
+  if (r.own?.forEveryone) {
+    if (own === r.own.off) return { kind: "own", value: "off" };
+    own = null;
+  }
   const places = placesOf(r);
   const plain = raw.map((v, i) => { const p = places[i]; return v !== null && p.kind === "registry" ? p.plain(v) : v; });
   const regs = places.flatMap((p, i) => (p.kind === "registry" ? [i] : []));
@@ -197,7 +203,7 @@ function nowIn(r: Recipe, read: SettingsRead | null): SettingNow {
 }
 
 /** The PC a setting is judged for. `os` is Windows as it names itself ("Windows 11 Pro"), `cpu` the processor's name. */
-export interface SettingsPC { kind: "tower" | "laptop"; memoryGb?: number; os?: string; cpu?: string }
+export interface SettingsPC { kind: "tower" | "laptop"; memoryGb?: number; os?: string; cpu?: string; /** A work or school manages it. */ managed?: boolean }
 
 /** Policies only Windows Enterprise and Education follow, by the recipe that sets them. */
 const ENTERPRISE_ONLY = new Set(["consumerFeatures", "lockScreen"]);
@@ -206,8 +212,12 @@ const ELEVEN_ONLY = new Set(["taskbarAlignment", "widgets", "startLayout", "star
 /** Processors from before Copilot+ PCs, which Recall needs. One Rig doesn't know counts as able to have it. */
 const BEFORE_COPILOT = /\bi[3579]-\d|\bRyzen(?:\(TM\))? (?:Threadripper |[3579] )(?:PRO )?\d{4}|\bXeon\b|\bPentium\b|\bCeleron\b/i;
 
+/** Whether a work or school decides a setting on this PC: it's a policy, and they manage the PC. Rig changes it neither way. */
+export const settingLocked = (id: string, pc: SettingsPC): boolean => !!pc.managed && !!RECIPES.find((r) => r.id === id)?.policy?.length;
+
 /** Why a setting's change does nothing on this PC, or isn't meant for it, in a few words, or null. */
 export function settingMisfit(step: RecipeStep, pc: SettingsPC): string | null {
+  if (settingLocked(step.id, pc)) return "Your work or school decides it";
   const no = recipeMisfit(step, pc);
   if (no) return no;
   const leaves = Object.values(step.params)[0] !== RECIPES.find((r) => r.id === step.id)?.windows;
@@ -226,6 +236,8 @@ export interface SettingRow {
   now: SettingNow;
   /** Why the change isn't meant for this PC, or null. Putting Windows' own value back is always open. */
   misfit: string | null;
+  /** A work or school decides it, so Windows' own value can't be put back from here either. */
+  locked: boolean;
   /** The cost of the change, shown on the row before the person opens it. */
   caution?: string;
 }
@@ -245,7 +257,7 @@ export function settingGroups(read: SettingsRead | null, pc: SettingsPC, search 
     rows: SETTING_RECIPES.filter((r) => r.group === group && words.every((w) => text(r).includes(w) || GROUP_TITLES[group].toLowerCase().includes(w))).map((recipe) => {
       const first = Object.entries(recipe.params)[0];
       const change: RecipeStep = { kind: "recipe", id: recipe.id, params: first ? { [first[0]]: "values" in first[1] ? first[1].values.find((v) => v !== recipe.windows) ?? first[1].values[0] : first[1].max } : {} };
-      return { recipe, now: nowIn(recipe, read), misfit: settingMisfit(change, pc), caution: recipeCaution(change) };
+      return { recipe, now: nowIn(recipe, read), misfit: settingMisfit(change, pc), locked: settingLocked(recipe.id, pc), caution: recipeCaution(change) };
     }),
   })).filter((g) => g.rows.length > 0);
 }
@@ -333,7 +345,7 @@ function settingByRun(run: string): RecipeStep | undefined {
       return [(recipeCommand(step) as Command).run, step];
     }) : [];
   }));
-  const found = byRun.get(run);
+  const found = byRun.get(withoutOldGuard(run));
   if (found) return found;
   // A number setting: try each number in the script.
   for (const r of SETTING_RECIPES) {
@@ -458,7 +470,7 @@ export function settingStateWords(r: Recipe, now: SettingNow, word = "PC"): stri
     // Where Rig knows what Windows comes with, that's what it is now. A policy that isn't set, or a default that differs
     // between versions of Windows, is Windows' (or the browser's) to say.
     case "windows": return comesWord(r) ?? `${(policyOwner(r) ?? "Windows'").replace(/'s?$/, "")} decides`;
-    case "own": return now.value === r.windows ? recipeValueWords(r, now.value) : `${recipeValueWords(r, now.value)}, set in Windows`;
+    case "own": return now.value === r.windows ? recipeValueWords(r, now.value) : `${recipeValueWords(r, now.value)}, set ${r.own?.forEveryone ? "for everyone here" : "in Windows"}`;
     case "other": return now.is ? `${now.is}, set outside Rig` : "Set outside Rig";
     case "absent": return `Not on this ${word}`;
     case "waits": return `Off while ${now.needs.toLowerCase()} is off`;

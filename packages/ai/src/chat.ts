@@ -22,7 +22,8 @@ import { loadSdk, sdkError } from "./sdk";
 import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   appLink, describeProbes, describeRecording, eventTitle, isActive, limitsOf, manualLink, stretchWords, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
-  adviceForAsk, logOf, tuningOf, weekLogs, type CardVolts, type HistoryPoint, appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, RECYCLE_MAX, canonicalRecipe, recipeMisfit, memoryGbOf, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
+  adviceForAsk, logOf, tuningOf, weekLogs, type CardVolts, type HistoryPoint, appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, RECYCLE_MAX, canonicalRecipe, recipeMisfit, memoryGbOf, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, outsideKinds, readOutside, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type OutsideKind, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
+  POLICY_HELD, writesPolicy,
   RECIPE_SETS, restorePointsForModel, factsForAsk, groupForAsk, sheetParts,
   taskCommand, TASKS_TO_TURN_OFF, STORE_APPS,
   recipeOf, optaneFirmwareStep, optaneOptionLabel, optaneSteps, type OptaneView,
@@ -98,10 +99,10 @@ export interface ChatContext {
   /** Why the app on this PC can't do live reads, when the question came from it but neither `pause` nor `readNow` is given. */
   readsOff?: string;
   /**
-   * Signs a finished answer's text, whether the chat has read outside text by then, and where the answer is: the chat and
-   * which question it answers. Missing when the server has no secret to sign with.
+   * Signs a finished answer's text, what kinds of outside text the chat has read by then (none: clean), and where the
+   * answer is: the chat and which question it answers. Missing when the server has no secret to sign with.
    */
-  seal?: (text: string, tainted: boolean, at: SealAt) => Promise<string>;
+  seal?: (text: string, read: OutsideKind[], at: SealAt) => Promise<string>;
   /** The Rig app on this PC can show and run command steps. Only then does propose_change take them. */
   commandSteps?: boolean;
   /** The Rig app on this PC can show recipe steps. Older ones get the command a recipe compiles to. */
@@ -131,6 +132,8 @@ export interface Progress {
   round: number;
   /** This chat has read outside text. Sticky. */
   tainted: boolean;
+  /** What kinds it read (ToolSession.outside). */
+  outside?: OutsideKind[];
   messages: Anthropic.Beta.BetaMessageParam[];
   /** Tool results already made in the round that stopped. */
   results: Anthropic.Beta.BetaToolResultBlockParam[];
@@ -160,6 +163,8 @@ export interface Turn {
   history: ChatRequest["messages"];
   /** An earlier answer in this chat read outside text, from the history's seals. */
   tainted?: boolean;
+  /** What kinds it read, from the same seals. */
+  outside?: OutsideKind[];
   /** Going on after the PC's reads: the verified progress and what each read found. */
   resume?: { progress: Progress; results: PcReadResult[] };
   /** The chat's id, from the app. */
@@ -239,13 +244,13 @@ Changes:
 - Drive care: {driveCare} scans a drive for errors (scan) or optimizes it (retrim for an SSD, defrag for a hard drive), and the trim recipe turns TRIM back on; read TRIM with fsutil behavior query DisableDeleteNotify and wear with Get-StorageReliabilityCounter first. Never run chkdsk /f or a repair: when a scan finds errors, give the fix as steps with show_steps.
 - Screens: read them with read_pc kind screens (where each sits, the resolutions and refresh rates it offers, scale, HDR, which is main). Change one with {display}: set mode (width, height and hz the screen offers), scale (one it offers), hdr (on or off, only on a screen that can show HDR), main (make it the main screen) or place (beside another screen: left, right, above or below), always with the screen's name as the read gives it. After each, the app asks "Keep these settings?" and goes back by itself in 15 seconds without an answer, so say that. The refresh rate fix still suits a screen below its best rate. The Devices tab has Screens with the same choices.
 - Keyboard and mouse: read with read_pc kind input. Use {input} for pointer speed (1 to 20), Enhance pointer precision (on), key repeat (delay 0 to 3, rate 0 to 31), pointer size (1 to 15), text size (100 to 225), the keys that switch keyboards (hotkey none stops Left Alt + Shift and Ctrl + Shift switching; Windows key + Space still does) and removeKeyboard (by the id the read gives, never the only one). Each applies at once and undoes exactly, so prefer {input} to the mouseAcceleration recipe, which waits for a sign out. "My keyboard types the wrong characters" is usually a second keyboard and a slip of those keys: read first, then offer hotkey none or removing the keyboard they don't use.
-- Games: the Games page has Ready for games. GPU scheduling is the hags recipe (after a restart), Game Bar recording all the time is the backgroundRecording recipe, and Optimizations for windowed games and Variable refresh rate are {directx} (setting windowedGames or vrr, on), which changes only that key of DirectX's settings; read HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers HwSchMode and HKCU\Software\Microsoft\DirectX\UserGpuPreferences DirectXUserGlobalSettings with read_pc registry first. Game Mode, the power plan and the refresh rate are catalog fixes.
+- Games: the Games page has Ready for games. GPU scheduling is the hags recipe (after a restart), Game Bar recording all the time is the backgroundRecording recipe, and Optimizations for windowed games and Variable refresh rate are {directx} (setting windowedGames or vrr, on), which changes only that key of DirectX's settings; read HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers HwSchMode and HKCU\Software\Microsoft\DirectX\UserGpuPreferences DirectXUserGlobalSettings with read_pc registry first. Game Mode, the power plan and the refresh rate are catalog fixes. When a game starts and Windows asks for an app to open an ms-gamingoverlay link (Game Bar is missing), offer the gameRecording recipe, off, and say it may stop that, not that it will.
 - Sound, devices and printers: {audioDefault} makes one speaker (flow render) or microphone (flow capture) the default for apps and calls, by its endpoint id, the part after SWD\\MMDEVAPI\\ in Get-PnpDevice -Class AudioEndpoint's InstanceId ({0.0.0.…}.{…} is a speaker, {0.0.1.…}.{…} a microphone); Undo puts the old defaults back. To restart a device that stopped (problem code 10 or 43), or reinstall one whose setup is damaged, write a command step with pnputil /restart-device, or pnputil /remove-device then pnputil /scan-devices, naming its instance id in quotes; both are red cards, and never for a disk, a storage controller, the processor or the system board. {bluetoothForget} forgets one paired Bluetooth device by its 12-digit address (from BTHENUM\\DEV_… or BTHLE\\DEV_… in its instance id); it can't be undone, so say they pair it again from Windows' Bluetooth page. Read printers with Get-Printer and Get-PrintJob first. {printer} makes one printer the default (default; Windows then stops picking it by itself) or prints Windows' test page (testPage); {printerAdmin} cancels the jobs waiting at one printer (clearJobs; when Windows holds on to them Rig restarts the print service and deletes only those waiting files) or removes a printer (remove, a red card; not Windows' own PDF, XPS, OneNote or Fax printers, nor one shared from another PC). Never Remove-Item in the spool folder or Restart-Service Spooler for a stuck queue. The Devices tab has the same buttons, plus a test sound and a microphone meter.
 - An app that's frozen or hogging the PC: read Get-Process first (Name, Id, Responding, CPU, WorkingSet64) for its program and ids. {appProcess} with lower (Below normal priority, undo) is the gentle first step for an app that's busy but working; end only for an app that isn't responding or that they want closed, and say anything unsaved in it is lost. File Explorer gets restartExplorer, never end. Never Stop-Process or taskkill. Logs' Right now view lists every app with End and Lower priority too.
 - For one registry value, use a registry step ({registry: {key, name, type, value}}); for how a service starts, a service step ({service: {name, startType}}). Rig writes the PowerShell for them, so prefer these to writing it yourself.
 - To change values in a program's or game's own settings file, use {fileEdit}: the file's full path, its format (json, or ini for key=value files, .cfg included) and each value's place as a list of keys. Rig changes only those values' text, saves a copy first and keeps the rest of the file as it is. Look at the file with read_pc first. A key the file doesn't have yet needs add: true.
 - Drivers: {driverVersion} switches one device to another version of its driver that's already in Windows' driver store (a roll back, or forward again), by the device's instance id and the package's published name (oemNN.inf): read both first with read_pc (pnputil /enum-devices /instanceid with /drivers, and pnputil /enum-drivers). {driverCleanup} removes old versions no device uses; keep: true (the default to propose) keeps a copy so Undo can add them back. Never pnputil /delete-driver /force, and nothing downloaded here (a newer driver from the maker is a {download} step). For a driver Windows needs to start, or one several devices share, give Device Manager's steps with show_steps. The Devices tab shows each driver's versions with Roll back and Remove old versions too.
-- Likewise use {firewall} to add one firewall rule or turn a rule on or off, {policy} for one value under Software\\Policies (not on a PC a work or school manages), {device} to turn one device off or on by its instance id, {task} to turn one Windows scheduled task off or on, {driver} to install a signed .inf already on the PC (one Rig downloaded and unpacked counts), and {gpu} for one NVIDIA graphics setting from Rig's list (read it first with read_pc kind gpu; AMD and Intel settings can't be changed yet, so give the steps). Look with read_pc first for rule names, instance ids and file paths.
+- Likewise use {firewall} to add one firewall rule or turn a rule on or off, {policy} for one value under Software\\Policies (only when no setting in the person's own account does the same, and not when the PC block says managedBy: a work or school manages this PC, so Rig refuses its policies, recipes that set one too), {device} to turn one device off or on by its instance id, {task} to turn one Windows scheduled task off or on, {driver} to install a signed .inf already on the PC (one Rig downloaded and unpacked counts), and {gpu} for one NVIDIA graphics setting from Rig's list (read it first with read_pc kind gpu; AMD and Intel settings can't be changed yet, so give the steps). Look with read_pc first for rule names, instance ids and file paths.
 - For a firmware (BIOS) setting, read with read_pc kind firmware first, then use {firmware} with a setting and value from Rig's list, only where the read says canSet. It applies at the next restart; say so, and never restart the PC or ask them to restart it from a command. To restart and check it took, put it in a plan with {restart} and {check} (propose_plan, when planSteps is true). Where the read says Rig can't change it (no maker tools, a firmware password, drive encryption, or the maker doesn't allow it), give the steps with show_steps and firmwareSetup: true: the app then offers its Restart into BIOS button, so call it BIOS setup in the steps. Base the steps on the board's manual when it has been read, and say they come from it only when they do.
 - A disk in the PC block with blank is a new drive Windows sees but that isn't set up: no partitions, so no letter and nothing in File Explorer. To set it up, use {diskSetup} with its number and blank.serial, a short label, and fs ntfs (exfat only for a drive they move between PCs or to a Mac); add a letter only if they ask for one. The storage map also has a Set up this drive button. It is only for a disk with blank, never to wipe or reformat a drive: a second drive that has partitions or files is erased or re-divided only on a red card with the disk commands below, and the drive Windows runs from never.
 - For crashes that point at memory (stop codes like 0x1A or 0x50), or when they ask to test memory, propose {memoryTest}: Windows' own memory test, once, at the next restart (nextRestart) or after a restart in a minute (restartNow). It runs 15 to 30 minutes before Windows starts, and its result is the PC block's memoryTest afterwards. If it found errors, the next checks are XMP or EXPO off in the BIOS, then one stick at a time. Starting the modern way (UEFI, for Secure Boot and Windows 11) from an MBR disk needs the disk converted to GPT first: read_pc kind firmware says in boot whether it can be, and Rig offers that only from the motherboard's BIOS tab, never in a card, so send them there.
@@ -406,7 +411,7 @@ const firewallSchema = {
 
 const policySchema = {
   type: "object",
-  description: "One policy value under Software\\Policies. Rig refuses it on a PC joined to a domain or enrolled in device management, and snapshots the value so undo puts it back.",
+  description: "One policy value under Software\\Policies. Rig refuses it when the PC block says managedBy, and snapshots the value so undo puts it back.",
   properties: {
     scope: { type: "string", enum: ["machine", "user"], description: "machine: everyone on this PC (HKLM). user: this Windows account (HKCU)." },
     key: { type: "string", description: "The key under Software\\Policies, like Microsoft\\Windows\\GameDVR." },
@@ -1329,6 +1334,7 @@ export function describePC(ctx: ChatContext): string {
     name: view.name, kind: view.kind, os: view.os, health: view.health, summary: view.summary, online: view.online, lastSync: view.lastSync, ...(view.pausedSince && { readingsPausedSince: at(Date.parse(view.pausedSince)) }),
     parts, issues: view.issues?.map(({ title, body, severity, evidence, confidence }) => ({ title, body, severity, evidence, confidence })),
     alerts: view.alerts?.map((a) => a.title), readings: compactReadings(view.readings), fans: view.fans, storage: view.storage,
+    ...(facts?.managed ? { managedBy: `a work or school (${{ domain: "in its domain", entra: "joined to its Microsoft Entra ID", mdm: "enrolled in its device management" }[facts.managed]})` } : {}),
     settings: facts && {
       powerPlans: facts.powerPlans, gameMode: facts.gameMode, visualEffects: facts.visualEffects,
       maxProcessorState: facts.maxProcessorState, startupApps: `${facts.startupApps.length}, named in the startup apps block`,
@@ -1504,6 +1510,9 @@ export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = f
         // Only a file a download in this chat keeps; the helper then holds it to its own record of that download.
         if (step.kind === "native" && step.op.name === "runInstaller" && !fromDownload(step.op.place, downloads)) return `Step ${i + 1}: runInstaller: ${INSTALLER_WORDS.notDownloaded}`;
       }
+      // The helper refuses it there too; known here, it never goes on a card.
+      const cmd = step.kind === "recipe" ? recipeCommand(step) : step.kind === "command" ? step.cmd : null;
+      if (ctx.facts?.managed && cmd && typeof cmd !== "string" && writesPolicy(cmd)) return `Step ${i + 1}: ${POLICY_HELD}`;
       const v = checkStep(step, { tainted, looks });
       if (step.kind === "command" && given[0] === "command") shapes.push(commandShape(step.cmd, v));
       if (v.status === "refused") return `Step ${i + 1} was refused: ${v.refused} Don't ask for it another way. If the person can do it themselves, give the steps with show_steps.`;
@@ -1752,15 +1761,26 @@ async function readTuning(input: Record<string, unknown>, ctx: ChatContext): Pro
   return { content: `Rig's advice for this PC. Give these values, not others, with the risk, the test and the way back. Rig sets none of it itself; the part's Tuning tab has the steps.\n${unfence(adviceForAsk(advice, shut, part))}` };
 }
 
-/** Whether a tool call's result is free text someone else wrote. Reading one taints the chat. */
-export function taints(name: string, input: unknown): boolean {
+/** What kind of free text someone else wrote a tool call's result is, or null when it isn't any. Reading one taints the chat. */
+export function taints(name: string, input: unknown): OutsideKind | null {
+  if (name === "search_manuals") return "manual";
+  if (name === "read_recording") return "recording";
   // Window titles, trees and pictures are the apps' words, and every step in an app starts from one of them.
-  if (name === "search_manuals" || name === "read_recording" || isAppTool(name)) return true;
-  if (name === "read_timeline") return (input as { text?: unknown } | null)?.text === true;
-  if (name !== "read_pc") return false;
+  if (isAppTool(name)) return "app";
+  if (name === "read_timeline") return (input as { text?: unknown } | null)?.text === true ? "log" : null;
+  if (name !== "read_pc") return null;
   const spec = checkRead(input);
-  return typeof spec !== "string" && readTaints(spec);
+  return typeof spec !== "string" && readTaints(spec) ? readOutside(spec) : null;
 }
+
+/** Marks the session as having read outside text of this kind. The one way it's marked once it has begun. */
+export function noteOutside(s: Pick<ToolSession, "tainted" | "outside">, kind: OutsideKind): void {
+  s.outside = [...new Set([...outsideOf(s), kind])];
+  s.tainted = true;
+}
+
+/** What kinds of outside text the session has read: none when it isn't tainted, and "unknown" when nothing says. */
+export const outsideOf = (s: Pick<ToolSession, "tainted" | "outside">): OutsideKind[] => (s.tainted ? outsideKinds(s.outside) : []);
 
 /**
  * What one answer has done with Rig's tools so far, or one MCP session over many calls. Rig's own code decides with it
@@ -1768,8 +1788,10 @@ export function taints(name: string, input: unknown): boolean {
  * recording per answer; a screen step only from a look Rig made.
  */
 export interface ToolSession {
-  /** Has read outside text. Sticky. */
+  /** Has read outside text. Sticky. Everything Rig decides goes by this. */
   tainted: boolean;
+  /** What kinds of text that was, only for what the person is told. Read it with `outsideOf`, add to it with `noteOutside`. */
+  outside?: OutsideKind[];
   proposed: boolean;
   recorded: boolean;
   added: { logs: number; scripts: number };
@@ -1823,7 +1845,8 @@ function stepLinks(raw: unknown, s: ToolSession): MakerLink[] | string {
  */
 export async function runTool(name: string, raw: unknown, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>, now: Date): Promise<ToolOutcome> {
   const input = (raw ?? {}) as Record<string, unknown>;
-  if (taints(name, input)) s.tainted = true;
+  const outside = taints(name, input);
+  if (outside) noteOutside(s, outside);
   switch (name) {
     case "show_steps": {
       const steps = Array.isArray(input.steps) ? input.steps.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, 10) : [];
@@ -1892,7 +1915,7 @@ function takeReads(reads: PcRead[], got: PcReadResult[], s: ToolSession, ctx: Ch
   for (const r of reads) {
     const res = r.kind === "screen" ? got.find((x) => x.id === r.id) : undefined;
     if (!res?.ok) continue;
-    if (!res.look?.clean) s.tainted = true;
+    if (!res.look?.clean) noteOutside(s, "app");
     if (res.look && isLook(res.look)) s.looks = [...s.looks, res.look].slice(-8);
   }
   return reads.map((r) => fenceRead(r, got.find((x) => x.id === r.id), ctx.view.name, chipsOf(ctx)));
@@ -1927,8 +1950,8 @@ async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, em
     // Apps from before steps read the fixes from `calls`.
     ...(calls.length === checked.steps.length ? { calls } : {}),
     ...(looks.length ? { looks } : {}),
-    // The card says outside text was read before this was suggested, and a red card says that is why it asks for its word.
-    ...(s.tainted ? { tainted: true } : {}),
+    // The card says what outside text was read before this was suggested, and a red card says that is why it asks for its word.
+    ...(s.tainted ? { tainted: true, outside: outsideOf(s) } : {}),
     ...(ctx.by ? { by: ctx.by } : {}),
   };
   s.proposed = true;
@@ -1986,8 +2009,9 @@ export function checkPlan(input: { title?: unknown; why?: unknown; steps?: unkno
 /** One plan card, from propose_plan. It counts as the answer's one card. */
 async function proposePlan(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>): Promise<ToolOutcome> {
   if (s.proposed) return failed("Only one card per answer. Mention the other idea in words.");
-  const plan = checkPlan(input, ctx, s.tainted, s.looks, s.seen, s.downloads);
-  if (typeof plan === "string") return failed(plan);
+  const checked = checkPlan(input, ctx, s.tainted, s.looks, s.seen, s.downloads);
+  if (typeof checked === "string") return failed(checked);
+  const plan = { ...checked, ...(checked.tainted ? { outside: outsideOf(s) } : {}) };
   s.proposed = true;
   for (const i of plan.items) if (i.kind === "change" && i.step.kind === "native" && i.step.op.name === "download") s.downloads.add(i.step.op.url);
   await emit({ type: "plan", plan });
@@ -2164,7 +2188,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
   await loadSdk();
   const { history, resume } = turn;
   const p: Progress = resume?.progress ?? {
-    round: 0, tainted: !!turn.tainted, messages: toMessages(history, ctx.timeZone), results: [], reads: [],
+    round: 0, tainted: !!turn.tainted, ...(turn.outside ? { outside: turn.outside } : {}), messages: toMessages(history, ctx.timeZone), results: [], reads: [],
     proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, text: "", sources: [],
     question: [...history].reverse().find((m) => m.from === "you")?.text ?? "", resumes: 0, downloads: turn.downloads ?? [],
     ...(turn.chat ? { at: { chat: turn.chat, turn: history.filter((m) => m.from === "you").length } } : {}),
@@ -2172,7 +2196,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
   const messages = p.messages;
   if (!messages.length) { await emit({ type: "error", message: "Ask a question first." }); await emit({ type: "done" }); return; }
   const s: ToolSession = {
-    tainted: p.tainted, proposed: p.proposed, recorded: p.recorded, added: p.added, sources: new Map(p.sources),
+    tainted: p.tainted, ...(p.outside ? { outside: p.outside } : {}), proposed: p.proposed, recorded: p.recorded, added: p.added, sources: new Map(p.sources),
     looks: p.looks ?? [], seen: new Set(p.seen ?? []), downloads: new Set(p.downloads ?? []), question: p.question, round: p.round, resumes: p.resumes,
   };
   if (ctx.computerTaint) ctx.computerTaint.now = () => s.tainted;
@@ -2195,7 +2219,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
   const show: typeof emit = (e) => { if (e.type !== "activity") showed = true; return emit(e); };
   const say = async (t: string) => { text += t; await emit({ type: "text", text: t }); };
   // The seal covers what the app keeps for this answer: its text, or the error it shows when there's none.
-  const seal = async (kept: string) => { if (ctx.seal && p.at) await emit({ type: "seal", seal: await ctx.seal(kept, s.tainted, p.at) }); };
+  const seal = async (kept: string) => { if (ctx.seal && p.at) await emit({ type: "seal", seal: await ctx.seal(kept, outsideOf(s), p.at) }); };
   let ended = "";
   // What Rig is doing, for the line the app shows while it answers. The same line twice in a row is shown once.
   let lastDoing = "";
@@ -2262,7 +2286,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
           if (c.type === "web_search_result_location" && isWeb(c.url) && !s.sources.has(c.url)) s.sources.set(c.url, { label: c.title ?? new URL(c.url).hostname, kind: sourceKind(c.url, c.title ?? ""), url: c.url });
         }
         // Pages from the web are text someone else wrote.
-        if (b.type === "web_search_tool_result" || b.type === "web_fetch_tool_result") s.tainted = true;
+        if (b.type === "web_search_tool_result" || b.type === "web_fetch_tool_result") noteOutside(s, "web");
         if (b.type === "web_fetch_tool_result" && b.content.type === "web_fetch_result" && isWeb(b.content.url)) {
           const url = b.content.url;
           const title = (b.content.content as { title?: string | null }).title ?? new URL(url).hostname;
@@ -2289,7 +2313,10 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
       if (msg.stop_reason !== "tool_use" || uses.length === 0) { finished = true; break; }
       const member = (u: Anthropic.Beta.BetaToolUseBlock) => u.toolset_name === "computer";
       // Taint before any proposal in the same round: the model may have asked for both at once.
-      if (uses.some((u) => member(u) || taints(u.name, u.input))) s.tainted = true;
+      for (const u of uses) {
+        const outside = member(u) ? "app" : taints(u.name, u.input);
+        if (outside) noteOutside(s, outside);
+      }
 
       messages.push({ role: "assistant", content: msg.content });
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
@@ -2333,7 +2360,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
         // written on, so cutting a web page or a citation out of an earlier turn makes the next request fail.
         const resumeWith = await ctx.pause({
           ...p, round: round + 1, resumes: s.resumes + 1, messages, results, reads, text,
-          tainted: s.tainted, proposed: s.proposed, recorded: s.recorded, added: s.added, sources: [...s.sources], looks: s.looks, seen: [...s.seen], downloads: [...s.downloads],
+          tainted: s.tainted, ...(s.tainted ? { outside: outsideOf(s) } : {}), proposed: s.proposed, recorded: s.recorded, added: s.added, sources: [...s.sources], looks: s.looks, seen: [...s.seen], downloads: [...s.downloads],
         });
         await emit({ type: "reads", reads, resume: resumeWith });
         return;

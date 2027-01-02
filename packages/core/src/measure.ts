@@ -45,7 +45,8 @@ const MEASURED_KEYS: ReadonlySet<string> = new Set(RECIPES.filter((r) => r.measu
   const value = p?.values?.[0];
   if (!value) return [];
   const cmd = recipeCommand({ kind: "recipe", id: r.id, params: { [Object.keys(r.params)[0]]: value } });
-  return typeof cmd === "string" ? [] : cmd.touches.flatMap((t) => (t.kind === "registry" ? [t.key.toLowerCase()] : []));
+  // A policy an earlier Rig set for the same thing counts too.
+  return typeof cmd === "string" ? [] : [...cmd.touches.flatMap((t) => (t.kind === "registry" ? [t.key.toLowerCase()] : [])), ...(r.own?.forEveryone ? [r.own.key.toLowerCase()] : [])];
 }));
 
 /** A change meant to lighten the PC: a startup app, a service, a scheduled task, or a background recipe. */

@@ -399,6 +399,8 @@ export interface PCSettings {
   gpuPreferences?: Record<string, AppGpu>;
   /** Every app that starts with Windows, in Windows' order. Older views don't have it. */
   startup?: StartupAppView[];
+  /** A work or school manages this PC, so Rig leaves its policies alone. */
+  managed?: true;
   /** How long Windows usually takes to start, where Windows timed its starts (boot.ts). */
   boot?: BootSummary;
   /** The starts Windows timed, newest first, to compare before and after a change (measure.ts). */

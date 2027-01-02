@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { measurable, measureChange, MEASURE_MIN_WINDOWS, recipeCommand, recipeOf, taskCommand, type BootTime, type Change, type Command, type HistoryPoint } from "../src";
+import { measurable, measureChange, MEASURE_MIN_WINDOWS, policyCommand, recipeCommand, recipeOf, taskCommand, type BootTime, type Change, type Command, type HistoryPoint } from "../src";
 
 const H = 3_600_000, D = 24 * H;
 const at = Date.parse("2026-11-20T12:00:00Z");
@@ -24,6 +24,8 @@ describe("which changes Rig measures", () => {
     expect(measurable(change(recipe("sysMain", "off")))).toBe(true);
     expect(measurable(change(taskCommand({ path: "\\Microsoft\\Windows\\Autochk\\Proxy", enabled: false }) as Command))).toBe(true);
     expect(measurable(change(recipe("darkMode", "dark")))).toBe(false);
+    // Game Bar recording as an earlier Rig turned it off, with the policy for the whole PC.
+    expect(measurable(change(policyCommand({ scope: "machine", key: "Microsoft\\Windows\\GameDVR", name: "AllowGameDVR", type: "dword", value: 0 }) as Command))).toBe(true);
     expect(measurable(change(recipe("fileExtensions", "show")))).toBe(false);
   });
 

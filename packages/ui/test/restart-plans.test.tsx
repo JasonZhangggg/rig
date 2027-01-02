@@ -79,6 +79,20 @@ describe("A plan from Ask", () => {
     expect(within(card()).getByRole("radio", { name: "One step at a time" }).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("says over the steps what Rig read before suggesting it, and on no step a web page it didn't read", async () => {
+    class Read extends HeldRestart {
+      override chat(...[id, history, onEvent, signal]: Parameters<DemoClient["chat"]>) {
+        return super.chat(id, history, (e) => onEvent(e.type === "plan" ? { ...e, plan: { ...e.plan, tainted: true, outside: ["command"] } } : e), signal);
+      }
+    }
+    await planCard(new Read({ stutter: true }));
+    expect(within(card()).getByText("Rig read what a command on this PC printed before suggesting this. Check each step is what you asked for.")).toBeTruthy();
+    await applyFix(0);
+    await applyFix(1);
+    await within(steps()[2]).findByRole("textbox", {}, { timeout: 4000 });
+    expect(within(card()).queryByText(/web page/)).toBeNull();
+  });
+
   it("goes one step at a time, restarts with a countdown and Cancel, and after Windows starts again shows before and after", async () => {
     const client = new HeldRestart({ stutter: true });
     await planCard(client);
