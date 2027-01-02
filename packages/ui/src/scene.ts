@@ -1530,6 +1530,7 @@ export function createScene(
 
   function layoutLabels() {
     const all = state.solo ? [] : Object.entries(state.labels);
+    if (!stageW || !all.length) unlooked = 0;
     if (!stageW) return;
     const w = stageW, h = stageH;
     // Anchors behind something solid get a hollow dot. Two labels look each frame, in turn, so a turn of the PC never
@@ -1539,7 +1540,6 @@ export function createScene(
       if (hidden === undefined) break;
       l.hidden = hidden; turnOf++; unlooked--;
     }
-    if (!all.length) unlooked = 0;
     const points: LabelPoint[] = [];
     for (const [id, l] of all) {
       l.anchor.getWorldPosition(_a);
