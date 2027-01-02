@@ -1,6 +1,7 @@
 import { useRef, type MouseEvent } from "react";
 import { reducedMotion } from "../../appearance";
 import { machineWord, type AskContext, type Issue, type StillPC } from "@rig/core";
+import { Arrow } from "../../components/Arrow";
 import { Icon } from "../../components/common";
 import { useActions, useData, useStillPC, useTempText } from "../../state";
 import { useManuals } from "../../manuals/useManuals";
@@ -71,7 +72,7 @@ export function StarterGrid({ starters, brief, onLeave }: { starters: Starter[];
       {shown.map((s) => (
         <li key={s.q}>
           <button type="button" className="starter" disabled={data.answering} onClick={(e) => press(s, e)}>
-            {brief ? s.q : <><StarterIcon part={s.part} /><span className="starter-txt"><b>{s.q}</b><span>{s.why}</span></span></>}
+            {brief ? s.q : <><StarterIcon part={s.part} /><span className="starter-txt"><b>{s.q}</b><span>{s.why}</span></span><Arrow /></>}
           </button>
         </li>
       ))}
