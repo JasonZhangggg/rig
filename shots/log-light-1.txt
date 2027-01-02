@@ -1,9 +1,9 @@
 shot 04-no-data light
 shot 02-compare light
 shot 06-before-after-memory light
-shot 10-temps-now light
 shot 12-drive light
 shot 08-play-week light
-shot 16-manual light
+shot 10-temps-now light
 shot 18-screens light
 shot 14-power-button light
+shot 16-manual light
