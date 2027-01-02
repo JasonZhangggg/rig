@@ -43,6 +43,9 @@ const presets: Record<string, { title: string; input: BuildInput }> = {
 const q = new URLSearchParams(location.search);
 const stage = document.getElementById("stage")!;
 const cap = document.getElementById("cap")!;
+// A script that takes pictures gets a PC that stands still: drawing it turning on every frame, in software, leaves the
+// browser no time to take one.
+if (navigator.webdriver && !q.has("perf") && !q.has("sway")) document.documentElement.dataset.motion = "reduce";
 const w = window as unknown as { __ready?: boolean; __stats?: unknown };
 
 async function cad(n: number) {

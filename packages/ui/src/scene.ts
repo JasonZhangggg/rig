@@ -1547,8 +1547,9 @@ export function createScene(
       const x = (_s.x + 1) / 2 * w, y = (1 - _s.y) / 2 * h;
       points.push({ id, x, y, behind: l.hidden, off: _s.z > 1 || x < -0.05 * w || x > 1.05 * w || y < -0.05 * h || y > 1.05 * h });
     }
-    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot, clear });
+    // The page's own marks first: they measure the page before they move anything, and the labels only move.
     for (const f of watchers) f(points);
+    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot, clear });
   }
   const watchers = new Set<(points: LabelPoint[]) => void>();
   document.fonts?.ready.then(() => { refreshLabels(); invalidate(); });
