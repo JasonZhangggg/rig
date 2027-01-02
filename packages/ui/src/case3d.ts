@@ -55,6 +55,26 @@ function walnut() {
  * few pixels a hole its smaller copies blend it into an even satin tone; up close each hole is round and clean.
  */
 const HOLE_PITCH = 0.019, ROW = Math.sqrt(3) / 2;
+/**
+ * Gives a repeating print its own smaller copies, each faded toward the print's mean by `keep` (flat once that runs out).
+ * Plainly halved, rows of holes two or three pixels apart stay crisp dots that crawl as the PC turns.
+ */
+function settle(t: THREE.Texture, mean: number, keep: number[]) {
+  const full = t.image as HTMLCanvasElement | undefined;
+  if (t.mipmaps?.length || !full?.width) return;
+  const grey = Math.round(mean * 255), levels: HTMLCanvasElement[] = [];
+  for (let size = full.width, k = 0; size >= 1; size /= 2, k++) {
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = c.height = size;
+    if (!g) return;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(levels[k - 1] && k > 1 ? levels[k - 1] : full, 0, 0, size, size);
+    levels.push(c);
+  }
+  levels.forEach((c, k) => { const g = c.getContext("2d")!; g.globalAlpha = 1 - (keep[k] ?? 0); g.fillStyle = `rgb(${grey},${grey},${grey})`; g.fillRect(0, 0, c.width, c.height); });
+  t.mipmaps = levels as never;
+  t.generateMipmaps = false;
+}
 function fineMesh() {
   const t = canvasTex("case-mesh", 128, 128, (g, w, h) => {
     g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
@@ -63,6 +83,7 @@ function fineMesh() {
     for (let row = -1; row <= 4; row++) for (let k = -1; k <= 4; k++) { g.beginPath(); g.ellipse((k + (row % 2 ? 0.75 : 0.25)) * p, (row + 0.5) * p, p * 0.34, (p * 0.34) / ROW, 0, 0, Math.PI * 2); g.fill(); }
   }, { data: true });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  settle(t, 0.62, [1, 1, 0.8, 0.35]);
   // Less sharpening along a slant than other prints get: the front is mostly seen at one, where crisp rows crawl as it turns.
   t.anisotropy = 2;
   return { tex: t, w: HOLE_PITCH * 4, h: HOLE_PITCH * 4 * ROW };
@@ -123,7 +144,7 @@ function folded(line: [number, number][], y0: number, y1: number) {
 function meshFront(kit: Kit, geo: THREE.BufferGeometry, color: string) {
   const g = new THREE.Group();
   // The case's own colour, much darker, so its holes read darker than the steel round them in any theme.
-  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.3), { op: 0.9, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
+  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.3), { op: 0.94, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
   filter.position.z = -0.012;
   // Little light gets in through mesh and filter: without this the gaps round the front fans drew stripes on the board.
   filter.castShadow = true;
@@ -459,7 +480,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     }
     if (plain) {
       // The window the power supply's label shows through, and a row of slanted vents beside it
-      sideHoles.push(rectRing(-D / 2 + 0.26, -D / 2 + 1.64, floor + 0.14, shroud - 0.13, 0.07));
+      sideHoles.push(rectRing(-D / 2 + 0.26, -D / 2 + 1.52, floor + 0.14, shroud - 0.13, 0.07));
       const n = 11, y0 = floor + 0.2, y1 = shroud - 0.2, lean = 0.2;
       for (let i = 0; i < n; i++) { const z = D / 2 - 2.2 + i * 0.13; sideHoles.push(roundPoly([[z, y0], [z + 0.045, y0], [z + 0.045 + lean, y1], [z + lean, y1]], 0.02, 3)); }
     }
@@ -611,7 +632,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     const pane = solid(facing(press(hole(-0.03), [], 0.01, { r: 0.002, seg: 1 }), "-x", -W / 2 + T + 0.0105), kit.M(col.glass, { op: col.glassOpacity, glass: true }));
     glass.add(pane);
     // Two thumb screws hold it at the back
-    for (const y of [base + 0.3, y1 - 0.3]) screw(glass, "-z", -W / 2 + 0.05, y, -D / 2 + 0.006, 0.05, black, undefined, 0.05);
+    for (const y of [base + 0.3, y1 - 0.3]) screw(glass, "-z", -W / 2 + 0.05, y, -D / 2 + 0.006, 0.05, body, 0, 0.035);
   }
 
   const fan: FanLook = look === "h5-flow" ? { ...plainFan("#ebebe9", "#f2f2f0"), blades: 7 }
