@@ -24,7 +24,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const THREE = await import("three");
 const { createScene } = await import("../src/scene");
-const { LOOK } = await import("../src/parts3d");
+const { GI } = await import("../src/gi/volume");
 const { resolveBuild } = await import("@rig/core");
 const { DemoClient } = await import("@rig/core/demo");
 const { sceneTheme } = await import("../src/themes");
@@ -134,7 +134,7 @@ describe("the 3D PC's light", () => {
     });
   });
 
-  it("shades the tray the board stands on, not only the board, so a white wall darkens softly into its corners", async () => {
+  it("lights the tray the board stands on with the case's own light, not only the board", async () => {
     await draw(LIQUID, (scene, parts) => {
       const cam = new THREE.PerspectiveCamera();
       cam.position.set(-9, 4, 9);
@@ -143,7 +143,7 @@ describe("the 3D PC's light", () => {
       const ray = new THREE.Raycaster(new THREE.Vector3(-0.5, 2.6, 1.4), new THREE.Vector3(1, 0, 0));
       const wall = ray.intersectObjects(parts, false)[0];
       expect(wall.object.userData.part).toBe("case");
-      expect(LOOK.aoMax.value.x).toBeGreaterThan(wall.point.x - 0.001);
+      expect(GI.giBoxMax.value.x).toBeGreaterThan(wall.point.x - 0.001);
       scene.onAfterRender(null as never, scene, cam, null as never, null as never, null as never);
     });
   });

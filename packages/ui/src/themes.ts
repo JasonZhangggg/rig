@@ -28,10 +28,10 @@ export const sceneThemeDark: SceneTheme = {
   gpuShroud: "#242524", gpuBack: "#4A4C4A", gpuFanRing: "#6A6C6A", psu: "#1C1D1C", laptopShell: "#3A3A3C",
   chip: "#2A2B2A", trackpad: "#48484A",
   // A little more light all round than by day, and a stronger edge light, so dark parts stand off a dark page.
-  hemi: 0.2, key: 2.0, rim: 1.8, fill: 0.15, edgeLight: 0, blackLevel: 0.016, darkCaseBlack: undefined, exposure: 1, shadow: 0.85, edge: "#AEAEB2", edgeOpacity: 0.3,
+  hemi: 0.14, key: 1.7, rim: 2.6, fill: 0.1, edgeLight: 0, blackLevel: 0.016, darkCaseBlack: undefined, exposure: 1, shadow: 0.85, edge: "#AEAEB2", edgeOpacity: 0.3,
   glow: 0, glowBlend: "normal", interior: 2.2, darkCaseFill: 1.4, inkLight: { hemi: 1.05, key: 1.7, rim: 0.8 }, pageLight: undefined,
-  inside: { sky: { top: 0.42, side: 0.32, floor: 0.12, key: { dir: [-0.8, 0.5, 0.33], cos: 0.8, glow: 2 } }, strip: 20, gain: 1.05 }, finishing: { shade: 0.9, bloom: 0.35 },
-  lamps: { color: "#cddcff", glow: 1.6, blades: 1.8 },
+  inside: { sky: { top: 0.25, side: 0.18, floor: 0.1, key: { dir: [-0.8, 0.5, 0.33], cos: 0.8, glow: 3 } }, strip: 64, gain: 1.05 }, finishing: { shade: 0.9, bloom: 0.5 },
+  lamps: { color: "#cddcff", glow: 2.8, blades: 6 },
 };
 
 /** The 3D look in the theme and colors picked in Settings, Appearance. Heat follows the status colors. */

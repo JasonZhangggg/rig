@@ -25,7 +25,8 @@ const { createScene } = await import("../src/scene");
 const { DemoClient } = await import("@rig/core/demo");
 const { resolveBuild } = await import("@rig/core");
 const { sceneTheme } = await import("../src/themes");
-const { AO_REACH, LOOK } = await import("../src/parts3d");
+const { AO_REACH } = await import("../src/parts3d");
+const { GI } = await import("../src/gi/volume");
 const atlas = (await new DemoClient().machines()).find((p) => p.name === "Atlas")!;
 type Input = Parameters<typeof resolveBuild>[0];
 type Drives = NonNullable<typeof atlas.drives>;
@@ -220,12 +221,12 @@ describe("what's inside each case the 3D PC draws", () => {
     expect(wrong).toEqual([]);
   });
 
-  // Faces inside the case are drawn darker toward its corners. A face lying right where that starts is dark in one pixel
-  // and not in the next: the whole top panel was speckled.
-  it.each(Object.keys(cases) as (keyof typeof cases)[])("%s case: has no wall lying on the edge of its shading", (c) => {
+  // What's inside the case takes its own light. A face lying right where that starts is lit one way in one pixel and the
+  // other in the next: the whole top panel was speckled.
+  it.each(Object.keys(cases) as (keyof typeof cases)[])("%s case: has no wall lying on the edge of the light inside", (c) => {
     const pc = build(["", c, "typical", "typical", "atx"]);
     pc.scene.onBeforeRender(null as never, pc.scene, new THREE.PerspectiveCamera(), null as never, null as never, null as never);
-    const edges = (["x", "y", "z"] as const).flatMap((k) => [[k, LOOK.aoMin.value[k] - AO_REACH], [k, LOOK.aoMax.value[k] + AO_REACH]] as const);
+    const edges = (["x", "y", "z"] as const).flatMap((k) => [[k, GI.giBoxMin.value[k] - AO_REACH], [k, GI.giBoxMax.value[k] + AO_REACH]] as const);
     const on = new Set<string>(), v = new THREE.Vector3();
     for (const m of pc.meshes) {
       const p = m.geometry.attributes.position, n = m.geometry.attributes.normal;

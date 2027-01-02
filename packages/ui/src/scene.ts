@@ -318,10 +318,11 @@ export function createScene(
       // alphaMap reads the green channel, so paint an opaque gray ramp
       g.fillStyle = "#000"; g.fillRect(0, 0, 256, 256);
       const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-      grad.addColorStop(0, "#fff");
-      grad.addColorStop(0.35, "#b3b3b3");
-      grad.addColorStop(0.7, "#333");
-      grad.addColorStop(1, "#000");
+      // As dark and as wide as the baked one that takes its place in a moment (gi/), so the floor doesn't change under the PC.
+      grad.addColorStop(0, "#999");
+      grad.addColorStop(0.2, "#777");
+      grad.addColorStop(0.42, "#1c1c1c");
+      grad.addColorStop(0.7, "#000");
       g.fillStyle = grad;
       g.fillRect(0, 0, 256, 256);
     }
@@ -336,6 +337,14 @@ export function createScene(
   // Under everything see-through, the case's far panels (facePanels) too.
   blob.renderOrder = -20;
   scene.add(blob);
+  // The view has no edge of its own on the page, so a shadow that reached one would end in a straight line there.
+  const fadeAtEdges = (m: THREE.Material) => {
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = `varying vec3 vOnView;\n${sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n\tvOnView = gl_Position.xyw;")}`;
+      sh.fragmentShader = `varying vec3 vOnView;\n${sh.fragmentShader.replace("#include <opaque_fragment>", "#include <opaque_fragment>\n\tvec2 onView = abs( vOnView.xy / vOnView.z );\n\tgl_FragColor.a *= smoothstep( 1.0, 0.8, max( onView.x, onView.y ) );")}`;
+    };
+  };
+  fadeAtEdges(blob.material);
   const setFloor = (tex: THREE.Texture) => {
     const m = blob.material as THREE.MeshBasicMaterial;
     if (m.alphaMap !== blobTex) m.alphaMap?.dispose();
