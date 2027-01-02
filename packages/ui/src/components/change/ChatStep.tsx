@@ -3,7 +3,7 @@
 // undo and the risk. What runs is open before Apply can be pressed. Once it ran, the card says first whether it worked.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, currentCommand, DOWNLOAD_WORDS, errorReason, helperStep, outsideReason, rulesVersion, settingValue, stepStand, taintedReason, type HelperStep, type Proposal, type RecipeStep, type Refused, type Step, type StepOutcome, type StepStand, type Verdict, writesPolicy } from "@rig/core";
+import { checkStep, currentCommand, DOWNLOAD_WORDS, errorReason, helperStep, outsideReason, rulesVersion, settingValue, stepStand, taintedReason, type HelperStep, type Proposal, type RecipeStep, type Refused, type Step, type StepOutcome, type StepStand, type Verdict, writesPolicy, writtenValues } from "@rig/core";
 import { Arrow } from "../Arrow";
 import { DownloadDone, keptBy } from "./DownloadDone";
 import { DownloadProgress, isDownload } from "./DownloadProgress";
@@ -151,6 +151,8 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
   const cmd = t.helper!.kind === "command" ? t.helper!.cmd : null;
   // Rig reads what a setting is now; what it becomes is only known from the script, so the card says where to look.
   const unknown = ready && cmd?.touches.some((x, i) => x.kind !== "other" && rows[i]?.before !== undefined && rows[i].after === undefined);
+  // Where Rig can't work out from the script what it writes, what it changes is only what the AI says.
+  const listed = !!cmd && rows.length > 0 && !look.own && !writtenValues(cmd);
   const words = look.red.words ?? redWords(look.red.kind, p.word);
   const reasons = red ? saidOnce(look.red.reasons, look.red.kind, look.title, look.does, { ...look.red.instead, [taintedReason]: outsideReason(p.outside) ?? taintedReason }) : [];
   const tick = red ? look.confirm(ready) : null;
@@ -172,7 +174,7 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
         <Does look={look} />
         <Row label="Changes">
           {rows.length ? <ValueRows rows={rows} label="What it changes" /> : look.plainWhat ? look.what(ready) : "Nothing is listed."}
-          {unknown && <span className="faint">The new value is in the change script below.</span>}
+          {(listed || unknown) && <span className="faint">{[listed && "Claude listed this.", unknown && "The new value is in the change script below."].filter(Boolean).join(" ")}</span>}
         </Row>
         {look.checked && ready && <Row label="Rig checked">{look.checked(ready)}</Row>}
         {/* A change the helper makes says its own undo: a download has nothing to save first, Undo deletes the file. */}
@@ -246,6 +248,7 @@ function Ran({ p, t }: { p: ChatStepProps; t: Told }) {
   const gone = o.undo?.outcome === "undone";
   const found = native?.part.found?.(native.op, a.result);
   const rows = changedRows(t, p.looks);
+  const later = step.kind === "native" && step.op.name === "firmware", restarting = step.kind === "native" && step.op.name === "restart";
   const undo = <UndoBar step={step} outcome={o} runs={look.runs} pcName={p.pcName} word={p.word} canApply={p.canApply} looks={p.looks} busy={busy} onUndo={(force) => run(() => p.onUndo(force))} />;
   // A screen change that waits for Keep, and an undo that didn't go through, are never folded away.
   const folded = p.undoBelow && !a.result.keep && !(o.undo && !gone);
@@ -253,7 +256,7 @@ function Ran({ p, t }: { p: ChatStepProps; t: Told }) {
     <>
       {found ? found.node : gone || a.result.stopped ? null : (
         <div className="cs-result" role="status">
-          {!p.nth && <p className="cs-worked"><Tick />{rows.length ? "It worked. Rig checked it afterwards." : native?.part.done || native?.part.nothing ? "It ran." : "It ran, and nothing reads differently."}</p>}
+          {!p.nth && !restarting && <p className="cs-worked"><Tick />{later ? "It's set, and applies at the next restart." : rows.length ? "It worked. Rig checked it afterwards." : native?.part.done || native?.part.nothing ? "It ran." : "It ran, and nothing reads differently."}</p>}
           <ValueRows rows={rows} label="What changed" max={8} />
         </div>
       )}
@@ -286,19 +289,26 @@ function Failed({ p, t }: { p: ChatStepProps; t: Told }) {
   const lost = [...touches.filter((x) => !snapshotted(x.touch)).map((x) => <Claim key={touchName(x.touch)} text={touchName(x.touch)} max={96} />), ...a.result.alsoChanged, ...left];
   const why = errorReason(a.result.output || (a.error ?? ""));
   const printed = a.result.output.trim();
+  // That it stopped with an error says nothing the error itself doesn't; anything else, like taking too long, is the reason.
+  const said = a.error && !/^The change stopped with an error/.test(a.error) ? a.error : "";
   const whole = !lost.length && (t.helper!.kind !== "command" || !undoPlan(t.helper!.cmd, t.look!.runs).untied.length);
   return (
     <>
       <p className="cs-failed" role="status">{a.sentinels.length ? "Rig stopped this, and put back what it had saved." : whole ? "This didn't work, and Rig put everything back how it was." : "This didn't work. Rig put back what it had saved."}</p>
       <dl className="cs-facts">
         {a.sentinels.map((s) => <Row key={s.sentinel} label="Why">It changed {sentinelWords(s.sentinel, p.word)}, which Rig never lets a {command ? "command" : "change"} change. It went from “{s.before}” to “{s.after}”.</Row>)}
-        {!a.sentinels.length && (why.own || !printed ? <Row label="Why">{why.words || "It stopped without saying why."}</Row> : <Row label="The error">{why.words}</Row>)}
+        {!a.sentinels.length && (
+          <>
+            {(said || !printed || why.own) && <Row label="Why">{said || why.words || "It stopped without saying why."}</Row>}
+            {printed && !why.own && <Row label={said ? "It printed" : "The error"}>{why.words}</Row>}
+          </>
+        )}
         {lost.length > 0 && <Row label="Not put back">{left.length ? "Rig couldn't put these back:" : "Rig had no copy of these:"}<ul className="cc-plain">{lost.map((x, i) => <li key={i}>{x}</li>)}</ul></Row>}
       </dl>
       <TechFold label="Details">
         <dl className="cs-facts"><Does look={t.look!} /></dl>
         {printed && <Printed label="What it printed" text={a.result.output} />}
-        {a.error && <p className="cc-note">{a.error}</p>}
+        {a.error && !said && <p className="cc-note">{a.error}</p>}
         {saved.length > 0 && <Fact label="Rig put back"><TouchList label="Rig put back" nowWord="to" rows={saved.map((x) => ({ touch: x.touch, now: x.before }))} /></Fact>}
         {t.look!.folds()}
       </TechFold>

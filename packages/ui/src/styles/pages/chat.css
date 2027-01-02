@@ -223,16 +223,8 @@
 .cc-place { font-size: 12px; }
 /* A card in the chat: what it does, the values now and after, then how careful to be, in one line. */
 .cc-does { margin: 0; }
-.cc-brief { display: grid; gap: 4px; margin: 10px 0 0; }
-.cc-brief > div { display: flex; flex-wrap: wrap; gap: 0 14px; }
-.cc-brief dt { min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
-.cc-brief dd { margin: 0; font-variant-numeric: tabular-nums; }
-.cc-brief dd b { font-weight: 500; }
-.cc-brief .cc-before { color: var(--text-3); text-decoration: none; }
 .cc-tags { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; color: var(--text-2); font-size: 13px; }
 .cc-tags:empty { display: none; }
-.cc-undo-note { margin-top: 6px; }
-.cc-does + .callout, .cc-brief + .callout { margin-top: 10px; }
 .step-card > .cc-tech { margin-top: 10px; }
 .step-card > .cc-tech + .proposal-foot { margin-top: 0; }
 .step-card > .cc-tech:not([open]) + .proposal-foot { padding-top: 0; border-top: 0; }
