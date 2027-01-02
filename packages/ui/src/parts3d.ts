@@ -1843,7 +1843,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
     g.add(name);
   }
   const fanLook: FanLook = arctic
-    ? { blades: 5, blade: "#4a4d53", frame: "#0f1011", hub: "#131416", pads: "#33363b", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 }
+    ? { blades: 5, blade: "#4a4d53", frame: "#0f1011", hub: "#131416", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 }
     : { ...(fallbackFan ?? plainFan("#1d1e20", FROST)), ...(fallbackFan?.rgb ? { frame: "#1b1c1e", hub: "#1b1c1e", pads: "#3c3f44" } : {}) };
   for (let k = 0; k < n; k++) {
     const f = makeFan(kit, fan, 0.25, { ...fanLook, w: fan, h: fan });

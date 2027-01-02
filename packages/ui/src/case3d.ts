@@ -388,7 +388,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       // the opening was a blank white disc.
       // One sheet for each side it's seen from, on the far side of the steel and painted before it (scene.ts facePanels).
       grille.renderOrder = 1;
-      const film = kit.M("#17181a", { op: 0.92, rough: 1, envI: 0.2 });
+      const film = new THREE.MeshBasicMaterial({ color: "#0b0c0d", transparent: true, opacity: 0.94, depthWrite: false });
       for (const [z, turn, layer] of [[0.002, 0, 2], [0.013, Math.PI, 0]]) {
         const d = new THREE.Mesh(new THREE.CircleGeometry(r + 0.02, 40), film);
         d.position.set(x, y, -D / 2 + z);
