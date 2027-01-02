@@ -308,7 +308,7 @@ export class HeaderPins {
   }
 
   /** The pin a raycast hit landed on, if it hit one of these pins. */
-  pinOf(hit: THREE.Intersection): number | undefined {
+  pinOf(hit: { object: THREE.Object3D; instanceId?: number }): number | undefined {
     if (hit.instanceId === undefined) return undefined;
     return this.holder.find((h) => h.mesh === hit.object)?.pins[hit.instanceId];
   }

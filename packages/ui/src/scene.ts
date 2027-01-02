@@ -3,7 +3,6 @@
 // from core build.ts); anything Rig doesn't know is a typical part of its kind.
 // Units: 1 unit = 100 mm.
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { endDragsOnRelease } from "./dragEnd";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
@@ -11,8 +10,13 @@ import { formatTemp, pcBuild, placeDrives, type CaseShape, type CoolerShape, typ
 import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
+import { createOrbit, Glide, PACE } from "./orbit3d";
+import { FrameClock, Ramp, Sway, watchUse } from "./pace3d";
+import { QualityGovernor, type Quality } from "./quality3d";
+import { blocked, firstHit, sortWhenIdle } from "./rays3d";
+import { MotionLog, type MotionStats } from "./motionLog";
 import { mergeStatic, setBack } from "./merge3d";
-import { FAN_FPS, fanHitArea, fanSpeed, gpuBracket, gpuSlots, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, opensBy, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
+import { fanHitArea, fanSpeed, gpuBracket, gpuSlots, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, opensBy, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { makeHardDrive, makeM2Drive, makeSataDrive } from "./drives3d";
 import { aimRig, bakeRoom, drawAsRig, lightRig, redrawOnRestore, setRig } from "./room3d";
@@ -99,6 +103,8 @@ export interface PCScene {
   watch(f: (points: LabelPoint[]) => void): () => void;
   /** Triangles and draw calls in the last frame. */
   stats(): { triangles: number; calls: number };
+  /** How evenly the view has moved and what that cost, since it was last asked; the first ask starts the record. */
+  motionStats?(): MotionStats;
   dispose(): void;
 }
 
@@ -205,7 +211,11 @@ export function createScene(
   container: HTMLElement,
   { onSelect, onHover }: { onSelect?: (id: string | null) => void; onHover?: (id: string | null) => void } = {},
 ): PCScene {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true, alpha: true,
+    // A PC with graphics built into its processor beside a real card: ask for the card. Windows may choose otherwise.
+    powerPreference: "high-performance",
+  });
   // Asking the driver for each shader's error log makes the page wait for the shader to finish compiling; only worth it while developing.
   renderer.debug.checkShaderErrors = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   renderer.setClearColor(0x000000, 0);
@@ -232,15 +242,13 @@ export function createScene(
   scene.environment = bakeRoom(renderer);
 
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 200);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.08;
-  controls.maxPolarAngle = Math.PI * 0.49;
-  controls.minDistance = 4;
-  controls.maxDistance = 22;
   // The same buttons as every other 3D view in Rig: drag turns, right-drag (or Shift-drag) moves, scroll zooms.
-  controls.enablePan = true;
-  controls.screenSpacePanning = true;
+  const controls = createOrbit(camera, renderer.domElement, {
+    minDistance: 4, maxDistance: 22, maxPolarAngle: Math.PI * 0.49,
+    onInput: () => invalidate(),
+    // Held, the sway stops; a click lets it go on, and a view that's been turned by hand stays where it was put.
+    onRelease: (used) => { if (used) { spin = false; swayFresh = true; } },
+  });
   // A drag ends when the button comes up, even outside the window where WebView2 can lose the release.
   const stopDragWatch = endDragsOnRelease(renderer.domElement);
 
@@ -583,7 +591,7 @@ export function createScene(
   function refreshLabels() {
     const order = Object.keys(parts());
     const ids = Object.keys(state.labels).sort((a, b) => order.indexOf(a) - order.indexOf(b));
-    labels.setItems(ids.flatMap((id) => {
+    return labels.setItems(ids.flatMap((id) => {
       const p: Part | undefined = parts()[id];
       return p ? [{ id, title: p.type, value: p.temp ? formatTemp(p.temp, state.tempUnit, { mark: "degree" }) : undefined, warn: p.warn }] : [];
     }));
@@ -973,6 +981,7 @@ export function createScene(
     for (const t of textures) if (!keep.has(t) && t !== scene.environment && !isSharedTexture(t)) t.dispose();
   }
   let framing: Framing | null = null;
+  let stopSorting = () => {};
   function rebuild() {
     scene.remove(root);
     freeTree(root);
@@ -1010,6 +1019,8 @@ export function createScene(
     for (const e of state.entries) mergeStatic(e.obj, moving, pickable, ["id"]);
     gatherDrives();
     state.pickables = [...pickable] as THREE.Mesh[];
+    stopSorting();
+    stopSorting = sortWhenIdle(state.pickables);
     // Light from the side the camera looks from
     const side = Math.sign(framing.cam.x) || 1;
     const bb = new THREE.Box3().setFromObject(root);
@@ -1089,6 +1100,7 @@ export function createScene(
     }
     box3.getBoundingSphere(model);
     panBox.copy(box3).union(apart).expandByScalar(0.25);
+    controls.bounds = panBox;
     // The key's shadow covers the PC, shut or taken apart, and no more.
     aimRig(rig, side, panBox.getBoundingSphere(new THREE.Sphere()), state.pc!.kind === "laptop" ? LAPTOP_KEY_FROM : TOWER_KEY_FROM);
   }
@@ -1157,7 +1169,7 @@ export function createScene(
       pcOffset = [0, 0];
       // A part shown alone keeps its own framing and shift (focusOn).
       if (state.solo) return;
-      if (wasFit && framing) { camAnim = null; camera.position.copy(wantPos(state.exploded)); }
+      if (wasFit && framing) controls.place(wantPos(state.exploded));
       aimOffset(0, 0);
       return;
     }
@@ -1178,8 +1190,8 @@ export function createScene(
     // A part shown alone keeps its own framing (focusOn).
     if (state.solo) return;
     aimOffset(ox, oy);
-    if (camAnim) camAnim.to = wantPos(state.exploded);
-    else camera.position.sub(framing.target).setLength(state.exploded ? fitDApart : fitD).add(framing.target);
+    if (controls.gliding) controls.glideTo(wantPos(state.exploded), framing.target);
+    else controls.place(camera.position.clone().sub(framing.target).setLength(state.exploded ? fitDApart : fitD).add(framing.target));
   }
 
   /**
@@ -1211,11 +1223,17 @@ export function createScene(
     if (!framing) return;
     side = null;
     const want = wantPos(exploded);
-    if (instant) { controls.target.copy(framing.target); camera.position.copy(want); camAnim = null; setOffset(pcOffset); }
-    else camAnim = { from: camera.position.clone(), to: want, t: 0, look: { from: controls.target.clone(), to: framing.target.clone() }, view: { from: offset(), to: pcOffset } };
+    if (instant) { controls.place(want, framing.target); setOffset(pcOffset); }
+    else { glideTo(want, framing.target); aimOffset(...pcOffset); }
   }
-  /** A camera glide; speed is how much of it a second covers (1.4 unless given). It carries the picture's shift too. */
-  let camAnim: { from: THREE.Vector3; to: THREE.Vector3; t: number; speed?: number; look?: { from: THREE.Vector3; to: THREE.Vector3 }; view?: { from: Offset; to: Offset } } | null = null;
+  /** Flies the camera there, carrying on from the speed the sway had. */
+  function glideTo(position: THREE.Vector3, target: THREE.Vector3, pace = PACE) {
+    shiftPace = pace;
+    controls.glideTo(position, target, pace, swaySpeed);
+    swaySpeed = 0;
+    hold.reset(); swayFresh = true;
+    if (reducedMotion()) { controls.place(position, target); if (shift) { setOffset([shift.x.to, shift.y.to]); shift = null; } }
+  }
 
   // The picture's shift on the stage, in px (the camera's view offset): the PC's puts it in the page's box, a part shown
   // alone has its own to sit in the middle of that box. A change of shift glides with the camera, never jumps.
@@ -1227,10 +1245,13 @@ export function createScene(
     if ((!x && !y) || !stageW || !stageH) camera.clearViewOffset();
     else camera.setViewOffset(stageW, stageH, -x, -y, stageW, stageH);
   }
+  /** The shift on its way to another, along with the camera. */
+  let shift: { x: Glide; y: Glide } | null = null, shiftPace = PACE;
   /** Shifts the picture: along with the glide under way, or at once. */
   function aimOffset(x: number, y: number) {
-    if (camAnim) camAnim.view = { from: offset(), to: [x, y] };
-    else setOffset([x, y]);
+    if (!controls.gliding || reducedMotion()) { shift = null; setOffset([x, y]); return; }
+    if (!shift) { const [sx, sy] = offset(); shift = { x: new Glide(sx), y: new Glide(sy) }; }
+    shift.x.to = x; shift.y.to = y;
   }
 
   // A picked part pulls the camera in until it fills most of the view, from the side you were already looking at.
@@ -1251,7 +1272,7 @@ export function createScene(
     if (alone) { soloOutline(mine.map((e) => e.obj)); applyOpen(); }
     _box.getBoundingSphere(_sphere);
     // Framed again before the camera has arrived (the card changed size), it's from the side it's on its way to.
-    const [eye, at] = camAnim?.look ? [camAnim.to, camAnim.look.to] : [camera.position, controls.target];
+    const { position: eye, target: at } = controls.goal();
     let dir = side?.clone() ?? eye.clone().sub(at).normalize();
     // Alone, the part fills the stage by its own size, so a small drive shows as large as a graphics card;
     // the camera may come as close as it needs. In the PC, small parts keep a floor so the view doesn't dive in.
@@ -1267,10 +1288,8 @@ export function createScene(
       : Math.min(Math.max(_sphere.radius, 0.45) / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2) * 1.6, camera.position.distanceTo(controls.target));
     controls.minDistance = alone ? Math.min(1, dist * 0.5) : 4;
     // Flying in to a part shown alone is quicker than other glides: it's the way into the part's page.
-    camAnim = {
-      from: camera.position.clone(), to: _sphere.center.clone().addScaledVector(dir, dist), t: 0, speed: alone ? 2.2 : undefined,
-      look: { from: controls.target.clone(), to: _sphere.center.clone() }, view: solo ? { from: offset(), to: solo.offset } : undefined,
-    };
+    glideTo(_sphere.center.clone().addScaledVector(dir, dist), _sphere.center.clone(), alone ? 15 : PACE);
+    if (solo) aimOffset(...solo.offset);
     wake();
   }
 
@@ -1326,6 +1345,9 @@ export function createScene(
     return k < 0.5 ? a.lerp(b, k * 2) : b.lerp(c, (k - 0.5) * 2);
   }
 
+  /** What the heat view's colours go by, near enough to see. */
+  const heatKey = () => Object.entries(parts()).map(([id, p]) => `${id}${p.temp ? heatLevel(p.temp, p.limit).toFixed(2) : ""}`).join();
+  let shownHeat = "";
   function applyHighlights() {
     const all = parts();
     for (const e of state.entries) {
@@ -1406,8 +1428,7 @@ export function createScene(
     ptr.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
     ptr.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
     ray.setFromCamera(ptr, camera);
-    const hit = ray.intersectObjects(state.pickables, false).find((h) => shown(h.object));
-    return hit ? (hit.object.userData.part as string) : null;
+    return (firstHit(state.pickables, ray.ray, shown)?.object.userData.part as string | undefined) ?? null;
   }
   /** On screen: neither it nor anything holding it is put away. */
   function shown(o: THREE.Object3D | null) {
@@ -1424,17 +1445,20 @@ export function createScene(
     const id = pick(e);
     select(id);
   });
-  renderer.domElement.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse" || inMotion) return;
-    const id = pick(e);
+
+  // Where the mouse is over the stage, so that once the view stops moving the part under it can be found again. What it
+  // points at is looked up once a frame, not for each of the many moves a mouse can send between two.
+  let pointer: { clientX: number; clientY: number } | null = null, pointed = false;
+  renderer.domElement.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && !inMotion) { pointed = true; wake(); } });
+  container.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") pointer = { clientX: e.clientX, clientY: e.clientY }; });
+  container.addEventListener("pointerleave", () => { pointer = null; pointed = false; });
+  function pointAt() {
+    pointed = false;
+    if (!pointer || inMotion) return;
+    const id = pick(pointer);
     renderer.domElement.style.cursor = id ? "pointer" : "grab";
     hoverFromScene(id);
-  });
-
-  // Where the mouse is over the stage, so that once the view stops moving the part under it can be found again.
-  let pointer: { clientX: number; clientY: number } | null = null;
-  container.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") pointer = { clientX: e.clientX, clientY: e.clientY }; });
-  container.addEventListener("pointerleave", () => { pointer = null; });
+  }
   // While the view moves (a part being framed, the PC pulled apart, a drag), parts and labels slide under a still
   // mouse. Lighting each one it passes makes the highlight jump about, so pointing is ignored until the view stops.
   let inMotion = false;
@@ -1480,35 +1504,41 @@ export function createScene(
   }
 
   // ---------- labels ----------
-  let labelFrame = 0, lookedAt = -Infinity;
-  const _a = new THREE.Vector3(), _l = new THREE.Vector3(), _s = new THREE.Vector3(), lookedFrom = new THREE.Vector3(Infinity, 0, 0);
-  const occluder = new THREE.Raycaster();
-  /** The cards over the view, measured when the anchors are looked at again or a card changes size, not every frame. */
-  let clear: ReturnType<typeof clearBoxes>, clearStale = true;
+  const _a = new THREE.Vector3(), _s = new THREE.Vector3();
+  const occluder = new THREE.Ray();
+  /** The cards over the view, measured when one changes size and now and then, not every frame. */
+  let clear: ReturnType<typeof clearBoxes>, clearStale = true, clearedAt = 0;
+  const CLEAR_MS = 500;
+  /** How many labels have yet to look again for what's in front of their part, and whose turn it is. */
+  let unlooked = 0, turnOf = 0;
+
+  /** Whether something solid is in front of a part's anchor. Undefined when the answer isn't ready yet. */
+  function behind(id: string, l: Label) {
+    l.anchor.getWorldPosition(_a);
+    const far = _a.distanceTo(camera.position) - 0.05;
+    occluder.origin.copy(camera.position);
+    occluder.direction.copy(_a).sub(camera.position).normalize();
+    return blocked(state.pickables, occluder, far, (o) => {
+      const m = o.material as THREE.Material;
+      return o.userData.part !== id && m.visible && m.opacity >= 0.5 && shown(o);
+    });
+  }
 
   function layoutLabels() {
     const all = state.solo ? [] : Object.entries(state.labels);
     if (!stageW) return;
     const w = stageW, h = stageH;
-    // Anchors behind something solid get a hollow dot. Finding them casts a ray through the PC for each, so it's done
-    // every few frames while the view moves a fair way, and otherwise about twice a second.
-    const since = labelFrame++ - lookedAt;
-    const look = since >= 12 || (since >= 3 && camera.position.distanceToSquared(lookedFrom) > 0.09);
-    if (look) { lookedAt = labelFrame - 1; lookedFrom.copy(camera.position); }
-    if (look || clearStale) { clear = clearBoxes(); clearStale = false; }
+    // Anchors behind something solid get a hollow dot. Two labels look each frame, in turn, so a turn of the PC never
+    // waits for all of them at once.
+    for (let n = 0; n < 2 && unlooked > 0 && all.length; n++) {
+      const [id, l] = all[turnOf % all.length], hidden = behind(id, l);
+      if (hidden === undefined) break;
+      l.hidden = hidden; turnOf++; unlooked--;
+    }
+    if (!all.length) unlooked = 0;
     const points: LabelPoint[] = [];
     for (const [id, l] of all) {
       l.anchor.getWorldPosition(_a);
-      const dist = _a.distanceTo(camera.position);
-      if (look) {
-        occluder.set(camera.position, _l.copy(_a).sub(camera.position).normalize());
-        occluder.far = dist - 0.05;
-        const hit = occluder.intersectObjects(state.pickables, false).find((x) => {
-          const m = (x.object as THREE.Mesh).material as THREE.Material;
-          return x.object.userData.part !== id && m.visible && m.opacity >= 0.5 && shown(x.object);
-        });
-        l.hidden = !!hit;
-      }
       _s.copy(_a).project(camera);
       const x = (_s.x + 1) / 2 * w, y = (1 - _s.y) / 2 * h;
       points.push({ id, x, y, behind: l.hidden, off: _s.z > 1 || x < -0.05 * w || x > 1.05 * w || y < -0.05 * h || y > 1.05 * h });
@@ -1563,10 +1593,10 @@ export function createScene(
     // A stage that can't zoom (Home's) is never looked at closely: one and a half pixels per CSS pixel are as sharp
     // there, and a 4K screen draws a little over half the pixels it would at two.
     const ratio = Math.min(window.devicePixelRatio, controls.enableZoom ? 2 : 1.5);
-    if (ratio !== renderer.getPixelRatio()) { renderer.setPixelRatio(ratio); stageW = 0; }
+    if (ratio !== fullRatio) { fullRatio = ratio; sizeStale = true; }
     if (w !== stageW || h !== stageH) {
       stageW = w; stageH = h;
-      renderer.setSize(w, h, false);
+      sizeStale = true;
       camera.aspect = w / h;
       camera.fov = fovFor(camera.aspect);
       camera.updateProjectionMatrix();
@@ -1579,59 +1609,62 @@ export function createScene(
   }
   const ro = new ResizeObserver(resize);
   ro.observe(container);
+  // A new size empties the canvas, so it's given just before the frame that fills it again. Otherwise the page could
+  // show the empty one in between.
+  let sizeStale = false, fullRatio = renderer.getPixelRatio();
 
-  let spin = false, spinT = 0, spinOff = 0, dragging = false;
-  /** Which way the camera looked when the sway was held, so it can carry on if nothing has moved the view since. */
-  let heldAt: number | null = null;
-  /** The controls are catching up with the sway's own turn, not someone moving the view. */
-  let swayMove = false;
-  const azimuth = () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
-  controls.addEventListener("start", () => { dragging = true; spin = false; heldAt = null; invalidate(); });
-  const _shift = new THREE.Vector3();
-  controls.addEventListener("change", () => {
-    const t = controls.target;
-    if (!panBox.isEmpty() && !panBox.containsPoint(t)) {
-      _shift.copy(t).clamp(panBox.min, panBox.max).sub(t);
-      t.add(_shift); camera.position.add(_shift);
-    }
-    if (!swayMove) invalidate();
-  });
-  controls.addEventListener("end", () => { dragging = false; });
-  const clock = new THREE.Clock();
-  // Draws only while the stage is on screen and the tab is showing, and then only when something on it changes:
-  // the camera, a part's look, the explode. A quarter second more after each change lets the labels settle. Fans turning
-  // in view, pulses and Home's slow sway keep it drawing at 20 frames a second, but only while the window is in front and
-  // someone has moved the pointer or typed in the last few seconds: a window left open, behind a game or minimised draws
+  // ---------- quality ----------
+  /** How much of the full pixel ratio each level draws, and what it never goes below. */
+  const LEVELS = [[0.6, 0.75], [0.8, 1], [1, 0]] as const;
+  let quality: Quality = 2;
+  const governor = new QualityGovernor(() => wake());
+  /** Takes on the level the frames' times ask for. Anything else a level changes goes here. */
+  function applyQuality(level: Quality) {
+    quality = level;
+    sizeStale = true;
+  }
+  function applySize() {
+    sizeStale = false;
+    const [share, least] = LEVELS[quality], ratio = Math.min(fullRatio, Math.max(fullRatio * share, least));
+    if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+    renderer.setSize(stageW, stageH, false);
+  }
+
+  let spin = false;
+  const clock = new FrameClock(), sway = new Sway();
+  /** How much the view moves by itself: none with nobody there, all of it once they are, easing between the two. */
+  const power = new Ramp(0.9);
+  /** The same for the sway alone, which also rests while someone has hold of the PC or it's gliding somewhere. */
+  const hold = new Ramp(0.9), GRAB_S = 0.15;
+  /** The sway starts from the middle again, as the view has been moved since. Held still and let go, it carries on. */
+  let swayFresh = true;
+  /** How fast the sway turned the view on the last frame, in radians a second. */
+  let swaySpeed = 0;
+  // Draws only while the stage is on screen and the tab is showing, and then on every frame the screen shows while
+  // anything on it moves: the camera, a part's look, the explode, the sway, a fan in view. A quarter second more after
+  // each change lets it settle. What moves by itself does so only while the window is in front and someone has used it in
+  // the last two minutes (pace3d.ts), and eases to a stop after: a window left open, behind a game or minimised draws
   // nothing. A part shown alone with no fan of its own, such as memory, stops once it has settled, though the PC's
   // other fans are still turning out of sight. With reduced motion, a still stage draws nothing.
   let raf = 0, onScreen = true, tabShown = !document.hidden, built = false, gone = false;
-  let settleUntil = 0, lastDraw = 0, relabel = false;
+  let settleUntil = 0, relabel = false, drewLast = false;
   // Shadows are cast again only when a part moves or comes and goes: turning the view, or the sway, keeps them, since
   // the light doesn't move with the camera.
   let shadowsStale = true;
   // New readings that came while the stage was parked or hidden, put on its labels once it shows again.
   let readingsStale = false;
-  const SETTLE_MS = 250, AMBIENT_MS = 1000 / FAN_FPS - 1, IDLE_MS = 8_000;
+  const SETTLE_MS = 250;
   const live = () => built && onScreen && tabShown && !gone;
-  let focused = typeof document.hasFocus === "function" ? document.hasFocus() : true, lastInput = performance.now();
-  const awake = () => focused && performance.now() - lastInput < IDLE_MS;
-  /** Someone's using the window: wakes the fans if they had stopped. */
-  const stir = () => { const was = awake(); lastInput = performance.now(); if (!was && focused) invalidate(); };
-  const onFocus = () => { focused = true; stir(); };
-  const onBlur = () => { focused = false; };
-  const inputs = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
-  for (const k of inputs) window.addEventListener(k, stir, { passive: true });
-  window.addEventListener("focus", onFocus);
-  window.addEventListener("blur", onBlur);
+  const use = watchUse(() => invalidate());
   /** Draws on the next frame, never inside the caller: several changes at once make one frame, and the page paints first. */
   function wake() {
     if (raf || !live()) return;
     if (readingsStale) { readingsStale = false; refreshLabels(); applyHighlights(); }
-    clock.getDelta();
     raf = requestAnimationFrame(tick);
   }
   function invalidate() {
     settleUntil = performance.now() + SETTLE_MS;
+    lookAgain();
     wake();
   }
   /** New readings change only the labels' text, unless heat colors the parts: lay the labels out again without drawing. */
@@ -1649,22 +1682,50 @@ export function createScene(
   const onVisibility = () => { tabShown = !document.hidden; invalidate(); };
   document.addEventListener("visibilitychange", onVisibility);
   const unRestore = redrawOnRestore(renderer, scene, invalidate);
-  /** A fan that turns where it can be seen: on a part that's shown, not one put away while another is shown alone. */
-  function fansInView() {
-    for (const { rotor, partId } of state.rotors) if ((parts()[partId]?.fan ?? 1200) > 0 && shown(rotor)) return true;
-    return false;
+  /** Every label looks again for what's in front of its part. */
+  function lookAgain() { unlooked = Object.keys(state.labels).length; }
+  /**
+   * Turns the fans that can be seen: on a part that's shown, not one put away while another is shown alone. Each follows
+   * its reading the way a fan does, taking a moment to change speed. True when any turns.
+   */
+  function turnFans(dt: number, pace: number) {
+    let any = false;
+    for (const { rotor, partId } of state.rotors) {
+      const rpm = parts()[partId]?.fan ?? 1200;
+      if (!shown(rotor)) continue;
+      const to = fanSpeed(rpm, rotor.userData.blades ?? 7, 1 / clock.usual);
+      const speed = (rotor.userData.speed = rotor.userData.speed === undefined ? to : rotor.userData.speed + (to - rotor.userData.speed) * (1 - Math.exp(-dt / 0.4)));
+      if (rpm <= 0 && speed < 0.02) continue;
+      any = true;
+      rotor.rotation.z -= dt * speed * pace;
+    }
+    return any;
   }
-  function tick() {
+  let pulseT = 0;
+  let log: MotionLog | null = null;
+  /** The one place a frame is drawn. Only the ink look has outlines, and their pass walks the whole PC a second time. */
+  function draw() {
+    if (theme().finish === "real") renderer.render(scene, camera);
+    else outlined.render(scene, camera);
+  }
+  function tick(now: number) {
     raf = 0;
-    if (!live()) return;
+    if (!live()) { clock.pause(); drewLast = false; return; }
     raf = requestAnimationFrame(tick);
-    const dt = Math.min(clock.getDelta(), 0.05);
-    const still = reducedMotion();
+    const began = performance.now();
+    const dt = clock.step(now), still = reducedMotion();
+    if (drewLast && clock.gap) governor.frame(clock.gap);
+    // Everything read from the page comes before anything written to it, or the page would be laid out twice.
+    if (pointed) pointAt();
+    if (clearStale || now - clearedAt > CLEAR_MS) {
+      const was = clear && JSON.stringify(clear);
+      clear = clearBoxes(); clearStale = false; clearedAt = now;
+      if ((clear && JSON.stringify(clear)) !== was) relabel = true;
+    }
     const target = state.exploded ? 1 : 0;
     const exploding = state.explodeT !== target;
-    const turning = !!camAnim;
     if (exploding) {
-      const step = reducedMotion() ? 1 : dt * 1.6;
+      const step = still ? 1 : dt * 1.6;
       state.explodeT = target > state.explodeT ? Math.min(1, state.explodeT + step) : Math.max(0, state.explodeT - step);
       applyExplode(false);
     }
@@ -1680,17 +1741,6 @@ export function createScene(
       applyExplode(false);
       applyHighlights();
     }
-    const swaying = spin && !camAnim && !dragging && !still && awake();
-    if (swaying) spinT += dt;
-    // The sway turns the camera only on the frames that are drawn, so what's drawn is where the camera is.
-    if (swaying && performance.now() - lastDraw >= AMBIENT_MS) {
-      const off = Math.sin(spinT * 0.35) * (fit?.sway ?? SWAY);
-      const d = off - spinOff;
-      spinOff = off;
-      const v = camera.position.clone().sub(controls.target);
-      v.applyAxisAngle(new THREE.Vector3(0, 1, 0), d);
-      camera.position.copy(controls.target).add(v);
-    }
     // Picking another part straight from this one: the old one has already gone, so it shuts at once.
     if (openId && openId !== fade.kept) { openId = null; openT = 0; applyOpen(); }
     const openTo = state.solo && fade.kept === state.solo && fade.t >= 0.6 ? 1 : 0;
@@ -1702,58 +1752,71 @@ export function createScene(
       applyOpen();
       if (openT === 0) openId = null;
     }
-    if (camAnim) {
-      camAnim.t = Math.min(1, camAnim.t + (reducedMotion() ? 1 : dt * (camAnim.speed ?? 1.4)));
-      const k = easeInOut(camAnim.t);
-      camera.position.lerpVectors(camAnim.from, camAnim.to, k);
-      if (camAnim.look) controls.target.lerpVectors(camAnim.look.from, camAnim.look.to, k);
-      const v = camAnim.view;
-      if (v) setOffset([v.from[0] + (v.to[0] - v.from[0]) * k, v.from[1] + (v.to[1] - v.from[1]) * k]);
-      if (camAnim.t >= 1) camAnim = null;
+
+    power.step(use.awake(), dt);
+    hold.step(spin && !controls.held && !controls.busy, dt, controls.held ? GRAB_S : undefined);
+    const pace = still ? 0 : power.v;
+    swaySpeed = 0;
+    if (pace * hold.v > 0) {
+      if (swayFresh) { sway.restart(); swayFresh = false; }
+      const by = sway.step(dt, fit?.sway ?? SWAY, pace * hold.v);
+      swaySpeed = by / dt;
+      controls.turn(by);
     }
-    if (!reducedMotion()) {
-      for (const { rotor, partId } of state.rotors) {
-        const rpm = parts()[partId]?.fan ?? 1200;
-        rotor.rotation.z -= dt * fanSpeed(rpm, rotor.userData.blades ?? 7);
-      }
+    const inputAt = controls.inputAt, moved = controls.update(dt);
+    if (shift) {
+      shift.x.step(dt, shiftPace); shift.y.step(dt, shiftPace);
+      const there = Math.max(shift.x.left(), shift.y.left()) < 0.1;
+      setOffset(there ? [shift.x.to, shift.y.to] : [shift.x.x, shift.y.x]);
+      if (there) shift = null;
     }
+    const fans = pace > 0 && turnFans(dt, pace);
     const pulsing = state.pulses.some((sp) => sp.visible);
     if (pulsing) {
-      const k = reducedMotion() ? 0.8 : 0.65 + Math.sin(clock.elapsedTime * 2.2) * 0.35;
+      pulseT += dt * pace;
+      const k = still ? 0.8 : 0.65 + Math.sin(pulseT * 2.2) * 0.35;
       for (const sp of state.pulses) (sp.material as THREE.SpriteMaterial).opacity = sp.userData.baseOpacity * k;
     }
-    // While the view sways nobody else moves the camera (a drag stops the sway), so a move is the sway's own: it draws at
-    // the ambient rate, not every frame.
-    swayMove = swaying;
-    const moved = controls.update() && !swaying;
-    swayMove = false;
+
+    const changing = exploding || fading || opening;
     const wasMoving = inMotion;
-    inMotion = !!camAnim || dragging || exploding || fading || opening || moved;
+    inMotion = controls.busy || changing;
     if (wasMoving && !inMotion) settleHover();
-    if (exploding || fading || opening) shadowsStale = true;
-    const now = performance.now();
-    if (moved || dragging || exploding || fading || opening || turning) settleUntil = now + SETTLE_MS;
-    const settling = now < settleUntil;
-    const ambient = !still && awake() && (swaying || pulsing || fansInView());
-    if (settling || (ambient && now - lastDraw >= AMBIENT_MS)) {
-      lastDraw = now;
-      relabel = false;
+    if (changing) shadowsStale = true;
+    const ms = performance.now();
+    if (moved || changing || shift) { settleUntil = ms + SETTLE_MS; lookAgain(); }
+    const settling = ms < settleUntil;
+    drewLast = settling || controls.moving || (pace > 0 && (fans || pulsing || hold.v > 0));
+    let drawn = ms, done = ms;
+    if (drewLast) {
+      // The level the frames' times ask for waits until nothing that answers the person is moving.
+      if (governor.level !== quality && !inMotion) applyQuality(governor.level);
+      if (sizeStale) applySize();
       if (shadowsStale) { renderer.shadowMap.needsUpdate = true; shadowsStale = false; }
       renderer.info.reset();
-      outlined.render(scene, camera);
-      layoutLabels();
-    } else if (relabel) {
-      relabel = false;
-      layoutLabels();
-    } else if (!ambient) {
+      draw();
+      drawn = done = performance.now();
+    } else if (!relabel && !unlooked) {
       cancelAnimationFrame(raf);
       raf = 0;
+      clock.pause();
     }
+    // Turning fans move no label.
+    if (settling || relabel || unlooked) {
+      relabel = false;
+      layoutLabels();
+      done = performance.now();
+    }
+    log?.add({ at: now, drew: drewLast, angle: azimuth(), update: ms - began, render: drawn - ms, labels: done - drawn, input: moved && inputAt && inputAt !== answered ? drawn - inputAt : 0 });
+    answered = inputAt;
   }
+  let answered = 0;
+  const azimuth = () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
 
   return {
     // Both passes of a frame, the parts and their outlines, and the shadows when they were cast.
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    motionStats() { log ??= new MotionLog(); return log.read(); },
     setPC(pc, t) {
       state.pc = pc; state.theme = t; state.selected = null; state.solo = null; controls.minDistance = 4;
       fade.t = 0; fade.kept = null; openT = 0; openId = null;
@@ -1770,14 +1833,17 @@ export function createScene(
       // Parked between pages, behind another window or scrolled away, nobody sees the labels: they take the readings
       // when the stage shows again, not on every one.
       if (!live()) { readingsStale = true; return; }
-      refreshLabels();
-      applyHighlights();
-      if (state.heat || glow) invalidate(); else labelsChanged();
+      const said = refreshLabels();
+      // Only the heat view's colours follow the readings, and most readings move none of them.
+      const key = state.heat ? heatKey() : "";
+      const warmer = key !== shownHeat;
+      if (warmer) { shownHeat = key; applyHighlights(); }
+      if (warmer || glow) invalidate(); else if (said) labelsChanged();
     },
     setTheme(t) { state.theme = t; if (state.pc) { shadowsStale = true; rebuild(); } invalidate(); },
     // The page may ask for different room while exploded (Home does), so the fit is read again; the glide goes to it.
     setExploded(v) { state.exploded = v; applyHighlights(); frame(v, false); readFit(); applyFit(); invalidate(); },
-    setHeat(v) { state.heat = v; applyHighlights(); invalidate(); },
+    setHeat(v) { state.heat = v; shownHeat = v ? heatKey() : ""; applyHighlights(); invalidate(); },
     select,
     hover(id) {
       const next = id && parts()[id] ? id : null;
@@ -1796,13 +1862,6 @@ export function createScene(
     setSpin(v) {
       if (v === spin) return;
       spin = v;
-      // Held and let go again with the view where it stopped, the sway carries on from there, so it stays in the range the
-      // stage is fitted for; a view that's been moved or framed since starts a new sway from where it is.
-      if (!v) heldAt = azimuth();
-      else {
-        if (heldAt === null || Math.abs(azimuth() - heldAt) > 1e-6) { spinT = 0; spinOff = 0; }
-        heldAt = null;
-      }
       invalidate();
     },
     setTempUnit(unit) { state.tempUnit = unit; refreshLabels(); invalidate(); },
@@ -1827,9 +1886,8 @@ export function createScene(
       io?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       unRestore();
-      for (const k of inputs) window.removeEventListener(k, stir);
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener("blur", onBlur);
+      use.dispose();
+      stopSorting();
       stopDragWatch();
       controls.dispose();
       labels.dispose();

@@ -4,8 +4,10 @@
 // named pins also gets a pin map beside the board: the pins as they sit, colored by what plugs in, and the
 // same colors on the pins in 3D so the two can be matched at a glance.
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { endDragsOnRelease } from "./dragEnd";
+import { createOrbit } from "./orbit3d";
+import { FrameClock } from "./pace3d";
+import { firstHit } from "./rays3d";
 import type { BoardItem, BoardShape } from "@rig/core";
 import { makeBoard, pinNumber, type BoardNode } from "./board3d";
 import { canvasTex, isSharedTexture, rbox, realMaterial, type Kit } from "./parts3d";
@@ -157,14 +159,8 @@ export function createBoardScene(
   scene.add(rim);
 
   const camera = new THREE.PerspectiveCamera(28, 1, 0.02, 60);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.12;
   // The same buttons as the 3D PC: drag turns, right-drag (or Shift-drag) slides the board across the view, scroll zooms.
-  controls.enablePan = true;
-  controls.screenSpacePanning = true;
-  controls.minDistance = 0.12;
-  controls.maxDistance = 12;
+  const controls = createOrbit(camera, renderer.domElement, { minDistance: 0.12, maxDistance: 12, onInput: () => invalidate(), onGrab: () => { tween = null; } });
   // A drag ends when the button comes up, even outside the window where WebView2 can lose the release.
   const stopDragWatch = endDragsOnRelease(renderer.domElement);
 
@@ -228,7 +224,8 @@ export function createBoardScene(
   const target = new THREE.Vector3(), camGoal = new THREE.Vector3();
   // The camera glides to a new view over a fixed time, so a slow computer gets there as soon as a fast one.
   const fromPos = new THREE.Vector3(), fromTarget = new THREE.Vector3();
-  let tweenStart = -1, tweenMs = 650;
+  /** The camera's way to where it's going: how far along it is and how long it takes, in ms. */
+  let tween: { at: number; ms: number } | null = null;
   let offsetFor: "right" | "bottom" | null = null;
 
   function clearFocus() {
@@ -565,7 +562,7 @@ export function createBoardScene(
     hover(was ? was.split("|") : []);
     frame();
     fromPos.copy(camera.position); fromTarget.copy(controls.target);
-    tweenStart = performance.now(); tweenMs = 650;
+    tween = { at: 0, ms: 650 };
     invalidate();
   }
 
@@ -810,10 +807,12 @@ export function createBoardScene(
   };
   const c1 = new THREE.Vector3();
   let lastHover = "";
+  /** The board's pieces that are something: a slot, a header, a chip. */
+  const named = () => { const out: THREE.Mesh[] = []; built.group.traverse((o) => { if (o instanceof THREE.Mesh && o.userData.id) out.push(o); }); return out; };
   function pointAt(ev: PointerEvent) {
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
-    const hit = ray.intersectObject(built.group, true).find((h) => h.object.userData.id);
+    const hit = firstHit(named(), ray.ray);
     const id = (hit?.object.userData.id as string | undefined) ?? null;
     const node = id ? nodes.find((n) => n.item.id === id) : undefined;
     const on = hit ? node?.pins?.pinOf(hit) : undefined;
@@ -842,7 +841,7 @@ export function createBoardScene(
     if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 5) return; // a drag, not a click
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
-    const hit = ray.intersectObject(built.group, true).find((h) => h.object.userData.id);
+    const hit = firstHit(named(), ray.ray);
     const id = (hit?.object.userData.id as string | undefined) ?? null;
     // A click on the board where nothing is keeps the view where it is; only a click on a part moves it.
     if (!id && !focus.length) return;
@@ -852,7 +851,7 @@ export function createBoardScene(
 
   // ---------- frame loop ----------
   // Drawn only when something changes (a drag, the camera gliding, a hover, a new size), so a board at rest costs nothing.
-  let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false, disposed = false;
+  let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, disposed = false;
   function invalidate() { if (!raf && !disposed) raf = requestAnimationFrame(tick); }
   function resize() {
     w = container.clientWidth; h = container.clientHeight;
@@ -862,20 +861,12 @@ export function createBoardScene(
     offsetFor = null; roomKey = "";
     frame();
     // A new size puts the whole board back in view.
-    if (tweenStart < 0 && !focus.length) { camera.position.copy(camGoal); controls.target.copy(target); }
+    if (!tween && !focus.length) { camera.position.copy(camGoal); controls.target.copy(target); }
     invalidate();
   }
   // Panning stops at the board's edges, so the board can't be slid out of sight.
   scene.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(built.pcb).expandByScalar(0.08);
-  const panShift = new THREE.Vector3();
-  controls.addEventListener("change", () => {
-    const t = controls.target;
-    const clamped = panShift.copy(t).clamp(bounds.min, bounds.max).sub(t);
-    if (clamped.lengthSq() > 0) { t.add(clamped); camera.position.add(clamped); }
-    if (!ticking) invalidate(); // in a frame, tick decides whether another is needed
-  });
-  controls.addEventListener("start", () => { tweenStart = -1; });
+  controls.bounds = new THREE.Box3().setFromObject(built.pcb).expandByScalar(0.08);
   document.fonts?.ready.then(() => invalidate());
   const ro = new ResizeObserver(resize);
   ro.observe(container);
@@ -883,7 +874,7 @@ export function createBoardScene(
   highlight(null);
   camera.position.copy(camGoal);
   controls.target.copy(target);
-  tweenStart = -1;
+  tween = null;
   if (opts.intro && !reduced()) zoomIn();
 
   /** Starts further out and glides in to the whole board, a moment after the close-up starts fading in. */
@@ -891,8 +882,7 @@ export function createBoardScene(
     fromTarget.copy(target);
     fromPos.copy(camGoal).sub(target).multiplyScalar(INTRO_FROM).add(target);
     camera.position.copy(fromPos);
-    tweenStart = performance.now() + INTRO_DELAY;
-    tweenMs = INTRO_MS;
+    tween = { at: -INTRO_DELAY, ms: INTRO_MS };
     invalidate();
   }
 
@@ -943,34 +933,25 @@ export function createBoardScene(
     }
   }
 
-  const wasT = new THREE.Vector3(), wasP = new THREE.Vector3();
-  function tick() {
+  const clock = new FrameClock(), lookAt = new THREE.Vector3();
+  function tick(now: number) {
     raf = 0;
+    const dt = clock.step(now);
     offsetView();
-    let moving = false;
-    if (tweenStart >= 0) {
-      const t = Math.min(1, Math.max(0, performance.now() - tweenStart) / (reduced() ? 1 : tweenMs)), e = 1 - Math.pow(1 - t, 3);
-      camera.position.lerpVectors(fromPos, camGoal, e);
-      controls.target.lerpVectors(fromTarget, target, e);
-      if (t >= 1) { tweenStart = -1; tweenMs = 650; } else moving = true;
+    if (tween) {
+      tween.at += dt * 1000;
+      const t = reduced() ? 1 : Math.min(1, Math.max(0, tween.at) / tween.ms), e = 1 - Math.pow(1 - t, 3);
+      controls.place(v.lerpVectors(fromPos, camGoal, e), lookAt.lerpVectors(fromTarget, target, e));
+      if (t >= 1) tween = null;
     }
-    // While damping eases a drag out, keep drawing until the camera settles. OrbitControls keeps saying it moved
-    // while a pan's leftover drifts by far less than a pixel, so the board stops once a frame moves less than a twentieth of a pixel.
-    wasT.copy(controls.target); wasP.copy(camera.position);
-    ticking = true;
-    const changed = controls.update();
-    ticking = false;
-    if (changed) {
-      const px = camera.position.distanceTo(controls.target) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, h);
-      const still = (0.05 * px) ** 2; // a twentieth of a pixel
-      if (wasT.distanceToSquared(controls.target) > still || wasP.distanceToSquared(camera.position) > still) moving = true;
-    }
+    controls.update(dt);
     const t0 = performance.now();
     renderer.render(scene, camera);
     frames++;
     lastMs = performance.now() - t0;
     layoutLabels();
-    if (moving) invalidate();
+    if (tween || controls.moving) invalidate();
+    else if (!raf) clock.pause();
   }
   invalidate();
   const unRestore = redrawOnRestore(renderer, scene, invalidate);

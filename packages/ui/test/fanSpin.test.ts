@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { FAN_FPS, fanSpeed, makeFan, plainFan, type Kit } from "../src/parts3d";
+import { fanSpeed, makeFan, plainFan, type Kit } from "../src/parts3d";
 
-// The 3D view draws turning fans at 20 frames a second. Between two frames a fan's blades move further than the gaps
-// between them are wide, so whatever sits behind a fan (a cooler's fins, the case wall) showed through in a new place
+// Between two frames a fan's blades move a good part of the gaps between them, so whatever sits behind a fan (a cooler's fins, the case wall) showed through in a new place
 // every frame, and the area behind the fan flashed.
 describe("a turning fan", () => {
   it("never shows what's behind it through the gaps between its blades", () => {
@@ -30,8 +29,13 @@ describe("a turning fan", () => {
   it("moves less than half the way to the next blade between frames, however fast it runs", () => {
     for (const blades of [5, 7, 9, 11]) {
       const gap = (Math.PI * 2) / blades;
-      for (const rpm of [600, 1200, 2000, 3000]) expect(fanSpeed(rpm, blades) / FAN_FPS).toBeLessThan(gap / 2);
+      for (const fps of [20, 30, 60, 120, 144, 165]) for (const rpm of [600, 1200, 2000, 3000]) expect(fanSpeed(rpm, blades, fps) / fps).toBeLessThan(gap / 2);
     }
+  });
+
+  it("turns as its reading says on an ordinary screen, not held back to what 20 frames a second can show", () => {
+    expect(fanSpeed(1200, 7, 60)).toBeCloseTo(14.4);
+    expect(fanSpeed(1200, 7, 165)).toBeCloseTo(14.4);
   });
 
   it("still turns slower when its fan reads slower, and stands still at 0 rpm", () => {
