@@ -18,6 +18,10 @@ const presets: Record<string, { title: string; input: BuildInput }> = {
     title: "A typical white case, an RTX 3070 and a liquid cooler Rig can't name: a 360 mm radiator under the top panel",
     input: { gpu: { name: "NVIDIA GeForce RTX 3070" }, board: { manufacturer: "Micro-Star International Co., Ltd.", product: "Z370-A PRO (MS-7B48)" }, cooler: { liquid: true } },
   },
+  demo: {
+    title: "The demo's PC: a typical white case with the B650 Tomahawk, a 4070 SUPER and an Arctic Liquid Freezer III 360",
+    input: { gpu: { name: "NVIDIA GeForce RTX 4070 SUPER", subsysVendor: "1462" }, board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" }, memory: { slotsTotal: 4, modules: [{ partNumber: "CMK32GX5M2B6000C30", slot: "DIMM_A2" }, { partNumber: "CMK32GX5M2B6000C30", slot: "DIMM_B2" }] }, picks: { cooler: "arctic-lf3-360" } },
+  },
   north: {
     title: "Fractal North + ASUS TUF 4070 SUPER (301 mm, 3 fans) + Noctua NH-D15",
     input: { gpu: { name: "NVIDIA GeForce RTX 4070 SUPER", subsysVendor: "1043" }, board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" }, memory: { modules: [{ partNumber: "CMK32GX5M2B6000C30", slot: "DIMM_A2" }, { partNumber: "CMK32GX5M2B6000C30", slot: "DIMM_B2" }] }, picks: { case: "fractal-north", cooler: "noctua-nh-d15", gpu: "asus-tuf-4070s-oc" } },

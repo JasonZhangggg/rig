@@ -97,7 +97,7 @@ export function guess(grid: Grid, sky: Sky, lamps: Lamp[], f: FloorSpec): Baked 
 
 /** The bake's floor is how much light each spot gets; what's drawn is the shadow, faded out before the picture's edge. */
 export function shadowOf(v: Float32Array, f: FloorSpec) {
-  return v.map((l, k) => { const s = Math.min(1, Math.max(0, 1 - l)) ** 1.35, { fade } = faded(k % f.nx, Math.floor(k / f.nx), f); return f.lit ? (1 - 0.85 * s) * fade ** 2.6 : s * fade; });
+  return v.map((l, k) => { const s = Math.min(1, Math.max(0, 1 - l)) ** 1.35, { fade } = faded(k % f.nx, Math.floor(k / f.nx), f); return f.lit ? (1 - 0.9 * s * s) * fade ** 3.4 : s * fade; });
 }
 
 const c = new THREE.Color(), v = new THREE.Vector3();
@@ -281,12 +281,15 @@ export const giFragment = (reach: number) => `
 		// wide enough to draw, or a hose turns grey and a thin blade breaks into dots.
 		float turn = length( fwidth( nonPerturbedNormal ) ), tight = smoothstep( 22.0, 40.0, turn / max( length( fwidth( wp ) ), 1e-5 ) ) * ( 1.0 - smoothstep( 0.3, 0.7, turn ) );
 		reflectedLight.directDiffuse += giLines.z * k * tight * saturate( 0.1 + 0.9 * wn.y - 0.5 * wn.x ) * ( 0.25 + 0.75 * L.rgb );
-		#ifndef USE_MAP
 		// A broad soft light up in front of the glass: a gradient down each black face, so a cooler, a card and a stick of memory have
-		// a shape against the board, which is printed (USE_MAP) and keeps its matte black.
-		float black = 1.0 - smoothstep( 0.05, 0.25, dot( diffuseColor.rgb, vec3( 0.3333 ) ) ), front = saturate( dot( wn, vec3( - 0.78, 0.5, 0.37 ) ) );
-		reflectedLight.directDiffuse += giLines.z * 0.05 * k * black * front * ( 0.15 + 0.85 * smoothstep( - 0.1, 0.16, rd.y ) ) * ( 0.3 + 0.7 * min( L.rgb, vec3( 1.5 ) ) );
+		// a shape against the board, which is printed (USE_MAP) and only takes a little of it.
+		#ifdef USE_MAP
+		const float sheen = 0.35;
+		#else
+		const float sheen = 1.0;
 		#endif
+		float black = 1.0 - smoothstep( 0.05, 0.25, dot( diffuseColor.rgb, vec3( 0.3333 ) ) ), front = saturate( dot( wn, vec3( - 0.78, 0.5, 0.37 ) ) );
+		reflectedLight.directDiffuse += giLines.z * 0.05 * k * black * front * ( 0.15 + 0.85 * smoothstep( - 0.1, 0.16, rd.y ) ) * ( 0.3 + 0.7 * min( L.rgb, vec3( 0.7 ) ) ) * sheen;
 		reflectedLight.indirectSpecular *= mix( 1.0, open, k );
 		reflectedLight.directSpecular = mix( reflectedLight.directSpecular, hot, k );
 	} else if ( giFallBy > 0.0 || giOut.g < 1.0 ) {
@@ -294,7 +297,7 @@ export const giFragment = (reach: number) => `
 		if ( giFaces.w > 0.0 ) {
 			// A box of one color in one soft light has no faces. A photographer's flags give each its own tone, and a gradient across it.
 			vec3 wn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), q = clamp( ( wp - giBoxMin ) / ( giBoxMax - giBoxMin ), 0.0, 1.0 ), sq = wn * wn;
-			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ) * mix( 1.0, 0.28 + 1.5 * q.z * q.z, giLines.x ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y ) * ( wn.z < 0.0 ? 1.25 : mix( 1.0, 1.4 - q.x, giLines.x ) );
+			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ) * mix( 1.0, 0.4 + 1.25 * q.z * q.z, giLines.x ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y ) * ( wn.z < 0.0 ? 1.25 : mix( 1.0, 1.4 - q.x, giLines.x ) );
 			float up_ = wn.y > 0.0 ? giFaces.x * ( 1.08 - 0.34 * q.x ) : 0.7;
 			// A top bevel too thin to draw breaks its light into dashes: it takes the side's tone instead.
 			up_ = mix( up_, min( up_, side_ ), smoothstep( 0.2, 0.5, length( fwidth( nonPerturbedNormal ) ) ) );
@@ -302,6 +305,13 @@ export const giFragment = (reach: number) => `
 			float bevel = smoothstep( 0.03, 0.2, 1.0 - max( abs( wn.x ), max( abs( wn.y ), abs( wn.z ) ) ) ) * saturate( 0.25 + wn.y + 0.35 * abs( wn.z ) ) * ( 1.0 - smoothstep( 0.3, 0.7, length( fwidth( nonPerturbedNormal ) ) ) );
 			reflectedLight.directDiffuse += giFaces.w * bevel * BRDF_Lambert( vec3( 0.1 + 0.9 * dot( diffuseColor.rgb, vec3( 0.3333 ) ) ) );
 		}
-		reflectedLight.directDiffuse *= fall; reflectedLight.indirectDiffuse *= fall; reflectedLight.indirectSpecular *= mix( vec3( 1.0 ), fall, 0.6 );
+		reflectedLight.directDiffuse *= fall; reflectedLight.indirectDiffuse *= fall;
+		// Taken apart, the black parts stand out here, and need that same gradient to have a front, a top and a side.
+		if ( giLines.z > 0.0 ) {
+			vec3 bn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), br = reflect( normalize( wp - cameraPosition ), bn );
+			float black = 1.0 - smoothstep( 0.05, 0.25, dot( diffuseColor.rgb, vec3( 0.3333 ) ) );
+			reflectedLight.directDiffuse += giLines.z * 0.17 * black * saturate( dot( bn, vec3( - 0.68, 0.6, 0.42 ) ) ) * ( 0.3 + 0.7 * smoothstep( - 0.25, 0.5, br.y ) );
+		}
+		reflectedLight.indirectSpecular *= mix( vec3( 1.0 ), fall, 0.6 );
 	}
 }`;

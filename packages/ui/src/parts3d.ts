@@ -1770,7 +1770,8 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   const g = new THREE.Group();
   const { n, fan, len, wid, th } = radiatorSize(c);
   const arctic = c.look === "lf3";
-  const paint = `#${new THREE.Color(c.color).getHexString()}`, tankTone = `#${new THREE.Color(c.color).lerp(new THREE.Color("#9da1a8"), 0.06).getHexString()}`;
+  // Darker than it reads on its own: a big black slab right under the top panel gets the most light in the case.
+  const paint = `#${new THREE.Color(c.color).multiplyScalar(0.55).getHexString()}`, tankTone = `#${new THREE.Color(c.color).lerp(new THREE.Color("#9da1a8"), 0.06).getHexString()}`;
   const coreLen = len - 0.4, y0 = 0.007, y1 = th - 0.016, half = wid / 2;
   // The core: tubes and folded fins, painted rather than built, seen from above, from below and through the sides' openings.
   const core = new THREE.BoxGeometry(coreLen + 0.02, y1 - y0 - 0.012, wid - 0.05).toNonIndexed();
@@ -1842,7 +1843,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
     g.add(name);
   }
   const fanLook: FanLook = arctic
-    ? { blades: 5, blade: "#33353a", frame: "#1a1b1d", hub: "#1a1b1d", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 }
+    ? { blades: 5, blade: "#4a4d53", frame: "#0f1011", hub: "#131416", pads: "#33363b", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 }
     : { ...(fallbackFan ?? plainFan("#1d1e20", FROST)), ...(fallbackFan?.rgb ? { frame: "#1b1c1e", hub: "#1b1c1e", pads: "#3c3f44" } : {}) };
   for (let k = 0; k < n; k++) {
     const f = makeFan(kit, fan, 0.25, { ...fanLook, w: fan, h: fan });

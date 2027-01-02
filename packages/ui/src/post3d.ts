@@ -14,7 +14,7 @@ const SHADE = `varying vec2 vUv; uniform vec2 px; uniform float reach; uniform f
 ${DEPTH}
 void main() {
 	float d = texture2D( tDepth, vUv ).x;
-	if ( d >= 1.0 ) { gl_FragColor = vec4( 1.0, 1.0, 0.0, 1.0 ); return; }
+	if ( d >= 1.0 ) { gl_FragColor = vec4( 1.0, 1e3, 0.0, 1.0 ); return; }
 	vec3 p = place( vUv );
 	// The face's direction from its neighbours, on whichever side lies on the same face.
 	vec3 r = place( vUv + vec2( px.x, 0.0 ) ) - p, l = p - place( vUv - vec2( px.x, 0.0 ) ), u = place( vUv + vec2( 0.0, px.y ) ) - p, b = p - place( vUv - vec2( 0.0, px.y ) );
@@ -30,7 +30,7 @@ void main() {
 		float f = max( 1.0 - vv / ( reach * reach ), 0.0 );
 		sum += f * f * max( vn, 0.0 ) / sqrt( vv + 1e-6 );
 	}
-	gl_FragColor = vec4( clamp( 1.0 - sum / 14.0 * 2.6, 0.0, 1.0 ), fract( - p.z * 0.1 ), 0.0, 1.0 );
+	gl_FragColor = vec4( clamp( 1.0 - sum / 14.0 * 2.6, 0.0, 1.0 ), - p.z, 0.0, 1.0 );
 }`;
 /** Evens out the shade's 4 by 4 pattern, on one side of an edge at a time. */
 const EVEN = `varying vec2 vUv; uniform sampler2D tShade; uniform vec2 px;
@@ -38,7 +38,7 @@ void main() {
 	vec2 c = texture2D( tShade, vUv ).xy; float s = 0.0, w = 0.0;
 	for ( int y = - 2; y < 2; y ++ ) for ( int x = - 2; x < 2; x ++ ) {
 		vec2 t = texture2D( tShade, vUv + ( vec2( float( x ), float( y ) ) + 0.5 ) * px ).xy;
-		float k = max( 0.0, 1.0 - abs( t.y - c.y ) * 90.0 ) + 1e-4; s += t.x * k; w += k;
+		float k = max( 0.0, 1.0 - abs( t.y - c.y ) * 9.0 ) + 1e-4; s += t.x * k; w += k;
 	}
 	gl_FragColor = vec4( s / w, c.y, 0.0, 1.0 );
 }`;
@@ -63,8 +63,8 @@ float shadeAt( vec2 uv ) {
 	float d = texture2D( tDepth, uv ).x;
 	if ( shade <= 0.0 || d >= 1.0 ) return 1.0;
 	// The shade is kept at a smaller size: of the spots round this one, those on the same face count.
-	float z = fract( away( d ) * 0.1 ), s = 0.0, w = 0.0;
-	for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? - 0.5 : 0.5, mod( float( i ), 2.0 ) < 0.5 ? - 0.5 : 0.5 ); vec2 t = texture2D( tShade, uv + o * spx ).xy; float k = max( 0.0, 1.0 - abs( t.y - z ) * 90.0 ) + 1e-3; s += t.x * k; w += k; }
+	float z = away( d ), s = 0.0, w = 0.0;
+	for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? - 0.5 : 0.5, mod( float( i ), 2.0 ) < 0.5 ? - 0.5 : 0.5 ); vec2 t = texture2D( tShade, uv + o * spx ).xy; float k = max( 0.0, 1.0 - abs( t.y - z ) * 9.0 ) + 1e-3; s += t.x * k; w += k; }
 	return mix( 1.0, s / w, shade );
 }
 vec4 spot( vec2 uv, vec3 glow, float dim ) {
@@ -120,8 +120,10 @@ export function createFinish(renderer: THREE.WebGLRenderer): Finish {
   const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
   const depth = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
   const main = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: depth, depthBuffer: true });
-  const small = (type: THREE.TextureDataType = THREE.UnsignedByteType) => new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false });
-  const s1 = small(), s2 = small(), blooms = [0, 1, 2, 3].map(() => small(THREE.HalfFloatType)), ups = [0, 1, 2].map(() => small(THREE.HalfFloatType));
+  const small = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+  // The shade keeps each spot's distance beside it, in more than a byte's 256 steps: those drew a faint stripe on a plain wall
+  // at each step.
+  const s1 = small(), s2 = small(), blooms = [0, 1, 2, 3].map(() => small()), ups = [0, 1, 2].map(() => small());
   const lens = { tDepth: { value: depth }, nearFar: { value: new THREE.Vector2() }, lens: { value: new THREE.Vector4() } };
   const shade = pass(SHADE, { ...lens, px: { value: new THREE.Vector2() }, reach: { value: 0.2 }, scale: { value: 1 } });
   const even = pass(EVEN, { tShade: { value: s1.texture }, px: { value: new THREE.Vector2() } });

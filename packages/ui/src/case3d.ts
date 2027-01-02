@@ -11,7 +11,7 @@ import { circleRing, facing, press, rectRing, roundPoly, solid, type PressOpts, 
 
 export { makePsu } from "./psu3d";
 
-export interface CaseColors { caseColor: string; glass: string; glassOpacity: number; trim: string; fanFrame: string; /** How much the dust filter behind the front holds back: less where the fans light up, so they shine through. */ filter?: number }
+export interface CaseColors { caseColor: string; glass: string; glassOpacity: number; trim: string; fanFrame: string; /** How much the dust filter behind the front holds back: less where the fans light up, so they shine through. */ filter?: number; /** The light the front fans' lit rings leave on that filter: soft, and behind the mesh. */ shine?: THREE.Color }
 
 export interface CaseParts {
   /** Panels that stay put. */
@@ -151,6 +151,12 @@ function folded(line: [number, number][], y0: number, y1: number) {
   return g;
 }
 
+/** A lit fan's ring as a dust filter shows it: a soft band of light, brightest at the ring and gone a little way off it. */
+const ringShine = () => canvasTex("ring-shine", 128, 128, (g, w) => {
+  const grad = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  for (const [t, v] of [[0, 20], [0.4, 34], [0.6, 84], [0.7, 190], [0.745, 255], [0.79, 180], [0.88, 48], [1, 0]]) grad.addColorStop(t, `rgb(${v},${v},${v})`);
+  g.fillStyle = grad; g.fillRect(0, 0, w, w);
+});
 /**
  * A mesh front facing +z, its dust filter behind it as real ones have: what's right behind it, the fans, shows faintly
  * and the rest of the inside doesn't. The filter is painted before the mesh (scene.ts facePanels keeps their order).
@@ -382,7 +388,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       // the opening was a blank white disc.
       // One sheet for each side it's seen from, on the far side of the steel and painted before it (scene.ts facePanels).
       grille.renderOrder = 1;
-      const film = kit.M("#26282b", { op: 0.8, rough: 1, envI: 0.3 });
+      const film = kit.M("#17181a", { op: 0.92, rough: 1, envI: 0.2 });
       for (const [z, turn, layer] of [[0.002, 0, 2], [0.013, Math.PI, 0]]) {
         const d = new THREE.Mesh(new THREE.CircleGeometry(r + 0.02, 40), film);
         d.position.set(x, y, -D / 2 + z);
@@ -505,8 +511,13 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     panel(shell, "+y", shroud - t, upRect(x0 + r, x1, z0 + 0.002, z1 - 0.002), topHoles, t, mat, { r: 0, holeR: 0.008, seg: 2 });
     panel(shell, "-x", x0 + t, rectRing(z0 + 0.002, z1 - 0.002, floor - 0.005, shroud - r), sideHoles, t, mat, { r: 0, holeR: 0.008, seg: 2 });
     const bend: Ring = [];
+    // It runs on over both sheets it joins: where they only met, the seam showed the sheets' dark edges as a dotted line.
+    const over = 0.012;
+    bend.push(new THREE.Vector2(x0 + r + over, shroud));
     for (let k = 0; k <= 6; k++) { const a = Math.PI / 2 + (k / 6) * (Math.PI / 2); bend.push(new THREE.Vector2(x0 + r + r * Math.cos(a), shroud - r + r * Math.sin(a))); }
+    bend.push(new THREE.Vector2(x0, shroud - r - over), new THREE.Vector2(x0 + t, shroud - r - over));
     for (let k = 6; k >= 0; k--) { const a = Math.PI / 2 + (k / 6) * (Math.PI / 2); bend.push(new THREE.Vector2(x0 + r + (r - t) * Math.cos(a), shroud - r + (r - t) * Math.sin(a))); }
+    bend.push(new THREE.Vector2(x0 + r + over, shroud - t));
     panel(shell, "+z", z0 + 0.002, bend, [], z1 - z0 - 0.004, mat);
     shell.add(span(x0 + 0.022, x1 - 0.004, floor, shroud - t - 0.001, z1 - t, z1 - 0.001, mat, 0));
     if (look === "h5-flow") {
@@ -628,6 +639,15 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       // PC comes apart (scene.ts), when there are no fans behind it.
       const cf = mm(c.fans.size), y = (i: number) => H - 0.32 - cf / 2 - i * (cf + 0.06), open = [...Array(c.fans.front).keys()].map(y).filter((m) => m - cf / 2 > y0).map((m) => circleRing(-0.04, m, cf * 0.49));
       const plate = flat(sheetAt, open);
+      if (col.shine) for (const ring of open) {
+        const at = new THREE.Box2().setFromPoints(ring).getCenter(new THREE.Vector2());
+        const glow = new THREE.Mesh(new THREE.PlaneGeometry(cf * 1.3, cf * 1.3), new THREE.MeshBasicMaterial({ map: ringShine(), color: col.shine, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        glow.position.set(at.x, at.y, D / 2 - 0.002);
+        glow.renderOrder = 0.5;
+        glow.userData.assembled = true;
+        glow.raycast = () => {};
+        front.add(glow);
+      }
       for (const [side, z, m] of [[THREE.FrontSide, D / 2 - 0.004, kit.M("#1b1c1e", { rough: 1, envI: 0.3 })], [THREE.BackSide, D / 2 - 0.031, kit.M(bodyColor, { rough: 0.7, side: THREE.BackSide })]] as const) {
         m.side = side;
         const sheet = new THREE.Mesh(plate, m);

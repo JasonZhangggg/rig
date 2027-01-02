@@ -322,7 +322,8 @@ export function createScene(
   /** Sets how the studio's light falls off: down the PC, and across a part shown alone, from its corner nearest the light. */
   function fallOver() {
     const alone = fade.kept && fade.kept !== "case" ? fade.t : 0, by = theme().fall ?? 0;
-    GI.giOut.value.set(theme().outside ?? "#ffffff").lerp(WHITE, alone);
+    // Taken apart, the case's white insides stand in the open too: a little less light keeps them from going blank.
+    GI.giOut.value.set(theme().outside ?? "#ffffff").multiplyScalar(1 - 0.22 * easeInOut(state.explodeT)).lerp(WHITE, alone);
     GI.giFallBy.value = by + (0.72 - by) * alone;
     GI.giFaces.value.set(...(theme().faces ?? [1, 1, 1, 0])).lerp(EVEN, alone);
     GI.giLines.value.set(...(theme().lines ?? [0, 0, 0, 0])).multiplyScalar(1 - alone);
@@ -693,7 +694,7 @@ export function createScene(
     const at = (id: string) => b.board.items.find((i) => i.id === id);
     const mid = (i: { u: number; v: number; w: number; h: number }) => new THREE.Vector3(mm(i.u + i.w / 2), -mm(i.v + i.h / 2), 0);
     const rearIo = b.board.items.find((i) => i.kind === "io"), plug24 = at("atx24");
-    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame, filter: 0.5 }, {
+    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame, filter: 0.5, shine: th.lamps && new THREE.Color(th.lamps.color).multiplyScalar(th.lamps.blades * 0.35 + 0.08) }, {
       slots: b.gpu ? gpuSlots(b.gpu) : 0, bracketTo: b.gpu && mid(at("pcie1") ?? PCIE1).y + CARD_UP + gpuBracket(b.gpu).y0, io: rearIo && { v: mm(rearIo.v), h: mm(rearIo.h) },
       boardW: mm(b.board.w), atx: plug24 && -mid(plug24).y, card: b.gpu && { z: -D / 2 + CARD_IN + gpuPlugAt(b.gpu), out: CARD_Z + mm(b.gpu.height) },
     });
@@ -1081,8 +1082,8 @@ export function createScene(
         lamps.push({ at: [0, 1, 2].map((i) => m[12 + i] + 0.13 * m[8 + i]) as Vec3, u: [0, 1, 2].map((i) => m[i] * k) as Vec3, v: [0, 1, 2].map((i) => m[4 + i] * k) as Vec3, glow: [c.r, c.g, c.b].map((x) => x * th.lamps!.blades * 45) as Vec3 });
       }
     }
-    // At night a PC with few lit fans takes more from its light strips, so no case goes murky.
-    if (th.pool) inside.gain *= Math.min(1.6, Math.max(1, 1 + (5 - (lamps.length - inside.lamps.length)) * 0.2));
+    // A PC with few lit fans takes more from its light strips, at night above all, so no case goes murky.
+    inside.gain *= Math.min(1.6, Math.max(1, 1 + (5 - (lamps.length - inside.lamps.length)) * (th.pool ? 0.2 : 0.12)));
     // So do the ring round the pump and the memory's top edges, by how bright they're drawn.
     if (th.lamps && th.lamps.glow > 1) {
       root.updateMatrixWorld(true);

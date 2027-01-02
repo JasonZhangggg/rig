@@ -278,6 +278,8 @@ export function bake(job: BakeJob): Baked {
   light = smooth(light, dead, nx, ny, nz); lean = smooth(lean, dead, nx, ny, nz);
 
   // The floor under the PC: how much of the light from above, and of the soft key, each spot still gets.
+  // The key counts for less here than on the PC, or the shadow is all on one side of it.
+  const soft: Sky = { ...sky, key: { ...sky.key, glow: sky.key.glow * 0.35 } };
   const fl = new Float32Array(floor.nx * floor.nz), FR = Math.max(24, rays >> 1);
   for (let j = 0; j < floor.nz; j++) for (let i = 0; i < floor.nx; i++) {
     const x = floor.x0 + ((i + 0.5) / floor.nx) * floor.w, z = floor.z0 + ((j + 0.5) / floor.nz) * floor.d;
@@ -285,7 +287,7 @@ export function bake(job: BakeJob): Baked {
     const turnBy = rnd() * 6.2832, off = rnd();
     for (let r = 0; r < FR; r++) {
       const u = (r + off) / FR, rad = Math.sqrt(u), th = r * 2.39996 + turnBy, dx = Math.cos(th) * rad, dz = Math.sin(th) * rad, dy = Math.sqrt(Math.max(0.0004, 1 - u));
-      const w = skyAt(sky, dx, dy, dz);
+      const w = skyAt(soft, dx, dy, dz);
       all += w;
       go(x, floor.y + 0.002, z, dx, dy, dz);
       if (bvh.hit < 0) got += w;
