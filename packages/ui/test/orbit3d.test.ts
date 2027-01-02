@@ -93,8 +93,8 @@ describe("dragging a 3D view", () => {
       return all;
     });
     for (const t of turned) expect(t).toBeCloseTo(turned[0], 1);
-    expect(turned[0]).toBeGreaterThan(px(0.4 * 250));
-    expect(turned[0]).toBeLessThan(px(0.4 * 350));
+    expect(turned[0]).toBeGreaterThan(px(0.4 * 200));
+    expect(turned[0]).toBeLessThan(px(0.4 * 300));
   });
 
   it("stops under a hand put on it while it runs on", () => {

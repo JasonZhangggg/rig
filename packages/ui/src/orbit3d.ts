@@ -7,7 +7,7 @@
 import * as THREE from "three";
 
 /** How long a released drag takes to lose 63% of its speed, in seconds. */
-const COAST = 0.3;
+const COAST = 0.25;
 /** The same for the distance a wheel's step has left to go. */
 const ZOOM = 0.12;
 /** The fastest a released drag may turn the model, in radians a second: a hard flick shows its other side, not a blur. */
@@ -16,6 +16,8 @@ const MAX_COAST = 7;
 const SPEED_MS = 60, REST_MS = 50;
 /** How fast a glide goes, as a spring without bounce: most of the way in 4/PACE seconds. */
 export const PACE = 9;
+/** A press that moves less than this, in px, is a click with an unsteady hand. */
+const CLICK_PX = 5;
 /** A glide is over once it has less than this share of the view's distance left to go: under half a pixel. */
 const DONE = 2e-4;
 
@@ -89,6 +91,7 @@ export function createOrbit(camera: THREE.PerspectiveCamera, el: HTMLElement, op
   const pointers = new Map<number, { x: number; y: number }>();
   // What the hand does, and whether it's still doing it: the last of a drag is drawn after the button has come up.
   let hold: Hold | null = null, held = false, used = false;
+  const from = { x: 0, y: 0 };
   // Where the pointer is, where it was when the camera last followed it, and how far apart two fingers were then.
   const now = { x: 0, y: 0, gap: 0 }, done = { x: 0, y: 0, gap: 0 };
   let trail: { t: number; x: number; y: number }[] = [];
@@ -198,7 +201,6 @@ export function createOrbit(camera: THREE.PerspectiveCamera, el: HTMLElement, op
       }
       if (byHand === "move") moveBy(x, y);
       Object.assign(done, now);
-      used = true;
     } else if (coast) {
       // The ground covered by a speed that falls off over the step, so the steps add up the same at any frame rate.
       const k = Math.exp(-dt / COAST), go = COAST * 1000 * (1 - k);
@@ -243,7 +245,7 @@ export function createOrbit(camera: THREE.PerspectiveCamera, el: HTMLElement, op
   }
   function down(e: PointerEvent) {
     if (pointers.size && e.pointerType !== "touch") return;
-    if (!pointers.size) { used = false; try { el.setPointerCapture(e.pointerId); } catch { /* a pointer that has gone already */ } }
+    if (!pointers.size) { used = false; from.x = e.clientX; from.y = e.clientY; try { el.setPointerCapture(e.pointerId); } catch { /* a pointer that has gone already */ } }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     // A hand on a model that's running on stops it, as it would the real thing.
     coast = null;
@@ -257,6 +259,7 @@ export function createOrbit(camera: THREE.PerspectiveCamera, el: HTMLElement, op
     const p = pointers.get(e.pointerId);
     if (!p || !held) return;
     p.x = e.clientX; p.y = e.clientY;
+    if (pointers.size > 1 || Math.hypot(p.x - from.x, p.y - from.y) > CLICK_PX) used = true;
     read();
     if (pointers.size === 1) {
       trail.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
@@ -271,7 +274,7 @@ export function createOrbit(camera: THREE.PerspectiveCamera, el: HTMLElement, op
     try { el.releasePointerCapture(e.pointerId); } catch { /* it never had it */ }
     const was = hold, a = trail[0], b = trail[trail.length - 1];
     // A release that got lost (dragEnd.ts) arrives as a cancel, and then nothing runs on. Nor does a still hand.
-    if (e.type === "pointerup" && (was === "turn" || was === "move") && a && b && b.t > a.t && e.timeStamp - b.t < REST_MS) {
+    if (e.type === "pointerup" && used && (was === "turn" || was === "move") && a && b && b.t > a.t && e.timeStamp - b.t < REST_MS) {
       let x = (b.x - a.x) / (b.t - a.t), y = (b.y - a.y) / (b.t - a.t);
       const fast = Math.hypot(x, y) * perPx() * 1000 / MAX_COAST;
       if (fast > 1) { x /= fast; y /= fast; }
@@ -279,7 +282,7 @@ export function createOrbit(camera: THREE.PerspectiveCamera, el: HTMLElement, op
     }
     held = false;
     onInput();
-    if (was) onRelease(used || moved());
+    if (was) onRelease(used);
   }
 
   function wheel(e: WheelEvent) {
@@ -289,9 +292,9 @@ export function createOrbit(camera: THREE.PerspectiveCamera, el: HTMLElement, op
     const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1) * (e.ctrlKey && !ctrl ? 10 : 1);
     if (!delta) return;
     onGrab();
-    const from = zoomTo ?? (glide?.far ? glide.dist.to : Math.log(camera.position.distanceTo(target)));
+    const now = zoomTo ?? (glide?.far ? glide.dist.to : Math.log(camera.position.distanceTo(target)));
     if (glide) glide.far = false;
-    zoomTo = within(from - delta * 0.01 * Math.log(0.95));
+    zoomTo = within(now - delta * 0.01 * Math.log(0.95));
     inputAt = e.timeStamp;
     onInput();
     onRelease(true);

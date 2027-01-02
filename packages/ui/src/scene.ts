@@ -105,6 +105,8 @@ export interface PCScene {
   stats(): { triangles: number; calls: number };
   /** How evenly the view has moved and what that cost, since it was last asked; the first ask starts the record. */
   motionStats?(): MotionStats;
+  /** Keeps one quality whatever the frames take, as for a picture of it; null goes back to what the PC can keep up with. */
+  holdQuality?(level: Quality | null): void;
   dispose(): void;
 }
 
@@ -1059,6 +1061,8 @@ export function createScene(
         flatOnly.set(m, (flatOnly.get(m) ?? true) && flat);
       }
     });
+    // A flat sheet shows one side at a time, so a see-through one needn't be drawn twice for its two.
+    for (const [m, flat] of flatOnly) if (flat) m.forceSinglePass = true;
     for (const [m, flat] of flatOnly) if (flat && m.userData.outlineParameters.visible !== false) m.userData.outlineParameters = { ...m.userData.outlineParameters, visible: false };
     keepPart(fade.kept);
     applyHighlights();
@@ -1616,7 +1620,7 @@ export function createScene(
   // ---------- quality ----------
   /** How much of the full pixel ratio each level draws, and what it never goes below. */
   const LEVELS = [[0.6, 0.75], [0.8, 1], [1, 0]] as const;
-  let quality: Quality = 2;
+  let quality: Quality = 2, heldQuality: Quality | null = null;
   const governor = new QualityGovernor(() => wake());
   /** Takes on the level the frames' times ask for. Anything else a level changes goes here. */
   function applyQuality(level: Quality) {
@@ -1701,7 +1705,8 @@ export function createScene(
     }
     return any;
   }
-  let pulseT = 0;
+  let pulseT = 0, warmAt = 0;
+  const WARM_MS = 3000;
   let log: MotionLog | null = null;
   /** The one place a frame is drawn. Only the ink look has outlines, and their pass walks the whole PC a second time. */
   function draw() {
@@ -1714,7 +1719,8 @@ export function createScene(
     raf = requestAnimationFrame(tick);
     const began = performance.now();
     const dt = clock.step(now), still = reducedMotion();
-    if (drewLast && clock.gap) governor.frame(clock.gap);
+    // (A PC just built has shaders to compile and pictures to send over, which says nothing of how it will run.)
+    if (drewLast && clock.gap && began > warmAt) governor.frame(clock.gap);
     // Everything read from the page comes before anything written to it, or the page would be laid out twice.
     if (pointed) pointAt();
     if (clearStale || now - clearedAt > CLEAR_MS) {
@@ -1790,7 +1796,8 @@ export function createScene(
     let drawn = ms, done = ms;
     if (drewLast) {
       // The level the frames' times ask for waits until nothing that answers the person is moving.
-      if (governor.level !== quality && !inMotion) applyQuality(governor.level);
+      const level = heldQuality ?? governor.level;
+      if (level !== quality && !inMotion) applyQuality(level);
       if (sizeStale) applySize();
       if (shadowsStale) { renderer.shadowMap.needsUpdate = true; shadowsStale = false; }
       renderer.info.reset();
@@ -1816,6 +1823,7 @@ export function createScene(
   return {
     // Both passes of a frame, the parts and their outlines, and the shadows when they were cast.
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    holdQuality(level) { heldQuality = level; invalidate(); },
     motionStats() { log ??= new MotionLog(); return log.read(); },
     setPC(pc, t) {
       state.pc = pc; state.theme = t; state.selected = null; state.solo = null; controls.minDistance = 4;
@@ -1823,6 +1831,7 @@ export function createScene(
       readingsStale = false; shadowsStale = true;
       rebuild(); resize(); frame(state.exploded, true);
       built = true;
+      warmAt = performance.now() + WARM_MS;
       invalidate();
     },
     update(pc) {

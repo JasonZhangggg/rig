@@ -279,6 +279,8 @@ async function main() {
   const th = sceneThemeFor({ ...defaultAppearance, theme: q.has("dark") ? "dark" : "light" });
   // The PC view draws on a see-through canvas, so the page behind it is the theme's own page.
   pageTone(th.bg, q.has("dark"));
+  // Pictures are taken at the best quality, however slowly this machine draws; &perf lets it follow the frames as the app does.
+  if (!q.has("perf")) scene.holdQuality?.(2);
   // &perf keeps a record of how evenly the view moves and what that costs: __scene.motionStats() in the console. &sway
   // turns the PC from side to side, as Home does.
   if (q.has("perf")) { Object.assign(w, { __scene: scene, __pc: pc }); scene.motionStats?.(); }
