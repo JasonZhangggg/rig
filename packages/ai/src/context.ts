@@ -24,13 +24,14 @@ function sealKinds(seal: string | undefined): OutsideKind[] {
 
 /**
  * What kinds of outside text the chat has read before this answer: an earlier answer read some, or the person attached a
- * picture or a file to a question (this one included), which someone else may have written. Only this device's clean
- * mark counts as clean: an answer with none, the tainted mark, or an old server's seal counts as having read it, so a
- * lost mark only makes the chat stricter.
+ * picture or a file to a question (this one included), which someone else may have written, or a card's
+ * result quotes what a program printed. Only this device's clean mark counts as clean: an answer with none, the tainted
+ * mark, or an old server's seal counts as having read it, so a lost mark only makes the chat stricter.
  */
 export function historyOutside(messages: ChatRequest["messages"]): OutsideKind[] {
   return [...new Set(messages.flatMap((m): OutsideKind[] =>
-    m.from === "rig" && (!!m.text?.trim() || !!m.note) ? sealKinds(m.seal) : m.from === "you" && cleanAttachments(m.attachments).length > 0 ? ["attachment"] : []))];
+    m.from === "rig" ? (m.text?.trim() || m.note ? sealKinds(m.seal) : [])
+      : [...(cleanAttachments(m.attachments).length ? ["attachment" as const] : []), ...(m.report?.outside ? ["command" as const] : [])]))];
 }
 
 /** Whether the chat has read outside text before this answer. */
@@ -50,6 +51,8 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     data.changes ? data.changes(id).catch((): Change[] => []) : [],
   ]);
   const live = !!base.live;
+  // Only the newest message counts: once the person writes again, Rig may offer a card for what they ask.
+  const report = [...req.messages].reverse().find((m) => m.from === "you")?.report;
   const outside = historyOutside(req.messages);
   const tainted = outside.length > 0;
   // The answer binds this to its tool session, so the gate also knows about the web pages and manuals it read.
@@ -75,6 +78,7 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     } satisfies Partial<ChatContext> : {}),
     seal: async (_text, read) => sealFor(read),
     by,
+    ...(report ? { afterCard: report.last ? "last" as const : "open" as const } : {}),
   };
   const downloads = Array.isArray(req.downloads) ? [...new Set(req.downloads.flatMap((u) => (downloadPlace({ url: u }) ? [makerUrl(u)!.url] : [])))].slice(0, 50) : [];
   return { ctx, turn: { history: req.messages, tainted, ...(tainted ? { outside } : {}), chat: req.chatId ?? "device", ...(downloads.length ? { downloads } : {}) } };

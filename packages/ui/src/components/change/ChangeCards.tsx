@@ -1,8 +1,8 @@
-import type { OutsideKind, PreviewReply, Proposal, StepOutcome } from "@rig/core";
+import type { OutsideKind, PreviewReply, Proposal, Step, StepOutcome } from "@rig/core";
+import { ChatCard, ChatTrack } from "./ChatStep";
 import { FixCard } from "./FixCard";
 import { waitingOn } from "./order";
 import { Settle } from "./Settle";
-import { StepCard } from "./StepCard";
 
 /** `read` has the helper read the current settings and check the step; the card shows its preview. `forceUndo` puts it back even though something else changed it since. */
 export type CommandAct = "read" | "apply" | "undo" | "forceUndo";
@@ -32,31 +32,34 @@ export interface ChangeCardsProps {
   onCommandStep: (index: number, act: CommandAct) => Promise<void> | void;
   /** The person asked for steps to do a refused change themselves. */
   onSteps: (index: number) => void;
+  /** Leaves out the step that's next, so the ones after it can run. */
+  onSkip?: (index: number) => void;
+  /** Undoes every command step the card made, newest first. */
+  onUndoAll?: () => Promise<void> | void;
 }
 
-/** The cards for one proposal: Rig's own fixes as rows, and each command or native step as its own card for its tier. Each card is keyed by its preview, so a fresh read starts it over. Steps run in order. */
-export function ChangeCards({ proposal: p, previews = [], outcomes = [], pcName, word, canApply, tainted, outside, reviewing, onReviewFixes, onDecline, onUndoFixes, onCommandStep, onSteps }: ChangeCardsProps) {
-  const fixes = p.steps.filter((s) => s.kind === "fix").length;
+/** The card for one proposal: Rig's own fixes as rows, then its other steps on one card that goes through them in order. */
+export function ChangeCards({ proposal: given, previews = [], outcomes = [], pcName, word, canApply, tainted, outside, reviewing, onReviewFixes, onDecline, onUndoFixes, onCommandStep, onSteps, onSkip, onUndoAll }: ChangeCardsProps) {
+  const p: Proposal = { ...given, previews: given.steps.map((_, i) => previews[i] ?? null), outcomes: given.steps.map((_, i) => outcomes[i] ?? null) };
+  const at = p.steps.flatMap((s, i) => (s.kind === "fix" ? [] : [i]));
   // A change applied and then undone goes back to waiting, keeping the id of the change it made.
-  const fixCard = fixes > 0 && <FixCard title={p.title} rows={p.rows} status={p.status} undone={p.status === "waiting" && !!p.changeId} reviewing={reviewing}
-    onReview={onReviewFixes} onDecline={onDecline} onUndo={canApply && p.changeId ? onUndoFixes : undefined} />;
-  if (fixes === p.steps.length) return fixCard ? <Settle>{fixCard}</Settle> : null;
-  const helped = p.steps.length - fixes;
-  const places = p.steps.map((_, i) => (helped > 1 ? `${p.steps.slice(0, i + 1).filter((s) => s.kind !== "fix").length} of ${helped}` : undefined));
-  const waits = (i: number) => {
-    const w = waitingOn({ ...p, outcomes }, i);
-    return w && { label: p.steps[w.index].kind === "fix" ? "Rig's fixes above" : places[w.index] ?? "the step before", failed: w.failed };
+  const fixCard = at.length < p.steps.length && <Settle><FixCard title={p.title} rows={p.rows} status={p.status} undone={p.status === "waiting" && !!p.changeId} reviewing={reviewing}
+    onReview={onReviewFixes} onDecline={onDecline} onUndo={canApply && p.changeId ? onUndoFixes : undefined} /></Settle>;
+  if (!at.length) return fixCard || null;
+  const stepProps = (i: number) => {
+    const w = waitingOn(p, i);
+    return {
+      step: p.steps[i] as Exclude<Step, { kind: "fix" }>, preview: p.previews![i], outcome: p.outcomes![i], pcName, word, canApply, tainted, outside, looks: p.looks, declined: p.status === "declined",
+      // Rig's own fixes are on a card of their own, and go first.
+      waitsFor: w && p.steps[w.index].kind === "fix" ? { label: "Rig's fixes above", failed: w.failed } : undefined,
+      onRead: () => onCommandStep(i, "read"), onApply: () => onCommandStep(i, "apply"), onUndo: (force?: boolean) => onCommandStep(i, force ? "forceUndo" : "undo"), onDecline, onSteps: () => onSteps(i),
+      onSkip: at.length > 1 && onSkip ? () => onSkip(i) : undefined,
+    };
   };
-  const nonce = (i: number) => { const v = previews[i]; return v?.outcome === "ready" ? v.nonce : v ? "refused" : "none"; };
   return (
     <div className="step-cards">
-      {fixCard && <Settle>{fixCard}</Settle>}
-      {/* The card's place stays put across a fresh read, so it eases to the new card's height. */}
-      {p.steps.map((s, i) => s.kind !== "fix" && (
-        <Settle key={i}><StepCard key={nonce(i)} step={s} preview={previews[i]} outcome={outcomes[i]} pcName={pcName} word={word} canApply={canApply} tainted={tainted} outside={outside} looks={p.looks}
-          declined={p.status === "declined"} place={places[i]} waitsFor={waits(i) ?? undefined}
-          onRead={() => onCommandStep(i, "read")} onApply={() => onCommandStep(i, "apply")} onUndo={(force) => onCommandStep(i, force ? "forceUndo" : "undo")} onDecline={onDecline} onSteps={() => onSteps(i)} /></Settle>
-      ))}
+      {fixCard}
+      <Settle>{at.length > 1 ? <ChatTrack proposal={p} at={at} stepProps={stepProps} canApply={canApply} onDecline={onDecline} onUndoAll={onUndoAll} /> : <ChatCard {...stepProps(at[0])} />}</Settle>
     </div>
   );
 }

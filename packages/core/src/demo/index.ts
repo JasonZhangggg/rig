@@ -1573,6 +1573,14 @@ export class DemoClient implements RigClient {
     const say = async (text: string) => {
       for (const w of text.split(/(?<= )/)) { if (signal?.aborted) return; onEvent({ type: "text", text: w }); await sleep(18); }
     };
+    const report = history[history.length - 1]?.report;
+    if (report) {
+      await say(report.end === "done" ? "Done. Check it looks the way you wanted. The card shows what changed."
+        : report.end === "failed" ? "That didn't work. The card shows the error and what was put back."
+        : "Rig won't make this change, so nothing ran. The card says why.");
+      onEvent({ type: "done" });
+      return;
+    }
     // What Rig is doing, a beat at a time, as the real answers show it.
     const doing = async (text: string, brief?: true) => { if (signal?.aborted) return; onEvent({ type: "activity", text, ...(brief ? { brief } : {}) }); await sleep(700 * DemoClient.pace); };
     const ready = () => doing("Getting a change ready for you to review");

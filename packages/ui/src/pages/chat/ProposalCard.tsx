@@ -7,7 +7,7 @@ export const toComposer = () => document.getElementById("ask-chat")?.focus({ pre
 
 /** A change Rig or Claude proposed, reviewed and approved here like any other. */
 export function ProposalCard({ p }: { p: Proposal }) {
-  const { client, ask, review, declineProposal, commandStep, toggleChange } = useActions();
+  const { client, ask, review, declineProposal, commandStep, skipStep, undoCard, toggleChange } = useActions();
   const pc = useStillPC();
   const fixes = p.steps.filter((s) => s.kind === "fix");
   const reviewing = useAppSelector((c) => c.ui.review?.proposalId === p.id);
@@ -17,6 +17,8 @@ export function ProposalCard({ p }: { p: Proposal }) {
       onDecline={() => { declineProposal(p.id); toComposer(); }}
       onUndoFixes={() => (p.changeId ? toggleChange(p.changeId) : undefined)}
       onCommandStep={(index, act) => commandStep(p.id, index, act)}
+      onSkip={(index) => skipStep(p.id, index)}
+      onUndoAll={() => undoCard(p.id)}
       onSteps={() => ask("Show me the steps to do this myself.")} />
   );
 }

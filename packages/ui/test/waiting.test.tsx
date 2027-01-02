@@ -160,8 +160,9 @@ it("a download says how far it is, and Cancel keeps nothing", async () => {
   await waitFor(() => expect(screen.getByRole("progressbar", { name: "Download" }).getAttribute("aria-valuenow")).toBeTruthy(), LONG);
   expect(screen.getByText(/MB of 61\.8 MB/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  await screen.findByText("You cancelled the download. Nothing was kept.", {}, LONG);
-  expect(screen.queryByText(/went wrong|put back/i)).toBeNull();
+  await screen.findByText("Nothing was kept. Ask Rig again when you want it.", {}, LONG);
+  expect(screen.getByText("Cancelled")).toBeTruthy();
+  expect(screen.queryByText(/went wrong|didn't work|put back/i)).toBeNull();
 }, 40_000);
 
 it("a file dropped where nothing takes it doesn't open in place of Rig", async () => {

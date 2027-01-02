@@ -96,7 +96,7 @@ export function itemState(plan: Pick<Plan, "resumedAt">, i: PlanItem): ItemState
   const a = i.outcome?.apply;
   if (a?.outcome === "applied") {
     if (i.outcome?.undo?.outcome === "undone") return isRestart(i) ? "cancelled" : "undone";
-    return isRestart(i) && !plan.resumedAt ? "restarting" : "done";
+    return isRestart(i) && !plan.resumedAt ? "restarting" : a.result.stopped ? "failed" : "done";
   }
   if (a && (a.outcome === "rolledBack" || a.outcome === "refused" || a.outcome === "limit")) return "failed";
   if (i.preview?.outcome === "refused") return "refused";

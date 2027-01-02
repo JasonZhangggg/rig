@@ -34,19 +34,19 @@ class Scripted extends DemoClient {
   override async chat(_id: string, _h: ChatMessage[], on: (e: ChatEvent) => void) { this.said.forEach(on); }
 }
 
-beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; DemoClient.pace = 0; });
+beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; window.scrollBy = () => {}; Element.prototype.scrollIntoView = () => {}; DemoClient.pace = 0; });
 afterEach(() => cleanup());
 
 describe("a card once it's applied", () => {
   it("says the whole of what it changed to, however long, and keeps the keyboard on the card after Undo", { timeout: 20_000 }, async () => {
     await openAsk();
     await ask("Open a port for my Minecraft server");
-    press(await screen.findByRole("button", { name: "Show what runs" }, { timeout: 5000 }));
+    press(await screen.findByRole("button", { name: "Review" }, { timeout: 5000 }));
     const apply = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
     press(apply);
     const undo = await screen.findByRole("button", { name: "Undo" }, { timeout: 5000 });
-    expect(screen.getByText("On, inbound, TCP 25565, allow", { selector: ".cc-readback b" })).toBeTruthy();
+    expect(within(screen.getByText("It worked. Rig checked it afterwards.").closest<HTMLElement>("[role=status]")!).getByText("On, inbound, TCP 25565, allow")).toBeTruthy();
     // Counting crashes for a week says nothing about a port.
     expect(screen.queryByText(/Did it help/)).toBeNull();
     press(undo);
@@ -58,7 +58,7 @@ describe("a card once it's applied", () => {
   it("offers to count crashes when that's what the person asked about", { timeout: 20_000 }, async () => {
     await openAsk();
     await ask("My PC crashes at startup, show file extensions");
-    press(await screen.findByRole("button", { name: "Show what runs" }, { timeout: 5000 }));
+    press(await screen.findByRole("button", { name: "Review" }, { timeout: 5000 }));
     const apply = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
     press(apply);

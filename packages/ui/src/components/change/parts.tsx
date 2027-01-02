@@ -148,27 +148,31 @@ export function TouchGlance({ touches }: Pick<GlanceProps, "touches">) {
   );
 }
 
-/** One value on a chat card's face: as it is, and as it will be where Rig knows it. */
-export interface BriefChange { name: string; before: string; after?: string; /** The name is the AI's, so it shows as code, never as Rig's own words. */ said?: true }
+/** One value a change touches, on a card in the chat. `code` is a name of Windows' own, or the AI's, so it never reads as Rig's words. */
+export interface ValueRow { name: string; code?: string; before?: string; after?: string }
 
-/** The values a change touches, one line each; past a few, how many more wait under Details. */
-export function BriefChanges({ changes }: { changes: BriefChange[] }) {
+/** The values a change touches, one line each: "Game recording: On → Off". Past a few, how many more wait below. */
+export function ValueRows({ rows, label, max = 4 }: { rows: ValueRow[]; label: string; max?: number }) {
   const names = useAppNames();
-  if (!changes.length) return null;
-  const shown = changes.slice(0, 4), more = changes.length - shown.length;
+  if (!rows.length) return null;
+  const shown = rows.slice(0, max), more = rows.length - shown.length;
   return (
-    <dl className="cc-brief">
-      {shown.map((c, i) => (
-        <div key={i}>
-          {c.name && <dt>{c.said ? <Claim text={c.name} max={48} /> : <span title={c.name}>{clip(names?.get(c.name.toLowerCase()) ?? c.name, 60)}</span>}</dt>}
-          <dd>
-            {c.after === undefined ? <><span className="faint">Now</span> {clip(c.before, 40)}</>
-              : <><span className="cc-before">{clip(c.before, 40)}</span> <span className="cc-arrow" aria-hidden="true">→</span><span className="sr-only"> changes to </span> <b>{clip(c.after, 40)}</b></>}
-          </dd>
-        </div>
-      ))}
-      {more > 0 && <div><dt className="faint">and {more} more, under Details</dt></div>}
-    </dl>
+    <ul className="vr-list" aria-label={label}>
+      {shown.map((r, i) => {
+        const name = names?.get(r.name.toLowerCase()) ?? r.name;
+        const some = r.before !== undefined || r.after !== undefined;
+        return (
+          <li key={i}>
+            {name && <span className="vr-name" title={r.name}>{clip(name, 60)}</span>}{name && r.code && " "}{r.code && <Claim text={r.code} max={48} />}{some && (r.code ? " " : ": ")}
+            {r.before !== undefined && r.after !== undefined
+              ? <><span className="vr-was" title={r.before}>{clip(r.before, 60)}</span><span className="vr-arrow" aria-hidden="true"> → </span><span className="sr-only"> changes to </span><b title={r.after}>{clip(r.after, 60)}</b></>
+              : r.after !== undefined ? <>changes to <b title={r.after}>{clip(r.after, 60)}</b></>
+              : r.before !== undefined && <>now <span title={r.before}>{clip(r.before, 60)}</span></>}
+          </li>
+        );
+      })}
+      {more > 0 && <li className="faint">and {more} more, listed below</li>}
+    </ul>
   );
 }
 
@@ -218,13 +222,13 @@ export function ScriptFold({ label, text, open }: { label: string; text: string;
   );
 }
 
-/** Every script of one command: what reads, what changes and what puts it back. */
-export function Scripts({ cmd, open }: { cmd: { read: string; run: string; undo?: string | null }; open?: boolean }) {
+/** Every script of one command: what reads, what changes and what puts it back. Without `read`, only the ones that change something. */
+export function Scripts({ cmd, open, read = true }: { cmd: { read: string; run: string; undo?: string | null }; open?: boolean; read?: boolean }) {
   return (
     <div className="cc-folds">
       <ScriptFold label="Change script" text={cmd.run} open={open} />
       {cmd.undo ? <ScriptFold label="Undo script" text={cmd.undo} open={open} /> : null}
-      <ScriptFold label="Read script" text={cmd.read} />
+      {read && <ScriptFold label="Read script" text={cmd.read} />}
     </div>
   );
 }

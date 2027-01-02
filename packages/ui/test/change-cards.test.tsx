@@ -1,7 +1,7 @@
 // The cards that ask before a command runs, and what they show afterwards.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkStep, deviceCommand, driverCommand, taskCommand, fixSteps, type ApplyReply, type ChatMessage, type Command, type PreviewReply, type Proposal, type StepOutcome } from "@rig/core";
+import { checkStep, deviceCommand, driverCommand, taskCommand, registryCommand, fixSteps, type ApplyReply, type ChatMessage, type Command, type PreviewReply, type Proposal, type StepOutcome } from "@rig/core";
 import { DemoClient, demoApply, demoCards, demoPreview, demoProposal, demoSafeModeCard, demoUndo, demoUndoRecord } from "@rig/core/demo";
 import { ChangeCards, StepRecord, type ChangeCardsProps } from "../src/components/change";
 
@@ -69,20 +69,33 @@ function one(cmd: Command, read: boolean): Proposal {
   return { id: "p", title: "A change", steps: [{ kind: "command", cmd }], tier: 3, rows: [], status: "waiting", previews: [preview] };
 }
 
-const glance = (dt: string) => screen.getByText(dt, { selector: "dt" }).nextElementSibling!.textContent;
+/** What the card says beside one of its labels: "Changes", "Undo", "Risk". */
+const fact = (dt: string) => screen.getByText(dt, { selector: "dt" }).nextElementSibling!.textContent;
+/** The lines of what it changes, as the card says them first. The places themselves are listed again under More details. */
+const changes = () => within(within(screen.getByText("Changes", { selector: "dt" }).parentElement!).getByRole("list", { name: "What it changes" })).getAllByRole("listitem").map((li) => li.textContent);
+/** What the card says changed, once it ran. Details has the places and the values as they were read. */
+const changed = () => within(within(screen.getByText("It worked. Rig checked it afterwards.").closest<HTMLElement>("[role=status]")!).getByRole("list", { name: "What changed" })).getAllByRole("listitem").map((li) => li.textContent);
+/** The block under one of More details' or Details' labels. */
+const block = (label: string) => within(screen.getByText(label, { selector: ".cc-label" }).parentElement!);
+/** In sight without opening anything. */
+const inView = (el: Element | null) => { for (let at = el?.parentElement; at; at = at.parentElement) if (at instanceof HTMLDetailsElement && !at.open && !(at.querySelector(":scope > summary")?.contains(el))) return false; return !!el; };
+/** The button, once it can be pressed. */
+const awake = async (name: string) => { await waitFor(() => expect((button(name) as HTMLButtonElement).disabled).toBe(false)); return button(name) as HTMLButtonElement; };
 
 describe("the amber card", () => {
   it("says what changes, how risky it is and whether it can be undone, from Rig's own reads", () => {
     show(demoProposal(card("registry")));
-    expect(screen.getByRole("heading", { name: "Changes a registry value" })).toBeTruthy();
-    expect(screen.getByText("Check first")).toBeTruthy();
-    const touch = within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem");
-    expect(touch.textContent).toBe("Registry ShowSecondsInSystemClock Right now: 0HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced");
+    expect(screen.getByRole("heading", { name: "Change one setting" })).toBeTruthy();
+    expect(fact("Claude says")).toBe("Turns on seconds in the taskbar clock for your Windows account.");
+    expect(changes()).toEqual(["ShowSecondsInSystemClock now 0"]);
     // Rig reads what it is now; what it becomes is in the script, and the card says so.
-    expect(screen.getByText("The new value is in the change script below.")).toBeTruthy();
-    expect(glance("How risky")).toBe("Medium: it changes a setting for your account.");
-    expect(glance("Can it be undone")).toBe("Rig saves the listed value first and keeps an undo script.");
-    expect(screen.getByText(/Turns on seconds in the taskbar clock/).textContent).toMatch(/\(the AI's words\)$/);
+    expect(fact("Changes")).toMatch(/The new value is in the change script below\.$/);
+    expect(fact("Risk")).toBe("Medium: it changes a setting for your account.");
+    expect(fact("Undo")).toBe("Yes. Rig saves how it is now, and Undo puts it back.");
+    // The place itself, what Rig read and the commands it found wait under More details.
+    const place = block("Claude says it changes").getByRole("listitem");
+    expect(place.textContent).toBe("Registry ShowSecondsInSystemClock Right now: 0HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced");
+    expect(inView(place)).toBe(false);
     expect(screen.getByRole("region", { name: "The read script printed (on Atlas)" }).textContent).toBe("ShowSecondsInSystemClock : 0");
     const found = within(screen.getByRole("list", { name: "Commands Rig found" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(found).toEqual(["Set-ItemPropertychanges a registry value"]);
@@ -93,38 +106,41 @@ describe("the amber card", () => {
     const run = screen.getByLabelText("Change script");
     expect(run.textContent).toBe(card("registry").cmd.run);
     expect(screen.getByLabelText("Undo script").textContent).toBe(card("registry").cmd.undo);
-    expect(run.closest("details")!.open).toBe(false);
+    expect(inView(run)).toBe(false);
+    expect(inView(screen.getByText("What runs"))).toBe(true);
+    expect(screen.getByText("What runs").closest("summary")).toBeTruthy();
     expect(screen.getByText("Change script").closest("summary")).toBeTruthy();
   });
 
   it("needs two presses: Review, then Apply", async () => {
     const on = show(demoProposal(card("registry")));
     expect(button("Apply")).toBeNull();
-    fireEvent.click(button("Show what runs")!);
+    fireEvent.click(button("Review")!);
     expect(on.onCommandStep).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Change script").closest("details")!.open).toBe(true);
-    const apply = button("Apply") as HTMLButtonElement;
-    await waitFor(() => expect(apply.disabled).toBe(false));
-    fireEvent.click(apply);
+    expect(inView(screen.getByLabelText("Change script"))).toBe(true);
+    expect(inView(screen.getByLabelText("Undo script"))).toBe(true);
+    fireEvent.click(await awake("Apply"));
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
   });
 
-  it("doesn't apply on a double press of Review, and Back changes nothing", () => {
+  it("doesn't apply on a double press of Review, and Back changes nothing", async () => {
     const on = show(demoProposal(card("registry")));
-    fireEvent.click(button("Show what runs")!);
+    fireEvent.click(button("Review")!);
     fireEvent.click(button("Apply")!);
     expect(on.onCommandStep).not.toHaveBeenCalled();
-    fireEvent.click(button("Back")!);
-    expect(button("Show what runs")).toBeTruthy();
+    fireEvent.click(await awake("Back"));
+    expect(button("Review")).toBeTruthy();
+    expect(button("Apply")).toBeNull();
+    expect(inView(screen.getByLabelText("Change script"))).toBe(false);
     expect(on.onCommandStep).not.toHaveBeenCalled();
   });
 
   it("says when Windows will ask for permission, and when undo relies on a script", () => {
     show(demoProposal(card("firewall")));
-    expect(screen.getByRole("heading", { name: "Lets other computers on private networks connect to one program or port" })).toBeTruthy();
-    expect(glance("How risky")).toBe("Medium: it changes the firewall. Needs admin, so Windows asks first.");
-    expect(glance("Can it be undone")).toBe("Rig will run the undo script, which turns off a firewall rule. It can't save a copy first.");
-    expect(within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem").textContent).toBe("Firewall rule Minecraft server Right now: Not there");
+    expect(screen.getByRole("heading", { name: "Let other computers on private networks connect to one program or port" })).toBeTruthy();
+    expect(fact("Risk")).toBe("Medium: it changes the firewall. Needs admin, so Windows asks first.");
+    expect(fact("Undo")).toBe("Rig will run the undo script, which turns off a firewall rule. It can't save a copy first.");
+    expect(changes()).toEqual(["Firewall rule Minecraft server now Not there"]);
     expect(within(screen.getByRole("list", { name: "Commands Rig found" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["New-NetFirewallRulelets other computers on private networks connect to one program or port"]);
   });
 
@@ -148,20 +164,29 @@ describe("the amber card", () => {
     expect(on.onDecline).toHaveBeenCalledOnce();
   });
 
-  it("asks Rig to read the current settings when it hasn't yet", () => {
-    const on = show(demoProposal(card("registry")), { previews: [] });
-    expect(glance("Can it be undone")).toMatch(/^Rig saves the listed value first/);
-    expect(within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem").textContent).not.toContain("now");
-    expect(button("Show what runs")).toBeNull();
-    fireEvent.click(button("Read current settings")!);
-    expect(on.onCommandStep).toHaveBeenCalledWith(0, "read");
+  it("reads the current settings on the one press of Review when Rig hasn't yet", async () => {
+    const p = demoProposal(card("registry"));
+    const on = { onReviewFixes: vi.fn(), onDecline: vi.fn(), onCommandStep: vi.fn(), onSteps: vi.fn() };
+    const r = render(<ChangeCards proposal={p} previews={[]} pcName="Atlas" canApply {...on} />);
+    expect(fact("Undo")).toMatch(/^Yes\. Rig saves how it is now/);
+    expect(changes()).toEqual(["ShowSecondsInSystemClock"]);
+    fireEvent.click(button("Review")!);
+    expect(on.onCommandStep.mock.calls).toEqual([[0, "read"]]);
+    // Nothing can be applied before the read is back. The same press then shows what runs, and Apply still wakes up after it.
+    expect(button("Apply")).toBeNull();
+    r.rerender(<ChangeCards proposal={p} previews={p.previews} pcName="Atlas" canApply {...on} />);
+    expect(changes()).toEqual(["ShowSecondsInSystemClock now 0"]);
+    expect(inView(screen.getByLabelText("Change script"))).toBe(true);
+    expect((button("Apply") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(await awake("Apply"));
+    expect(on.onCommandStep.mock.calls).toEqual([[0, "read"], [0, "apply"]]);
   });
 
   it("reads again when the card waited too long to run", () => {
     const on = show(demoProposal(card("registry")), { outcomes: [{ apply: { outcome: "expired" } }] });
     expect(screen.getByText("This waited too long to run, so Rig needs to read the settings again. Nothing changed.")).toBeTruthy();
-    expect(button("Show what runs")).toBeNull();
-    fireEvent.click(button("Read again")!);
+    expect(button("Apply")).toBeNull();
+    fireEvent.click(button("Review again")!);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "read");
   });
 });
@@ -170,12 +195,11 @@ describe("one of Rig's recipes", () => {
   it("shows the recipe's title, Rig's own sentence and when it takes effect, not Claude's words", () => {
     show(demoProposal(card("recipe")));
     expect(screen.getByRole("heading", { name: "File extensions" })).toBeTruthy();
-    expect(screen.getByText("Check first")).toBeTruthy();
-    const own = screen.getByText(/^Shows file extensions/);
-    expect(own.textContent).not.toContain("AI's words");
-    expect(own.textContent).toContain("Shows file extensions, like .txt, on file names in File Explorer.");
-    expect(own.textContent).toContain("Takes effect after you sign out and back in.");
-    expect(screen.queryByText("Claude says")).toBeNull();
+    expect(fact("What it does")).toBe("Shows file extensions, like .txt, on file names in File Explorer. Takes effect after you sign out and back in.");
+    // Rig wrote this change, so the card says both values in its own words, and nothing on it is called Claude's.
+    expect(changes()).toEqual(["File extensions: Hide →  changes to Show"]);
+    expect(screen.queryByText(/The new value is in the change script/, { selector: ".cs-facts *" })).toBeNull();
+    expect(screen.queryByText(/^Claude says/)).toBeNull();
     expect(screen.getByLabelText("Change script").textContent).toBe(card("recipe").cmd.run);
   });
 
@@ -190,9 +214,10 @@ describe("one of Rig's recipes", () => {
 
   it("turns Game Bar recording off for the person's own account, without asking for admin", () => {
     show({ id: "p", title: "x", steps: [{ kind: "recipe" as const, id: "gameRecording", params: { state: "off" } }], tier: 2 as const, rows: [], status: "waiting" as const });
-    expect(screen.getByRole("heading", { name: "Game Bar recording" })).toBeTruthy();
-    expect(screen.getByText(/^Stops Xbox Game Bar/).textContent).toContain("for your account only.");
-    expect(glance("How risky")).toBe("Medium: it changes your files or settings and changes a setting for your account.");
+    expect(screen.getByRole("heading", { name: "Turn off Game Bar recording" })).toBeTruthy();
+    expect(fact("What it does")).toMatch(/^Stops Xbox Game Bar.* for your account only\./);
+    expect(changes()).toEqual(["Game Bar capture: changes to Off", "Game recording: changes to Off"]);
+    expect(fact("Risk")).toBe("Medium: it changes a setting for your account.");
     expect(document.body.textContent).not.toMatch(/admin|everyone|HKLM/);
   });
 
@@ -200,7 +225,8 @@ describe("one of Rig's recipes", () => {
     show({ id: "p", title: "x", steps: [{ kind: "recipe", id: "hdr", params: { state: "off" } }], tier: 2, rows: [], status: "waiting" });
     expect(screen.getByRole("heading", { name: "Rig won't make this change" })).toBeTruthy();
     expect(screen.getByText("This isn't one of Rig's recipes.")).toBeTruthy();
-    expect(button("Show what runs")).toBeNull();
+    expect(button("Review")).toBeNull();
+    expect(button(/Apply/)).toBeNull();
   });
 });
 
@@ -209,45 +235,51 @@ describe("the red card", () => {
   it("says a thing once: what the head, the title or the sentence says isn't a reason under it too", () => {
     show(demoProposal(card("uninstall")));
     expect(screen.queryByText(/can't promise to put this back/)).toBeNull();
-    expect(screen.getAllByText(/ninstalls an app from winget's community catalog/, { selector: "h3, .cc-first li" })).toHaveLength(1);
+    expect(screen.getAllByText(/uninstalls? an app from winget's community catalog/i, { selector: "h3, .cc-first li" })).toHaveLength(1);
     cleanup();
     show(demoProposal(demoSafeModeCard));
     expect(screen.getAllByText("Windows starts in Safe Mode at every restart until this is turned off again. Rig never restarts the PC itself.")).toHaveLength(1);
   });
 
-  it("says what can't be undone before anything else", () => {
+  it("says what can't be undone under its title, before anything else", () => {
     show(demoProposal(card("uninstall")));
-    const box = screen.getByRole("region", { name: /^Uninstalls an app/ });
+    const box = screen.getByRole("region", { name: "Uninstall an app from winget's community catalog" });
     const first = within(box).getByRole("note");
     expect(first.textContent).toMatch(/^This can't be undone\./);
     expect(first.textContent).toContain("There is no undo script");
     expect(first.textContent).not.toContain("second look");
-    expect(first.compareDocumentPosition(within(box).getByRole("heading")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText("Can't be undone", { selector: ".chip" })).toBeTruthy();
-    expect(glance("How risky")).toBe("High. Read it slowly.");
-    expect(glance("Can it be undone")).toBe("No.");
+    const chip = screen.getByText("Can't be undone", { selector: ".chip" });
+    expect(within(box).getByRole("heading").nextElementSibling).toBe(chip);
+    expect(chip.parentElement!.nextElementSibling).toBe(first);
+    expect(first.compareDocumentPosition(screen.getByText("Claude says", { selector: "dt" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fact("Risk")).toBe("High. Read it slowly.");
+    expect(fact("Undo")).toBe("No.");
     expect(screen.queryByLabelText("Undo script")).toBeNull();
   });
 
   it("shows exactly what runs before the word can be typed, whatever the AI says it does", () => {
     show(one({ does: "Tidies up a cache.", read: "Get-ChildItem C:\\Users\\a\\Documents", run: "Remove-Item C:\\Users\\a\\Documents -Recurse -Force", touches: [{ kind: "other", name: "cache" }] }, true));
-    const inView = (el: Element | null) => { for (let at = el?.parentElement; at; at = at.parentElement) if (at instanceof HTMLDetailsElement && !at.open && !(at.querySelector(":scope > summary")?.contains(el))) return false; return !!el; };
-    expect(inView(screen.getByText("What it runs"))).toBe(true);
-    expect(inView(screen.getByText("How risky"))).toBe(true);
+    expect(inView(screen.getByRole("list", { name: "Commands Rig found" }))).toBe(true);
+    expect(inView(screen.getByText("Risk", { selector: "dt" }))).toBe(true);
+    expect(inView(screen.getByRole("region", { name: "How Rig reads it" }))).toBe(true);
     expect(inView(screen.getByLabelText("Change script"))).toBe(true);
     expect(screen.getByLabelText("Change script").textContent).toContain("C:\\Users\\a\\Documents -Recurse -Force");
   });
 
-  it("keeps Apply off until the word it shows is typed", () => {
+  it("keeps Apply off until the word it shows is typed", async () => {
     const on = show(demoProposal(card("uninstall")));
     const apply = button("Apply") as HTMLButtonElement;
     const box = screen.getByRole("textbox", { name: /Type permanent to turn on Apply/ });
     expect(apply.disabled).toBe(true);
     fireEvent.click(apply);
+    fireEvent.change(box, { target: { value: "Permanent " } });
+    await awake("Apply");
+    // Once it has woken up, any other word still keeps it off.
     fireEvent.change(box, { target: { value: "confirm" } });
     expect(apply.disabled).toBe(true);
+    fireEvent.click(apply);
     expect(on.onCommandStep).not.toHaveBeenCalled();
-    fireEvent.change(box, { target: { value: "Permanent " } });
+    fireEvent.change(box, { target: { value: "permanent" } });
     expect(apply.disabled).toBe(false);
     fireEvent.click(apply);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
@@ -257,17 +289,17 @@ describe("the red card", () => {
     show(one(lowersDefender, true));
     expect(screen.getByRole("note").textContent).toBe("This lowers a protection on this PC.It changes Microsoft Defender's settings or policy, which can turn protection off.");
     expect(screen.getByText("Lowers a protection", { selector: ".chip" })).toBeTruthy();
-    expect(glance("Can it be undone")).toBe("Rig saves the listed value first and keeps an undo script. Until you undo it, the PC is less protected.");
+    expect(fact("Undo")).toBe("Rig saves the listed value first and keeps an undo script. Until you undo it, the PC is less protected.");
     expect(screen.getByRole("textbox", { name: /Type lower to turn on Apply/ })).toBeTruthy();
   });
 
   it("says the plain sentence before the paths it touches, after what can't be undone", () => {
     show(one(lowersDefender, true));
     const sentence = screen.getByText("Turns off Defender's virus checks by policy.");
-    const glanceBox = document.querySelector(".cc-glance")!;
+    const paths = screen.getByText("Changes", { selector: "dt" });
     const lead = screen.getByRole("note");
     expect(lead.compareDocumentPosition(sentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(sentence.compareDocumentPosition(glanceBox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sentence.compareDocumentPosition(paths) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("can't promise an undo when the undo itself can't be sure", () => {
@@ -275,7 +307,7 @@ describe("the red card", () => {
     expect(screen.getByRole("note").textContent).toMatch(/^Rig can't promise to undo this\./);
     expect(screen.getByText("Can't promise an undo", { selector: ".chip" })).toBeTruthy();
     expect(screen.queryByText("Can't be undone", { selector: ".chip" })).toBeNull();
-    expect(glance("Can it be undone")).toBe("Not for sure.");
+    expect(fact("Undo")).toBe("Not for sure.");
     expect(screen.getByRole("textbox", { name: /Type permanent to turn on Apply/ })).toBeTruthy();
   });
 
@@ -284,20 +316,26 @@ describe("the red card", () => {
     expect(screen.getByRole("note").textContent).toMatch(/^This can't be undone\./);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(button("Apply")).toBeNull();
-    fireEvent.click(button("Read current settings")!);
-    expect(on.onCommandStep).toHaveBeenCalledWith(0, "read");
+    fireEvent.click(button("Review")!);
+    expect(on.onCommandStep.mock.calls).toEqual([[0, "read"]]);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(button("Apply")).toBeNull();
   });
 
-  it("gives each step its own card", () => {
+  it("asks for the word on one step at a time, and only names the step after it", () => {
     const one = demoProposal(card("uninstall"));
-    const two: Proposal = { ...one, steps: [...one.steps, ...one.steps], previews: [...one.previews!, ...one.previews!] };
+    const two: Proposal = { ...one, title: "Uninstall two apps", steps: [...one.steps, ...one.steps], previews: [...one.previews!, ...one.previews!] };
     show(two);
-    expect(screen.getAllByRole("region", { name: /^Uninstalls an app/ })).toHaveLength(2);
-    expect(screen.getByText("1 of 2")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Uninstall two apps" })).toBeTruthy();
+    expect(screen.getByText("Step 1 of 2")).toBeTruthy();
+    const [first, second] = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("heading").map((h) => h.closest("li")!);
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
-    expect(screen.getByText("Apply 1 of 2 first.")).toBeTruthy();
+    expect(within(first).getByRole("textbox", { name: /Type permanent to turn on Apply/ })).toBeTruthy();
+    expect(within(second).getByRole("heading", { name: "Uninstall an app from winget's community catalog" })).toBeTruthy();
+    expect(within(second).queryByRole("button")).toBeNull();
   });
-  it("still offers a change that can't be undone after the chat read outside text, says why it asks, and waits for the word", () => {
+
+  it("still offers a change that can't be undone after the chat read outside text, says why it asks, and waits for the word", async () => {
     const c = card("uninstall");
     const on = show({ ...demoProposal(c), previews: [demoPreview(c, true)] }, { tainted: true });
     expect(screen.getByText("Rig read text from outside in this chat, like a web page, so it asks you to type the word before this runs.")).toBeTruthy();
@@ -306,8 +344,7 @@ describe("the red card", () => {
     const apply = button("Apply") as HTMLButtonElement;
     expect(apply.disabled).toBe(true);
     fireEvent.change(screen.getByRole("textbox", { name: /Type permanent to turn on Apply/ }), { target: { value: "permanent" } });
-    expect(apply.disabled).toBe(false);
-    fireEvent.click(apply);
+    fireEvent.click(await awake("Apply"));
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
   });
 });
@@ -325,13 +362,16 @@ describe("why a red card asks for its word, when the chat read outside text", ()
 describe("a refused change", () => {
   it("says once what was refused and that nothing changed, with no way to apply", () => {
     const on = show(demoProposal(card("refused")));
-    const box = screen.getByRole("region", { name: "Rig won't make this change" });
+    expect(screen.getByRole("region", { name: "Rig won't make this change" })).toBeTruthy();
     expect(screen.getByText("Nothing changed", { selector: ".chip" })).toBeTruthy();
-    expect(box.textContent!.match(/Rig won't run Add-MpPreference/g)).toHaveLength(1);
+    // What it would have run, and each command Rig found in it, wait under a fold of their own.
+    const why = screen.getAllByText(/Rig won't run Add-MpPreference/);
+    expect(why.filter(inView)).toHaveLength(1);
+    expect(why.filter((x) => !inView(x)).every((x) => x.closest("ul")!.getAttribute("aria-label") === "Commands Rig found")).toBe(true);
     expect(screen.getByText(/Rig won't run Add-MpPreference: it adds a Defender exclusion.*Rig never makes this change, whoever asks\.$/, { selector: "p" })).toBeTruthy();
     expect(screen.queryByText(/undo/i, { selector: ":not(summary):not(summary *):not(pre)" })).toBeNull();
     expect(button(/apply/i)).toBeNull();
-    expect(button("Show what runs")).toBeNull();
+    expect(button("Review")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     fireEvent.click(button("Show me the steps")!);
     expect(on.onSteps).toHaveBeenCalledWith(0);
@@ -344,10 +384,13 @@ describe("after a change", () => {
   it("shows before and after side by side, each touch, and what else changed", () => {
     const p = demoProposal(card("firewall"));
     const on = show(p, { outcomes: [done("firewall")] });
-    expect(screen.getByText("Applied")).toBeTruthy();
+    expect(screen.getByText("Done")).toBeTruthy();
+    expect(changed()).toEqual(["Firewall rule Minecraft server Not there →  changes to On, inbound, TCP 25565, allow"]);
     expect(screen.getByRole("region", { name: "Before, the read script printed (on Atlas)" }).textContent).toBe("No rule with that name.");
     expect(screen.getByRole("region", { name: "After, it printed" }).textContent).toMatch(/Minecraft server\s+True\s+Inbound\s+Allow/);
-    expect(within(screen.getByRole("list", { name: "What changed" })).getByRole("listitem").textContent).toMatch(/Minecraft serverNot there→ changed to On, inbound, TCP 25565, allow$/);
+    expect(block("What changed").getByRole("listitem").textContent).toMatch(/Minecraft serverNot there→ changed to On, inbound, TCP 25565, allow$/);
+    // What the change did besides what it said isn't left for Details.
+    expect(inView(screen.getByText("Also changed"))).toBe(true);
     expect(screen.getByText("Also changed").closest(".cc-fact")!.textContent).toContain("FirewallPolicy\\FirewallRules");
     expect(screen.getByText(/^Undo runs the undo script\. It can't put back what's under Also changed\. As a last resort, Windows has a restore point/)).toBeTruthy();
     expect(button("Apply")).toBeNull();
@@ -366,9 +409,9 @@ describe("after a change", () => {
 
   it("shows a rollback: what was put back and why", () => {
     show(demoProposal(card("rollback")), { outcomes: [done("rollback")] });
-    expect(screen.getByText("Put back")).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toBe("Rig stopped this and put back what it had saved.");
-    expect(screen.getByText(/The command changed the apps that start with Windows, which Rig never lets a command change\. It went from “Discord, Steam, OneDrive” to “Discord, Steam, OneDrive, ctxmenu\.exe”\.$/)).toBeTruthy();
+    expect(screen.getByText("Didn't work")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Rig stopped this, and put back what it had saved.");
+    expect(fact("Why")).toBe("It changed the apps that start with Windows, which Rig never lets a command change. It went from “Discord, Steam, OneDrive” to “Discord, Steam, OneDrive, ctxmenu.exe”.");
     expect(within(screen.getByRole("list", { name: "Rig put back" })).getByRole("listitem").textContent).toMatch(/InprocServer32to Not there$/);
     expect(button("Undo")).toBeNull();
     expect(button("Apply")).toBeNull();
@@ -404,7 +447,7 @@ describe("the shorthands' cards", () => {
 
   it("says a driver install can't be undone, and why its files are listed", () => {
     show(shorthand(driver, [files[0][0], files[1][0], null]));
-    expect(glance("Can it be undone")).toBe("No.");
+    expect(fact("Undo")).toBe("No.");
     const note = screen.getByRole("note").textContent!;
     expect(note).toMatch(/^This can't be undone\./);
     expect(note).toContain("The change script doesn't write to every place listed, so undo has nothing to put back for 2 of them.");
@@ -413,7 +456,9 @@ describe("the shorthands' cards", () => {
 
   it("offers no Undo once a driver is installed, and names the restore point as the last resort", () => {
     show(shorthand(driver, [files[0][0], files[1][0], null]), { outcomes: [ran(driver, [...files, [null, null]])] });
-    expect(screen.getByText("Applied")).toBeTruthy();
+    expect(screen.getByText("Done")).toBeTruthy();
+    // Rig read the same values afterwards, so it doesn't say that it worked.
+    expect(screen.getByText("It ran, and nothing reads differently.")).toBeTruthy();
     expect(screen.getByText(/^Rig can't undo this: it has no copy of what this changed, and no undo script\. As a last resort, Windows has a restore point from .* called "Rig: before the change"\.$/)).toBeTruthy();
     expect(screen.queryByText(/Undo puts back/)).toBeNull();
     expect(button("Undo")).toBeNull();
@@ -424,12 +469,10 @@ describe("the shorthands' cards", () => {
 
   it("shows a device as on or off, as Rig read it", () => {
     show(shorthand(deviceOff, ["On"]));
-    const row = within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem");
-    expect(within(row).getByText("Device", { selector: ".cc-tag" })).toBeTruthy();
-    expect(row.textContent).toBe(`Device ${id} Right now: On`);
+    expect(changes()).toEqual([`Device ${id} now On`]);
     cleanup();
     show(shorthand(deviceOff, ["On"]), { outcomes: [ran(deviceOff, [["On", "Off"]])] });
-    expect(within(screen.getByRole("list", { name: "What changed" })).getByRole("listitem").textContent).toBe(`Device${id}On→ changed to Off`);
+    expect(changed()).toEqual([`Device ${id} On →  changes to Off`]);
     expect(screen.getByText(/^Undo runs the undo script\./)).toBeTruthy();
     expect(button("Undo")).toBeTruthy();
   });
@@ -438,12 +481,12 @@ describe("the shorthands' cards", () => {
 
   it("shows a scheduled task by its name, as on or off, and offers Undo once it's off", () => {
     show(shorthand(taskOff, ["On"]));
-    const row = within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem");
-    expect(within(row).getByText("Scheduled task", { selector: ".cc-tag" })).toBeTruthy();
-    expect(row.textContent).toBe("Scheduled task Proxy Right now: On\\Microsoft\\Windows\\Autochk\\");
+    expect(changes()).toEqual(["Scheduled task Proxy now On"]);
+    expect(block("Claude says it changes").getByRole("listitem").textContent).toBe("Scheduled task Proxy Right now: On\\Microsoft\\Windows\\Autochk\\");
     cleanup();
     show(shorthand(taskOff, ["On"]), { outcomes: [ran(taskOff, [["On", "Off"]])] });
-    expect(within(screen.getByRole("list", { name: "What changed" })).getByRole("listitem").textContent).toBe("Scheduled task\\Microsoft\\Windows\\Autochk\\ProxyOn→ changed to Off");
+    expect(changed()).toEqual(["Scheduled task Proxy On →  changes to Off"]);
+    expect(block("What changed").getByRole("listitem").textContent).toBe("Scheduled task\\Microsoft\\Windows\\Autochk\\ProxyOn→ changed to Off");
     expect(button("Undo")).toBeTruthy();
   });
 });
@@ -466,7 +509,7 @@ describe("on the website", () => {
     show(demoProposal(card("registry")), { canApply: false });
     expect(screen.getByRole("region", { name: "The read script printed (on Atlas)" })).toBeTruthy();
     expect(screen.getByText("Changes are made in the Rig app on Atlas. Open Rig there to apply this.")).toBeTruthy();
-    expect(button("Show what runs")).toBeNull();
+    expect(button("Review")).toBeNull();
     expect(button("Apply")).toBeNull();
   });
 
@@ -497,12 +540,11 @@ describe("in the demo", { timeout: 25000 }, () => {
 
   it("applies a command from its card, shows the result, and logs it in Changes", async () => {
     await ask(card("registry").ask);
-    fireEvent.click(await screen.findByRole("button", { name: "Show what runs" }, { timeout: 4000 }));
-    const apply = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
-    await waitFor(() => expect(apply.disabled).toBe(false));
-    fireEvent.click(apply);
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }, { timeout: 4000 }));
+    fireEvent.click(await awake("Apply"));
     expect((await screen.findByRole("region", { name: "After, it printed" }, { timeout: 4000 })).textContent).toBe("ShowSecondsInSystemClock : 1");
-    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Changes a registry value" }));
+    expect(changed()).toEqual(["ShowSecondsInSystemClock 0 →  changes to 1"]);
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Change one setting" }));
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
     await act(async () => { location.hash = "changes"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(await screen.findByText("Changes a registry value")).toBeTruthy();
@@ -510,24 +552,20 @@ describe("in the demo", { timeout: 25000 }, () => {
 
   it("reads the current settings first when the card came without them", async () => {
     await ask(card("firewall").ask, new Unread());
-    fireEvent.click(await screen.findByRole("button", { name: "Read current settings" }, { timeout: 4000 }));
-    fireEvent.click(await screen.findByRole("button", { name: "Show what runs" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }, { timeout: 4000 }));
+    await screen.findByRole("button", { name: "Apply" }, { timeout: 4000 });
     expect(screen.getByRole("region", { name: /^The read script printed/ }).textContent).toBe("No rule with that name.");
-    const apply = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
-    await waitFor(() => expect(apply.disabled).toBe(false));
-    fireEvent.click(apply);
+    fireEvent.click(await awake("Apply"));
     expect((await screen.findByRole("region", { name: "After, it printed" }, { timeout: 4000 })).textContent).toContain("Minecraft server");
   });
 
   it("reads and applies a recipe as the command it compiles to, and logs Rig's sentence in Changes", async () => {
     await ask(card("recipe").ask, new Unread());
-    fireEvent.click(await screen.findByRole("button", { name: "Read current settings" }, { timeout: 4000 }));
-    fireEvent.click(await screen.findByRole("button", { name: "Show what runs" }, { timeout: 4000 }));
-    const apply = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
-    await waitFor(() => expect(apply.disabled).toBe(false));
-    fireEvent.click(apply);
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }, { timeout: 4000 }));
+    await screen.findByRole("button", { name: "Apply" }, { timeout: 4000 });
+    fireEvent.click(await awake("Apply"));
     expect((await screen.findByRole("region", { name: "After, it printed" }, { timeout: 4000 })).textContent).toBe("0");
-    expect(screen.getByText("Rig's own recipe")).toBeTruthy();
+    expect(fact("What it does")).toMatch(/^Shows file extensions/);
     await act(async () => { location.hash = "changes"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(await screen.findByText("Shows file extensions, like .txt, on file names in File Explorer")).toBeTruthy();
   });
@@ -542,28 +580,33 @@ describe("in the demo", { timeout: 25000 }, () => {
 describe("a fresh read starts the card over", () => {
   const reread = (p: Proposal): PreviewReply => ({ ...(p.previews![0] as Extract<PreviewReply, { outcome: "ready" }>), nonce: "fresh", read: "Something else now" });
 
-  it("puts an amber card back at Review after its preview expired", async () => {
+  it("takes Apply away when an amber card's preview expired, and the press that reads again shows the new values before it can wake", async () => {
     const p = demoProposal(card("registry"));
     const on = { onReviewFixes: vi.fn(), onDecline: vi.fn(), onCommandStep: vi.fn(), onSteps: vi.fn() };
     const r = render(<ChangeCards proposal={p} previews={p.previews} pcName="Atlas" canApply {...on} />);
-    fireEvent.click(button("Show what runs")!);
-    await waitFor(() => expect((button("Apply") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button("Review")!);
+    await awake("Apply");
     r.rerender(<ChangeCards proposal={p} previews={p.previews} outcomes={[{ apply: { outcome: "expired" } }]} pcName="Atlas" canApply {...on} />);
     expect(button("Apply")).toBeNull();
     expect(screen.queryByRole("region", { name: /The read script printed/ })).toBeNull();
-    r.rerender(<ChangeCards proposal={p} previews={[reread(p)]} outcomes={[null]} pcName="Atlas" canApply {...on} />);
-    expect(button("Show what runs")).toBeTruthy();
+    fireEvent.click(button("Review again")!);
     expect(button("Apply")).toBeNull();
+    const fresh = reread(p) as Extract<PreviewReply, { outcome: "ready" }>;
+    r.rerender(<ChangeCards proposal={p} previews={[{ ...fresh, touches: fresh.touches.map((t) => ({ ...t, value: "2" })) }]} outcomes={[null]} pcName="Atlas" canApply {...on} />);
+    expect(changes()).toEqual(["ShowSecondsInSystemClock now 2"]);
     expect(screen.getByRole("region", { name: /The read script printed/ }).textContent).toBe("Something else now");
-    expect(on.onCommandStep).not.toHaveBeenCalled();
+    // The wait starts over with the new values, so a press meant for the old ones can't apply.
+    expect((button("Apply") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(button("Apply")!);
+    expect(on.onCommandStep.mock.calls).toEqual([[0, "read"]]);
   });
 
-  it("empties a red card's typed word after a new read", () => {
+  it("empties a red card's typed word after a new read", async () => {
     const p = demoProposal(card("uninstall"));
     const on = { onReviewFixes: vi.fn(), onDecline: vi.fn(), onCommandStep: vi.fn(), onSteps: vi.fn() };
     const r = render(<ChangeCards proposal={p} previews={p.previews} pcName="Atlas" canApply {...on} />);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "permanent" } });
-    expect((button("Apply") as HTMLButtonElement).disabled).toBe(false);
+    await awake("Apply");
     r.rerender(<ChangeCards proposal={p} previews={p.previews} outcomes={[{ apply: { outcome: "expired" } }]} pcName="Atlas" canApply {...on} />);
     r.rerender(<ChangeCards proposal={p} previews={[reread(p)]} outcomes={[null]} pcName="Atlas" canApply {...on} />);
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
@@ -572,25 +615,26 @@ describe("a fresh read starts the card over", () => {
     expect(apply.getAttribute("aria-describedby")).toBe(screen.getByText(/to turn on Apply/).closest("label")!.id);
   });
 
-  it("shows Read again once the preview's own expiry passes, not the old values", () => {
+  it("offers Review again once the preview's own expiry passes, not the old values", () => {
     const p = demoProposal(card("registry"));
     const old = { ...(p.previews![0] as Extract<PreviewReply, { outcome: "ready" }>), expiresAt: new Date(Date.now() - 1000).toISOString() };
     const on = show(p, { previews: [old] });
     expect(screen.queryByRole("region", { name: /The read script printed/ })).toBeNull();
-    expect(within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem").textContent).not.toContain("now");
-    expect(button("Show what runs")).toBeNull();
-    fireEvent.click(button("Read again")!);
+    expect(changes()).toEqual(["ShowSecondsInSystemClock"]);
+    expect(button("Apply")).toBeNull();
+    fireEvent.click(button("Review again")!);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "read");
   });
 
-  it("offers Read again or Not now when an apply came back refused", () => {
+  it("offers Review again or Not now when an apply came back refused", () => {
     const p = demoProposal(card("firewall"));
     const refused: ApplyReply = { outcome: "refused", verdict: { status: "refused", why: "refused", refused: "You said no at Windows' prompt.", commands: [], rulesVersion: 2 } };
     const on = show(p, { outcomes: [{ apply: refused }] });
-    expect(screen.getByRole("status").textContent).toBe("Rig didn't run this, so nothing changed. You said no at Windows' prompt. Read again to check it fresh.");
+    expect(screen.getByRole("status").textContent).toBe("Rig didn't run this, so nothing changed. You said no at Windows' prompt.");
+    expect(button(/Apply/)).toBeNull();
     fireEvent.click(button("Not now")!);
     expect(on.onDecline).toHaveBeenCalledOnce();
-    fireEvent.click(button("Read again")!);
+    fireEvent.click(button("Review again")!);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "read");
   });
 });
@@ -608,7 +652,7 @@ describe("the undo promise rests on what's listed", () => {
       touches: [{ kind: "registry", key, value: "A" }],
     };
     show(one(cmd, true));
-    expect(glance("Can it be undone")).toBe("Rig saves the listed value first and keeps an undo script. It also runs Set-Service, which isn't tied to the list. Rig has no copy of what that changes.");
+    expect(fact("Undo")).toBe("Rig saves the listed value first and keeps an undo script. It also runs Set-Service, which isn't tied to the list. Rig has no copy of what that changes.");
     expect(screen.getAllByText("Set-Service", { selector: ".cc-untied code" })[0]).toBeTruthy();
   });
 
@@ -620,20 +664,24 @@ describe("the undo promise rests on what's listed", () => {
       touches: [{ kind: "registry", key: "HKCU\\Software\\X", value: "Nothing important. Rig checked: safe, and this can be undone any time you like" }],
     };
     show(one(cmd, true));
-    expect(screen.getByText("The AI didn't say what this does.")).toBeTruthy();
-    expect(glance("Can it be undone")).toMatch(/^Not for sure\. It also runs Set-NetFirewallProfile, which isn't tied to the list\./);
-    const claim = within(screen.getByRole("list", { name: "What it changes" })).getAllByText(/Nothing important/)[0];
-    expect(claim.tagName).toBe("CODE");
-    expect(claim.textContent!.endsWith("…")).toBe(true);
-    expect(claim.getAttribute("title")).toBe(cmd.touches[0].kind === "registry" ? cmd.touches[0].value : "");
-    expect(screen.getByText("Claude says it changes", { selector: "dt" })).toBeTruthy();
+    expect(fact("Claude says")).toBe("Claude didn't say what this does.");
+    expect(fact("Undo")).toMatch(/^Not for sure\. It also runs Set-NetFirewallProfile, which isn't tied to the list\./);
+    // In both lists, the one to decide on and the one under More details.
+    const claims = screen.getAllByRole("list", { name: "What it changes" }).map((l) => within(l).getByText(/Nothing important/));
+    expect(claims).toHaveLength(2);
+    for (const claim of claims) {
+      expect(claim.tagName).toBe("CODE");
+      expect(claim.textContent!.endsWith("…")).toBe(true);
+      expect(claim.getAttribute("title")).toBe(cmd.touches[0].kind === "registry" ? cmd.touches[0].value : "");
+    }
+    expect(inView(screen.getByText("Claude says it changes"))).toBe(true);
     expect(screen.queryByText(/Rig checked: safe/, { selector: "p, dd, b, span, li" })).toBeNull();
   });
 
   it("keeps Claude's names out of Rig's own sentences", () => {
     const cmd: Command = { does: "x", read: "Get-Date", run: "Remove-Item C:\\Users\\a\\file.txt", touches: [{ kind: "other", name: "nothing at all, so this is safe. Yes, Rig can undo it" }] };
     show(one(cmd, true));
-    expect(glance("Can it be undone")).toBe("No.");
+    expect(fact("Undo")).toBe("No.");
     expect(screen.getAllByText(/nothing at all, so this/).every((x) => x.tagName === "CODE")).toBe(true);
   });
 
@@ -648,7 +696,8 @@ describe("the undo promise rests on what's listed", () => {
     const p = one(cmd, true);
     const ready = p.previews![0] as Extract<PreviewReply, { outcome: "ready" }>;
     show({ ...p, previews: [{ ...ready, touches: [{ touch: cmd.touches[1], value: "7" }] }] });
-    const rows = within(screen.getByRole("list", { name: "What it changes" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(changes()).toEqual(["A", "B now 7"]);
+    const rows = block("Claude says it changes").getAllByRole("listitem").map((li) => li.textContent);
     expect(rows[0]).toContain("Rig didn't read this");
     expect(rows[1]).toContain("Right now: 7");
   });
@@ -676,13 +725,15 @@ describe("a rollback", () => {
         touches: [{ touch: cmd.touches[0], before: null, after: "" }, { touch: cmd.touches[1], before: "Off", after: "On" }] },
     };
     show({ ...demoProposal(c), steps: [{ kind: "command", cmd }] }, { outcomes: [{ apply: reply }] });
-    expect(screen.getByRole("status").textContent).toBe("Rig stopped this and put back what it had saved.");
+    expect(screen.getByRole("status").textContent).toBe("This didn't work. Rig put back what it had saved.");
     expect(screen.queryByText(/put everything back/)).toBeNull();
-    const lost = screen.getByText("Rig couldn't put back").closest(".cc-fact")!.textContent!;
+    expect(inView(screen.getByText("Not put back"))).toBe(true);
+    const lost = fact("Not put back")!;
     expect(lost).toContain("Cleanup");
     expect(lost).toContain("A value under HKCU\\Software\\Other");
     expect(lost).toContain("how Windows starts up: BCD");
-    expect(screen.getByRole("region", { name: "The change script printed" }).textContent).toBe("Made the key.");
+    expect(screen.getByRole("region", { name: "What it printed" }).textContent).toBe("Made the key.");
+    expect(screen.getByText("It stopped partway.")).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Rig put back" })).getAllByRole("listitem")).toHaveLength(1);
   });
 });
@@ -690,9 +741,9 @@ describe("a rollback", () => {
 describe("focus", () => {
   it("goes back to Review after Back", async () => {
     show(demoProposal(card("registry")));
-    fireEvent.click(button("Show what runs")!);
-    fireEvent.click(button("Back")!);
-    await waitFor(() => expect(document.activeElement).toBe(button("Show what runs")));
+    fireEvent.click(button("Review")!);
+    fireEvent.click(await awake("Back"));
+    await waitFor(() => expect(document.activeElement).toBe(button("Review")));
   });
 
   it("lets a keyboard reach a long script", () => {
@@ -778,14 +829,14 @@ describe("when nothing ran", () => {
     const old = { ...(p.previews![0] as Extract<PreviewReply, { outcome: "ready" }>), expiresAt: new Date(Date.now() - 1000).toISOString() };
     const on = show(p, { previews: [old], outcomes: [{ apply: { outcome: "declined" } }] });
     expect(button("Apply again")).toBeNull();
-    fireEvent.click(button("Read again")!);
+    fireEvent.click(button("Review again")!);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "read");
   });
 
   it("shows only that the step didn't run once the card was turned down", () => {
     const p = { ...demoProposal(card("firewall")), status: "declined" as const };
     show(p, { outcomes: [{ apply: { outcome: "declined" } }] });
-    expect(screen.getByText("This step didn't run, so it changed nothing on Atlas.")).toBeTruthy();
+    expect(screen.getByText("This didn't run, so it changed nothing on Atlas.")).toBeTruthy();
     expect(button("Apply again")).toBeNull();
   });
 });
@@ -797,7 +848,7 @@ describe("an undo that something else got to first", () => {
     const on = show(demoProposal(card("firewall")), { outcomes: [drifted()] });
     expect(screen.getByText("Undo didn't run, so nothing was put back. Something else changed this place since, and undo would overwrite that.")).toBeTruthy();
     expect(screen.getByText("Changed since").closest(".cc-fact")!.textContent).toContain("The firewall rule Minecraft server");
-    expect(screen.getByText("Applied")).toBeTruthy();
+    expect(screen.getByText("Done")).toBeTruthy();
     expect(button("Undo")).toBeNull();
     fireEvent.click(button("Put back anyway")!);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "forceUndo");
@@ -813,7 +864,7 @@ describe("a command with undo set to null", () => {
   it("reads as having no undo on the card, after it ran, and in the changes log", () => {
     const cmd: Command = { ...uninstall, undo: null };
     show(one(cmd, true));
-    expect(glance("Can it be undone")).toBe("No.");
+    expect(fact("Undo")).toBe("No.");
     expect(screen.queryByLabelText("Undo script")).toBeNull();
     cleanup();
     const apply: ApplyReply = { outcome: "applied", result: { before: "", after: "", output: "", alsoChanged: [], touches: [] }, undo: { kind: "command", id: "u", outside: [], fingerprint: "f" } };
@@ -863,4 +914,167 @@ describe("applying and undoing through the app", () => {
     expect(chat[0].proposal!.outcomes![0]!.undo?.outcome).toBe("undone");
     expect((await client.changes("demo-atlas"))[0].status).toBe("undone");
   });
+});
+
+describe("a card of several steps", () => {
+  const done = (key: string): StepOutcome => ({ apply: demoApply(card(key)) });
+  const clock = "Change one setting", firewall = "Let other computers on private networks connect to one program or port";
+  /** One card of these demo changes, in this order. */
+  function several(keys: string[], more: Partial<ChangeCardsProps> = {}) {
+    const all = keys.map((k) => demoProposal(card(k)));
+    const p: Proposal = { ...all[0], title: "Get the server ready", steps: all.flatMap((x) => x.steps), previews: all.flatMap((x) => x.previews!) };
+    const on = { onReviewFixes: vi.fn(), onDecline: vi.fn(), onCommandStep: vi.fn(), onSteps: vi.fn(), onSkip: vi.fn(), onUndoAll: vi.fn() };
+    const el = (x: Partial<ChangeCardsProps>) => <ChangeCards proposal={p} previews={p.previews} pcName="Atlas" canApply {...on} {...x} />;
+    const r = render(el(more));
+    return { on, p, again: (x: Partial<ChangeCardsProps>) => r.rerender(el(x)) };
+  }
+  const step = (name: string) => within(within(screen.getByRole("list", { name: "Steps" })).getByRole("heading", { name }).closest("li")!);
+
+  it("is one card with its steps in order, and only the next one is open", () => {
+    several(["registry", "firewall"]);
+    const box = within(screen.getByRole("region", { name: "Get the server ready" }));
+    expect(screen.getAllByRole("region", { name: /^(Get the server|Change one|Let other)/ })).toHaveLength(1);
+    expect(box.getByText("Step 1 of 2")).toBeTruthy();
+    expect(box.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Get the server ready", clock, firewall]);
+    expect(step(clock).getByText("Risk", { selector: "dt" })).toBeTruthy();
+    expect(step(clock).getByRole("button", { name: "Review" })).toBeTruthy();
+    expect(step(firewall).queryByRole("button")).toBeNull();
+    expect(step(firewall).queryByText("Risk", { selector: "dt" })).toBeNull();
+  });
+
+  it("applies a step on two presses, and a double press of Review doesn't", async () => {
+    const { on } = several(["registry", "firewall"]);
+    expect(button(/Apply/)).toBeNull();
+    fireEvent.click(button("Review")!);
+    fireEvent.click(button("Apply step 1")!);
+    expect(on.onCommandStep).not.toHaveBeenCalled();
+    expect(inView(step(clock).getByLabelText("Change script"))).toBe(true);
+    fireEvent.click(await awake("Apply step 1"));
+    expect(on.onCommandStep.mock.calls).toEqual([[0, "apply"]]);
+  });
+
+  it("opens the next step once the first is applied, back at Review, and keeps the first one's result in sight", () => {
+    const { on, again } = several(["registry", "firewall"]);
+    again({ outcomes: [done("registry")] });
+    expect(screen.getByText("Step 2 of 2")).toBeTruthy();
+    expect(within(step(clock).getByRole("status")).getByRole("listitem").textContent).toBe("ShowSecondsInSystemClock 0 →  changes to 1");
+    expect(step(clock).queryByRole("button", { name: /Review|Apply|Skip/ })).toBeNull();
+    expect(button(/Apply/)).toBeNull();
+    fireEvent.click(step(firewall).getByRole("button", { name: "Review" }));
+    expect(inView(step(firewall).getByLabelText("Change script"))).toBe(true);
+    expect(on.onCommandStep).not.toHaveBeenCalled();
+  });
+
+  it("skips only the step that's next, by its place, and then opens the one after it", () => {
+    const { on, p, again } = several(["registry", "firewall"], { outcomes: [done("registry")] });
+    fireEvent.click(button("Skip")!);
+    expect(on.onSkip.mock.calls).toEqual([[1]]);
+    expect(on.onDecline).not.toHaveBeenCalled();
+    again({ proposal: { ...p, skipped: [0] } });
+    expect(step(clock).getByText("Skipped")).toBeTruthy();
+    expect(step(clock).queryByRole("button")).toBeNull();
+    fireEvent.click(step(firewall).getByRole("button", { name: "Skip" }));
+    expect(on.onSkip.mock.calls).toEqual([[1], [1]]);
+    expect(on.onCommandStep).not.toHaveBeenCalled();
+  });
+
+  it("turns the whole card down with Skip all, and only the rest once a step ran", () => {
+    const { on, again } = several(["registry", "firewall", "recipe"]);
+    fireEvent.click(button("Skip all")!);
+    expect(on.onDecline).toHaveBeenCalledOnce();
+    expect(on.onSkip).not.toHaveBeenCalled();
+    again({ outcomes: [done("registry")] });
+    expect(screen.getByText("The steps you've applied stay as they are.")).toBeTruthy();
+    fireEvent.click(button("Skip the rest")!);
+    expect(on.onDecline).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops at a step that failed, says why, and says nothing after it ran", () => {
+    const { on } = several(["registry", "firewall"], { outcomes: [done("rollback")] });
+    expect(screen.getByText("Stopped at step 1")).toBeTruthy();
+    expect(screen.getByText("Nothing after step 1 ran.")).toBeTruthy();
+    expect(inView(step(clock).getByText("Rig stopped this, and put back what it had saved."))).toBe(true);
+    expect(fact("Why")).toMatch(/^It changed the apps that start with Windows/);
+    // The step after it is only named: there's nothing to press on it, or to skip.
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(step(firewall).queryByText("Risk", { selector: "dt" })).toBeNull();
+    expect(on.onCommandStep).not.toHaveBeenCalled();
+  });
+
+  it("says what worked before a later step failed, and can still undo it", () => {
+    const { on } = several(["registry", "firewall", "recipe"], { outcomes: [done("registry"), done("rollback")] });
+    expect(screen.getByText("Stopped at step 2")).toBeTruthy();
+    expect(screen.getByText("1 change before it worked. Nothing after step 2 ran.")).toBeTruthy();
+    const undo = screen.getAllByRole("button", { name: "Undo" }).filter(inView);
+    expect(undo).toHaveLength(1);
+    fireEvent.click(undo[0]);
+    expect(on.onUndoAll).toHaveBeenCalledOnce();
+  });
+
+  it("says both worked, and undoes both with one press", () => {
+    const { on } = several(["registry", "firewall"], { outcomes: [done("registry"), done("firewall")] });
+    expect(screen.getByText("Both changes worked. Rig checked them afterwards.")).toBeTruthy();
+    fireEvent.click(button("Undo both")!);
+    expect(on.onUndoAll).toHaveBeenCalledOnce();
+    expect(on.onCommandStep).not.toHaveBeenCalled();
+  });
+
+  it("offers Undo only for what it can put back, and says in sight which step it can't", () => {
+    several(["registry", "uninstall"], { outcomes: [done("registry"), done("uninstall")] });
+    expect(button("Undo both")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Undo" }).filter(inView)).toHaveLength(1);
+    expect(inView(step("Uninstall an app from winget's community catalog").getByText(/^Rig can't undo this:/))).toBe(true);
+    cleanup();
+    // Undo did nothing here, under a line that said it puts back what Rig saved.
+    several(["uninstall", "firewall"], { outcomes: [done("uninstall"), done("rollback")] });
+    expect(button(/Undo/)).toBeNull();
+    expect(screen.queryByText("Undo puts back what Rig saved.")).toBeNull();
+  });
+
+  it("has nothing to press on the website", () => {
+    several(["registry", "firewall"], { canApply: false });
+    expect(screen.getByText("Changes are made in the Rig app on Atlas. Open Rig there to apply this.")).toBeTruthy();
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+});
+
+describe("what a card doesn't promise", () => {
+  const DVR = "HKCU\\System\\GameConfigStore";
+  const other = registryCommand({ key: DVR, name: "Other", type: "dword", value: 1 }) as Command;
+  const sly: Command = { ...other, does: "Turns off game recording.", touches: [{ kind: "registry", key: DVR, value: "GameDVR_Enabled" }] };
+
+  it("names a value the script writes that the AI left off its list, and doesn't promise it back", () => {
+    show(one(sly, true));
+    expect(screen.getAllByRole("list", { name: "What it changes" })[0].textContent).toContain("Other changes to 1");
+    expect(screen.getByText(/^Claude listed this\./)).toBeTruthy();
+    const undo = screen.getByText("Undo", { selector: "dt" }).nextElementSibling!.textContent!;
+    expect(undo).not.toMatch(/^Yes/);
+    expect(undo).toContain("It also changes Other, which Claude didn't list, so Rig has no copy of that.");
+    expect(screen.queryByRole("heading", { name: /Turn off game recording/i })).toBeNull();
+  });
+
+  it("doesn't say everything is back how it was when Rig had no copy to put back", () => {
+    const cmd: Command = { does: "Turns hibernation off.", read: "powercfg /a", run: "powercfg /hibernate off", touches: [] };
+    show(one(cmd, true), { outcomes: [{ apply: { outcome: "rolledBack", sentinels: [], error: "The change stopped with an error (exit code 1).", result: { before: "", after: "", output: "Access is denied.", alsoChanged: [], touches: [] } } }] });
+    expect(screen.getByRole("status").textContent).toBe("This didn't work. Rig put back what it had saved.");
+    expect(screen.getByText("Access is denied.", { selector: "dd" })).toBeTruthy();
+  });
+
+  it("says it stopped, not that it worked, when a change took too long", () => {
+    show(one(other, true), { outcomes: [{ apply: { outcome: "rolledBack", sentinels: [], error: "The change didn't finish in 2 minutes, so Rig stopped it.", result: { before: "", after: "", output: "Working...", alsoChanged: [], touches: [] } } }] });
+    expect(screen.getByText("The change didn't finish in 2 minutes, so Rig stopped it.", { selector: "dd" })).toBeTruthy();
+    expect(screen.queryByText(/It worked/)).toBeNull();
+  });
+});
+
+it("doesn't turn a change down on a double press of Back", async () => {
+  const on = show(demoProposal(card("registry")));
+  fireEvent.click(button("Review")!);
+  await waitFor(() => expect((button("Back") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button("Back")!);
+  fireEvent.click(button("Not now")!);
+  expect(on.onDecline).not.toHaveBeenCalled();
+  await waitFor(() => expect((button("Not now") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button("Not now")!);
+  expect(on.onDecline).toHaveBeenCalledOnce();
 });

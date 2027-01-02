@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { APP_UPDATE_WORDS, appOutcomes, DEV_WORDS, FEATURES, featureLine, featureRestarts, folderLine, pathFolders, type AppUpdateOp, type FolderAccessOp, type UserPathOp, type WindowsFeatureOp, type WslOp, SCAN_WORDS, scanLineParts, type DefenderScanOp, FORGET_WORDS, jobsLine, pairedName, PRINTER_WORDS, soundLine, type AudioDefaultOp, type BluetoothForgetOp, type PrinterAdminOp, type PrinterOp, addressState, dnsOwner, dnsState, NET_FIX_WORDS, type NetFixOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp, type RestartOp, RESTART_PC_WORDS } from "@rig/core";
+import { APP_UPDATE_WORDS, appOutcomes, DEV_WORDS, FEATURES, featureLine, featureRestarts, folderLine, pathFolders, type AppUpdateOp, type FolderAccessOp, type UserPathOp, type WindowsFeatureOp, type WslOp, SCAN_WORDS, scanLineParts, type DefenderScanOp, FORGET_WORDS, jobsLine, pairedName, PRINTER_WORDS, soundLine, type AudioDefaultOp, type BluetoothForgetOp, type PrinterAdminOp, type PrinterOp, addressState, dnsOwner, dnsState, NET_FIX_WORDS, type NetFixOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp, type RestartOp, RESTART_PC_WORDS, type HelperStep, type RecipeStep } from "@rig/core";
 import { APP_PROCESS_WORDS, appLine, appTitle, findApp, type AppProcessOp, type RunningApp } from "@rig/core";
 import { useAppNames } from "../../reads";
 import { useActions, useAppSelector } from "../../state";
@@ -9,7 +9,7 @@ import { CLEAN_WORDS, CLEANUP_WORDS, cleanupFreed, RECYCLE_WORDS, recycleRead, t
 import { DIRECTX_KEYS, DISPLAY_WORDS, displayDoes, HOTKEY_WORDS, inputDoes, KEEP_SECONDS, modeWords, SIDE_WORDS, type DirectxOp, type DisplayOp, type InputOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
-import { clip, type RedKind } from "./words";
+import { clip, undoPlan, type RedKind } from "./words";
 
 /** One value a native op changes: where, as it is (or was), and as it will be (or came out). */
 export interface NativeChange { place: string; before: string; after: string }
@@ -768,7 +768,7 @@ const runInstaller: NativePart<RunInstallerOp> = {
 
 const safeMode: NativePart<SafeModeOp> = {
   does: (op) => (op.on ? SAFE_MODE_WORDS.tierOn : SAFE_MODE_WORDS.tierOff),
-  title: (op) => (op.on ? "Turns on Safe Mode at the next start" : "Turns off Safe Mode at the next start"),
+  title: (op) => (op.on ? "Turns on Safe Mode, until it's turned off" : "Turns off Safe Mode at the next start"),
   where: () => [{ label: "Setting", value: "How Windows starts at the next restart" }],
   changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
   more: (op, read, _pcName, _look, word = "PC") => (
@@ -779,7 +779,7 @@ const safeMode: NativePart<SafeModeOp> = {
     </>
   ),
   red: (op, word = "PC") => (op.on
-    ? { kind: "lowers", words: { head: `This makes your ${word} start in Safe Mode.`, chip: "Changes how Windows starts", word: "safe" }, undo: "Yes. Undo makes Windows start as usual again, from Rig while Windows runs as usual, or from System Configuration in Safe Mode.", noUndo: false }
+    ? { kind: "lowers", words: { head: `This makes your ${word} start in Safe Mode every time, until it's turned off.`, chip: "Changes how Windows starts", word: "safe" }, undo: "Yes. Undo makes Windows start as usual again, from Rig while Windows runs as usual, or from System Configuration in Safe Mode.", noUndo: false }
     : { kind: "lowers", words: { head: "This makes Windows start as usual again.", chip: "Changes how Windows starts", word: "usual" }, undo: "Yes. Undo sets Safe Mode for the next start again.", noUndo: false }),
   confirm: (op, read) => (op.on && firmwareSealed(read) ? recoveryKey : null),
   done: (op, _result, _look, undone) => (undone ? null : (
@@ -1161,6 +1161,15 @@ export function nativeNoUndo(raw: unknown): boolean {
   const n = nativeOf(raw);
   const nothing = n?.part.nothing;
   return !!n?.part.red?.(n.op).noUndo || (typeof nothing === "function" ? nothing(n!.op) : !!nothing);
+}
+
+/** Whether Undo can put a step that ran back: one of Rig's recipes can, a command or op only with a way back. */
+export function stepCanUndo(s: HelperStep | RecipeStep): boolean {
+  if (s.kind === "recipe") return true;
+  if (s.kind === "command") return undoPlan(s.cmd, []).kind !== "none";
+  if (nativeNoUndo(s.op)) return false;
+  const part = nativeParts[s.op.name] as { button?: string | ((op: unknown) => string | undefined) };
+  return (typeof part.button === "function" ? part.button(s.op) : part.button) !== "none";
 }
 
 /** Rig's own sentence on a native op, when its kind makes one, or null. */

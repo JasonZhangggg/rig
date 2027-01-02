@@ -7,7 +7,7 @@
 import type { Command, Touch } from "./change";
 import recipesJson from "./rules/recipes.json";
 import { policyCommand } from "./shorthands/policy";
-import { plain, quote } from "./shorthands/text";
+import { ownWords, plain, quote } from "./shorthands/text";
 import { hibernateCommand } from "./shorthands/hibernate";
 import { REPAIRS, type RepairId } from "./shorthands/repair";
 
@@ -23,9 +23,9 @@ export type RegistryType = "dword" | "qword" | "string" | "expandString" | "mult
 /** How a service starts. `automaticDelayed` is automatic, a little after Windows has started. */
 export type ServiceStart = "automatic" | "automaticDelayed" | "manual" | "disabled";
 
-/** One registry value. `value` is a whole number for dword and qword (qword may also be a decimal string), text for string and expandString, a list of text for multiString. `name` "" is the key's default value. */
-export interface RegistryShorthand { key: string; name: string; type: RegistryType; value: number | string | string[] }
-export interface ServiceShorthand { name: string; startType: ServiceStart }
+/** One registry value. `value` is a whole number for dword and qword (qword may also be a decimal string), text for string and expandString, a list of text for multiString. `name` "" is the key's default value. `does` is the model's sentence for the card, in place of Rig's. */
+export interface RegistryShorthand { key: string; name: string; type: RegistryType; value: number | string | string[]; does?: string }
+export interface ServiceShorthand { name: string; startType: ServiceStart; does?: string }
 
 const PS_TYPES: Record<RegistryType, string> = { dword: "DWord", qword: "QWord", string: "String", expandString: "ExpandString", multiString: "MultiString" };
 const PS_STARTS: Record<Exclude<ServiceStart, "automaticDelayed">, string> = { automatic: "Automatic", manual: "Manual", disabled: "Disabled" };
@@ -94,7 +94,7 @@ export function registryCommand(raw: unknown): Command | string {
   ].join("\n");
   const touch: Touch = { kind: "registry", key: `${key.hive}\\${key.rest}`, value: r.name };
   return {
-    does: `Sets ${r.name ? r.name : "the default value"} in ${key.hive}\\${key.rest} to ${shown(type, r.value!)}.`,
+    does: ownWords(r.does) ?? `Sets ${r.name ? r.name : "the default value"} in ${key.hive}\\${key.rest} to ${shown(type, r.value!)}.`,
     read: `Get-ItemPropertyValue -LiteralPath ${at} -Name ${name}`,
     run,
     touches: [touch],
@@ -110,7 +110,7 @@ export function serviceCommand(raw: unknown): Command | string {
   // Windows PowerShell's Set-Service can't make a service wait after startup; sc.exe can.
   const run = start === "automaticDelayed" ? `sc.exe config ${quote(s.name)} start= delayed-auto` : `Set-Service -Name ${quote(s.name)} -StartupType ${PS_STARTS[start]}`;
   return {
-    does: `Makes the ${s.name} service ${START_WORDS[start]}. It doesn't start or stop it now.`,
+    does: ownWords(s.does) ?? `Makes the ${s.name} service ${START_WORDS[start]}. It doesn't start or stop it now.`,
     read: `Get-Service -Name ${quote(s.name)} | Select-Object -Property Name, DisplayName, Status, StartType`,
     run,
     touches: [{ kind: "service", name: s.name }],

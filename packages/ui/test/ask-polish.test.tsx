@@ -369,12 +369,12 @@ describe("a change card changing size", () => {
   it("keeps each card's place across a fresh read, so it can ease between the two", () => {
     const p = demoProposal(card("registry"));
     const { rerender } = render(<ChangeCards proposal={p} previews={[]} pcName="Atlas" canApply onReviewFixes={vi.fn()} onDecline={vi.fn()} onCommandStep={vi.fn()} onSteps={vi.fn()} />);
-    const place = screen.getByRole("region", { name: "Changes a registry value" }).closest(".settle");
+    const place = screen.getByRole("region", { name: "Change one setting" }).closest(".settle");
     expect(place).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Read current settings" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: /^The read script printed/ })).toBeNull();
     rerender(<ChangeCards proposal={p} previews={p.previews} pcName="Atlas" canApply onReviewFixes={vi.fn()} onDecline={vi.fn()} onCommandStep={vi.fn()} onSteps={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Show what runs" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Changes a registry value" }).closest(".settle")).toBe(place);
+    expect(screen.getByRole("region", { name: /^The read script printed/ })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Change one setting" }).closest(".settle")).toBe(place);
   });
 });
 
@@ -389,7 +389,7 @@ describe("reviewing a change in Ask", () => {
     window.scrollBy = scroll as typeof window.scrollBy;
     const p = demoProposal(card("registry"));
     show(p);
-    fireEvent.click(screen.getByRole("button", { name: "Show what runs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
     const foot = screen.getByRole("group", { name: "Apply this change?" });
     // The card grew under the box: its foot ends 140px below the box's top.
     vi.spyOn(foot, "getBoundingClientRect").mockReturnValue({ bottom: 900 } as DOMRect);
@@ -402,7 +402,7 @@ describe("reviewing a change in Ask", () => {
     const scroll = vi.fn();
     window.scrollBy = scroll as typeof window.scrollBy;
     show(demoProposal(card("registry")));
-    fireEvent.click(screen.getByRole("button", { name: "Show what runs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
     vi.spyOn(screen.getByRole("group", { name: "Apply this change?" }), "getBoundingClientRect").mockReturnValue({ bottom: 300 } as DOMRect);
     await settled();
     expect(scroll).not.toHaveBeenCalled();
@@ -501,22 +501,24 @@ describe("Changes as a change comes in", { timeout: 20000 }, () => {
 
 describe("an applied change card", () => {
   const done = (key: string, undo = false): StepOutcome => ({ apply: demoApply(card(key)), undo: undo ? demoUndo(card(key)) : undefined });
-  const readBack = () => document.querySelector(".cc-readback");
+  const worked = () => screen.queryByText("It worked. Rig checked it afterwards.");
+  const values = () => within(worked()!.closest<HTMLElement>("[role=status]")!).getAllByRole("listitem").map((li) => li.textContent);
 
-  it("leads with what Rig read back: the value that changed, before and after", () => {
+  it("leads with whether it worked, and the value that changed, before and after", () => {
     show(demoProposal(card("registry")), { outcomes: [done("registry")] });
-    expect(readBack()!.textContent).toBe("Rig read it backShowSecondsInSystemClock0→ changed to 1");
+    expect(values()).toEqual(["ShowSecondsInSystemClock 0 →  changes to 1"]);
     // It comes before Claude's sentence, right under the title.
-    expect(readBack()!.previousElementSibling!.className).toBe("proposal-head");
-    expect(at("pages/chat.css", ".msg.is-new .cc-check path").animation).toMatch(/^tick-draw 260ms/);
+    const result = worked()!.closest("[role=status]")!;
+    expect(result.previousElementSibling).toBe(screen.getByRole("heading", { name: "Change one setting" }).parentElement);
+    expect(result.compareDocumentPosition(screen.getByText("Claude says")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("names a settings file's value by its own name, and says how many changed", () => {
+  it("names each value a settings file changed by its own name", () => {
     show(demoProposal(card("fileEdit")), { outcomes: [done("fileEdit")] });
-    expect(readBack()!.textContent).toBe("Rig read it back (1 of 2)bUseVSyncTrue→ changed to False");
+    expect(values()).toEqual(["bUseVSync: True →  changes to False", "FrameRateLimit: 0.000000 →  changes to 141.000000"]);
   });
 
-  it("offers Undo in ink as the card's action, and marks Undone with a grey dot, not Applied's green", () => {
+  it("offers Undo in ink as the card's action, and marks Undone with a grey dot, not Done's green", () => {
     show(demoProposal(card("registry")), { outcomes: [done("registry")] });
     // A grey ghost Undo read as a bare word; ink says it's the thing to press here.
     expect(screen.getByRole("button", { name: "Undo" }).className).toBe("btn sm");
@@ -529,7 +531,7 @@ describe("an applied change card", () => {
   it("says nothing of it once the change is undone", () => {
     show(demoProposal(card("registry")), { outcomes: [done("registry", true)] });
     expect(screen.getByText("Undone")).toBeTruthy();
-    expect(readBack()).toBeNull();
+    expect(worked()).toBeNull();
   });
 });
 

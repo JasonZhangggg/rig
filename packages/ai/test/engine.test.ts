@@ -315,6 +315,14 @@ describe("your own Claude Code", () => {
     expect(events.slice(-2)).toEqual([{ type: "seal", seal: SEAL.clean }, { type: "done" }]);
   });
 
+  it("offers no other card when the last one's result allows none", async () => {
+    const fake = claudeCode(() => captured());
+    const { ai, live } = await claudeCodeAi(fake);
+    const events = await collect(ai, { ...live, messages: [...live.messages, { from: "you", text: "Rig told Claude why it said no", report: { text: "Rig refused it.", last: true } }] });
+    expect(of(events, "proposal")).toEqual([]);
+    expect(JSON.stringify(fake.answers)).toContain("won't show another change");
+  });
+
   it("counts a web search as outside text, so a change that can't be undone after it asks for its typed word", async () => {
     const fake = claudeCode(() => searchedThen("propose_change", deleteFolder, "Delete that folder yourself if you're sure."));
     const { ai, live } = await claudeCodeAi(fake);
