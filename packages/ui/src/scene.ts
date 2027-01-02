@@ -81,6 +81,8 @@ export interface SceneTheme {
   gleam?: number;
   /** How much of the studio's light falls on the case from outside, as a color; all of it if left out. */
   outside?: string;
+  /** How much of it the case's top, its sides and its front get, and how bright the line along its rounded edges is. */
+  faces?: [top: number, side: number, front: number, edge: number];
   /** How much the light outside the PC falls off from its top to its feet, 0 to 1. */
   fall?: number;
   /** On a dark page a shadow can't show, so the PC stands in a faint pool of light instead: how bright it is. */
@@ -310,13 +312,14 @@ export function createScene(
     GI.giAmount.value = (1 - easeInOut(state.explodeT)) * (fade.kept && fade.kept !== "case" ? 1 - fade.t : 1);
   };
   const over = new THREE.Box3(), one = new THREE.Box3(), toLight = new THREE.Vector3(-0.35, 0.75, -0.55).normalize();
-  const WHITE = new THREE.Color(1, 1, 1);
+  const WHITE = new THREE.Color(1, 1, 1), EVEN = new THREE.Vector4(1, 1, 1, 0);
   let overOf = "";
   /** Sets how the studio's light falls off: down the PC, and across a part shown alone, from its corner nearest the light. */
   function fallOver() {
     const alone = fade.kept && fade.kept !== "case" ? fade.t : 0, by = theme().fall ?? 0;
     GI.giOut.value.set(theme().outside ?? "#ffffff").lerp(WHITE, alone);
     GI.giFallBy.value = by + (0.72 - by) * alone;
+    GI.giFaces.value.set(...(theme().faces ?? [1, 1, 1, 0])).lerp(EVEN, alone);
     under.visible = alone > 0.5 && !theme().pool && fade.kept !== "motherboard";
     if (alone < 0.5) { GI.giFall.value.set(0, 1 / Math.max(1, inside.box.max.y), 0, 0); overOf = ""; return; }
     const key = `${root.uuid} ${fade.kept}`;
@@ -335,7 +338,7 @@ export function createScene(
     }
     GI.giFall.value.set(toLight.x * k, toLight.y * k, toLight.z * k, -lo * k);
   }
-  scene.onAfterRender = () => { GI.giAmount.value = 0; GI.giFallBy.value = 0; GI.giOut.value.copy(WHITE); };
+  scene.onAfterRender = () => { GI.giAmount.value = 0; GI.giFallBy.value = 0; GI.giOut.value.copy(WHITE); GI.giFaces.value.copy(EVEN); };
   let baked = false, lighting = false, exposure = 1;
   const baker = createBaker((b, done) => { inside.volume?.to(b); baked = done; lighting = true; invalidate(); });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));

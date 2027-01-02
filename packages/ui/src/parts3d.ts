@@ -168,10 +168,11 @@ function glassShader(m: THREE.MeshStandardMaterial, op: number) {
         vec3 side = abs(face.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
         float far = 14.0 / max(0.12, dot(back, face));
         vec3 on = at + back * far;
-        float s = dot(on, side) + on.y * 0.8, band = mod(s + 10.6, 22.0);
-        // One tall softbox with soft edges, strongest at the pane's top and gone by its middle: the parts stay as dark as they are
-        // everywhere else.
-        float lit = smoothstep(0.0, 0.9, band) * (1.0 - smoothstep(2.0, 4.2, band)) * smoothstep(0.42, 1.05, at.y / gleamTop);
+        // A wide soft light and a narrow one beside it, their edges clean: between them the pane is perfectly clear.
+        float s = mod(dot(on, side) + on.y * 0.8 + 10.6, 22.0), soft = 0.05 + fwidth(s) * 0.75;
+        soft = min(soft, 0.4);
+        float lit = smoothstep(0.0, soft, s) * (1.0 - smoothstep(3.0, 3.0 + soft, s)) + 0.7 * smoothstep(3.7, 3.7 + soft, s) * (1.0 - smoothstep(4.4, 4.4 + soft, s));
+        lit *= mix(0.3, 1.0, smoothstep(0.0, 1.0, at.y / gleamTop));
         float graze = pow(1.0 - saturate(dot(-away, face)), 3.0);
         outgoingLight += gleam * lit * (1.0 + 4.0 * graze) * saturate(diffuseColor.a / glassBase);
       }

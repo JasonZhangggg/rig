@@ -18,6 +18,8 @@ export const GI = {
   giFall: { value: new THREE.Vector4(0, 1, 0, 0) }, giFallBy: { value: 0 },
   /** How much of the studio's light the theme lets on what stands outside the case, by color. */
   giOut: { value: new THREE.Color(1, 1, 1) },
+  /** How much of it each way a case can face gets: up, toward the sides, toward the front and back; and the line of light along its rounded edges. */
+  giFaces: { value: new THREE.Vector4(1, 1, 1, 0) },
 };
 const empty = (() => { const t = new THREE.Data3DTexture(new Uint16Array(4), 1, 1, 1); t.type = THREE.HalfFloatType; t.needsUpdate = true; return t; })();
 GI.giLight.value = GI.giLean.value = empty;
@@ -191,7 +193,7 @@ export const GI_PARS = `
 uniform highp sampler3D giLight;
 uniform highp sampler3D giLean;
 uniform vec3 giMin; uniform vec3 giMax; uniform vec3 giSize; uniform vec3 giBoxMin; uniform vec3 giBoxMax;
-uniform float giAmount; uniform float giGain; uniform vec3 giOut; uniform vec4 giFall; uniform float giFallBy;
+uniform float giAmount; uniform float giGain; uniform vec3 giOut; uniform vec4 giFall; uniform float giFallBy; uniform vec4 giFaces;
 uniform vec3 giStripA[ 2 ]; uniform vec3 giStripB[ 2 ]; uniform vec3 giStripGlow[ 2 ];
 float giFacing( float m, vec3 lean, vec3 n ) {
 	float len = length( lean ), r = min( 0.95, len / max( m, 1e-5 ) );
@@ -258,6 +260,15 @@ export const giFragment = (reach: number) => `
 		reflectedLight.directSpecular = mix( reflectedLight.directSpecular, hot, k );
 	} else if ( giFallBy > 0.0 || giOut.g < 1.0 ) {
 		vec3 fall = giOut * ( 1.0 + giFallBy * ( 2.0 * smoothstep( - 0.1, 1.05, dot( wp, giFall.xyz ) + giFall.w ) - 1.3 ) );
+		if ( giFaces.w > 0.0 ) {
+			// A box of one color in one soft light has no faces. A photographer's flags give each its own tone, and a gradient across it.
+			vec3 wn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), q = clamp( ( wp - giBoxMin ) / ( giBoxMax - giBoxMin ), 0.0, 1.0 ), sq = wn * wn;
+			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y );
+			float up_ = wn.y > 0.0 ? giFaces.x * ( 1.08 - 0.34 * q.x ) : 0.7;
+			fall *= sq.x * side_ + sq.y * up_ + sq.z * front_;
+			float bevel = smoothstep( 0.03, 0.2, 1.0 - max( abs( wn.x ), max( abs( wn.y ), abs( wn.z ) ) ) ) * saturate( 0.25 + wn.y + 0.35 * abs( wn.z ) );
+			reflectedLight.directDiffuse += giFaces.w * bevel * BRDF_Lambert( vec3( 0.1 + 0.9 * dot( diffuseColor.rgb, vec3( 0.3333 ) ) ) );
+		}
 		reflectedLight.directDiffuse *= fall; reflectedLight.indirectDiffuse *= fall; reflectedLight.indirectSpecular *= mix( vec3( 1.0 ), fall, 0.6 );
 	}
 }`;

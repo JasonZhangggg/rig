@@ -144,7 +144,7 @@ function folded(line: [number, number][], y0: number, y1: number) {
 function meshFront(kit: Kit, geo: THREE.BufferGeometry, color: string) {
   const g = new THREE.Group();
   // The case's own colour, much darker, so its holes read darker than the steel round them in any theme.
-  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.2), { op: new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }).l > 0.5 ? 0.9 : 0.6, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
+  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.05), { op: 0.8, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
   filter.position.z = -0.012;
   // Little light gets in through mesh and filter: without this the gaps round the front fans drew stripes on the board.
   filter.castShadow = true;
