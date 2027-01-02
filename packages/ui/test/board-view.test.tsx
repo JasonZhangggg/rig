@@ -120,7 +120,7 @@ describe("The motherboard on My PC", () => {
     // The headers say what each is for before the code printed on the board, and that Windows can't see into them.
     expect(within(group("Front panel, USB, audio and lighting")).getByText("Windows can't see these")).toBeTruthy();
     const headers = within(unfold("Front panel, USB, audio and lighting"));
-    expect(headers.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["Front USB (JUSB3)", "Audio (JAUD1)", "Lights (JRGB1)", "Power button (JFP1)"]));
+    expect(headers.getAllByRole("button", { name: /Show on the board/ }).map((b) => b.textContent)).toEqual(["Power buttonJFP1", "SpeakerJFP2", "Front USB 2JUSB1", "Front USB 2JUSB2", "Front USB-CJUSB3", "Front USB 3JUSB4", "AudioJAUD1", "LightsJARGB_V2_1", "LightsJARGB_V2_2", "LightsJRGB1"]);
     // Where the positions came from, in plain words, not a note about how they were made.
     expect(screen.getByText(/Positions are close, not exact\./)).toBeTruthy();
     expect(screen.queryByText(/Placed by hand|traced/)).toBeNull();
@@ -130,7 +130,7 @@ describe("The motherboard on My PC", () => {
     await openBoard({ manufacturer: "Micro-Star International Co., Ltd.", product: "Z370-A PRO (MS-7B48)" });
     expect(board.shape).toMatchObject({ source: "estimated" });
     const headers = group("Front panel, USB, audio and lighting");
-    expect([...headers.querySelectorAll(".bu-cell")].map((b) => b.textContent)).toEqual(["Audio", "Front USB 2", "Front USB 3", "Power button (JFP1)"]);
+    expect(within(headers).getAllByRole("button", { name: /Show on the board/, hidden: true }).map((b) => b.textContent)).toEqual(["Power buttonJFP1", "Front USB 2", "Front USB 3", "Audio"]);
     expect(headers.textContent).not.toContain("()");
     expect(within(group("Expansion slots")).getByText("1 in use")).toBeTruthy();
     expect(within(group("M.2 drives")).getByText("1 in use")).toBeTruthy();
@@ -662,10 +662,27 @@ describe("Header names that show on the board", () => {
     const [manual] = await client.manuals("demo-atlas");
     act(() => openManual(manual.id, 9));
     const v = within(await screen.findByRole("dialog", { name: /MAG B650/ }));
-    fireEvent.click(await v.findByRole("button", { name: "F_PANEL: show on board" }));
+    fireEvent.click(await v.findByRole("button", { name: "Show on your board" }));
+    fireEvent.click(screen.getByRole("option", { name: "Front panel header F_PANEL" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(lastHighlight()).toEqual({ id: "fp" }));
     expect(screen.getByRole("region", { name: "Front panel header (JFP1)" })).toBeTruthy();
+  });
+
+  it("Escape closes the connector list and leaves the manual open, even after a press on the list's own words", async () => {
+    const client = await openBoard();
+    const [manual] = await client.manuals("demo-atlas");
+    act(() => openManual(manual.id, 9));
+    fireEvent.click(await within(await screen.findByRole("dialog", { name: /MAG B650/ })).findByRole("button", { name: "Show on your board" }));
+    const list = screen.getByRole("dialog", { name: "Show on your board" });
+    // Where a browser puts focus on such a press: the nearest thing round it that takes focus.
+    within(list).getByText("Case buttons and lights").closest<HTMLElement>("[tabindex]")!.focus();
+    expect(document.activeElement).toBe(list);
+    fireEvent.keyDown(list, { key: "ArrowRight" });
+    expect((screen.getByLabelText("Page number") as HTMLInputElement).value).toBe("9");
+    fireEvent.keyDown(list, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Show on your board" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: /MAG B650/ })).toBeTruthy();
   });
 
   it("a header name on a manual page opened over the Cables tab lights it on the Slots tab", async () => {
@@ -673,7 +690,8 @@ describe("Header names that show on the board", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Cables" }));
     const [manual] = await client.manuals("demo-atlas");
     act(() => openManual(manual.id, 10));
-    fireEvent.click(await within(await screen.findByRole("dialog", { name: /MAG B650/ })).findByRole("button", { name: "CPU_FAN: show on board" }));
+    fireEvent.click(await within(await screen.findByRole("dialog", { name: /MAG B650/ })).findByRole("button", { name: "Show on your board" }));
+    fireEvent.click(screen.getByRole("option", { name: "Processor fan CPU_FAN" }));
     expect(screen.getByRole("tab", { name: "Slots" }).getAttribute("aria-selected")).toBe("true");
     await waitFor(() => expect(lastHighlight()).toEqual({ id: "cpu-fan" }));
     expect(screen.getByRole("region", { name: "Processor fan (CPU_FAN1)" })).toBeTruthy();

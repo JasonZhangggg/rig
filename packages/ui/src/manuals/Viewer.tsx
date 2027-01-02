@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Close } from "../components/common";
 import { useModal } from "../components/modal";
-import { boardMentions, type BoardMention, type Manual, type ManualPage } from "@rig/core";
-import { useBoardLinks } from "../pages/board/boardStage";
+import { spotsIn, type Manual, type ManualPage } from "@rig/core";
+import { useBoardLinks, useBoardShape } from "../pages/board/boardStage";
 import { useActions, useData, useStillPC } from "../state";
+import { BoardFinder } from "./BoardFinder";
 import { getCopy, putCopy } from "./cache";
 import { closePdf, isCancelled, renderPage } from "./pdf";
 import { HitList, useManualSearch } from "./Search";
@@ -111,9 +112,9 @@ function Viewer({ manualId, page }: { manualId: string; page: number }) {
                   <button type="button" className="mv-icon" onClick={() => go(page + 1)} disabled={count > 0 && page >= count} aria-label="Next page"><Chev dir="right" /></button>
                 </div>
                 {file.state === "ready" && <Zoom z={zoom} setZ={setZoom} />}
+                <OnTheBoard manual={manual} page={page} />
                 <button type="button" className="mv-text-btn mv-ask" onClick={askPage} disabled={data.answering}>Ask about this page</button>
               </div>
-              <OnTheBoard manual={manual} page={page} />
               <PageView manual={manual} page={page} zoom={zoom} file={file} onCount={setCount} retry={() => setAttempt((n) => n + 1)} />
             </div>
           </div>
@@ -123,13 +124,13 @@ function Viewer({ manualId, page }: { manualId: string; page: number }) {
   );
 }
 
-/** The header and slot names on a board manual's page that are on the PC's board, each a button that shows it there. */
+/** Finds the headers and slots a board manual's page names on the PC's own board. Not there on a page that names none. */
 function OnTheBoard({ manual, page }: { manual: Manual; page: number }) {
   const { client } = useActions();
   const pc = useStillPC();
-  const board = useBoardLinks();
+  const links = useBoardLinks(), board = useBoardShape();
   const [text, setText] = useState("");
-  const on = !!board && manual.kind === "motherboard" && manual.indexed;
+  const on = !!links && manual.kind === "motherboard" && manual.indexed;
   useEffect(() => {
     setText("");
     if (!on) return;
@@ -137,20 +138,9 @@ function OnTheBoard({ manual, page }: { manual: Manual; page: number }) {
     client.manualPage(pc.id, manual.id, page).then((p) => { if (live) setText(p?.text ?? ""); }, () => {});
     return () => { live = false; };
   }, [on, client, pc.id, manual.id, page]);
-  const found = useMemo(() => {
-    const byItem = new Map<string, BoardMention>();
-    for (const m of board ? boardMentions(text, board.items) : []) if (!byItem.has(m.item.id)) byItem.set(m.item.id, m);
-    return [...byItem.values()];
-  }, [text, board]);
-  if (!board || !found.length) return null;
-  return (
-    <div className="mv-board" role="group" aria-label="Show on your board">
-      <span className="faint">Show on your board</span>
-      {found.map((m) => (
-        <button key={m.item.id} type="button" className="mv-text-btn" aria-label={`${m.text}: show on board`} onClick={() => { closeManual(); board.show(m.item.id); }}>{m.text}</button>
-      ))}
-    </div>
-  );
+  const groups = useMemo(() => spotsIn(text, links?.items ?? []), [text, links]);
+  if (!links || !groups.length) return null;
+  return <BoardFinder groups={groups} board={board} onPick={(id) => { closeManual(); links.show(id); }} />;
 }
 
 const Chev = ({ dir }: { dir: "left" | "right" }) => (

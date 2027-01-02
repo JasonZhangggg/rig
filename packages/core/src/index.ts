@@ -128,6 +128,7 @@ export * from "./pcBuild";
 export * from "./manualFacts";
 export * from "./headerPins";
 export * from "./boardNames";
+export * from "./boardFind";
 export * from "./boardUsage";
 export * from "./boardHeat";
 export * from "./boardChecks";

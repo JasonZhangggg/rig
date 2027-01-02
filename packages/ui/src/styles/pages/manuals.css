@@ -211,7 +211,33 @@
 .mt-head + .mt-results { margin: 4px 0 16px; }
 @container page (max-width: 600px) { .mt-head .mt-q { flex-basis: 100%; } }
 
-/* A board manual's header names on this page that are on the PC's board, each a button that shows it there. */
-.mv-board { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 4px 14px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 13px; }
-.mv-board > span { margin-right: 6px; }
-.mv-board .mv-text-btn { color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+/* Finds a connector this page names on the PC's board: a list to type in, and the board from above with the one lit. */
+.mv-finder { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.mv-finder svg { width: 14px; height: 14px; }
+.mv-finder[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+.mv-finder ~ .mv-ask { margin-left: 0; }
+.mv-find-board { display: grid; grid-template: "find plan" auto "spots plan" minmax(0, 1fr) / minmax(0, 1fr) 224px; gap: 8px 18px; }
+.mv-find-board .ps-find { grid-area: find; margin: 0; }
+.mv-spots { grid-area: spots; max-height: min(340px, calc(52vh / var(--z))); margin: 0 -9px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+p.mv-spots { padding: 8px 9px; font-size: 13px; }
+.mv-spots .sh-menu-label { margin: 0; }
+.mv-spots [role="group"] + [role="group"] { margin-top: 6px; }
+.mv-spots button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 30px; padding: 5px 9px; border: 0; scroll-margin-block: 36px; border-radius: var(--r-sm); background: none; color: var(--text); font: 400 13px/20px var(--font); text-align: left; cursor: pointer; }
+.mv-spots button[aria-selected="true"] { background: var(--hover); }
+.mv-spots button:active { background: var(--sel); }
+.mv-spots small { flex: none; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.mv-plan { grid-area: plan; align-self: start; }
+.mv-plan p { margin: 8px 0 0; font-size: 12px; }
+.mv-plan-board { position: relative; }
+.mv-plan-board:has([data-look="pick"]) { cursor: pointer; }
+.mv-plan .bp-plan { position: static; display: block; width: 100%; height: auto; margin: 0; pointer-events: none; }
+.mv-plan .bp-plan text { display: none; }
+/* A header is a few pixels here, so a small one is ringed too. */
+.mv-plan i { position: absolute; width: 26px; height: 26px; margin: -13px; border: 2px solid var(--obj-hi); border-radius: 50%; pointer-events: none; }
+/* On a narrow window the board goes over the list. A touch screen can't point without pressing, so there it's the list alone. */
+@media (max-width: 860px) { .mv-finder { margin-left: 0; } }
+.dpop.sheet .mv-find-board { grid-template: "plan" auto "find" auto "spots" auto / minmax(0, 1fr); }
+.dpop.sheet .mv-plan { justify-self: center; width: min(170px, 26vh / var(--z)); }
+.dpop.sheet .mv-spots { height: calc(34vh / var(--z)); max-height: none; }
+.dpop.sheet .mv-spots button { min-height: 44px; align-items: center; }
+@media (hover: none) { .dpop.sheet .mv-plan { display: none; } .dpop.sheet .mv-spots { height: calc(56vh / var(--z)); } }

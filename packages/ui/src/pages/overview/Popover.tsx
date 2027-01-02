@@ -4,7 +4,7 @@ import { pageZoom } from "../../appearance";
 import { useScrollFade } from "../../components/scrollFade";
 
 const MARGIN = 12;
-const focusable = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const focusable = ["button:not([disabled])", "[href]", "input:not([disabled])", "select:not([disabled])", "textarea:not([disabled])", "[tabindex]"].map((s) => `${s}:not([tabindex="-1"])`).join(", ");
 
 /**
  * A panel beside the control that opened it, on the body so no tile clips it, following the control as it moves.
@@ -54,9 +54,11 @@ export function Popover({ anchor, label, onClose, children, width = 360 }: { anc
   const at = useRef(anchor), shut = useRef(onClose);
   at.current = anchor; shut.current = onClose;
 
-  // Focus goes into the panel once, when it opens, and back to the control that opened it when it closes.
+  // Focus goes into the panel once, when it opens, to what it marks with data-autofocus or else its first control, and back
+  // to the control that opened it when it closes.
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>(focusable)?.focus();
+    const el = ref.current;
+    (el?.querySelector<HTMLElement>("[data-autofocus]") ?? el?.querySelector<HTMLElement>(focusable))?.focus();
     return () => { const a = at.current; if (a.isConnected) a.focus({ preventScroll: true }); };
   }, []);
 
@@ -84,6 +86,8 @@ export function Popover({ anchor, label, onClose, children, width = 360 }: { anc
     <>
       {sheet && <div className="dpop-scrim" aria-hidden="true" onClick={onClose} />}
       <div
+        // A press on its words or bare parts keeps focus in it, so the keys stay its own and not the page's.
+        tabIndex={-1}
         ref={ref} role="dialog" aria-modal={sheet || undefined} aria-label={label} className={`dpop${sheet ? " sheet" : ""}`} data-up={pos?.up || undefined}
         style={sheet ? undefined : { top: pos?.top ?? -9999, left: pos?.left ?? 0, width, maxHeight: pos?.maxHeight }}
       >

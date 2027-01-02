@@ -61,6 +61,18 @@ const kindOf: Record<ReaderKind, BoardItem["kind"]> = {
   tpm: "other", jumper: "other", battery: "other", chip: "chipset", "rear-io": "io", other: "other",
 };
 
+/** The label of a connector Rig has only the printed code of. */
+export const NO_NAME = "Connector";
+
+/** Headers the reader has no kind of its own for, by names whose meaning the makers' manuals agree on. */
+const headerNames: readonly [RegExp, string][] = [
+  [/^J?COM_?\d*$/, "Serial port header"],
+  [/^J?LPT_?\d*$/, "Parallel port header"],
+  [/^J?CI_?\d*$/, "Case-open sensor header"],
+  [/^J?TBT?_?\d*$|^(TB|THUNDERBOLT)_HEADER\d*$/, "Thunderbolt card header"],
+];
+const headerName = (n: string) => headerNames.find(([re]) => re.test(n))?.[1];
+
 /** The plain name shown beside the printed one. */
 function plainLabel(kind: ReaderKind, name: string, nth: number): string {
   const n = name.toUpperCase();
@@ -78,16 +90,16 @@ function plainLabel(kind: ReaderKind, name: string, nth: number): string {
     case "usb3": return "USB 3 front header (19-pin)";
     case "usbc": return "USB-C front header";
     case "usb2": return "USB 2 header";
-    case "fp": return /SPK|SPEAK|BUZ/.test(n) ? "Speaker header" : "Front panel header";
+    case "fp": return /SPK|SPEAK|BUZ|^JFP2$/.test(n) ? "Speaker header" : "Front panel header";
     case "audio": return "Front audio header";
     case "rgb": return /ARGB|ADD|JRAINBOW|ADDR|5V/.test(n) ? "ARGB header (5V)" : "RGB header (12V)";
-    case "sata": return "SATA ports";
+    case "sata": return /^SATA(6G)?_?[A-Z]?\d+$/.test(n) ? "SATA port" : "SATA ports";
     case "tpm": return "TPM header";
-    case "jumper": return /CMOS|CLR/.test(n) ? "Clear settings jumper" : "Jumper";
+    case "jumper": return /CMOS|CLR|^JBAT/.test(n) ? "Clear settings jumper" : headerName(n) ?? "Jumper";
     case "battery": return "Settings battery";
     case "chip": return "Chipset";
     case "rear-io": return "Rear ports";
-    default: return "Connector";
+    default: return headerName(n) ?? NO_NAME;
   }
 }
 

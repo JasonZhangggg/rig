@@ -259,6 +259,7 @@
   /* It grows out of the control that opened it: that control's corner is the panel's top right, or its bottom right when it opens upward. */
   transform-origin: top right; animation: dpop-in .18s var(--ease-out);
 }
+.dpop:focus { outline: none; }
 .dpop[data-up] { transform-origin: bottom right; animation-name: dpop-in-up; }
 .dpop.sheet { left: 0; right: 0; bottom: 0; max-height: calc(82vh / var(--z)); border-radius: var(--r-dialog) var(--r-dialog) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); animation: dpop-up .26s var(--ease-drawer); }
 @keyframes dpop-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
