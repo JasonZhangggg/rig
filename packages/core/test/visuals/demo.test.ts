@@ -30,6 +30,6 @@ describe("the demo's drawn answers", () => {
   it("says a game isn't there instead of drawing one", async () => {
     const { text, visuals } = await ask("How were my temps while playing Valorant?");
     expect(visuals).toEqual([]);
-    expect(text).toMatch(/Rig saw no game called "valorant"/);
+    expect(text).toMatch(/Rig didn't see valorant running/);
   });
 });

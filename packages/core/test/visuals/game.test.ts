@@ -17,7 +17,7 @@ async function shown(input: VisualInput, d: VisualData) {
   if ("none" in built) throw new Error(built.none);
   return { v: built.visual as LinesVisual, says: built.says };
 }
-const why = async (input: VisualInput, d: VisualData) => { const b = await buildVisual(input, d); return "none" in b ? b.none : "drew something"; };
+const why = async (input: VisualInput, d: VisualData) => { const b = await buildVisual(input, d); return "none" in b ? [b.none, b.hint].join("\n") : "drew something"; };
 
 describe("a game's readings", () => {
   it("draws the last time League was played, with the graphics card leading, its highest and its limit", async () => {
@@ -67,8 +67,7 @@ describe("a game's readings", () => {
 
   it("says the recorder wasn't on for a game it never saw, and which ones it did", async () => {
     const said = await why({ what: "game_session", game: "valorant" }, await pcData({ points: month }));
-    expect(said).toContain('Rig saw no game called "valorant" in the last 30 days. Rig kept readings on 2 of the last 30 days.');
-    expect(said).toContain("isn't there");
+    expect(said).toContain("Rig didn't see valorant running in the last 30 days. Rig only has readings from 2 of those days");
     expect(said).toContain("Counter-Strike 2");
   });
 
@@ -77,7 +76,7 @@ describe("a game's readings", () => {
   });
 
   it("says there's nothing to compare after one sitting", async () => {
-    expect(await why({ what: "game_session", game: "cs2", against: "earlier" }, await pcData({ points: month }))).toMatch(/no other sitting of Counter-Strike 2/);
+    expect(await why({ what: "game_session", game: "cs2", against: "earlier" }, await pcData({ points: month }))).toMatch(/no other time you played Counter-Strike 2/);
   });
 });
 
@@ -115,7 +114,7 @@ describe("what Claude can ask for", () => {
   });
 
   it("names the kinds when asked for one it doesn't have", async () => {
-    expect(await why({ what: "pie_chart" }, await pcData())).toMatch(/^what must be one of: game_session/);
+    expect(await why({ what: "pie_chart" }, await pcData())).toMatch(/what must be one of: game_session/);
   });
 
   it("gives the same figures in words in the person's unit", async () => {

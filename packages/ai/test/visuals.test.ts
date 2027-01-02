@@ -25,7 +25,7 @@ describe("show_visual", () => {
   it("draws nothing for a game Rig never saw, and tells Claude why", async () => {
     const t = await chatSetup([{ tool: show({ what: "game_session", game: "valorant" }) }, { text: "Rig didn't see it." }], { history });
     expect(of(await t.live(ask("How hot did Valorant run?")), "visual")).toEqual([]);
-    expect(lastToolResults(t.seen[1])).toMatch(/Nothing was shown\. Rig saw no game called \\"valorant\\"/);
+    expect(lastToolResults(t.seen[1])).toMatch(/Nothing was shown\. Rig didn't see valorant running/);
   });
 
   it(`stops at ${VISUALS_MAX} in an answer`, async () => {
