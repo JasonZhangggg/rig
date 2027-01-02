@@ -293,13 +293,13 @@ export function createScene(
   const rig = lightRig(scene);
   // The light inside this PC's case (gi/) belongs to this view alone, so its materials read it only while it draws:
   // another view (a close-up of the card or the board) drawn with the same kind of material is lit by its own studio.
-  const inside = { volume: null as LightShown | null, box: new THREE.Box3(), lamps: [] as Lamp[], shelf: 0 };
+  const inside = { volume: null as LightShown | null, box: new THREE.Box3(), lamps: [] as Lamp[], shelf: 0, gain: 1 };
   const v3 = new THREE.Vector3();
   scene.onBeforeRender = (_r, _s, cam) => {
     facePanels(cam.position);
     const v = inside.volume;
     if (!v || inside.box.isEmpty()) return;
-    GI.giLight.value = v.light; GI.giLean.value = v.lean;
+    GI.giLight.value = v.light; GI.giLean.value = v.lean; GI.giGain.value = inside.gain;
     GI.giMin.value.fromArray(v.grid.min); GI.giMax.value.fromArray(v.grid.max); GI.giSize.value.fromArray(v.grid.n);
     const row = (v.grid.max[1] - v.grid.min[1]) / (v.grid.n[1] - 1);
     if (inside.shelf) GI.giShelf.value.set(inside.shelf, v.grid.min[1] + Math.ceil((inside.shelf - v.grid.min[1]) / row + 0.6) * row); else GI.giShelf.value.setScalar(-1e3);
@@ -1064,7 +1064,7 @@ export function createScene(
     const at = (v: THREE.Vector3, by: number): [number, number, number] => [v.x + by, v.y + by, v.z + by];
     const min = none ? [0, 0, 0] as Grid["min"] : [b.min.x - 0.04, b.min.y + pad, b.min.z + pad] as Grid["min"], max = none ? [1, 1, 1] as Grid["max"] : at(b.max, -pad);
     const grid: Grid = { min, max, n: [0, 1, 2].map((a) => (none ? 2 : Math.max(2, Math.round((max[a] - min[a]) / cell) + 1))) as Grid["n"] };
-    GI.giGain.value = look.gain;
+    inside.gain = look.gain;
     const turning = new Set(state.rotors.map((r) => r.rotor));
     // A fan with lit blades lights the case as a glowing disc would, from both its sides.
     const lamps = [...inside.lamps];
@@ -1077,6 +1077,8 @@ export function createScene(
         lamps.push({ at: [0, 1, 2].map((i) => m[12 + i] + 0.13 * m[8 + i]) as Vec3, u: [0, 1, 2].map((i) => m[i] * k) as Vec3, v: [0, 1, 2].map((i) => m[4 + i] * k) as Vec3, glow: [c.r, c.g, c.b].map((x) => x * th.lamps!.blades * 45) as Vec3 });
       }
     }
+    // At night a PC with few lit fans takes more from its light strips, so no case goes murky.
+    if (th.lamps && th.lamps.glow > 1) inside.gain *= Math.min(1.6, Math.max(1, 1 + (5 - (lamps.length - inside.lamps.length)) * 0.2));
     // So do the ring round the pump and the memory's top edges, by how bright they're drawn.
     if (th.lamps && th.lamps.glow > 1) {
       root.updateMatrixWorld(true);
