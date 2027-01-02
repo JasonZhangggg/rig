@@ -652,7 +652,7 @@ export function createScene(
     };
     const BW = mm(b.board.w), BH = mm(b.board.h);
 
-    const board = makeBoard(kit, { ...b.board, color: b.board.source === "generic" ? th.board : b.board.color }, { ppm: 4 });
+    const board = makeBoard(kit, { ...b.board, color: b.board.source === "generic" ? th.board : b.board.color }, { ppm: 6 });
     // Every drive inside: NVMe drives in the M.2 slots, SATA drives in the drive bay (core placeDrives). A slot's
     // heatsink covers its drive, so it stands for the drive. Without the drive list yet, one drive in the first slot.
     const placed = placeDrives(insideDrives(pc), b.board);
