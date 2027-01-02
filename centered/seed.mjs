@@ -1,6 +1,6 @@
 // Adds one chat with change cards to the demo's past chats, in a checkout that is only measured.
 import fs from "node:fs";
-const f = `${process.argv[2]}/packages/core/src/demo/chats.ts`, s = fs.readFileSync(f, "utf8");
+const f = `${process.argv[2]}/packages/core/src/demo/chats.ts`, s = fs.readFileSync(f, "utf8").replaceAll("\r\n", "\n");
 const chat = `{ id: "demo-measure", machineId, title: "Measure the cards", startedAt: at(0, -5), updatedAt: at(0, -4), messages: [
   { id: "mq", from: "you", text: "Stop Game Bar from recording." },
   { id: "ma", from: "rig", text: "This turns Game Bar's recording off.", proposal: { id: "mp", title: "Game Bar recording", steps: [{ kind: "recipe", id: "gameRecording", params: { state: "off" } }], tier: 2, rows: [], status: "waiting", tainted: true } },

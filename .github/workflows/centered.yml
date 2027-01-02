@@ -24,5 +24,5 @@ jobs:
         timeout-minutes: 20
       - if: always()
         run: |
-          cd tool && mkdir -p centered/out && cp -r ../out/. centered/out/ && git config user.name Claude && git config user.email noreply@anthropic.com
+          cd tool; mkdir -p centered/out; cp -r ../out/. centered/out/; git config user.name Claude && git config user.email noreply@anthropic.com
           git add centered/out && git commit -qm "measured: ${{ matrix.name }}" && for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep 4; done
