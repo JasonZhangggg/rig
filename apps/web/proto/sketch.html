@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><script>if (new URLSearchParams(location.search).has("dark")) document.documentElement.dataset.theme="dark";</script>
+<style>
+.sk{display:grid;gap:26px;width:640px;padding:24px;font-size:13px;line-height:1.5}.sk h2{font-size:12px;color:var(--text-3);margin:0 0 6px;font-weight:500}
+.c{background:var(--surface);border-radius:20px;box-shadow:var(--shadow-card);padding:16px 18px}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.hd b{font-size:15px;font-weight:600}.mut{color:var(--text-3)}
+.tr{list-style:none;margin:12px 0 0;padding:0}.tr>li{display:grid;grid-template-columns:22px 1fr;gap:0 12px;position:relative;padding-bottom:14px}.tr>li:last-child{padding-bottom:0}
+.tr>li:not(:last-child)::before{content:"";position:absolute;left:10.5px;top:24px;bottom:2px;width:1px;background:var(--line-strong)}
+.n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--line-strong);color:var(--text-3)}
+.now .n{background:var(--text);color:var(--surface);box-shadow:none}.ok .n{background:var(--good-bg);color:var(--good-text);box-shadow:none}
+.t{font-weight:500;line-height:22px}.next .t{color:var(--text-3);font-weight:400}
+.dl{display:grid;grid-template-columns:84px 1fr;gap:6px 14px;margin:8px 0 0}.dl dt{color:var(--text-3)}.dl dd{margin:0}
+.vals b{font-weight:500}.ar{color:var(--text-3);padding:0 6px}
+.ft{display:flex;align-items:center;gap:8px;margin-top:12px}.ft p{flex:1;margin:0;color:var(--text-2)}
+.bt{border:0;border-radius:8px;height:32px;padding:0 14px;font:500 13px var(--font);background:transparent;color:var(--text)}.pr{background:var(--accent);color:var(--accent-text)}
+.more{margin-top:8px;color:var(--text-2)}.more::before{content:"›";margin-right:8px;color:var(--text-3)}
+.foot{border-top:1px solid var(--line);margin-top:14px;padding-top:10px;display:flex;justify-content:space-between;align-items:center;color:var(--text-3)}
+.stg{display:flex;gap:0;margin:12px 0 2px}.stg span{flex:1;padding-top:8px;border-top:3px solid var(--line);color:var(--text-3)}.stg span+span{margin-left:4px}.stg .on{border-color:var(--text);color:var(--text);font-weight:500}.stg .dn{border-color:var(--good);color:var(--good-text)}
+.row{display:grid;grid-template-columns:22px 1fr auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.bar{margin:12px -18px -16px;padding:12px 18px;background:var(--surface-2);border-radius:0 0 20px 20px}
+</style></head><body><div id="root"></div><script type="module">
+import "/@fs/__UI__/src/styles/index.css";
+const dl=(a)=>`<dl class="dl">${a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+const ch=(n,a,b)=>`<span class="vals">${n}: <span class="mut">${a}</span><span class="ar">→</span><b>${b}</b></span>`;
+const facts1=[["Claude says","Stops Windows recording your games, so it no longer looks for Game Bar."],["Changes",ch("Game recording","On","Off")+", only for your account"],["Undo","Yes. Rig saves the old value first."],["Risk","Medium. It changes a Windows setting."]];
+const A=(body)=>`<div class="c"><div class="hd"><b>Turn off game recording</b><span class="mut">${body.place}</span></div>${body.h}</div>`;
+const a1=A({place:"Step 1 of 2",h:`<ol class="tr"><li class="now"><span class="n">1</span><div><div class="t">Game recording</div>${dl(facts1)}<div class="more">What runs</div><div class="ft"><p>Apply makes this change. Step 2 comes next.</p><button class="bt">Skip</button><button class="bt pr">Apply step 1</button></div></div></li><li class="next"><span class="n">2</span><div class="t">Game Bar capture</div></li></ol><div class="foot"><span>Each step asks you first.</span><span>Not now</span></div>`});
+const a2=A({place:"Done",h:`<p style="margin:4px 0 0">Both changes worked. Rig read them back to check.</p><ol class="tr"><li class="ok"><span class="n">✓</span><div class="t">${ch("Game recording","On","Off")}</div></li><li class="ok"><span class="n">✓</span><div class="t">${ch("Game Bar capture","Not set","Off")}</div></li></ol><div class="more">Details</div><div class="ft"><p>Undo puts back the old values Rig saved.</p><button class="bt" style="box-shadow:inset 0 0 0 1px var(--line-strong)">Undo both</button></div>`});
+const stg=(k)=>`<div class="stg">${["Review","Apply","Check"].map((x,i)=>`<span class="${i<k?"dn":i===k?"on":""}">${x}</span>`).join("")}</div>`;
+const b1=`<div class="c"><div class="hd"><b>Game recording</b><span class="mut">Change 1 of 2</span></div>${stg(1)}${dl(facts1)}<div class="more">What runs</div><div class="ft"><p>Next: Game Bar capture</p><button class="bt">Skip</button><button class="bt pr">Apply</button></div></div>`;
+const b2=`<div class="c"><div class="hd"><b>Game recording and Game Bar capture are off</b><span class="mut">2 of 2</span></div>${stg(3)}${dl([["Game recording",ch("","On","Off").replace(": ","")],["Game Bar capture",ch("","Not set","Off").replace(": ","")]])}<div class="ft"><p>Undo puts back the old values Rig saved.</p><button class="bt">Undo both</button></div></div>`;
+const c1=`<div class="c"><div class="hd"><b>Turn off game recording</b><span class="mut">2 changes</span></div><div style="margin-top:8px"><div class="row now"><span class="n">1</span><span>${ch("Game recording","On","Off")}</span><span class="mut">Can be undone</span></div><div class="row next"><span class="n">2</span><span>${ch("Game Bar capture","Not set","Off")}</span><span class="mut">Can be undone</span></div></div><div class="more">What runs</div><div class="bar"><div class="ft" style="margin:0"><p><b>Step 1 of 2.</b> Turn off game recording?</p><button class="bt">Skip</button><button class="bt pr">Apply step 1</button></div></div></div>`;
+const c2=`<div class="c"><div class="hd"><b>Turn off game recording</b><span class="mut">Done</span></div><div style="margin-top:8px"><div class="row ok"><span class="n">✓</span><span>${ch("Game recording","On","Off")}</span><span class="mut">Undo</span></div><div class="row ok"><span class="n">✓</span><span>${ch("Game Bar capture","Not set","Off")}</span><span class="mut">Undo</span></div></div><div class="bar"><div class="ft" style="margin:0"><p><b>Both done.</b> Rig read them back to check.</p><button class="bt">Undo both</button></div></div></div>`;
+document.getElementById("root").innerHTML=`<div class="sk thread">${[["A",a1,a2],["B",b1,b2],["C",c1,c2]].map(([n,x,y])=>`<div><h2>${n}, waiting for you</h2>${x}</div><div><h2>${n}, finished</h2>${y}</div>`).join("")}</div>`;
+</script></body></html>
