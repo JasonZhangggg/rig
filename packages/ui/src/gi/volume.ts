@@ -240,7 +240,8 @@ if ( giAmount > 0.0 ) {
 				vec3 c = a + ab * clamp( ( dot( rd, a ) * ra - dot( a, ab ) ) / max( dot( ab, ab ) - ra * ra, 1e-4 ), 0.0, 1.0 );
 				float d2 = max( dot( c, c ), 0.04 );
 				vec3 to = c / sqrt( d2 ), lv = normalize( ( viewMatrix * vec4( to, 0.0 ) ).xyz );
-				float sight = smoothstep( 0.15, 0.6, giFacing( m, lean, to ) ) * saturate( to.x * - 1.0 + 1.0 );
+				// The door's own edges stand in front of them, and get none.
+				float sight = smoothstep( 0.15, 0.6, giFacing( m, lean, to ) ) * saturate( 1.0 - to.x ) * smoothstep( 0.05, 0.25, lo.x );
 				hot += giStripGlow[ i ] * sight * saturate( dot( normal, lv ) ) / ( d2 + 0.3 ) * BRDF_GGX( lv, normalize( vViewPosition ), normal, material );
 			}
 		}

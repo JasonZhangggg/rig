@@ -603,7 +603,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     const x0 = -W / 2 + 0.13, x1 = W / 2 - 0.13, y0 = base + 0.3, y1 = H - 0.15, ridge = -W / 2 + 0.68, z0 = D / 2 + 0.002, z1 = D / 2 + 0.05;
     panel(front, "+z", zf, rectRing(-W / 2, W / 2, base, H, [0.05, 0.05, 0.085, 0.085], 8), [rectRing(x0, x1, y0, y1, 0.06, 6)], 0.105, body, { r: 0.05, holeR: 0.016, seg: 6 });
     // Its back edge beside the door is dark: seen from behind through the seam it was a bright dotted line.
-    front.add(span(-W / 2 + 0.003, -W / 2 + 0.07, base + 0.04, H - 0.05, zf - 0.003, zf + 0.001, dark, 0));
+    front.add(span(-W / 2 + 0.0005, -W / 2 + 0.07, base + 0.012, H - 0.06, zf - 0.003, zf + 0.008, dark, 0));
     front.add(meshFront(kit, folded([[x0 - 0.004, z0], [ridge, z1], [x1 + 0.004, z0]], y0 - 0.004, y1 + 0.004), bodyColor));
     panel(front, "+z", z0 - 0.02, rectRing(ridge - 0.035, ridge + 0.035, y0 - 0.006, y1 + 0.006), [], 0.083, body, { r: 0.014, seg: 4 });
   }

@@ -99,7 +99,7 @@ export function lookShader(m: THREE.Material) {
       #include <opaque_fragment>`)
       // Holes too small to draw one by one melt into an even sheet sooner than the screen's own sampling would have them: left
       // to that, mesh draws waves and stripes that crawl as the PC turns.
-      .replace("#include <alphamap_fragment>", "#ifdef USE_ALPHAMAP\ndiffuseColor.a *= texture2D(alphaMap, vAlphaMapUv, 1.1).g;\n#endif");
+      .replace("#include <alphamap_fragment>", "#ifdef USE_ALPHAMAP\ndiffuseColor.a *= texture2D(alphaMap, vAlphaMapUv, 0.5).g;\n#endif");
   };
   m.customProgramCacheKey = () => "rig-edge";
 }

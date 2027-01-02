@@ -305,7 +305,7 @@ export function createScene(
   };
   scene.onAfterRender = () => { GI.giAmount.value = 0; };
   let baked = false, lighting = false;
-  const baker = createBaker((b, done) => { inside.volume?.to(b); baked = done; invalidate(); });
+  const baker = createBaker((b, done) => { inside.volume?.to(b); baked = done; lighting = true; invalidate(); });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
