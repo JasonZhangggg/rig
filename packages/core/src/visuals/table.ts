@@ -42,7 +42,9 @@ function drives(d: VisualData): Made | string {
 
 function memory(d: VisualData): Made | string {
   const inv = d.inventory, sticks = inv?.memory.modules ?? [];
-  const size = (mb: number) => `${Math.round(mb / 1024)} GB`, speed = (m?: (typeof sticks)[number]) => (m?.speedMhz ? `${transferRate(m.speedMhz, m.partNumber)} MT/s` : "");
+  // Sticks all run at one speed, so where the board claims several the slowest is the real one, as My PC says it.
+  const real = sticks.filter((m) => m.speedMhz).sort((a, b) => a.speedMhz! - b.speedMhz!)[0];
+  const size = (mb: number) => `${Math.round(mb / 1024)} GB`, speed = (m?: (typeof sticks)[number]) => (m?.speedMhz && real ? `${transferRate(real.speedMhz!, real.partNumber)} MT/s` : "");
   const board = d.view.board?.memory ?? [];
   if (!inv && board.length) {
     const total = d.view.board!.memorySlots;

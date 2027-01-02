@@ -63,6 +63,12 @@ describe("drives", () => {
   });
 });
 
+it("gives every stick the speed they all run at, the slowest the board claims", async () => {
+  const stick = (slot: string, speedMhz: number) => ({ capacityMb: 16384, slot, speedMhz });
+  const { v } = await shown("memory", { inv: { memory: { totalMb: 32768, slotsTotal: 2, modules: [stick("DIMM_A2", 6000), stick("DIMM_B2", 5200)] } } });
+  expect(v.rows.map((r) => r[3])).toEqual(["5200 MT/s", "5200 MT/s"]);
+});
+
 it("lists memory by slot, and memory on the board as one amount", async () => {
   const { v } = await shown("memory");
   expect(v).toMatchObject({ sub: "2 of 4 slots used", rows: [["A2", "Corsair CMK32GX5M2B6000C30", "16 GB", "6000 MT/s"], ["B2", "Corsair CMK32GX5M2B6000C30", "16 GB", "6000 MT/s"]] });
