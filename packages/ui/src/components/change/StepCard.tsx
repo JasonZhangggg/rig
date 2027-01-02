@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, DOWNLOAD_WORDS, helperStep, outsideNotice, outsideReason, taintedReason, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type OutsideKind, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
+import { checkStep, currentCommand, DOWNLOAD_WORDS, helperStep, outsideNotice, outsideReason, taintedReason, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type OutsideKind, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
 import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, NativeWhat } from "./native";
 import { stale } from "./order";
 import { DownloadDone, keptBy } from "./DownloadDone";
@@ -596,6 +596,8 @@ interface HelperCardProps extends StepCardProps { step: HelperStep; recipe?: Rec
 
 /** One command, native or recipe step: the card for its tier, a refusal, or what happened after Apply. A recipe is shown as the command it compiles to, under its own title. */
 export function StepCard(p: StepCardProps) {
+  // Until it's made, a change an older Rig wrote shows the script that would run now.
+  if (p.step.kind === "command" && !p.outcome) return <HelperCard {...p} step={{ ...p.step, cmd: currentCommand(p.step.cmd) }} />;
   if (p.step.kind !== "recipe") return <HelperCard {...p} step={p.step} />;
   const step = helperStep(p.step);
   if (typeof step === "string") return <RefusedCard step={p.step} verdict={refusal(`${step}.`)} place={p.place} onSteps={p.onSteps} />;

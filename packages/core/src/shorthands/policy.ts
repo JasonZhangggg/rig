@@ -27,10 +27,13 @@ export type ManagedBy = "domain" | "entra" | "mdm";
 export const MANAGED_WORDS = "a work or school manages this PC, so Rig won't change its policies. Propose a setting in the person's own account instead if one does the same, or tell them to ask whoever manages it.";
 
 /** Whether a change writes a policy, which Rig leaves alone on a PC a work or school manages. */
-export const writesPolicy = (cmd: Command): boolean => cmd.touches.some((t) => t.kind === "registry" && /^(HKLM|HKCU)\\Software\\Policies(\\|$)/i.test(t.key));
+export const writesPolicy = (cmd: Command): boolean => cmd.touches.some((t) => t.kind === "registry" && /^(HKLM|HKCU)\\Software\\(WOW6432Node\\)?Policies(\\|$)/i.test(t.key));
 
 /** A change script as it's written now. An older Rig began a policy's with two lines that looked for a work or school. */
 export const withoutOldGuard = (run: string): string => run.replace(/^if \(Get-(CimInstance|ChildItem) [^\n]*This PC is managed by a work or school[^\n]*\n/gm, "");
+
+/** A command an older Rig wrote, as it's shown and run now: the helper looks for a work or school instead of the script. */
+export const currentCommand = (cmd: Command): Command => ({ ...cmd, run: withoutOldGuard(cmd.run) });
 
 /** A command that sets one policy value. */
 export function policyCommand(raw: unknown): Command | string {
