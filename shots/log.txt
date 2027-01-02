@@ -1,0 +1,16 @@
+shot 01-league light
+shot 01-league phone
+shot 01-league panel
+shot 01-league dark
+shot 02-compare phone
+shot 02-compare panel
+shot 02-compare light
+shot 02-compare dark
+shot 03-day dark
+shot 03-day light
+shot 03-day phone
+shot 03-day panel
+shot 04-none dark
+shot 04-none light
+shot 04-none phone
+shot 04-none panel
