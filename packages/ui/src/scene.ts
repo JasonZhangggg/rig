@@ -187,9 +187,9 @@ export function radiatorMount(c: Pick<CaseShape, "w" | "h" | "d" | "layout">, co
   // The glass, from the board's face; the radiator's fans hang under it, 0.25 deep.
   const glassZ = cs.surf + W / 2 - 0.05;
   const topY = H - 0.06 - th - cs.yTop;
-  // Its hoses bend round behind its rear end, so it stands that far off the back.
+  // It stands clear of the back by the room a rear fan and its cables take.
   if (c.layout === "dual-chamber") return { where: "top", at: [Math.min(D - 0.27 - len / 2, Math.max(len / 2 + 0.12, boardW / 2 + 0.6)), topY, glassZ * 0.48], turn: 0 };
-  // Front: standing on end with its fans facing in and its hoses at the top, with room over it for them to bend.
+  // Front: standing on end with its fans facing in and its hoses at the top.
   const frontTop = H - 0.3;
   const frontRoom = frontTop - (cs.shroud + 0.05);
   const topRoom = D - 0.63;
@@ -726,17 +726,12 @@ export function createScene(
     if (parts.radiator && mount) {
       const rad = parts.radiator;
       rad.position.set(...mount.at);
-      rad.rotation.z = mount.turn;
+      // Under the top panel its hoses come down at the front, clear of the board, and sweep back to the pump in plain view.
+      rad.rotation.set(0, mount.where === "top" ? Math.PI : 0, mount.turn);
       cool.add(rad);
       rad.updateMatrix();
-      radiatorHoseEnds(b.cooler).forEach((end, i) => {
-        const from = (parts.hoses?.[i] ?? new THREE.Vector3(0, 0.4, 0.3)).clone().add(sock);
-        const to = end.clone().applyMatrix4(rad.matrix);
-        // Out of the end tank's fitting first, then the slack between, as a hose hangs.
-        const out = end.clone().add(new THREE.Vector3(-0.14, 0, 0)).applyMatrix4(rad.matrix);
-        const path = [from, from.clone().add(new THREE.Vector3(0, 0.24, 0.14)), from.clone().lerp(out, 0.5).add(new THREE.Vector3(0, 0.1, 0.2)), out, to];
-        cool.add(sleevedHose(kit, path, 0.045));
-      });
+      const ends = radiatorHoseEnds(b.cooler).map((e) => ({ at: e.at.clone().applyMatrix4(rad.matrix), dir: e.dir.clone().transformDirection(rad.matrix) }));
+      (parts.hoses ?? []).forEach((h, i) => cool.add(sleevedHose(kit, { at: h.at.clone().add(sock), dir: h.dir }, ends[i])));
       coolTop = 0.55;
       // In the case's frame, as the case's own fans are placed: the cooler isn't in the scene yet.
       if (mount.where === "top") { cool.updateMatrixWorld(true); radBox = new THREE.Box3().setFromObject(rad); }

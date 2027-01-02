@@ -467,7 +467,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
 
   const fan: FanLook = look === "h5-flow" ? { ...plainFan("#ebebe9", "#f2f2f0"), blades: 7 }
     : look === "north" ? plainFan("#17181a", "#1d1e20")
-    : look === "o11-evo" ? { ...plainFan("#141517", "#1a1b1d"), rgb: kit.accent }
+    : look === "o11-evo" ? { ...plainFan("#141517"), rgb: kit.accent }
     : { ...plainFan(col.fanFrame), rgb: kit.accent };
   // The key stops at the glass: inside, a case is lit by what bounces about in it, evenly, and a product photo shows no
   // hard shadow across its walls. Let in, it threw the frame's and the fans' outlines over the board as odd bright shapes.
