@@ -328,7 +328,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     // Dark steel behind the gaps between the panels, so they read as shadow and not as slits of light.
     shell.add(span(W / 2 - t - 0.006, W / 2 - t - 0.001, capY - 0.06, capY + 0.03, -D / 2 + 0.03, D / 2 - 0.05, dark, 0));
     shell.add(span(W / 2 - t - 0.008, W / 2 - t - 0.001, floor, capY, D / 2 - 0.08, D / 2 - 0.041, dark, 0));
-    shell.add(span(-W / 2 + 0.028, -W / 2 + 0.034, capY - 0.06, capY + 0.03, -D / 2 + 0.03, D / 2 - 0.05, dark, 0));
+    glass.add(span(-W / 2 + 0.04, -W / 2 + 0.046, capY - 0.06, capY + 0.03, -D / 2 + 0.03, D / 2 - 0.05, dark, 0));
   }
 
   // The power supply's place: under the shroud, by the window in it, or behind the board tray in a dual-chamber case.
