@@ -1,9 +1,0 @@
-shot 05-before-after dark
-shot 03-yesterday dark
-shot 01-league dark
-shot 07-hottest-game dark
-shot 11-before-crash dark
-shot 09-crashes-month dark
-shot 13-m2-slot dark
-shot 17-drives dark
-shot 15-monitor-port dark
