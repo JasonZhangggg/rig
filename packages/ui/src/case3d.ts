@@ -280,7 +280,7 @@ export interface AtTheBack { slots?: number; bracketTo?: number; io?: { v: numbe
 /** How far the case stands off the table: open dark space under it, as on any real case's feet. */
 const STAND: Record<string, number> = { generic: 0.17, north: 0.15, "h5-flow": 0.16, "o11-evo": 0.14 };
 /** The gap round each outer panel, and how thick the sheet is. */
-const GAP = 0.012, t = 0.02;
+const GAP = 0.02, t = 0.02;
 
 export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack = {}): CaseParts {
   const W = mm(c.w), H = mm(c.h), D = mm(c.d);
@@ -290,7 +290,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
   const bodyColor = plain ? col.caseColor : c.color;
   const lightness = new THREE.Color(bodyColor).getHSL({ h: 0, s: 0, l: 0 }).l, light = lightness > 0.5;
   // Painted steel and the O11's anodised aluminium shade as paint, not as bare metal.
-  const body = kit.M(bodyColor, { rough: 0.5, roughMap: look === "o11-evo" ? brushed([2, 2]) : undefined });
+  const body = kit.M(bodyColor, { rough: light ? 0.5 : 0.16, roughMap: look === "o11-evo" ? brushed([2, 2]) : undefined });
   // Inside, a dark case's steel is drawn a step lighter than outside: lit only through the glass, a black tray swallowed
   // the light and the black card, cooler and fans sank into it. The darker the case, the more: a black one most, a graphite
   // one (the night theme's) a little, a white one not at all.
@@ -384,9 +384,9 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
   // openings they left a hair of page all round. (the card's own bracket stands in its slots' places)
   for (let i = at.slots ?? 0; i <= lastSlot; i++) {
     const y0 = slotY(i) - 0.17, y1 = slotY(i) + 0.013, vents: Ring[] = [], n = 13, x0 = slotX0 + 0.1, step = (slotX1 - 0.07 - x0) / n;
-    for (let k = 0; k < n; k++) vents.push(rectRing(x0 + k * step, x0 + k * step + step * 0.5, y0 + 0.045, y1 - 0.045, 0.02, 3));
+    for (let k = 0; k < n; k++) vents.push(rectRing(x0 + k * step, x0 + k * step + step * 0.62, y0 + 0.045, y1 - 0.045, 0.02, 3));
     const z = -D / 2 + t - 0.0005;
-    panel(shell, "+z", z + 0.001, rectRing(slotX0 - 0.006, slotX1 + 0.006, y0, y1, 0.012, 2), vents, 0.0075, inner, { r: 0.004, holeR: 0.002, seg: 1 });
+    panel(shell, "+z", z + 0.001, rectRing(slotX0 - 0.006, slotX1 + 0.006, y0, y1, 0.012, 2), vents, 0.005, inner, { r: 0.003, holeR: 0.0015, seg: 1 });
     // The dark behind its vents, in place of the page
     shell.add(span(slotX0 + 0.06, slotX1 - 0.03, y0 + 0.03, y1 - 0.03, z, z + 0.0006, dark, 0));
   }
@@ -602,6 +602,8 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     // faces take the light apart, so the front has a shape from any side.
     const x0 = -W / 2 + 0.13, x1 = W / 2 - 0.13, y0 = base + 0.3, y1 = H - 0.15, ridge = -W / 2 + 0.68, z0 = D / 2 + 0.002, z1 = D / 2 + 0.05;
     panel(front, "+z", zf, rectRing(-W / 2, W / 2, base, H, [0.05, 0.05, 0.085, 0.085], 8), [rectRing(x0, x1, y0, y1, 0.06, 6)], 0.105, body, { r: 0.05, holeR: 0.016, seg: 6 });
+    // Its back edge beside the door is dark: seen from behind through the seam it was a bright dotted line.
+    front.add(span(-W / 2 + 0.003, -W / 2 + 0.07, base + 0.04, H - 0.05, zf - 0.003, zf + 0.001, dark, 0));
     front.add(meshFront(kit, folded([[x0 - 0.004, z0], [ridge, z1], [x1 + 0.004, z0]], y0 - 0.004, y1 + 0.004), bodyColor));
     panel(front, "+z", z0 - 0.02, rectRing(ridge - 0.035, ridge + 0.035, y0 - 0.006, y1 + 0.006), [], 0.083, body, { r: 0.014, seg: 4 });
   }
@@ -629,8 +631,12 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     const hole = (by: number) => rectRing(win.z0 + by, win.z1 - by, win.y0 + by, win.y1 - by, r - by, 8);
     panel(glass, "-x", -W / 2 + T, rectRing(-D / 2, sideZ1, base, y1, 0.015), [hole(0)], T, body, { r: 0.012, holeR: 0.009, seg: 4 });
     panel(glass, "-x", -W / 2 + T - 0.0005, hole(-0.004), [hole(0.014)], 0.006, kit.M("#17181a", { rough: 0.6 }), { open: true });
+    // Its ground edge, a fine bright line inside the gasket.
+    panel(glass, "-x", -W / 2 + T + 0.006, hole(0.011), [hole(0.02)], 0.004, kit.M("#b4cbc3", { gloss: 0.15 }), { open: true });
     const pane = solid(facing(press(hole(-0.03), [], 0.01, { r: 0.002, seg: 1 }), "-x", -W / 2 + T + 0.0105), kit.M(col.glass, { op: col.glassOpacity, glass: true }));
     glass.add(pane);
+    // What shows in the seams round it is dark, whatever is lit behind: or they break up into dots as the PC turns.
+    glass.add(span(-W / 2 + 0.022, -W / 2 + 0.03, base, capY + 0.02, sideZ1 - 0.02, sideZ1 + GAP + 0.02, dark, 0), span(-W / 2 + 0.022, -W / 2 + 0.03, y1 - 0.02, y1 + GAP + 0.02, -D / 2 + 0.014, sideZ1, dark, 0));
     // Two thumb screws hold it at the back
     for (const y of [base + 0.3, y1 - 0.3]) screw(glass, "-z", -W / 2 + 0.05, y, -D / 2 + 0.006, 0.05, body, 0, 0.035);
   }

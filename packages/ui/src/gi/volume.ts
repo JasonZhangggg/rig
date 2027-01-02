@@ -10,8 +10,12 @@ export const GI = {
   giMin: { value: new THREE.Vector3() }, giMax: { value: new THREE.Vector3() }, giSize: { value: new THREE.Vector3(1, 1, 1) },
   /** The faces of the walls from inside: only what's between them takes this light. */
   giBoxMin: { value: new THREE.Vector3() }, giBoxMax: { value: new THREE.Vector3() },
+  /** The light strips by the door, for the long highlights they lay on what's shiny: each one's two ends, and its light. */
+  giStripA: { value: [new THREE.Vector3(), new THREE.Vector3()] }, giStripB: { value: [new THREE.Vector3(), new THREE.Vector3()] }, giStripGlow: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   /** 0 is lit by the open studio, 1 by the case's own light. */
   giAmount: { value: 0 }, giGain: { value: 1 },
+  /** How much the studio's light falls off from the PC's top to its feet, and how tall it is. */
+  giFall: { value: new THREE.Vector2(0, 1) },
 };
 const empty = (() => { const t = new THREE.Data3DTexture(new Uint16Array(4), 1, 1, 1); t.type = THREE.HalfFloatType; t.needsUpdate = true; return t; })();
 GI.giLight.value = GI.giLean.value = empty;
@@ -77,13 +81,13 @@ export function guess(grid: Grid, sky: Sky, lamps: Lamp[], f: FloorSpec): Baked 
     const x = (i % nx) / (nx - 1), y = (Math.floor(i / nx) % ny) / (ny - 1), v = sky.side * (0.85 - 0.4 * x) * (0.7 + 0.3 * y) + sent * (0.15 + 0.5 * y);
     light.set([v, v, v, 0.4], i * 4); lean.set([-0.4 * v, 0.2 * v, 0.05 * v, 0], i * 4);
   }
-  for (let j = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++) { const { a, fade } = faded(i, j, f); floor[j * f.nx + i] = 0.5 * Math.exp(-7 * a * a) * fade; }
+  for (let j = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++) { const { a, fade } = faded(i, j, f); const s = 0.5 * Math.exp(-7 * a * a); floor[j * f.nx + i] = (f.lit ? 1 - s * 2 : s) * fade; }
   return { light, lean, floor };
 }
 
 /** The bake's floor is how much light each spot gets; what's drawn is the shadow, faded out before the picture's edge. */
 export function shadowOf(v: Float32Array, f: FloorSpec) {
-  return v.map((l, k) => Math.min(1, Math.max(0, 1 - l)) ** 1.35 * faded(k % f.nx, Math.floor(k / f.nx), f).fade);
+  return v.map((l, k) => { const s = Math.min(1, Math.max(0, 1 - l)) ** 1.35, { fade } = faded(k % f.nx, Math.floor(k / f.nx), f); return f.lit ? (1 - s) * fade ** 2.6 : s * fade; });
 }
 
 const c = new THREE.Color(), v = new THREE.Vector3();
@@ -185,7 +189,8 @@ export const GI_PARS = `
 uniform highp sampler3D giLight;
 uniform highp sampler3D giLean;
 uniform vec3 giMin; uniform vec3 giMax; uniform vec3 giSize; uniform vec3 giBoxMin; uniform vec3 giBoxMax;
-uniform float giAmount; uniform float giGain;
+uniform float giAmount; uniform float giGain; uniform vec2 giFall;
+uniform vec3 giStripA[ 2 ]; uniform vec3 giStripB[ 2 ]; uniform vec3 giStripGlow[ 2 ];
 float giFacing( float m, vec3 lean, vec3 n ) {
 	float len = length( lean ), r = min( 0.95, len / max( m, 1e-5 ) );
 	if ( len < 1e-6 ) return 1.0;
@@ -213,6 +218,14 @@ if ( giAmount > 0.0 ) {
 		vec3 wv = normalize( cameraPosition - wp ), rd = reflect( - wv, wn );
 		// What the room's reflection loses to the walls round it, and a soft highlight from where most of the light is.
 		float open = clamp( m * giFacing( m, lean, rd ) * 1.1, 0.0, 1.0 );
+		#ifdef STANDARD
+		// Looking back out through the glass it mirrors the studio itself, up to the window's edge.
+		if ( rd.x < - 0.02 ) {
+			float t = ( giBoxMin.x - wp.x ) / rd.x, soft = 0.06 + t * ( 0.1 + material.roughness );
+			vec2 o = wp.yz + rd.yz * t, a = smoothstep( giBoxMin.yz - soft, giBoxMin.yz + soft, o ) * ( 1.0 - smoothstep( giBoxMax.yz - soft, giBoxMax.yz + soft, o ) );
+			open = max( open, a.x * a.y );
+		}
+		#endif
 		float len = length( lean );
 		vec3 hot = vec3( 0.0 );
 		#ifdef STANDARD
@@ -220,11 +233,24 @@ if ( giAmount > 0.0 ) {
 			vec3 ld = normalize( ( viewMatrix * vec4( lean / len, 0.0 ) ).xyz );
 			float nl = saturate( dot( normal, ld ) );
 			hot = L.rgb / max( m, 1e-5 ) * len * 7.0 * nl * BRDF_GGX( ld, normalize( vViewPosition ), normal, material );
+			// The strips themselves: the spot on each that this face mirrors best, where enough light gets here for it to be in sight.
+			for ( int i = 0; i < 2; i ++ ) {
+				vec3 a = giStripA[ i ] - wp, ab = giStripB[ i ] - giStripA[ i ];
+				float ra = dot( rd, ab );
+				vec3 c = a + ab * clamp( ( dot( rd, a ) * ra - dot( a, ab ) ) / max( dot( ab, ab ) - ra * ra, 1e-4 ), 0.0, 1.0 );
+				float d2 = max( dot( c, c ), 0.04 );
+				vec3 to = c / sqrt( d2 ), lv = normalize( ( viewMatrix * vec4( to, 0.0 ) ).xyz );
+				float sight = smoothstep( 0.15, 0.6, giFacing( m, lean, to ) ) * saturate( to.x * - 1.0 + 1.0 );
+				hot += giStripGlow[ i ] * sight * saturate( dot( normal, lv ) ) / ( d2 + 0.3 ) * BRDF_GGX( lv, normalize( vViewPosition ), normal, material );
+			}
 		}
 		#endif
 		reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, flat_, k );
 		reflectedLight.directDiffuse *= 1.0 - k;
 		reflectedLight.indirectSpecular *= mix( 1.0, open, k );
 		reflectedLight.directSpecular = mix( reflectedLight.directSpecular, hot, k );
+	} else if ( giFall.x > 0.0 ) {
+		float fall = 1.0 + giFall.x * ( 2.0 * smoothstep( - 0.1, 1.05, wp.y / giFall.y ) - 1.3 );
+		reflectedLight.directDiffuse *= fall; reflectedLight.indirectDiffuse *= fall;
 	}
 }`;

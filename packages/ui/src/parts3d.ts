@@ -21,6 +21,8 @@ export interface MatOpts {
   metal?: boolean;
   /** 0 mirror to 1 matte. */
   rough?: number;
+  /** Polished plastic or glass over something (a pump's face, a light's cover): how rough, 0 a mirror. Takes the studio's lights whole. */
+  gloss?: number;
   map?: THREE.Texture; alphaMap?: THREE.Texture; roughMap?: THREE.Texture; bump?: THREE.Texture; bumpScale?: number;
   /** The map's colors also glow (lit logos). */
   emap?: boolean;
@@ -45,7 +47,7 @@ export interface Kit {
  * stage: a part's own finish (metal, rough) still tells metal from plastic, but no face turns into a white mirror of the
  * room. Glass keeps its smooth surface and takes the same small share of the room.
  */
-export const MATTE = { env: 0.7, minRough: 0.4, metal: 0.8, metalEnv: 0.85, metalMinRough: 0.3 };
+export const MATTE = { env: 0.7, minRough: 0.34, metal: 1, metalEnv: 1.15, metalMinRough: 0.16 };
 
 /**
  * What every material in every 3D view shares, set from the scene's theme: how light black is drawn (SceneTheme.blackLevel)
@@ -55,6 +57,8 @@ export const MATTE = { env: 0.7, minRough: 0.4, metal: 0.8, metalEnv: 0.85, meta
 export const LOOK = {
   // The light theme's values (themes.ts) until a PC view sets its theme's.
   edgeColor: { value: new THREE.Color("#ffffff") }, edgeStrength: { value: 0.3 }, blackLevel: { value: 0.036 },
+  /** What the glass shows of the room's two tall lights. */
+  gleam: { value: new THREE.Color(0.07, 0.07, 0.075) },
 };
 /**
  * How far into a wall the case's own light (gi/volume.ts) reaches, so the wall's inner face is always in it and its outer face never is:
@@ -79,7 +83,9 @@ export function lookShader(m: THREE.Material) {
       .replace("#include <color_fragment>", "#include <color_fragment>\n#ifndef USE_MAP\ndiffuseColor.rgb = mix(vec3(blackLevel), vec3(1.0), diffuseColor.rgb);\ndiffuseColor.rgb = min(diffuseColor.rgb, 0.04 + 0.92 * diffuseColor.rgb);\n#endif")
       // Plastic, paint and solder mask have a fine texture that breaks up the sheen a perfectly smooth face would show: they
       // take half the reflections, or a black board mirrors the lights and reads as dark metal. Bare metal keeps all its own.
-      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n#ifdef STANDARD\nmaterial.specularColor *= mix(0.5, 1.0, metalnessFactor);\n#endif")
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n#if defined( STANDARD ) && ! defined( RIG_GLOSS )\nmaterial.specularColor *= mix(0.5, 1.0, metalnessFactor);\n#endif")
+      // A curve too tight for the screen turns its one bright line into a row of dots: there the shine is spread out instead.
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n#ifdef STANDARD\n{ float bend = length(fwidth(normal)); reflectedLight.directSpecular /= 1.0 + 5.0 * bend; reflectedLight.indirectSpecular /= 1.0 + 1.5 * bend; }\n#endif")
       .replace("#include <opaque_fragment>", `{
         float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float facing = saturate(dot(normal, normalize(vViewPosition)));
@@ -88,7 +94,12 @@ export function lookShader(m: THREE.Material) {
         float turn = fwidth(facing), curve = smoothstep(0.004, 0.03, turn) * (1.0 - smoothstep(0.2, 0.5, turn));
         outgoingLight += edgeColor * edgeStrength * curve * smoothstep(0.8, 1.0, 1.0 - facing) * (1.0 - smoothstep(0.04, 0.3, lum));
       }
-      #include <opaque_fragment>`);
+      // A light far brighter than white would win every pixel its edge only grazes, and the edge would step.
+      outgoingLight = min(outgoingLight, vec3(2.4));
+      #include <opaque_fragment>`)
+      // Holes too small to draw one by one melt into an even sheet sooner than the screen's own sampling would have them: left
+      // to that, mesh draws waves and stripes that crawl as the PC turns.
+      .replace("#include <alphamap_fragment>", "#ifdef USE_ALPHAMAP\ndiffuseColor.a *= texture2D(alphaMap, vAlphaMapUv, 1.1).g;\n#endif");
   };
   m.customProgramCacheKey = () => "rig-edge";
 }
@@ -107,6 +118,7 @@ export function realMaterial(color: THREE.ColorRepresentation, o: MatOpts = {}):
   // Bare metal (aluminium trim, fins, heatpipes) is satin, not matte: a little smoother and a little more of the room,
   // so its chamfers carry a soft line of light. Plastic and paint stay matte.
   if (bare) { m.roughness = MATTE.metalMinRough + (1 - MATTE.metalMinRough) * (o.rough ?? 0.6); m.envMapIntensity = MATTE.metalEnv; }
+  if (o.gloss !== undefined) { m.roughness = o.gloss; m.envMapIntensity = 1; m.defines = { ...m.defines, RIG_GLOSS: "" }; }
   m.opacity = op;
   m.transparent = op < 1 || !!o.cutout;
   m.depthWrite = op >= 0.5 && !o.cutout;
@@ -142,10 +154,24 @@ function glassShader(m: THREE.MeshStandardMaterial, op: number) {
   m.premultipliedAlpha = true;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.glassBase = { value: Math.max(op, 0.01) };
+    sh.uniforms.gleam = LOOK.gleam;
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float glassBase;")
+      .replace("#include <common>", "#include <common>\nuniform float glassBase;\nuniform vec3 gleam;")
       .replace("#include <opaque_fragment>", `outgoingLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * diffuseColor.a * ${GLASS.haze.toFixed(3)}
         + (reflectedLight.directSpecular + reflectedLight.indirectSpecular) * saturate(diffuseColor.a / glassBase);
+      {
+        // Two tall soft lights in the room, mirrored in the pane: a broad slanted band and a narrow one beside it. They stand
+        // where the pane's own flat reflection puts them, so they slide across it as the PC turns.
+        vec3 at = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz, away = normalize(at - cameraPosition);
+        vec3 face = normalize((vec4(normal, 0.0) * viewMatrix).xyz), back = reflect(away, face);
+        vec3 side = abs(face.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+        float far = 14.0 / max(0.12, dot(back, face));
+        vec3 on = at + back * far;
+        float s = dot(on, side) + on.y * 0.8, band = mod(s + 9.0, 22.0), w = fwidth(s) + 0.12;
+        float lit = smoothstep(0.0, w, band) * (1.0 - smoothstep(4.6, 4.6 + w, band)) * (0.35 + 0.13 * band) + 0.8 * smoothstep(5.6, 5.6 + w, band) * (1.0 - smoothstep(6.3, 6.3 + w, band));
+        float graze = pow(1.0 - saturate(dot(-away, face)), 3.0);
+        outgoingLight += gleam * lit * (1.0 + 4.0 * graze) * saturate(diffuseColor.a / glassBase);
+      }
       #include <opaque_fragment>`)
       .replace("#include <premultiplied_alpha_fragment>", "");
   };
@@ -575,7 +601,7 @@ function strutGeometry(a0: number, r0: number, r1: number, w: number, z0: number
  *  axle to the tips). Used only by a view that turns the lamps up. */
 const bladeGlow = () => canvasTex("fan-blade-glow", 4, 64, (g, w, h) => {
   const grad = g.createLinearGradient(0, h, 0, 0);
-  grad.addColorStop(0, "#1c1c1c"); grad.addColorStop(0.4, "#2a2a2a"); grad.addColorStop(0.7, "#8a8a8a"); grad.addColorStop(1, "#ffffff");
+  grad.addColorStop(0, "#101010"); grad.addColorStop(0.3, "#303030"); grad.addColorStop(0.65, "#7c7c7c"); grad.addColorStop(0.9, "#c4c4c4"); grad.addColorStop(1, "#ffffff");
   g.fillStyle = grad; g.fillRect(0, 0, w, h);
 });
 
@@ -735,7 +761,7 @@ const gpuDesigns: Record<string, GpuDesign> = {
     edge: "GEFORCE RTX", edgeColor: "#f4f6f8", edgeLit: 1.4, backText: "", flow: true,
   },
   generic: {
-    shroud: ["#25272a", false, 0.55], trim: ["#50545b", false, 0.5], rim: ["#2e3135", false, 0.5], back: ["#2b2d31", false, 0.55], bracket: ["#b9bcc0", true, 0.5],
+    shroud: ["#25272a", false, 0.55], trim: ["#a3a8b0", true, 0.28], rim: ["#2e3135", false, 0.5], back: ["#2b2d31", false, 0.55], bracket: ["#94989f", true, 0.45],
     fins: "#a3a8ae", depth: 0.32, wall: 0.45, rise: [0.3, 0.82], rimW: 0.022,
     fan: { blades: 9, blade: "#1b1c1e", hub: "#1b1c1e", sweep: -0.55, fill: 0.8 },
     edgeColor: "#c9ccd1", edgeLight: "white", flow: true,
@@ -1120,7 +1146,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     P.add(finMat, finUV(boxAt(n0, n1, finBottom, low, fz0, fz1)));
     P.add(finMat, finUV(boxAt(n0, n1, low, finTop, fz0, Hc - 0.2)));
     // Nickel heatpipes: out from under the rise, along the near stack, over the gap and into the far one
-    const pipeMat = fin(["#9a9ea4", true, 0.5]), r = 0.027, room = finTop - finBottom, nPipes = room > 0.27 ? 3 : 2, near = xA - 0.1;
+    const pipeMat = fin(["#cdd0d5", true, 0.1]), r = 0.027, room = finTop - finBottom, nPipes = room > 0.27 ? 3 : 2, near = xA - 0.1;
     for (let i = 0; i < nPipes; i++) {
       const y = finTop - 0.042 - ((room - 0.085) / (nPipes - 1)) * i * 0.8, za = Hc - 0.084, x1 = n0 - 0.03 - i * 0.03;
       const path = [[near, za], [x1 - 0.06, za], [x1 - 0.045, za - 0.002], [x1 - 0.014, za - 0.018], [x1, za - 0.05], [x1, za - 0.16]].map(([x, z]) => new THREE.Vector3(x, y, z));
@@ -1592,9 +1618,7 @@ function pumpBlock(kit: Kit, c: CoolerShape, clear?: number) {
   // The ring and the glass sit in the cap's rim.
   const ring = new THREE.Mesh(turned([[0.2785, z1 - 0.01], [0.2775, z1 - 0.003], [0.274, z1 - 0.0015], [0.264, z1 - 0.0015], [0.261, z1 - 0.004]], 80), lamp(kit));
   g.add(ring);
-  const glassMat = kit.M("#0d0e10", { rough: 0.1 });
-  // Smoother than anything else on the cooler, so it reads as glass: one soft reflection slides over it as the PC turns.
-  if ("roughness" in glassMat) (glassMat as THREE.MeshStandardMaterial).roughness = 0.16;
+  const glassMat = kit.M("#0d0e10", { gloss: 0.07 });
   const glass = new THREE.Mesh(turned([[0.262, z1 - 0.004], [0.256, z1 + 0.001], [0.19, z1 + 0.004], [0.1, z1 + 0.006], [0, z1 + 0.007]], 64), glassMat);
   g.add(glass);
   // The elbows come off a block that grows out of the cap's side.
@@ -1740,7 +1764,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
       const x = k === 0 ? -coreLen / 2 + 0.036 : k === n ? coreLen / 2 - 0.036 : (at(k) + at(k - 1)) / 2;
       const d = screwHead(0.019);
       if (s < 0) d.rotateY(Math.PI);
-      list.push([d.translate(x, (y0 + y1) / 2, s * (half - 0.006)), "#54575c"]);
+      list.push([d.translate(x, (y0 + y1) / 2, s * (half - 0.006)), "#a2a6ad"]);
     }
   }
   // The fans' screw holes along both flanges.

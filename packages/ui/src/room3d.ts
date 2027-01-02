@@ -38,25 +38,27 @@ export function bakeRoom(renderer: THREE.WebGLRenderer): THREE.Texture {
     geos.push(g); mats.push(m);
   };
   // The same on the left as on the right, since a view may be lit from either side (aimRig).
-  panel(13, 7, [0, 15, 4], STUDIO.key);            // the big softbox overhead, a little to the front
+  panel(11, 4.6, [0, 15, 4], STUDIO.key);            // the big softbox overhead, a little to the front
   panel(18, 2.4, [0, 9, -13], STUDIO.strip * 0.7);  // a long strip high behind: a line along top edges
   panel(16, 6, [0, 4, 15], STUDIO.bounce);           // a broad white card behind the camera: front faces of metal stay bright
   // A long strip high in front, over the camera: an edge between a top and the face toward the camera mirrors it, so
   // chamfers and rounded edges carry a line of satin light that the faces either side don't.
-  panel(22, 4, [0, 12.5, 8], STUDIO.chamfer);
+  panel(22, 2.2, [0, 12.5, 8], STUDIO.chamfer);
   for (const sx of [-1, 1]) {
-    panel(2.6, 11, [sx * 13, 5, -6], STUDIO.strip); // tall strips behind on each side: the rim along the far edges
-    panel(6, 4, [sx * 11, 2.5, 9], STUDIO.fill, 0xdfe8ff); // cool cards low in front: fill
+    panel(1.5, 11, [sx * 13, 5, -6], STUDIO.strip); // tall strips behind on each side: the rim along the far edges
+    // Tall soft lights beside the camera: a long upright gleam on round metal and polished faces.
+    panel(2.2, 9, [sx * 8.5, 5.5, 12], STUDIO.side);
+    panel(6, 4, [sx * 11, 2.5, 9], STUDIO.fill, 0xf1f4ff); // cool cards low in front: fill
   }
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const texture = pmrem.fromScene(room, 0.035).texture;
+  const texture = pmrem.fromScene(room, 0.012).texture;
   pmrem.dispose();
   for (const g of geos) g.dispose();
   for (const m of mats) m.dispose();
   return texture;
 }
 /** How bright the studio's sweep and panels are (linear; white paper under the key is about 1). */
-export const STUDIO = { top: 0.4, horizon: 0.2, floor: 0.04, key: 4, strip: 3.2, fill: 1.0, bounce: 0.45, chamfer: 5 };
+export const STUDIO = { top: 0.4, horizon: 0.2, floor: 0.04, key: 7, strip: 6, side: 4, fill: 1.0, bounce: 0.45, chamfer: 9 };
 
 /**
  * How every 3D view turns light into colour on screen. A white case and black parts share one picture, and a film curve
@@ -99,14 +101,14 @@ export interface RigLevels { hemi: number; key: number; rim: number; fill?: numb
 /** The light rig, added to `scene`. Its strengths come from a theme (setRig). */
 export function lightRig(scene: THREE.Scene): Rig {
   const hemi = new THREE.HemisphereLight(0xffffff, 0x5c5f66, 0.4);
-  const key = new THREE.DirectionalLight(0xfffcf7, 2);
+  const key = new THREE.DirectionalLight(0xfffefb, 2);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.012;
   key.shadow.radius = 3;
   const rim = new THREE.DirectionalLight(0xffffff, 0.6);
-  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.35);
+  const fill = new THREE.DirectionalLight(0xf1f4ff, 0.35);
   scene.add(hemi, key, key.target, rim, rim.target, fill, fill.target);
   const rig = { hemi, key, rim, fill };
   aimRig(rig, 1, new THREE.Sphere(new THREE.Vector3(), 8));

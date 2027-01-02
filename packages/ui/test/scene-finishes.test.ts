@@ -84,7 +84,7 @@ describe("the 3D PC's finishes", () => {
       const metal = new Map<string, Set<string>>();
       for (const p of parts) {
         const m = matOf(p);
-        expect([0, 0.8]).toContain(m.metalness);
+        expect([0, 1]).toContain(m.metalness);
         if (m.metalness) metal.set(p.userData.part, (metal.get(p.userData.part) ?? new Set()).add(m.color.getHexString()));
       }
       // Fans, power supply and memory are plastic and paint through and through; the case's ports are its only bare steel.

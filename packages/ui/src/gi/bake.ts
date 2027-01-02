@@ -20,7 +20,7 @@ export interface Sky {
   key: { dir: [number, number, number]; cos: number; glow: number };
 }
 export interface Grid { min: [number, number, number]; max: [number, number, number]; n: [number, number, number] }
-export interface FloorSpec { x0: number; z0: number; w: number; d: number; nx: number; nz: number; y: number }
+export interface FloorSpec { x0: number; z0: number; w: number; d: number; nx: number; nz: number; y: number; /** The light on the floor is drawn, not the shadow. */ lit?: boolean }
 /** A glowing sheet: its middle, its two half sides, and its light from both faces. Rays are sent to it, not left to find it by chance. */
 export interface Lamp { at: [number, number, number]; u: [number, number, number]; v: [number, number, number]; glow: [number, number, number] }
 export interface BakeJob { soup: Soup; sky: Sky; lamps: Lamp[]; grid: Grid; floor: FloorSpec; rays: number; bounces: number }

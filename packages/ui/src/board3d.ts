@@ -584,7 +584,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         // A power stage heatsink, built lying along X with its tall side toward +Y (the board's edge) and turned for the one
         // beside the ports: a slope of slanted fins facing the processor, held between solid ends under a lighter spine.
         const along = W >= H, L = along ? W : H, T = along ? H : W;
-        const body = M(TONE.sink, { rough: 0.5 }), deep = M(TONE.deep, { rough: 0.7 }), plate = M(TONE.plate, { rough: 0.5 });
+        const body = M(TONE.sink, { rough: 0.2 }), deep = M(TONE.deep, { rough: 0.7 }), plate = M(TONE.plate, { rough: 0.5 });
         const b = new Batch(), put = (mat: THREE.Material) => (geo: THREE.BufferGeometry) => { b.add(geo, mat, along ? undefined : QUARTER); };
         const y0 = -T / 2, y1 = T / 2, slope = T * 0.42;
         put(deep)(chamferSlab(cutRect(L, T), 0.03, 0.004));
@@ -660,7 +660,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         // An M.2 heatsink, drawn along X and turned when the slot stands up: a dark base, a painted plate whose middle is cut
         // into slanted ribs, a lighter end, its screw, and the slot's name.
         const along = W >= H, L = along ? W : H, T = along ? H : W, turn = along ? undefined : QUARTER;
-        const b = new Batch(), body = M(TONE.sink, { rough: 0.5 }), deep = M(TONE.deep, { rough: 0.7 });
+        const b = new Batch(), body = M(TONE.sink, { rough: 0.2 }), deep = M(TONE.deep, { rough: 0.7 });
         b.add(chamferSlab(pts(rect(-L / 2, L / 2, -T / 2, T / 2, Math.min(0.03, T * 0.15))), 0.036, 0.006), deep, turn);
         const plan = rect(-L / 2 + 0.006, L / 2 - 0.006, -T / 2 + 0.006, T / 2 - 0.006, Math.min(0.028, T * 0.14));
         const put = (p: Pt[], z0: number, z1: number, mat: THREE.Material) => { if (p.length > 2) b.add(chamferSlab(pts(p), z1 - z0, Math.min(0.006, T * 0.1)).translate(0, 0, z0), mat, turn); };
@@ -684,7 +684,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         // one in the lighter grey.
         const k = Math.min(0.07, W * 0.2, H * 0.2);
         const shape = (i: number): Pt[] => [[-W / 2 + i, -H / 2 + k], [-W / 2 + k, -H / 2 + i], [W / 2 - i, -H / 2 + i], [W / 2 - i, H / 2 - k], [W / 2 - k, H / 2 - i], [-W / 2 + i, H / 2 - i]];
-        const b = new Batch(), body = M(TONE.sink, { rough: 0.5 }), deep = M(TONE.deep, { rough: 0.7 }), plate = M(TONE.plate, { rough: 0.5 });
+        const b = new Batch(), body = M(TONE.sink, { rough: 0.2 }), deep = M(TONE.deep, { rough: 0.7 }), plate = M(TONE.plate, { rough: 0.5 });
         b.add(chamferSlab(pts(shape(0)), 0.05, 0.01), deep);
         const put = (p: Pt[], z0: number, z1: number, mat: THREE.Material) => { if (p.length > 2) b.add(chamferSlab(pts(p), z1 - z0, 0.008).translate(0, 0, z0), mat); };
         const plan = shape(0.012), gap = 0.014, x = (f: number) => W * f;
