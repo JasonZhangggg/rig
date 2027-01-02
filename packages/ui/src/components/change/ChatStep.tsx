@@ -3,7 +3,7 @@
 // undo and the risk. What runs is open before Apply can be pressed. Once it ran, the card says first whether it worked.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, DOWNLOAD_WORDS, errorReason, helperStep, rulesVersion, settingValue, stepStand, taintedReason, type HelperStep, type Proposal, type RecipeStep, type Refused, type StepOutcome, type StepStand, type Verdict } from "@rig/core";
+import { checkStep, currentCommand, DOWNLOAD_WORDS, errorReason, helperStep, outsideReason, rulesVersion, settingValue, stepStand, taintedReason, type HelperStep, type Proposal, type RecipeStep, type Refused, type StepOutcome, type StepStand, type Verdict } from "@rig/core";
 import { DownloadDone, keptBy } from "./DownloadDone";
 import { DownloadProgress, isDownload } from "./DownloadProgress";
 import { ElsewhereFoot, lookOf, OutsideText, touchRow, useBusy, useStale, type Look, type Ready } from "./look";
@@ -68,7 +68,8 @@ function statusOf(t: Pick<Told, "helper" | "look" | "verdict" | "outcome" | "dec
 
 /** What the card says about a step, from Rig's own check of it, the helper's read and what came of it. */
 function useTold(p: ChatStepProps): Told {
-  const helper = p.step.kind === "recipe" ? helperStep(p.step) : p.step;
+  // Until it's made, a change an older Rig wrote shows the script that would run now.
+  const helper = p.step.kind === "recipe" ? helperStep(p.step) : p.step.kind === "command" && !p.outcome ? { ...p.step, cmd: currentCommand(p.step.cmd) } : p.step;
   const fresh = p.preview?.outcome === "ready" ? p.preview : undefined;
   const old = useStale(fresh?.expiresAt);
   const no = (refused: Refused): Told => ({ step: p.step, helper: typeof helper === "string" ? undefined : helper, verdict: refused, refused, declined: false, title: "Rig won't make this change", status: { text: "Nothing changed", tone: "quiet" } });
@@ -150,7 +151,7 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
   // Rig reads what a setting is now; what it becomes is only known from the script, so the card says where to look.
   const unknown = ready && cmd?.touches.some((x, i) => x.kind !== "other" && rows[i]?.before !== undefined && rows[i].after === undefined);
   const words = look.red.words ?? redWords(look.red.kind, p.word);
-  const reasons = red ? saidOnce(look.red.reasons, look.red.kind, look.title, look.does, look.red.instead) : [];
+  const reasons = red ? saidOnce(look.red.reasons, look.red.kind, look.title, look.does, { ...look.red.instead, [taintedReason]: outsideReason(p.outside) ?? taintedReason }) : [];
   const tick = red ? look.confirm(ready) : null;
   const ok = armed && (!red || (typed.trim().toLowerCase() === words.word && (!tick || ticked)));
   const seen = t.helper!.kind === "command" ? "exactly what runs" : "exactly what changes";
@@ -165,7 +166,7 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
         </div>
       )}
       {/* After outside text a red card's own reasons say why it asks for the word, so the general note isn't repeated. */}
-      {p.tainted && !(t.verdict.status === "allowed" && t.verdict.reasons.includes(taintedReason)) && <OutsideText />}
+      {p.tainted && !(t.verdict.status === "allowed" && t.verdict.reasons.includes(taintedReason)) && <OutsideText read={p.outside} />}
       <dl className="cs-facts">
         <Does look={look} />
         <Row label="Changes">

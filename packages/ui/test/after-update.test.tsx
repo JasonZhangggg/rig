@@ -3,7 +3,7 @@
 // follows the cards, repairs show only for this PC, and the history is read once per visit.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { Change } from "@rig/core";
+import { recipeCommand, type Change, type Command } from "@rig/core";
 import { DemoClient, demoApply, demoCards } from "@rig/core/demo";
 
 import { openSheet } from "./safety-sheet";
@@ -65,6 +65,24 @@ describe("a change an update put back", () => {
     expect(within(sheet).queryByRole("button", { name: "Apply" })).toBeNull();
     expect(within(sheet).getByRole("region", { name: "Changes a registry value" })).toBeTruthy();
     expect(document.activeElement).not.toBe(document.body);
+  });
+
+  // An older Rig's policy script stopped itself on any PC with Windows 11 24H2, so making one again always failed.
+  it("makes an older Rig's policy change again with today's script, and reads as made again", async () => {
+    fast();
+    const client = new DemoClient();
+    putBack(client, ["registry"]);
+    const kept = pcsOf(client)["demo-atlas"].changes.find((c) => c.id === "kept")!.applied[0] as unknown as { step: { cmd: Command } };
+    const now = recipeCommand({ kind: "recipe", id: "edgeStartupBoost", params: { state: "off" } }) as Command;
+    const refuses = "{ throw 'This PC is managed by a work or school (it is joined to a domain or enrolled in device management), so Rig won''t change its policies. Ask whoever manages it.' }";
+    kept.step = { ...kept.step, cmd: { ...now, run: `if (Get-CimInstance -ClassName Win32_ComputerSystem -Filter 'PartOfDomain = TRUE') ${refuses}\nif (Get-ChildItem -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Enrollments') ${refuses}\n${now.run}` } };
+    const read = vi.spyOn(client, "previewStep");
+    await show("changes", client);
+    const row = await keptRow();
+    const sheet = opened(row);
+    await makeAgain(sheet);
+    expect(read.mock.calls[0][1]).toMatchObject({ kind: "command", cmd: { run: now.run } });
+    await waitFor(() => expect(meta(row)).toBe("By you. You made it again after the update."));
   });
 
   it("keeps the button for a step not made again yet", async () => {

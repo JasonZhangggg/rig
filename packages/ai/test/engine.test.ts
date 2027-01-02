@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AiUnavailable, type AiData, type AiHost, type AiMode, type ChatEvent, type ChatRequest, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun,
-  type McpHost, type McpPeer, type PcRead, type RigAi,
+  outsideNotice, type McpHost, type McpPeer, type PcRead, type RigAi,
 } from "@rig/core";
 import { createRigAi } from "../src/engine";
-import { SEAL } from "../src/context";
+import { SEAL, sealFor } from "../src/context";
 import { anthropic, ask, atlas, host, memoryData, of, said } from "./harness";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
@@ -268,6 +268,26 @@ function fetchedThen(page: { url: string; text: string }, tool: string, input: u
   });
 }
 
+/** The same shape again: each call to one of Rig's tools in a message of its own, then the answer. */
+function calledThen(calls: { name: string; input: unknown }[], answer: string): Lines {
+  const ev = (event: Record<string, unknown>) => ({ type: "stream_event", event, parent_tool_use_id: null });
+  return [
+    ...calls.flatMap(({ name, input }, n): Lines => {
+      const call = { type: "tool_use", id: `toolu_c${n}`, name: `mcp__rig__${name}`, input };
+      return [
+        ev({ type: "message_start", message: { id: `msg_${n}`, type: "message", role: "assistant", content: [], stop_reason: null } }),
+        ev({ type: "content_block_start", index: 0, content_block: { ...call, input: {} } }),
+        ev({ type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify(input) } }),
+        { type: "assistant", message: { id: `msg_${n}`, role: "assistant", content: [call] }, parent_tool_use_id: null },
+        ev({ type: "content_block_stop", index: 0 }),
+        { type: "user", message: { role: "user", content: [{ tool_use_id: call.id, type: "tool_result", content: [] }] }, parent_tool_use_id: null },
+      ];
+    }),
+    { type: "assistant", message: { id: "msg_end", role: "assistant", content: [{ type: "text", text: answer }] }, parent_tool_use_id: null },
+    { type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", api_error_status: null, result: answer },
+  ];
+}
+
 const result = (r: Record<string, unknown>) => [{ type: "result", subtype: "success", is_error: false, api_error_status: null, ...r }];
 
 async function claudeCodeAi(fake: ReturnType<typeof claudeCode>) {
@@ -310,7 +330,7 @@ describe("your own Claude Code", () => {
     expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
     expect(JSON.stringify(fake.answers)).toContain("This chat has read outside text");
     expect(of(events, "activity").map((e) => e.text)).toContain("Searching the web for “clean up old installers”");
-    expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+    expect(of(events, "seal")).toEqual([{ type: "seal", seal: sealFor(["web"]) }]);
   });
 
   it("offers a download only for an address on a page Claude Code read in this answer", async () => {
@@ -363,6 +383,47 @@ describe("your own Claude Code", () => {
     expect(clean[0].proposal.tainted).toBeUndefined();
     const after = await collect(ai, { ...live, messages: [...ask("Clean up"), { from: "rig", text: "I searched.", seal: SEAL.tainted }, ...ask("Delete it then")] });
     expect(of(after, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
+  });
+
+  // Jason's chat: no page on the web was read, only the PC, and the card still talked about a web page.
+  describe("a card made after looking only at this PC", () => {
+    const registry = { name: "read_pc", input: { kind: "registry", key: "HKCU\\System\\GameConfigStore", value: "GameDVR_Enabled" } };
+    const gameBar = { name: "read_pc", input: { kind: "cmdlet", command: "Get-AppxPackage -Name Microsoft.XboxGamingOverlay" } };
+    const card = { name: "propose_change", input: { title: "Turn off background recording", why: "Game Bar isn't installed.", steps: [{ recipe: { id: "backgroundRecording", params: { state: "off" } } }] } };
+    const read = async (reads: PcRead[]) => reads.map((r) => ({ id: r.id, ok: true as const, text: r.kind === "registry" ? '{"data":1}' : "" }));
+    /** The card of an answer that made these calls, and the sentence on it. */
+    const cardAfter = async (calls: { name: string; input: unknown }[], before: ChatRequest["messages"] = []) => {
+      const { ai, live } = await claudeCodeAi(claudeCode(() => calledThen([...calls, card], "I put a card above.")));
+      const events = await collect(ai, { ...live, recipes: true, messages: [...before, ...ask("Should background recording be off?")] }, read);
+      const [{ proposal }] = of(events, "proposal");
+      return { proposal, notice: proposal.tainted ? outsideNotice(proposal.outside) : null, reply: { from: "rig" as const, text: said(events), seal: of(events, "seal")[0].seal } };
+    };
+
+    it("says a command on this PC was read, not a web page, on this card and on one in the next answer", async () => {
+      expect((await cardAfter([registry])).proposal.tainted).toBeUndefined();
+
+      const first = await cardAfter([registry, gameBar]);
+      expect(first.proposal.tainted).toBe(true);
+      expect(first.notice).toBe("Rig read what a command on this PC printed before suggesting this. Check it's what you asked for.");
+
+      // The next question reads nothing new: the chat still counts, and still for the same reason.
+      const next = await cardAfter([], [...ask("Why does my game stutter?"), first.reply]);
+      expect(next.proposal.tainted).toBe(true);
+      expect(next.notice).toBe(first.notice);
+    });
+
+    it("names the web page too once one was read, and keeps the general words when Rig can't tell", async () => {
+      const first = await cardAfter([gameBar]);
+      const { ai, live } = await claudeCodeAi(claudeCode(() => searchedThen("propose_change", deleteFolder, "Review it.")));
+      const [{ proposal }] = of(await collect(ai, { ...live, messages: [...ask("Why does my game stutter?"), first.reply, ...ask("Delete it then")] }), "proposal");
+      expect(proposal).toMatchObject({ tier: 3, tainted: true });
+      expect(outsideNotice(proposal.outside)).toBe("Rig read a web page and what a command on this PC printed before suggesting this. Check it's what you asked for.");
+
+      // An answer kept by an older Rig says only that something was read.
+      const old = await cardAfter([gameBar], [...ask("Hi"), { ...first.reply, seal: "device:tainted" }]);
+      expect(old.proposal.tainted).toBe(true);
+      expect(old.notice).toBe("This was suggested after reading outside text, like a web page. Check it's what you asked for.");
+    });
   });
 
   it("answers Rig's tools only for the run's own session, and taints a call it can't place in Claude Code's stream", async () => {

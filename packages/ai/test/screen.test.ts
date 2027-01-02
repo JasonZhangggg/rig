@@ -1,7 +1,7 @@
 // Ask changing a setting that only an app's window has: it looks first, then proposes a change from that look.
 import { describe, expect, it } from "vitest";
 import type { PcRead, PcReadResult, ScreenLook } from "@rig/core";
-import { SEAL } from "../src/context";
+import { sealFor } from "../src/context";
 import { ask, chatSetup, lastToolResults, of } from "./harness";
 import type { FakeRound } from "../src/testing";
 
@@ -61,7 +61,7 @@ describe("driving an app's window", () => {
     expect(lastToolResults(seen[1])).toContain("this chat now counts as having read outside text");
     expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
     expect(lastToolResults(seen[2])).toContain("This chat has read outside text");
-    expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+    expect(of(events, "seal")).toEqual([{ type: "seal", seal: sealFor(["app"]) }]);
   });
 
   it("counts a look the helper stopped on, or an answer with no look, as outside text unless the helper says it's clean", async () => {
@@ -69,12 +69,12 @@ describe("driving an app's window", () => {
       ok: true, text: "", look: { refused: "Rig couldn't find Output dynamic range.", shows: ["Adjust desktop size"], clean: false },
     });
     expect(lastToolResults(stopped.seen[1])).toContain("Rig stopped: Rig couldn't find Output dynamic range.");
-    expect(of(stopped.events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+    expect(of(stopped.events, "seal")).toEqual([{ type: "seal", seal: sealFor(["app"]) }]);
 
     const none = await looking([{ tool: { name: "drive_app", input: lookAt } }, { text: "." }], { ok: true, text: "whatever the app sent" });
     expect(lastToolResults(none.seen[1])).toContain("The PC didn't answer this look");
     expect(lastToolResults(none.seen[1])).not.toContain("whatever the app sent");
-    expect(of(none.events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+    expect(of(none.events, "seal")).toEqual([{ type: "seal", seal: sealFor(["app"]) }]);
   });
 
   it("refuses a look at a program by its path, from read_pc, or from the website, before asking the PC", async () => {

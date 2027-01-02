@@ -6,8 +6,8 @@ import {
   AiUnavailable, cleanAttachments, lastAsk, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
   type ClaudeCodeRun, type Source,
 } from "@rig/core";
-import { SYSTEM, activityFor, answerSources, describePC, messageText, sawPage, sourceKind, turnsOf, type ChatContext, type ToolSession } from "./chat";
-import { SEAL, chatContext } from "./context";
+import { SYSTEM, activityFor, answerSources, describePC, messageText, noteOutside, outsideOf, sawPage, sourceKind, turnsOf, type ChatContext, type ToolSession } from "./chat";
+import { chatContext, sealFor } from "./context";
 import { MANUAL_RULES, manualQuestion } from "./manuals";
 import { REQUIREMENTS_RULES, checkRequirements, requirementsSchema, type RequirementsReport } from "./requirements";
 import { READER, layoutQuestion, parseReading } from "./boardLayout";
@@ -144,7 +144,7 @@ export class AnswerStream {
       if (b?.type === "text" && this.text) this.say("\n\n");
       if (b?.type === "tool_use" && b.id && b.name) {
         this.calls.set(index, { id: b.id, name: b.name, json: "" });
-        if (WEB.includes(b.name)) this.s.tainted = true;
+        if (WEB.includes(b.name)) noteOutside(this.s, "web");
       }
     }
     if (e.type === "content_block_delta") {
@@ -167,7 +167,7 @@ export class AnswerStream {
     for (const b of msg?.content ?? []) {
       if (b.type === "text" && typeof b.text === "string" && !this.delta) { if (this.text) this.say("\n\n"); this.say(b.text); }
       if (b.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string" && !this.written.has(b.id)) {
-        if (WEB.includes(b.name)) this.s.tainted = true;
+        if (WEB.includes(b.name)) noteOutside(this.s, "web");
         this.call(b.id, b.name, (b.input ?? {}) as Record<string, unknown>);
       }
     }
@@ -247,7 +247,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       const pictures = cleanAttachments(lastAsk(req.messages)?.attachments)
         .flatMap((a) => (a.kind === "image" ? [{ data: a.data, mediaType: a.type as "image/png" | "image/jpeg" }] : []));
       const s: ToolSession = {
-        tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(turn.downloads ?? []), looks: [],
+        tainted: !!turn.tainted, ...(turn.outside ? { outside: turn.outside } : {}), proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(turn.downloads ?? []), looks: [],
         question: lastAsk(req.messages)?.text ?? "", round: 0, resumes: 0,
       };
       if (ctx.computerTaint) ctx.computerTaint.now = () => s.tainted;
@@ -277,7 +277,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       else {
         onEvent({ type: "sources", sources: answerSources(ctx.view.name, [...s.sources.values(), ...stream.sources.values()], req.messages) });
       }
-      onEvent({ type: "seal", seal: s.tainted ? SEAL.tainted : SEAL.clean });
+      onEvent({ type: "seal", seal: sealFor(outsideOf(s)) });
       onEvent({ type: "done" });
     },
 

@@ -84,13 +84,13 @@ describe("firewallCommand", () => {
 describe("policyCommand", () => {
   const gameDvr = { scope: "machine", key: "Microsoft\\Windows\\GameDVR", name: "AllowGameDVR", type: "dword", value: 0 };
 
-  it("sets one value under Software\\Policies, stopping first on a PC a work or school manages", () => {
+  it("sets one value under Software\\Policies, with nothing else in its script", () => {
     const c = built(policyCommand(gameDvr));
     expect(c.does).toBe("Sets the policy AllowGameDVR in HKLM\\Software\\Policies\\Microsoft\\Windows\\GameDVR to 0. It applies to everyone who uses this PC, and some policies only take effect after a restart.");
     const lines = c.run.split("\n");
-    expect(lines[0]).toContain("Win32_ComputerSystem -Filter 'PartOfDomain = TRUE') { throw 'This PC is managed by a work or school");
-    expect(lines[1]).toContain("HKLM:\\SOFTWARE\\Microsoft\\Enrollments");
-    expect(lines.at(-1)).toBe("Set-ItemProperty -LiteralPath 'HKLM:\\Software\\Policies\\Microsoft\\Windows\\GameDVR' -Name 'AllowGameDVR' -Type DWord -Value 0");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^if \(-not \(Test-Path /);
+    expect(lines[1]).toBe("Set-ItemProperty -LiteralPath 'HKLM:\\Software\\Policies\\Microsoft\\Windows\\GameDVR' -Name 'AllowGameDVR' -Type DWord -Value 0");
     expect(c.run).not.toMatch(/gpupdate/i);
     expect(c.touches).toEqual([{ kind: "registry", key: "HKLM\\Software\\Policies\\Microsoft\\Windows\\GameDVR", value: "AllowGameDVR" }]);
     expect(verdict(c)).toMatchObject({ status: "allowed", tier: 2, admin: true });

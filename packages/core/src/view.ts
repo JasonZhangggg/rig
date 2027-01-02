@@ -369,7 +369,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     ...(optane ? { optane } : {}),
     model: { source: "generic", label: laptop ? "Built from your laptop's size" : "Built from your parts' sizes" },
     parts,
-    settings: facts ? { gameMode: facts.gameMode, visualEffects: facts.visualEffects, powerPlans: facts.powerPlans, startupOn: facts.startupApps.filter((a) => a.enabled).length, startup: facts.startupApps.map(({ name, enabled, scope }) => ({ name, enabled, scope })), maxProcessorState: facts.maxProcessorState, ...(facts.powerMode ? { powerMode: facts.powerMode } : {}), ...(facts.gpuPreferences ? { gpuPreferences: facts.gpuPreferences } : {}), ...(bootSummary(facts.boots) ? { boot: bootSummary(facts.boots), boots: cleanBoots(facts.boots) } : {}) } : undefined,
+    settings: facts ? { gameMode: facts.gameMode, visualEffects: facts.visualEffects, powerPlans: facts.powerPlans, startupOn: facts.startupApps.filter((a) => a.enabled).length, startup: facts.startupApps.map(({ name, enabled, scope }) => ({ name, enabled, scope })), maxProcessorState: facts.maxProcessorState, ...(facts.powerMode ? { powerMode: facts.powerMode } : {}), ...(facts.gpuPreferences ? { gpuPreferences: facts.gpuPreferences } : {}), ...(facts.managed ? { managed: true as const } : {}), ...(bootSummary(facts.boots) ? { boot: bootSummary(facts.boots), boots: cleanBoots(facts.boots) } : {}) } : undefined,
     security: facts?.security,
     cleanedAt: id.cleanedAt,
     picks: id.picks,

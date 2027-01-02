@@ -3,7 +3,7 @@
   "about": [
     "Rig's own recipes for common requests, read by shorthand.ts. Curated by hand, never learned from chats. A recipe step is { kind: \"recipe\", id, params }; Rig compiles it to the registry, policy or service shorthand below and checks the command it makes like any other, with the same tier and daily limit. No text from the model reaches a script.",
     "`params`: each one either `values` (a list of words) or `min` and `max` (a whole number in that range, inclusive). `does`: Rig's sentence for the card, by the value of the recipe's one param, or one sentence for a number. `takesEffect`: now, sign out, restart, or app restart (with `app`, the app to close and open again).",
-    "`registry` and `policy` entries take `value` (a map from the param's words to the value written) or `from` (the param whose number is written). `service` takes `startType` the same way. For reading what a setting is now: `bit` (only that bit of the number says it), `same` (other values that mean one of the words), `names` (what other values mean), `unset` (the word a missing value means, where the recipe has no `windows`). `own` is another value to read while the recipe's own isn't set. `needs`: the recipe that must be as Windows comes for this one to do anything.",
+    "`registry` and `policy` entries take `value` (a map from the param's words to the value written) or `from` (the param whose number is written). `service` takes `startType` the same way. For reading what a setting is now: `bit` (only that bit of the number says it), `same` (other values that mean one of the words), `names` (what other values mean), `unset` (the word a missing value means, where the recipe has no `windows`). `own` is another value to read while the recipe's own isn't set; with `forEveryone` it's a policy that, when off, wins over what the recipe sets for the person's account. `needs`: the recipe that must be as Windows comes for this one to do anything.",
     "`script`: Windows changes the setting with a command of its own (shorthands/hibernate.ts, powercfg /hibernate), so Rig runs that, and `registry` is only where it reads the result.",
     "`measure`: the recipe is meant to lighten the PC, so its change gets a before-and-after on the Changes page (measure.ts).",
     "`repair`: a fixed script from shorthands/repair.ts (Windows Update, network, system files) in place of settings; such a recipe takes no params. None can be undone, so each is tier 3.",
@@ -108,12 +108,15 @@
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy", "name": "01", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "gameRecording", "group": "performance", "measure": true, "title": "Game Bar recording", "when": "let Xbox Game Bar record and broadcast games, or stop it for everyone who signs in here",
+      "id": "gameRecording", "group": "performance", "windows": "on", "measure": true, "title": "Game Bar recording", "when": "let Xbox Game Bar record and broadcast your games. Off may also stop Windows asking you to get an app to open an ms-gamingoverlay link when a game starts and Game Bar isn't installed",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Lets Xbox Game Bar record and broadcast games.", "off": "Stops Xbox Game Bar from recording or broadcasting games, for everyone who signs in here."},
+      "does": {"on": "Lets Xbox Game Bar record and broadcast games for your account, unless it's turned off for everyone here.", "off": "Stops Xbox Game Bar from recording and broadcasting games, for your account only."},
       "takesEffect": "restart",
-      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\GameDVR", "name": "AllowGameDVR", "type": "dword", "value": {"on": 1, "off": 0}}],
-      "own": {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "name": "AppCaptureEnabled", "off": "0", "set": "on"}
+      "registry": [
+        {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "name": "AppCaptureEnabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"key": "HKCU\\System\\GameConfigStore", "name": "GameDVR_Enabled", "type": "dword", "value": {"on": 1, "off": 0}}
+      ],
+      "own": {"key": "HKLM\\Software\\Policies\\Microsoft\\Windows\\GameDVR", "name": "AllowGameDVR", "off": "0", "set": "on", "forEveryone": true}
     },
     {
       "id": "hags", "group": "performance", "title": "Hardware-accelerated GPU scheduling", "when": "let the graphics card schedule its own work (Settings, Display, Graphics), which can cut a little lag in games",

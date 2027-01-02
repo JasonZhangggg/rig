@@ -1,9 +1,9 @@
 // Ask looking at the PC before it plans, the steps it can propose, and taint, run on the person's device with their key.
 import { describe, expect, it } from "vitest";
-import { checkStep } from "@rig/core";
+import { checkStep, outsideNotice } from "@rig/core";
 import type { FakeRound } from "../src/testing";
-import { SEAL } from "../src/context";
-import { ask, chatSetup, lastToolResults, of, said, type Said } from "./harness";
+import { SEAL, sealFor } from "../src/context";
+import { ask, atlas, chatSetup, lastToolResults, of, said, type Said } from "./harness";
 
 const THEME = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 const darkMode = {
@@ -85,7 +85,7 @@ describe("looking at the PC before planning", () => {
     expect(t.asked[0][0]).toMatchObject({ kind: "cmdlet" });
     expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
     expect(lastToolResults(t.seen[2])).toContain("This chat has read outside text");
-    expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+    expect(of(events, "seal")).toEqual([{ type: "seal", seal: sealFor(["command"]) }]);
   });
 
   it("goes on after the PC's reads with the history exactly as Claude wrote it, long pages and thinking included", async () => {
@@ -203,6 +203,28 @@ describe("general command steps", () => {
   it("builds a policy step from its shorthand", async () => {
     const policy = await proposal({ policy: { scope: "user", key: "Microsoft\\Windows\\Explorer", name: "DisableSearchBoxSuggestions", type: "dword", value: 1 } });
     expect(policy.p).toMatchObject({ tier: 2, steps: [{ kind: "command", cmd: { touches: [{ kind: "registry", key: "HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer", value: "DisableSearchBoxSuggestions" }] } }] });
+  });
+
+  // Rig once found this out only after the person had approved the change and Windows had asked for permission.
+  it("never puts a policy on a card for a PC a work or school manages, however it's asked for", async () => {
+    const { facts } = await atlas();
+    const key = "HKLM\\Software\\Policies\\Microsoft\\Edge";
+    for (const step of [
+      { policy: { scope: "machine", key: "Microsoft\\Edge", name: "StartupBoostEnabled", type: "dword", value: 0 } },
+      { registry: { key, name: "StartupBoostEnabled", type: "dword", value: 0 } },
+      { recipe: { id: "edgeStartupBoost", params: { state: "off" } } },
+    ]) {
+      const t = await chatSetup([propose([step]), { text: "Ask your IT team." }]);
+      const events = await t.live(ask("Stop Edge starting early"), { facts: { ...facts, managed: "mdm" } as typeof facts, recipes: true });
+      expect(of(events, "proposal"), JSON.stringify(step)).toHaveLength(0);
+      expect(lastToolResults(t.seen[1])).toContain("a work or school manages this PC, so Rig won't change its policies");
+      expect(JSON.stringify(t.seen[0])).toContain("enrolled in its device management");
+    }
+    // The person's own settings still go on a card there, and a policy does where nobody manages the PC.
+    const own = await chatSetup([propose([{ registry: { key: THEME, name: "AppsUseLightTheme", type: "dword", value: 0 } }]), { text: "." }]);
+    expect(of(await own.live(ask("Dark mode"), { facts: { ...facts, managed: "mdm" } as typeof facts }), "proposal")).toHaveLength(1);
+    const home = await chatSetup([propose([{ recipe: { id: "edgeStartupBoost", params: { state: "off" } } }]), { text: "." }]);
+    expect(of(await home.live(ask("Stop Edge starting early"), { facts: { ...facts, managed: null } as typeof facts }), "proposal")).toHaveLength(1);
   });
 
   it("builds device steps from their shorthand and refuses parts Windows needs", async () => {
@@ -396,7 +418,7 @@ describe("general command steps", () => {
       ...Array.from({ length: 4 }, (): FakeRound[] => [propose([{ command: deleteFolder }], "Delete"), { text: "." }]).flat(),
     ]);
     const first = await t.web(ask("What does the cleanup page say?"));
-    expect(of(first, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+    expect(of(first, "seal")).toEqual([{ type: "seal", seal: sealFor(["web"]) }]);
     const reply: Said = { from: "rig", text: said(first), seal: of(first, "seal")[0].seal };
     const clean = await t.web(ask("Thanks"));
     expect(of(clean, "seal")).toEqual([{ type: "seal", seal: SEAL.clean }]);
@@ -409,6 +431,41 @@ describe("general command steps", () => {
     expect(await later({ ...cleanReply, seal: "eyJ0YWludGVkIjpmYWxzZX0.c2lnbmF0dXJl" })).toEqual([true]);
     // A clean answer's mark lets the next answer offer it.
     expect(await later(cleanReply)).toEqual([false]);
+  });
+
+  it("says on the card what was read, for each kind of text that counts as outside text", async () => {
+    const reading = (input: Record<string, unknown>): FakeRound => ({ tool: { name: "read_pc", input } });
+    const sentence = async (round: FakeRound, more: Partial<Said> & { attachments?: unknown[] } = {}) => {
+      const t = await chatSetup([round, propose([{ command: darkMode }]), { text: "." }]);
+      const question = { ...ask("Use dark mode")[0], ...more } as Said;
+      const p = of(await t.live([question]), "proposal")[0].proposal;
+      expect(p.tainted).toBe(true);
+      return outsideNotice(p.outside);
+    };
+    const says = (what: string) => `Rig read ${what} before suggesting this. Check it's what you asked for.`;
+    expect(await sentence({ blocks: [webFetch], tool: { name: "show_steps", input: { steps: ["Open Settings."] } } })).toBe(says("a web page"));
+    expect(await sentence(reading({ kind: "script", script: "Get-Service | Select-Object Name" }))).toBe(says("what a command on this PC printed"));
+    expect(await sentence(reading({ kind: "registry", key: "HKCU\\Environment" }))).toBe(says("settings and details on this PC"));
+    expect(await sentence(reading({ kind: "cim", class: "Win32_Service", properties: ["Name", "Description"] }))).toBe(says("settings and details on this PC"));
+    expect(await sentence(reading({ kind: "screens" }))).toBe(says("settings and details on this PC"));
+    expect(await sentence({ tool: { name: "read_timeline", input: { text: true } } })).toBe(says("logs on this PC"));
+    expect(await sentence({ tool: { name: "search_manuals", input: { query: "dark mode" } } })).toBe(says("a manual"));
+    expect(await sentence({ tool: { name: "read_recording", input: {} } })).toBe(says("a recording from this PC"));
+    expect(await sentence({ tool: { name: "app_windows", input: {} } })).toBe(says("app windows on this PC"));
+    // A file on the question itself: nothing else was read.
+    expect(await sentence(reading({ kind: "registry", key: THEME }), { attachments: [{ name: "crash.log", kind: "text", type: "text/plain", size: 5, data: "crash" }] })).toBe(says("a picture or file you attached"));
+  });
+
+  it("still marks the chat, in the general words, when an answer's mark names something this Rig doesn't know", async () => {
+    const t = await chatSetup(Array.from({ length: 6 }, (): FakeRound[] => [propose([{ command: darkMode }]), { text: "." }]).flat());
+    const after = async (seal: string) => {
+      const p = of(await t.live([...ask("Hi"), { from: "rig", text: "Hello.", seal }, ...ask("Use dark mode")]), "proposal")[0].proposal;
+      return p.tainted ? outsideNotice(p.outside) : null;
+    };
+    const general = "This was suggested after reading outside text, like a web page. Check it's what you asked for.";
+    expect(await after("device:tainted:command")).toBe("Rig read what a command on this PC printed before suggesting this. Check it's what you asked for.");
+    for (const seal of ["device:tainted", "device:tainted:", "device:tainted:telepathy", "device:tainted:command,telepathy"]) expect(await after(seal), seal).toBe(general);
+    expect(await after(SEAL.clean)).toBeNull();
   });
 
   it("sends calls beside steps when every step is a fix, and still takes calls from older prompts", async () => {

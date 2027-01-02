@@ -1,4 +1,4 @@
-import type { PreviewReply, Proposal, Step, StepOutcome } from "@rig/core";
+import type { OutsideKind, PreviewReply, Proposal, Step, StepOutcome } from "@rig/core";
 import { ChatCard, ChatTrack } from "./ChatStep";
 import { FixCard } from "./FixCard";
 import { waitingOn } from "./order";
@@ -19,6 +19,8 @@ export interface ChangeCardsProps {
   /** False on the website, where changes can't be made. */
   canApply: boolean;
   tainted?: boolean;
+  /** What kinds of outside text were read (Proposal.outside). */
+  outside?: OutsideKind[];
   /** Opens the review sheet for the proposal's catalog fixes. */
   onReviewFixes: () => Promise<void> | void;
   onDecline: () => void;
@@ -37,7 +39,7 @@ export interface ChangeCardsProps {
 }
 
 /** The card for one proposal: Rig's own fixes as rows, then its other steps on one card that goes through them in order. */
-export function ChangeCards({ proposal: given, previews = [], outcomes = [], pcName, word, canApply, tainted, reviewing, onReviewFixes, onDecline, onUndoFixes, onCommandStep, onSteps, onSkip, onUndoAll }: ChangeCardsProps) {
+export function ChangeCards({ proposal: given, previews = [], outcomes = [], pcName, word, canApply, tainted, outside, reviewing, onReviewFixes, onDecline, onUndoFixes, onCommandStep, onSteps, onSkip, onUndoAll }: ChangeCardsProps) {
   const p: Proposal = { ...given, previews: given.steps.map((_, i) => previews[i] ?? null), outcomes: given.steps.map((_, i) => outcomes[i] ?? null) };
   const at = p.steps.flatMap((s, i) => (s.kind === "fix" ? [] : [i]));
   // A change applied and then undone goes back to waiting, keeping the id of the change it made.
@@ -47,7 +49,7 @@ export function ChangeCards({ proposal: given, previews = [], outcomes = [], pcN
   const stepProps = (i: number) => {
     const w = waitingOn(p, i);
     return {
-      step: p.steps[i] as Exclude<Step, { kind: "fix" }>, preview: p.previews![i], outcome: p.outcomes![i], pcName, word, canApply, tainted, looks: p.looks, declined: p.status === "declined",
+      step: p.steps[i] as Exclude<Step, { kind: "fix" }>, preview: p.previews![i], outcome: p.outcomes![i], pcName, word, canApply, tainted, outside, looks: p.looks, declined: p.status === "declined",
       // Rig's own fixes are on a card of their own, and go first.
       waitsFor: w && p.steps[w.index].kind === "fix" ? { label: "Rig's fixes above", failed: w.failed } : undefined,
       onRead: () => onCommandStep(i, "read"), onApply: () => onCommandStep(i, "apply"), onUndo: (force?: boolean) => onCommandStep(i, force ? "forceUndo" : "undo"), onDecline, onSteps: () => onSteps(i),

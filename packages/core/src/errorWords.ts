@@ -1,7 +1,8 @@
 // Why a change failed, in one plain line, from what PowerShell printed. PowerShell wraps its error at the console's
 // width and follows it with where it happened and its own codes, so the reason is the words before those.
 
-import { MANAGED_WORDS } from "./shorthands/policy";
+/** What an older Rig's policy script said when it stopped on a PC a work or school manages. Now the helper refuses it before it can run. */
+export const MANAGED_WORDS = "This PC is managed by a work or school (it is joined to a domain or enrolled in device management), so Rig won't change its policies. Ask whoever manages it.";
 
 export interface ErrorReason {
   /** The reason, on one line. Empty when nothing was printed. */

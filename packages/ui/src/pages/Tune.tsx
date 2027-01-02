@@ -30,7 +30,7 @@ function useTunePC(): { name: string; pc: TuneInput["pc"]; memoryGb?: number; bo
     memoryGb: memoryGbOf(c.pc),
     pc: {
       kind: c.pc.kind,
-      settings: { startup: c.pc.settings?.startup, powerPlans: c.pc.settings?.powerPlans },
+      settings: { startup: c.pc.settings?.startup, powerPlans: c.pc.settings?.powerPlans, managed: c.pc.settings?.managed },
       drives: c.pc.drives?.filter((d) => d.system).map(({ system, freeGb, sizeGb }) => ({ system, freeGb, sizeGb })),
     },
   }), (a, b) => JSON.stringify(a) === JSON.stringify(b));

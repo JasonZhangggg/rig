@@ -2,7 +2,7 @@
 // and the scripts, from Rig's own check of the step.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { askTitle, recipeCaution, recipeDoes, recipeOf, recipeSetting, settingName, settingValue, takesEffectWords, writtenValues, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type ScreenLook, type Tier, type Touch, type Verdict } from "@rig/core";
+import { askTitle, outsideNotice, recipeCaution, recipeDoes, recipeOf, recipeSetting, settingName, settingValue, takesEffectWords, writtenValues, type Command, type FoundCommand, type HelperStep, type OutsideKind, type PreviewReply, type RecipeStep, type ScreenLook, type Tier, type Touch, type Verdict } from "@rig/core";
 import { nativeDoes, nativeOf, NativeWhat } from "./native";
 import { stale } from "./order";
 import { ClaudeSays, CommandList, Fact, NativeSays, Printed, RecipeSays, RigSays, Scripts, TouchGlance, Untied, type ValueRow } from "./parts";
@@ -29,9 +29,7 @@ export function useStale(expiresAt?: string): boolean {
   return old;
 }
 
-export const OutsideText = () => (
-  <p className="cc-note cc-outside">This was suggested after reading outside text, like a web page. Check it's what you asked for.</p>
-);
+export const OutsideText = ({ read }: { read?: OutsideKind[] }) => <p className="cc-note cc-outside">{outsideNotice(read)}</p>;
 
 export const ElsewhereFoot = ({ pcName }: { pcName: string }) => (
   <div className="proposal-foot"><span className="faint">Changes are made in the Rig app on {pcName}. Open Rig there to apply this.</span></div>
@@ -116,7 +114,7 @@ function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string,
   const own = recipe && recipeOf(recipe.id);
   return {
     title: own ? own.title : rigBuilt ? rigBuilt.title : headline(cmd, commands, word), does: cmd.does, runs, own: !!own || !!rigBuilt, admin,
-    ask: own ? askFor(own.title, recipeSetting(recipe!)?.after) ?? own.title : rigBuilt ? rigBuilt.title : commandAsk(cmd, commands, word),
+    ask: own ? askFor(own.title, { on: "On", off: "Off" }[String(Object.values(recipe!.params)[0])]) ?? own.title : rigBuilt ? rigBuilt.title : commandAsk(cmd, commands, word),
     rows: (ready) => {
       const read = new Map(ready?.touches.map((t) => [key(t.touch), t.value]));
       // One setting, whatever else goes with it, like hibernation and its file.

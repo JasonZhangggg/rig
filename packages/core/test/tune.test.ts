@@ -37,6 +37,23 @@ describe("Tune's rows on the demo desktop", () => {
     expect(plans[1].hint).toBe("Keeps the processor fast all the time. The PC runs warmer and a little louder.");
   });
 
+  it("doesn't offer the background-apps set, which is policies, on a PC a work or school manages", async () => {
+    const { pc, changes } = await demo("demo-atlas");
+    const { trying } = tuneRows({ pc: { ...pc, settings: { ...pc.settings, managed: true } }, changes });
+    expect(trying.map((t) => t.tool)).toEqual(["startupApps"]);
+  });
+
+  it("knows a kept policy by the script an older Rig wrote for it, which looked for a work or school first", async () => {
+    const { pc, changes } = await demo("demo-atlas");
+    const boost = setSteps("backgroundApps").find((s) => s.id === "edgeStartupBoost")!;
+    const kept = ran("b", "Edge startup boost off", boost);
+    const cmd = (kept.applied[0].step as { cmd: { run: string } }).cmd;
+    const guard = (test: string) => `if (${test}) { throw 'This PC is managed by a work or school (it is joined to a domain or enrolled in device management), so Rig won''t change its policies. Ask whoever manages it.' }\n`;
+    cmd.run = `${guard("Get-CimInstance -ClassName Win32_ComputerSystem -Filter 'PartOfDomain = TRUE'")}${guard("Get-ChildItem -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Enrollments' -ErrorAction SilentlyContinue")}${cmd.run}`;
+    const rows = tuneRows({ pc, changes: [kept, ...changes] });
+    expect(rows.trying.find((t) => t.tool === "backgroundApps")!.steps!.map((s) => s.id)).not.toContain("edgeStartupBoost");
+  });
+
   it("lists Free up space only once the Windows drive is running low", async () => {
     const { pc, changes } = await demo("demo-atlas");
     const free = (freeGb: number) => tuneRows({ pc: { ...pc, drives: [{ system: true, freeGb, sizeGb: 2000 }] }, changes }).trying.find((t) => t.tool === "freeSpace");

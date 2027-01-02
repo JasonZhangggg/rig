@@ -63,6 +63,7 @@ public static class Program
             var problems = SelfChecks(all, weekAgo).ToList();
             problems.AddRange(StorageScan.SelfChecks());
             problems.AddRange(Cleanup.SelfChecks());
+            problems.AddRange(Managed.SelfChecks());
             problems.AddRange(Reads.SelfChecks());
             problems.AddRange(PcKind.SelfChecks());
             problems.AddRange(DiskList.SelfChecks());

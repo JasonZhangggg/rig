@@ -2,22 +2,40 @@
 // (AiData). Nothing here is signed: the device runs the AI itself, so it reads the PC right away and keeps each answer's
 // taint as a plain mark on the answer.
 
-import { cleanAttachments, cleanWatches, downloadPlace, makerUrl, oneEach, type AiData, type Change, type ChatRequest, type ComputerCaller, type Manual, type ReadNow } from "@rig/core";
+import { cleanAttachments, cleanWatches, downloadPlace, makerUrl, oneEach, outsideKinds, type AiData, type Change, type ChatRequest, type ComputerCaller, type Manual, type OutsideKind, type ReadNow } from "@rig/core";
 import type { ChatContext, Turn } from "./chat";
 import type { PageMatch } from "./manuals";
 
-/** Kept on each answer (ChatMessage.seal): whether the chat had read outside text by the end of it. */
+/**
+ * Kept on each answer (ChatMessage.seal): whether the chat had read outside text by the end of it. What kinds it read
+ * follow the tainted mark, like "device:tainted:web,command"; the mark alone doesn't say.
+ */
 export const SEAL = { clean: "device:clean", tainted: "device:tainted" } as const;
 
-/**
- * Whether the chat has read outside text before this answer: an earlier answer read some, or the person attached a
- * picture or a file to a question (this one included), which someone else may have written, or a card's result quotes
- * what a program printed. Only this device's clean mark counts as clean: an answer with none, the tainted mark, or an old
- * server's seal counts as having read it, so a lost mark only makes the chat stricter.
- */
-export function historyTainted(messages: ChatRequest["messages"]): boolean {
-  return messages.some((m) => (m.from === "rig" && (!!m.text?.trim() || !!m.note) && m.seal !== SEAL.clean) || (m.from === "you" && (cleanAttachments(m.attachments).length > 0 || !!m.report?.outside)));
+/** The mark for an answer whose chat had read these kinds of outside text. */
+export const sealFor = (read: OutsideKind[]): string =>
+  !read.length ? SEAL.clean : read.every((k) => k === "unknown") ? SEAL.tainted : `${SEAL.tainted}:${read.join(",")}`;
+
+/** What kinds of outside text an answer's mark names. Anything but the clean mark names at least one, if only "unknown". */
+function sealKinds(seal: string | undefined): OutsideKind[] {
+  if (seal === SEAL.clean) return [];
+  return outsideKinds(typeof seal === "string" && seal.startsWith(`${SEAL.tainted}:`) ? seal.slice(SEAL.tainted.length + 1).split(",") : null);
 }
+
+/**
+ * What kinds of outside text the chat has read before this answer: an earlier answer read some, or the person attached a
+ * picture or a file to a question (this one included), which someone else may have written, or a card's
+ * result quotes what a program printed. Only this device's clean mark counts as clean: an answer with none, the tainted
+ * mark, or an old server's seal counts as having read it, so a lost mark only makes the chat stricter.
+ */
+export function historyOutside(messages: ChatRequest["messages"]): OutsideKind[] {
+  return [...new Set(messages.flatMap((m): OutsideKind[] =>
+    m.from === "rig" ? (m.text?.trim() || m.note ? sealKinds(m.seal) : [])
+      : [...(cleanAttachments(m.attachments).length ? ["attachment" as const] : []), ...(m.report?.outside ? ["command" as const] : [])]))];
+}
+
+/** Whether the chat has read outside text before this answer. */
+export const historyTainted = (messages: ChatRequest["messages"]): boolean => historyOutside(messages).length > 0;
 
 /** The answer's context and turn, or why Rig can't answer about this PC, in plain words. */
 export async function chatContext(req: ChatRequest, data: AiData, now: Date, read?: ReadNow, by: ComputerCaller["by"] = "chat", app?: string): Promise<{ ctx: ChatContext; turn: Turn } | string> {
@@ -35,7 +53,8 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
   const live = !!base.live;
   // Only the newest message counts: once the person writes again, Rig may offer a card for what they ask.
   const report = [...req.messages].reverse().find((m) => m.from === "you")?.report;
-  const tainted = historyTainted(req.messages);
+  const outside = historyOutside(req.messages);
+  const tainted = outside.length > 0;
   // The answer binds this to its tool session, so the gate also knows about the web pages and manuals it read.
   const taint = { now: () => tainted };
   // App windows only from the Rig app on the PC, which reads it live; the app gates them as this caller's.
@@ -57,12 +76,12 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
       readRecording: (rid) => data.recording(id, rid),
       searchManuals: (query, part) => searchManuals(data, id, manuals, query, part),
     } satisfies Partial<ChatContext> : {}),
-    seal: async (_text, tainted) => (tainted ? SEAL.tainted : SEAL.clean),
+    seal: async (_text, read) => sealFor(read),
     by,
     ...(report ? { afterCard: report.last ? "last" as const : "open" as const } : {}),
   };
   const downloads = Array.isArray(req.downloads) ? [...new Set(req.downloads.flatMap((u) => (downloadPlace({ url: u }) ? [makerUrl(u)!.url] : [])))].slice(0, 50) : [];
-  return { ctx, turn: { history: req.messages, tainted, chat: req.chatId ?? "device", ...(downloads.length ? { downloads } : {}) } };
+  return { ctx, turn: { history: req.messages, tainted, ...(tainted ? { outside } : {}), chat: req.chatId ?? "device", ...(downloads.length ? { downloads } : {}) } };
 }
 
 /** The chat's manual search over the client's: the best pages, each with its whole text. `part` is a part key or kind. */

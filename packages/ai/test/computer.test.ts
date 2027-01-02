@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ActResult, AiData, ChatEvent, ChatRequest, ComputerCaller, ComputerHost, McpHost, McpPeer, ScreenAction, ScreenWindow } from "@rig/core";
 import { SYSTEM } from "../src/chat";
 import { NOT_EXECUTED, PICTURE_LEFT_OUT } from "../src/computer";
-import { SEAL } from "../src/context";
+import { sealFor } from "../src/context";
 import { createRigAi } from "../src/engine";
 import type { FakeRound, FakeUse } from "../src/testing";
 import { anthropic, ask, atlas, host, memoryData, of } from "./harness";
@@ -180,7 +180,7 @@ describe("working in app windows with your API key", () => {
     ]);
     expect(resultsIn(seen[2])[0].content).toContain("This chat has read outside text and this change can't be undone");
     expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
-    expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+    expect(of(events, "seal")).toEqual([{ type: "seal", seal: sealFor(["app"]) }]);
   });
 
   it("checks app_input against Rig's last picture of that window", async () => {

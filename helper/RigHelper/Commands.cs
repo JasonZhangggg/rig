@@ -738,6 +738,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         if (noWinget != null) return Refused(noWinget);
         // What no rule can know: the disk Windows runs from, and which accounts are administrators.
         if (Guards.Check(verdict.Commands, person.Sid) is string unsafeHere) return Refused(unsafeHere);
+        // A PC a work or school manages gets its policies from them: said here, before anything is approved.
+        if (Managed.Check(check.Writes) is string managed) return Refused(managed);
         // Nothing is approved yet, so everything here is read with the person's rights.
         var states = new TouchStates(person, admin: false);
         var touches = new JsonArray();
@@ -837,6 +839,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         if (noWinget != null) return Refused(noWinget);
         // Checked again now: a disk, an account or a program's file may have changed since the card was shown.
         if (Guards.Check(verdict.Commands, person.Sid, running: true) is string unsafeHere) return Refused(unsafeHere);
+        if (Managed.Check(check.Writes) is string managed) return Refused(managed);
         if (verdict.Admin)
         {
             if (!Native.IsAdmin()) return Refused("This needs admin rights, and Rig's helper is running without them. Restart Rig and choose Yes when Windows asks, then try again. Nothing ran.");

@@ -109,6 +109,7 @@ public static partial class CommandSelfTest
             if (elevated)
             {
                 Check("the command store is admins' only", () => StoreLocked(ctx));
+                Check("a policy change is made on a PC nobody manages, and refused before its card on a managed one", () => PolicyChange(ctx));
                 Check("a link planted in the store is refused and the store rebuilt", () => PlantedStore(ctx));
                 Check("a store file the person's own account owns is refused and the store rebuilt", () => OwnedStore(ctx));
                 Check("a store made under the object-creator owner policy is admins' own", () => CreatorOwnerStore(ctx));
@@ -617,6 +618,45 @@ public static partial class CommandSelfTest
         if (!Is(a, "rolledBack") || a["error"] == null) yield return $"a change that failed wasn't rolled back: {a.ToJsonString()}";
         if (Value(ctx.Person, Key, "After") != null) yield return "the change kept running after its first error";
         if (Exists(ctx.Person, Key)) yield return "the rollback left the test key behind";
+    }
+
+    /// Windows' own entries under Enrollments once read as a work or school's, so every policy change was refused on any PC.
+    static IEnumerable<string> PolicyChange(Context ctx)
+    {
+        if (Managed.By() is string by) { yield return $"{Skip}a work or school manages this PC ({by})"; yield break; }
+        const string key = @"Software\Policies\RigSelftest";
+        var policy = new JsonObject
+        {
+            ["does"] = "Sets a test policy.",
+            ["read"] = $@"Get-ItemPropertyValue -LiteralPath 'HKLM:\{key}' -Name 'Flag'",
+            ["run"] = $@"if (-not (Test-Path -LiteralPath 'HKLM:\{key}')) {{ New-Item -Path 'HKLM:\{key}' -Force | Out-Null }}
+Set-ItemProperty -LiteralPath 'HKLM:\{key}' -Name 'Flag' -Type DWord -Value 0",
+            ["touches"] = new JsonArray(new JsonObject { ["kind"] = "registry", ["key"] = $@"HKLM\{key}", ["value"] = "Flag" }),
+        };
+        JsonNode Approved()
+        {
+            var p = ctx.Preview(policy);
+            string file = Path.Combine(ctx.Store.Work, "approve-policy.json");
+            File.WriteAllText(file, new JsonObject { ["nonce"] = p["nonce"]?.ToString(), ["owner"] = ctx.Person.Sid }.ToJsonString());
+            Commands.ApproveFromFile(file, Command.From(policy, out _)!.Hash(), ctx.Store);
+            return p;
+        }
+        static object? Flag() { using var k = Registry.LocalMachine.OpenSubKey(key); return k?.GetValue("Flag"); }
+        try
+        {
+            Managed.TestOnlyBy = () => "domain";
+            var refused = ctx.Preview(policy);
+            if (!Is(refused, "refused") || refused["verdict"]?["refused"]?.ToString() != Managed.Words) yield return $"a managed PC was offered a policy change: {refused.ToJsonString()}";
+            Managed.TestOnlyBy = null;
+            var waiting = Approved();
+            Managed.TestOnlyBy = () => "domain";
+            if (!Is(ctx.Apply(waiting), "refused") || Flag() != null) yield return "a PC that became managed after the card was shown had its policy changed";
+            Managed.TestOnlyBy = null;
+            var a = ctx.Apply(Approved());
+            if (!Is(a, "applied") || Flag() is not 0) yield return $"a policy change wasn't made on a PC nobody manages: {a.ToJsonString()}";
+            if (!Is(ctx.Undo(a), "undone") || Flag() != null) yield return "undo didn't take the test policy back";
+        }
+        finally { Managed.TestOnlyBy = null; }
     }
 
     static IEnumerable<string> HiddenRunKey(Context ctx)

@@ -4,7 +4,7 @@
 
 import type { Command, Touch } from "./change";
 import { RECIPES, registryCommand, registryWord, serviceCommand, type Recipe, type RegistryType } from "./shorthand";
-import { managedGuard } from "./shorthands/policy";
+import { withoutOldGuard } from "./shorthands/policy";
 
 interface Known { title: string; words: Record<string, string>; /** The recipe's own reading of a value, like one bit of it. */ read?: (v: string) => string | undefined }
 
@@ -57,7 +57,7 @@ const START = /^Set-Service -Name '([A-Za-z0-9_.$-]+)' -StartupType (Automatic|M
  * shorthand. Null when it holds anything Rig didn't write, since then what it ends up writing is only the script's to say.
  */
 export function writtenValues(cmd: Command): { touch: Touch; to: string }[] | null {
-  const run = cmd.run.startsWith(`${managedGuard}\n`) ? cmd.run.slice(managedGuard.length + 1) : cmd.run;
+  const run = withoutOldGuard(cmd.run);
   const start = START.exec(run);
   if (start) {
     const made = serviceCommand({ name: start[1], startType: start[2].toLowerCase() });

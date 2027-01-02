@@ -2,7 +2,7 @@
 // server serves it: pnpm dev:web, then /proto/cards.html?state=two-offer (add &dark). No state lists them all.
 import { useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { checkStep, policyCommand, recipeCommand, registryCommand, reportLine, type ApplyReply, type CardEnd, type Command, type HelperStep, type PreviewReply, type Proposal, type Step, type StepOutcome } from "@rig/core";
+import { checkStep, policyCommand, recipeCommand, registryCommand, reportLine, rulesVersion, type ApplyReply, type CardEnd, type Command, type HelperStep, type PreviewReply, type Proposal, type Step, type StepOutcome } from "@rig/core";
 import { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoSafeModeCard, demoUndo } from "@rig/core/demo";
 import { ChangeCards } from "../../../packages/ui/src/components/change";
 import { Answer } from "../../../packages/ui/src/pages/chat/Answer";
@@ -37,16 +37,11 @@ const words = !new URLSearchParams(location.search).has("raw");
 const A = words ? plain(dvr, "Stops Windows recording your games, so it no longer looks for Game Bar.") : dvr;
 const B = words ? plain(cap, "Stops Game Bar capturing clips and screenshots.") : cap;
 const policy: Step = { kind: "recipe", id: "gameRecording", params: { state: "off" } };
-const long = stepOf(made(registryCommand({ key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StuckRects3\\AdvancedConfigurationForMultipleDisplays\\SecondaryTaskbarPlacement", name: "ThisIsAVeryLongRegistryValueNameThatGoesOnAndOn", type: "string", value: "C:\\Users\\Jason\\AppData\\Local\\Packages\\Microsoft.Windows.ShellExperienceHost_cw5n1h2txyewy\\LocalState\\settings.dat" })));
+const forAll = stepOf(made(policyCommand({ scope: "machine", key: "Microsoft\\Windows\\GameDVR", name: "AllowGameDVR", type: "dword", value: 0, does: "Stops Xbox Game Bar from recording games, for everyone who signs in here." })));
+const long = stepOf(made(registryCommand({ key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StuckRects3\\AdvancedConfigurationForMultipleDisplays\\SecondaryTaskbarPlacement", name: "ThisIsAVeryLongRegistryValueNameThatGoesOnAndOn", type: "string", value: "D:\\Screens\\Second screen\\Taskbar settings kept for this desk\\AdvancedConfigurationForMultipleDisplays\\taskbar.json" })));
 const service = stepOf({ does: words ? "Stops Xbox's background service starting with Windows." : "Makes the XblGameSave service never start (disabled). It doesn't start or stop it now.", read: "Get-Service -Name 'XblGameSave' | Select-Object -Property Name, DisplayName, Status, StartType", run: "Set-Service -Name 'XblGameSave' -StartupType Disabled", touches: [{ kind: "service", name: "XblGameSave" }] });
-const managed = `This PC is managed by a work or school (it is joined to a domain or enrolled in device management), so Rig won't 
-change its policies. Ask whoever manages it.
-At C:\\ProgramData\\Rig\\Commands\\records\\7aa113c247e26284907105eb13047efb\\7aa113c247e26284907105eb13047efb-run.ps1:3 
-char:231
-+ ... alue '.') { throw 'This PC is managed by a work or school (it is join ...
-+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : OperationStopped: (This PC is mana...ver manages it.:String) [], RuntimeException
-    + FullyQualifiedErrorId : This PC is managed by a work or school (it is joined to a domain or enrolled in device management), so Rig won't change its policies. Ask whoever manages it.`;
+/** What the helper answers for a policy on a PC a work or school manages, before anything is approved. */
+const held: PreviewReply = { outcome: "refused", verdict: { status: "refused", why: "refused", commands: [], rulesVersion, refused: "A work or school manages this PC, so Rig won't change its policies. Ask whoever manages it. Nothing ran." } };
 const denied = `Set-ItemProperty : Requested registry access is not allowed.
 At C:\\ProgramData\\Rig\\Commands\\records\\2f0c\\2f0c-run.ps1:2 char:1
 + Set-ItemProperty -LiteralPath 'HKCU:\\System\\GameConfigStore' -Name 'Ga ...
@@ -72,10 +67,10 @@ const scenes: Record<string, () => Scene> = {
   "two-failed": () => ({ p: two({ previews: [ready(A, ["1"]), null], outcomes: [failed(A, denied), null] }), then: ["failed", "That didn't work, and nothing was left half done: Windows didn't let Rig write that setting. The card below turns it off through Windows' own policy instead."] }),
   "two-skipped": () => ({ p: two({ skipped: [0], previews: [null, ready(B, [null])] }) }),
   "two-declined": () => ({ p: two({ status: "declined" }) }),
-  managed: () => ({ p: offer("Turn off game recording", [policy], { previews: [ready(policy, [null])], outcomes: [failed(policy, managed)] }), then: ["failed", "That didn't work, and nothing changed. Windows says a work or school manages this PC, and only they can change this setting, so ask whoever looks after it."] }),
+  managed: () => ({ p: offer("Turn off Game Bar for everyone", [forAll], { previews: [held] }), then: ["refused", "A work or school manages this PC, and only they can change this setting, so ask whoever looks after it."] }),
   recipe: () => ({ p: offer("Turn off game recording", [policy]) }),
-  "recipe-ready": () => ({ p: offer("Turn off game recording", [policy], { previews: [ready(policy, [null])] }) }),
-  "recipe-done": () => ({ p: offer("Turn off game recording", [policy], { previews: [ready(policy, [null])], outcomes: [ran(policy, [[null, "0"]])] }) }),
+  "recipe-ready": () => ({ p: offer("Turn off game recording", [policy], { previews: [ready(policy, [null, "1"])] }) }),
+  "recipe-done": () => ({ p: offer("Turn off game recording", [policy], { previews: [ready(policy, [null, "1"])], outcomes: [ran(policy, [[null, "0"], ["1", "0"]])] }) }),
   tainted: () => ({ p: two({ tainted: true, previews: [ready(A, ["1"]), null] }) }),
   one: () => ({ ask: card("registry").ask, says: card("registry").says, p: { ...shown("registry"), previews: [null] } }),
   "one-ready": () => ({ ask: card("registry").ask, says: card("registry").says, p: shown("registry") }),
