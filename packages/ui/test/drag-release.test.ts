@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { endDragsOnRelease } from "../src/dragEnd";
+import { createOrbit } from "../src/orbit3d";
 
 // jsdom has no pointer events or pointer capture; these stand in for what WebView2 gives the 3D views.
 beforeAll(() => {
@@ -24,7 +24,7 @@ beforeAll(() => {
 let stop = () => {};
 afterEach(() => stop());
 
-/** A 3D view as Rig builds one: a camera turned by OrbitControls on a 600 × 400 stage. */
+/** A 3D view as Rig builds one: a camera turned by hand on a 600 × 400 stage, drawn after every event. */
 function view({ fixed }: { fixed: boolean }) {
   const el = document.createElement("div");
   Object.defineProperty(el, "clientWidth", { value: 600 });
@@ -32,17 +32,20 @@ function view({ fixed }: { fixed: boolean }) {
   document.body.append(el);
   const camera = new THREE.PerspectiveCamera(32, 1.5, 0.1, 100);
   camera.position.set(0, 2, 10);
-  const controls = new OrbitControls(camera, el);
+  const controls = createOrbit(camera, el, { minDistance: 1, maxDistance: 50 });
   const undo = fixed ? endDragsOnRelease(el) : () => {};
   stop = () => { undo(); controls.dispose(); el.remove(); };
   const at = { x: 300, y: 200 };
-  const send = (target: EventTarget, type: string, buttons: number) =>
+  const send = (target: EventTarget, type: string, buttons: number) => {
     target.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", button: 0, buttons, clientX: at.x, clientY: at.y, bubbles: true }));
+    controls.update(1 / 60);
+  };
   return {
     el, camera,
     press: () => send(el, "pointerdown", 1),
     /** Moves the mouse with the button held (1) or not (0); pointer capture sends every move to the view. */
     move: (dx: number, buttons: number) => { at.x += dx; send(el, "pointermove", buttons); },
+    frames: (n: number) => { for (let i = 0; i < n; i++) controls.update(1 / 60); },
     angle: () => Math.atan2(camera.position.x, camera.position.z),
   };
 }
@@ -70,6 +73,7 @@ describe("turning a 3D view with the mouse", () => {
     v.move(-120, 1);
     const turned = v.angle();
     window.dispatchEvent(new Event("blur"));
+    v.frames(30);
     v.move(50, 1);
     expect(v.angle()).toBeCloseTo(turned, 6);
   });

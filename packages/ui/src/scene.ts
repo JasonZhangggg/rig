@@ -3,7 +3,6 @@
 // from core build.ts); anything Rig doesn't know is a typical part of its kind.
 // Units: 1 unit = 100 mm.
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { endDragsOnRelease } from "./dragEnd";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
@@ -11,14 +10,23 @@ import { pcBuild, placeDrives, type CaseShape, type CoolerShape, type DrivePlace
 import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
+import { createOrbit, Glide, PACE } from "./orbit3d";
+import { FrameClock, Ramp, Sway, watchUse } from "./pace3d";
+import { QualityGovernor, type Quality } from "./quality3d";
+import { blocked, firstHit, sortWhenIdle } from "./rays3d";
+import { MotionLog, type MotionStats } from "./motionLog";
 import { mergeStatic, setBack } from "./merge3d";
-import { FAN_FPS, fanHitArea, fanSpeed, gpuBracket, gpuSlots, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, opensBy, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
+import { fanHitArea, fanSpeed, gpuBracket, gpuPlugAt, gpuSlots, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, opensBy, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { makeHardDrive, makeM2Drive, makeSataDrive } from "./drives3d";
 import { aimRig, bakeRoom, drawAsRig, lightRig, redrawOnRestore, setRig } from "./room3d";
 import { IO_CLEARANCE, makeCase, makePsu, rearFanX } from "./case3d";
+import { cableRuns, makeCables } from "./cables3d";
 import { BOARD, LAPTOP, makeLaptopBody } from "./laptop3d";
-import { makeTable, type TableTones } from "./table3d";
+import { createFinish } from "./post3d";
+import { createBaker, GI, guess, showLight, soupOf, type LightShown } from "./gi/volume";
+import type { FloorSpec, Grid, Lamp, Sky } from "./gi/bake";
+import type { TableTones } from "./table3d";
 
 export interface SceneTheme {
   bg: string; floor: string; caseColor: string; trim: string; glass: string; glassOpacity: number;
@@ -63,6 +71,24 @@ export interface SceneTheme {
   interior?: number;
   /** How many times the white light inside a dark case is the light inside a pale one (1 if left out). */
   darkCaseFill?: number;
+  /** The light inside the case (gi/bake.ts): the room it stands in, and how bright the light strips behind the door's frame are. */
+  inside?: { sky: Sky; strip: number; /** The strips' color, if not white. */ tint?: string; gain: number };
+  /** The PC's own lights (the ring round the pump, the memory's top edge, the fans), all one color: how bright, and how much the fans' frosted blades carry. */
+  lamps?: { color: string; glow: number; blades: number };
+  /** How strong the fine shade where things meet is, and the bloom round what's brighter than white. */
+  finishing?: { shade: number; bloom: number; /** How much deeper the darkest parts are drawn. */ toe?: number };
+  /** How much of the room's tall lights the side glass mirrors. */
+  gleam?: number;
+  /** How much of the studio's light falls on the case from outside, as a color; all of it if left out. */
+  outside?: string;
+  /** How much of it the case's top, its sides and its front get, and how bright the line along its rounded edges is. */
+  faces?: [top: number, side: number, front: number, edge: number];
+  /** How far that light falls off from front to back, how much the case's outline darkens (a white case on a white page), and how bright the edges of the parts inside are, and how dark the shadow under the graphics card is. */
+  lines?: [sweep: number, outline: number, parts: number, shadow: number];
+  /** How much the light outside the PC falls off from its top to its feet, 0 to 1. */
+  fall?: number;
+  /** On a dark page a shadow can't show, so the PC stands in a faint pool of light instead: how bright it is. */
+  pool?: number;
   /** How dark the two shaded steps of the ink look are, 0 to 255 (white is unshaded). Near 255 the PC is a line drawing: flat fills, form carried by its outlines. */
   shade?: [number, number];
   /** The tabletop the PC stands on, in two flat tones. */
@@ -95,18 +121,29 @@ export interface PCScene {
    * Returns a function that stops it.
    */
   watch(f: (points: LabelPoint[]) => void): () => void;
+  /** Looks from there at once, for scripted pictures: turned and tilted from how the view opens, in degrees, and how many times nearer. */
+  lookFrom(turn: number, tilt: number, nearer: number): void;
+  /** Whether the light inside the case has been worked out (gi/), for scripted pictures. */
+  lit(): boolean;
   /** Triangles and draw calls in the last frame. */
   stats(): { triangles: number; calls: number };
+  /** How evenly the view has moved and what that cost, since it was last asked; the first ask starts the record. */
+  motionStats?(): MotionStats;
+  /** Keeps one quality whatever the frames take, as for a picture of it; null goes back to what the PC can keep up with. */
+  holdQuality?(level: Quality | null): void;
   dispose(): void;
 }
 
 type Vec3 = [number, number, number];
-interface Entry { obj: THREE.Object3D; partId: string; fadeWhenExploded?: boolean }
+/** loose: joins two parts that move apart, so it fades out as they start to. */
+interface Entry { obj: THREE.Object3D; partId: string; fadeWhenExploded?: boolean; loose?: boolean }
 interface Label { anchor: THREE.Object3D; hidden: boolean }
 /** Shapes with no depth, which need no outline. */
 const FLAT = new Set(["PlaneGeometry", "CircleGeometry", "RingGeometry", "ShapeGeometry"]);
-/** The camera's vertical field of view on a landscape stage, in degrees. */
-const BASE_FOV = 32;
+/** The camera's vertical field of view on a landscape stage, in degrees: a long lens, as a product is photographed with. A wider one pulls the near corner at you. */
+const BASE_FOV = 20;
+/** How much further back that stands than the 32 degrees the views' camera spots were set for. */
+const BACK = Math.tan(THREE.MathUtils.degToRad(16)) / Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2));
 /**
  * Where a desktop's key comes from (room3d.ts aimRig): the glass side, from a little above and in front. It lights the
  * outside alone (case3d keeps it out of the inside). It came from high up before, through a steel top that let it by, and
@@ -134,9 +171,16 @@ interface Framing { target: THREE.Vector3; cam: THREE.Vector3; camExploded: THRE
 
 /** Where the first long slot is on a board that doesn't say, in mm, and how far over its middle a card's backplate lies. */
 const PCIE1 = { u: 42, v: 156, w: 89, h: 7 }, CARD_UP = 0.05;
+/**
+ * The card's edge rests on top of its slot, which stands 11 mm off the board, so it clears the heatsinks under it. Its
+ * bracket stands just inside the back, clear of the steel, and shows through its openings.
+ */
+const CARD_Z = 0.1, CARD_IN = 0.042;
 
-/** The lowest drive's underside in the bay under the shroud: just over the case's floor, its rounded edges included. */
-const BAY_FLOOR = 0.092;
+/** How much more light a part shown alone is given, on top of the theme's. */
+const ALONE = 0.6;
+/** How far the lowest drive's underside in the bay under the shroud stands over the case's floor. */
+const BAY_GAP = 0.022;
 
 export { IO_CLEARANCE, rearFanX };
 
@@ -177,9 +221,9 @@ export function radiatorMount(c: Pick<CaseShape, "w" | "h" | "d" | "layout">, co
   // The glass, from the board's face; the radiator's fans hang under it, 0.25 deep.
   const glassZ = cs.surf + W / 2 - 0.05;
   const topY = H - 0.06 - th - cs.yTop;
-  // Its hoses bend round behind its rear end, so it stands that far off the back.
+  // It stands clear of the back by the room a rear fan and its cables take.
   if (c.layout === "dual-chamber") return { where: "top", at: [Math.min(D - 0.27 - len / 2, Math.max(len / 2 + 0.12, boardW / 2 + 0.6)), topY, glassZ * 0.48], turn: 0 };
-  // Front: standing on end with its fans facing in and its hoses at the top, with room over it for them to bend.
+  // Front: standing on end with its fans facing in and its hoses at the top.
   const frontTop = H - 0.3;
   const frontRoom = frontTop - (cs.shroud + 0.05);
   const topRoom = D - 0.63;
@@ -203,7 +247,11 @@ export function createScene(
   container: HTMLElement,
   { onSelect, onHover }: { onSelect?: (id: string | null) => void; onHover?: (id: string | null) => void } = {},
 ): PCScene {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true, alpha: true,
+    // A PC with graphics built into its processor beside a real card: ask for the card. Windows may choose otherwise.
+    powerPreference: "high-performance",
+  });
   // Asking the driver for each shader's error log makes the page wait for the shader to finish compiling; only worth it while developing.
   renderer.debug.checkShaderErrors = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   renderer.setClearColor(0x000000, 0);
@@ -216,6 +264,7 @@ export function createScene(
   // stats() counts a whole frame, not only the outline pass drawn last.
   renderer.info.autoReset = false;
   container.appendChild(renderer.domElement);
+  const finish = createFinish(renderer);
   const outlined = new OutlineEffect(renderer, { defaultThickness: 0.004, defaultKeepAlive: false });
 
   // Part labels: callouts beside the PC, each joined to its part by a line (sceneLabels.ts), laid out in px each frame.
@@ -230,34 +279,76 @@ export function createScene(
   scene.environment = bakeRoom(renderer);
 
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 200);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.08;
-  controls.maxPolarAngle = Math.PI * 0.49;
-  controls.minDistance = 4;
-  controls.maxDistance = 22;
   // The same buttons as every other 3D view in Rig: drag turns, right-drag (or Shift-drag) moves, scroll zooms.
-  controls.enablePan = true;
-  controls.screenSpacePanning = true;
+  const controls = createOrbit(camera, renderer.domElement, {
+    minDistance: 4 * BACK, maxDistance: 22 * BACK, maxPolarAngle: Math.PI * 0.49,
+    onInput: () => invalidate(),
+    // Held, the sway stops; a click lets it go on, and a view that's been turned by hand stays where it was put.
+    onRelease: (used) => { if (used) { spin = false; swayFresh = true; } },
+  });
   // A drag ends when the button comes up, even outside the window where WebView2 can lose the release.
   const stopDragWatch = endDragsOnRelease(renderer.domElement);
 
   // The studio's lights (room3d.ts): sky and ground, a soft key that casts the shadows, a rim and a cool fill.
   const rig = lightRig(scene);
-  // The case's darker corners (LOOK.ao*) belong to this view's PC alone, so they're set only while it draws: another
-  // view (a close-up of the card or the board) drawn with the same materials isn't darkened by this case.
-  const caseAo = { min: new THREE.Vector3(), max: new THREE.Vector3(), strength: 0, boxes: [new THREE.Box3(), new THREE.Box3()], parts: [] as THREE.Object3D[] };
+  // The light inside this PC's case (gi/) belongs to this view alone, so its materials read it only while it draws:
+  // another view (a close-up of the card or the board) drawn with the same kind of material is lit by its own studio.
+  const inside = { volume: null as LightShown | null, box: new THREE.Box3(), lamps: [] as Lamp[], shelf: 0, gain: 1, card: new THREE.Box3() };
+  const v3 = new THREE.Vector3();
   scene.onBeforeRender = (_r, _s, cam) => {
     facePanels(cam.position);
-    LOOK.aoMin.value.copy(caseAo.min); LOOK.aoMax.value.copy(caseAo.max); LOOK.aoStrength.value = caseAo.strength;
-    // The card and the cooler shade what's close to them, and carry their shade along as the PC comes apart.
-    caseAo.boxes.forEach((b, i) => {
-      const o = caseAo.parts[i], here = !!o && shown(o), by = here ? _ao.copy(o.position).sub(o.userData.basePos) : _ao.set(0, -1000, 0);
-      LOOK.aoBoxMin.value[i].copy(b.min).add(by); LOOK.aoBoxMax.value[i].copy(b.max).add(by);
+    const v = inside.volume;
+    if (!v || inside.box.isEmpty()) return;
+    GI.giLight.value = v.light; GI.giLean.value = v.lean; GI.giGain.value = inside.gain;
+    GI.giCard.value[0].copy(inside.card.min); GI.giCard.value[1].copy(inside.card.max);
+    GI.giMin.value.fromArray(v.grid.min); GI.giMax.value.fromArray(v.grid.max); GI.giSize.value.fromArray(v.grid.n);
+    const row = (v.grid.max[1] - v.grid.min[1]) / (v.grid.n[1] - 1);
+    if (inside.shelf) GI.giShelf.value.set(inside.shelf, v.grid.min[1] + Math.ceil((inside.shelf - v.grid.min[1]) / row + 0.6) * row); else GI.giShelf.value.setScalar(-1e3);
+    // Taken apart, the parts float: hard shadows of one on another would say they touch.
+    rig.key.shadow.bias = state.explodeT > 0 ? -1 : -0.0004;
+    fallOver();
+    GI.giBoxMin.value.copy(inside.box.min); GI.giBoxMax.value.copy(inside.box.max);
+    inside.lamps.forEach((l, i) => {
+      const [a, b] = Math.hypot(...l.u) > Math.hypot(...l.v) ? [l.u, l.v] : [l.v, l.u], area = 4 * Math.hypot(...a) * Math.hypot(...b);
+      GI.giStripA.value[i].fromArray(l.at).addScaledVector(v3.fromArray(a), -1); GI.giStripB.value[i].fromArray(l.at).addScaledVector(v3.fromArray(a), 1);
+      GI.giStripGlow.value[i].fromArray(l.glow).multiplyScalar(area);
     });
+    // Parts that leave the case, or stand alone, go back into the open studio's light on the way.
+    GI.giAmount.value = (1 - easeInOut(state.explodeT)) * (fade.kept && fade.kept !== "case" ? 1 - fade.t : 1);
   };
-  const _ao = new THREE.Vector3();
-  scene.onAfterRender = () => { LOOK.aoStrength.value = 0; };
+  const over = new THREE.Box3(), one = new THREE.Box3(), toLight = new THREE.Vector3(-0.35, 0.75, -0.55).normalize();
+  const WHITE = new THREE.Color(1, 1, 1), EVEN = new THREE.Vector4(1, 1, 1, 0);
+  let overOf = "";
+  /** Sets how the studio's light falls off: down the PC, and across a part shown alone, from its corner nearest the light. */
+  function fallOver() {
+    const alone = fade.kept && fade.kept !== "case" ? fade.t : 0, by = theme().fall ?? 0;
+    // Taken apart, the case's white insides stand in the open too: a little less light keeps them from going blank.
+    GI.giOut.value.set(theme().outside ?? "#ffffff").multiplyScalar(1 - 0.22 * easeInOut(state.explodeT)).lerp(WHITE, alone);
+    GI.giDeep.value = theme().pool ? 0.42 : 0;
+    GI.giFallBy.value = by + (0.72 - by) * alone;
+    GI.giFaces.value.set(...(theme().faces ?? [1, 1, 1, 0])).lerp(EVEN, alone);
+    GI.giLines.value.set(...(theme().lines ?? [0, 0, 0, 0])).multiplyScalar(1 - alone);
+    under.visible = alone > 0.5 && !theme().pool && fade.kept !== "motherboard";
+    if (alone < 0.5) { GI.giFall.value.set(0, 1 / Math.max(1, inside.box.max.y), 0, 0); overOf = ""; return; }
+    const key = `${root.uuid} ${fade.kept}`;
+    if (overOf !== key) {
+      overOf = key; over.makeEmpty();
+      for (const e of state.entries) if (e.partId === fade.kept) over.union(one.setFromObject(e.obj));
+    }
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < 8; i++) { const d = v3.set(i & 1 ? over.max.x : over.min.x, i & 2 ? over.max.y : over.min.y, i & 4 ? over.max.z : over.min.z).dot(toLight); lo = Math.min(lo, d); hi = Math.max(hi, d); }
+    const k = 1 / Math.max(0.1, hi - lo);
+    if (under.visible) {
+      const size = over.getSize(v3), low = Math.min(0.5, 0.12 + size.y * 0.1);
+      under.scale.set(size.x + 2, size.z + 2, 1);
+      over.getCenter(under.position).y = over.min.y - low;
+      (under.material as THREE.MeshBasicMaterial).opacity = 0.32 * (alone - 0.5) * 2;
+    }
+    GI.giFall.value.set(toLight.x * k, toLight.y * k, toLight.z * k, -lo * k);
+  }
+  scene.onAfterRender = () => { GI.giAmount.value = 0; GI.giFallBy.value = 0; GI.giOut.value.copy(WHITE); GI.giFaces.value.copy(EVEN); GI.giLines.value.set(0, 0, 0, 0); };
+  let baked = false, lighting = false, exposure = 1;
+  const baker = createBaker((b, done) => { inside.volume?.to(b); baked = done; lighting = true; invalidate(); });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -268,10 +359,6 @@ export function createScene(
   shadowFloor.receiveShadow = true;
   shadowFloor.visible = false;
   scene.add(shadowFloor);
-  // The tabletop the PC stands on: its top just under the shadows.
-  const table = makeTable("y");
-  scene.add(table.mesh);
-  const TABLE_T = 0.08;
   // Soft contact shadow under the PC, like a product photo
   const blobTex = (() => {
     const c = document.createElement("canvas");
@@ -281,10 +368,11 @@ export function createScene(
       // alphaMap reads the green channel, so paint an opaque gray ramp
       g.fillStyle = "#000"; g.fillRect(0, 0, 256, 256);
       const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-      grad.addColorStop(0, "#fff");
-      grad.addColorStop(0.35, "#b3b3b3");
-      grad.addColorStop(0.7, "#333");
-      grad.addColorStop(1, "#000");
+      // As dark and as wide as the baked one that takes its place in a moment (gi/), so the floor doesn't change under the PC.
+      grad.addColorStop(0, "#999");
+      grad.addColorStop(0.2, "#777");
+      grad.addColorStop(0.42, "#1c1c1c");
+      grad.addColorStop(0.7, "#000");
       g.fillStyle = grad;
       g.fillRect(0, 0, 256, 256);
     }
@@ -299,27 +387,19 @@ export function createScene(
   // Under everything see-through, the case's far panels (facePanels) too.
   blob.renderOrder = -20;
   scene.add(blob);
-  // Close under it, the shadow of its own outline: dark right at the edges and gone a few centimetres out. A round blob is
-  // faintest exactly there, at the corners, and left the case floating over the table.
-  const CONTACT = { size: 256, pad: 40 }, CONTACT_K = 2.4;
-  const contactTex = (() => {
-    const c = document.createElement("canvas"), { size, pad } = CONTACT;
-    c.width = c.height = size;
-    const g = c.getContext("2d");
-    if (g) {
-      g.fillStyle = "#000"; g.fillRect(0, 0, size, size);
-      for (const [blur, tone] of [[pad * 0.45, "#8a8a8a"], [pad * 0.12, "#fff"]] as const) {
-        g.filter = `blur(${blur}px)`; g.fillStyle = tone; g.globalCompositeOperation = "lighten";
-        g.fillRect(pad, pad, size - 2 * pad, size - 2 * pad);
-      }
-    }
-    return new THREE.CanvasTexture(c);
-  })();
-  const contact = blob.clone();
-  contact.material = (blob.material as THREE.MeshBasicMaterial).clone();
-  (contact.material as THREE.MeshBasicMaterial).alphaMap = contactTex;
-  contact.position.y = 0.004;
-  scene.add(contact);
+  // The same under a part shown alone, a little way below it.
+  const under = new THREE.Mesh(blob.geometry, blob.material.clone());
+  under.rotation.x = -Math.PI / 2; under.renderOrder = -20; under.visible = false;
+  under.material.color.set(0x000000);
+  scene.add(under);
+  // The view has no edge of its own on the page, so a shadow that reached one would end in a straight line there.
+  const fadeAtEdges = (m: THREE.Material) => {
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = `varying vec3 vOnView;\n${sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n\tvOnView = gl_Position.xyw;")}`;
+      sh.fragmentShader = `varying vec3 vOnView;\n${sh.fragmentShader.replace("#include <opaque_fragment>", "#include <opaque_fragment>\n\tvec2 onView = abs( vOnView.xy / vOnView.z );\n\tgl_FragColor.a *= smoothstep( 1.0, 0.86, max( onView.x, onView.y ) );")}`;
+    };
+  };
+  fadeAtEdges(blob.material);
 
   // Round soft dot used for halos
   const dotTex = (() => {
@@ -423,6 +503,9 @@ export function createScene(
   const fade = { kept: null as string | null, t: 0 };
   /** How much of an entry shows: all of the part that stays, less of the others as they fade. */
   const shownOf = (partId: string) => (!fade.kept || partId === fade.kept ? 1 : 1 - fade.t);
+  /** What's left of an entry that joins two parts, gone by the time they're a quarter of the way out. */
+  const LOOSE_GONE = 0.12;
+  const joinedOf = (e: Entry) => (e.loose ? Math.max(0, 1 - easeInOut(state.explodeT) / LOOSE_GONE) : 1);
   /** The part shown alone opens up once the rest of the PC has faded, so you can see inside it, and shuts again before
    *  the rest comes back. openT is how far (0 shut, 1 open). */
   let openT = 0, openId: string | null = null;
@@ -448,8 +531,8 @@ export function createScene(
       // Near-black parts keep their lift off black and the light along their edges (realMaterial draws with LOOK), or
       // memory and fans vanish on a dark page.
       m = realMaterial(color, o);
-      // Only the PC's own parts take the case's darker corners.
-      m.defines = { ...m.defines, RIG_CASE_AO: "" };
+      // Only the PC's own parts take the light inside the case.
+      m.defines = { ...m.defines, RIG_CASE_LIGHT: "" };
       m.userData.outlineParameters = { visible: false };
     } else {
       m = new THREE.MeshToonMaterial({ color, gradientMap: toonRamp, transparent: op < 1 || !!o.cutout, opacity: op, depthWrite: op >= 0.5 && !o.cutout, side: o.side ?? THREE.FrontSide });
@@ -555,10 +638,10 @@ export function createScene(
   }
 
   // Register an object as (part of) a clickable part with an explode offset.
-  function add(obj: THREE.Object3D, partId: string, offset: Vec3 = [0, 0, 0], opts: { fade?: boolean; noPick?: boolean } = {}) {
+  function add(obj: THREE.Object3D, partId: string, offset: Vec3 = [0, 0, 0], opts: { fade?: boolean; noPick?: boolean; loose?: boolean } = {}) {
     obj.userData.basePos = obj.position.clone();
     obj.userData.offset = new THREE.Vector3(...offset);
-    state.entries.push({ obj, partId, fadeWhenExploded: opts.fade });
+    state.entries.push({ obj, partId, fadeWhenExploded: opts.fade || opts.loose, loose: opts.loose });
     obj.traverse((o) => {
       if (o instanceof THREE.Mesh && !o.userData.shade) {
         o.userData.part = partId;
@@ -580,7 +663,7 @@ export function createScene(
   function refreshLabels() {
     const order = Object.keys(parts());
     const ids = Object.keys(state.labels).sort((a, b) => order.indexOf(a) - order.indexOf(b));
-    labels.setItems(ids.flatMap((id) => {
+    return labels.setItems(ids.flatMap((id) => {
       const p: Part | undefined = parts()[id];
       return p ? [{ id, title: p.type, warn: p.warn }] : [];
     }));
@@ -610,13 +693,14 @@ export function createScene(
     spinPart = "fans";
     const at = (id: string) => b.board.items.find((i) => i.id === id);
     const mid = (i: { u: number; v: number; w: number; h: number }) => new THREE.Vector3(mm(i.u + i.w / 2), -mm(i.v + i.h / 2), 0);
-    const rearIo = b.board.items.find((i) => i.kind === "io");
-    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame }, {
+    const rearIo = b.board.items.find((i) => i.kind === "io"), plug24 = at("atx24");
+    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame, filter: 0.5 }, {
       slots: b.gpu ? gpuSlots(b.gpu) : 0, bracketTo: b.gpu && mid(at("pcie1") ?? PCIE1).y + CARD_UP + gpuBracket(b.gpu).y0, io: rearIo && { v: mm(rearIo.v), h: mm(rearIo.h) },
+      boardW: mm(b.board.w), atx: plug24 && -mid(plug24).y, card: b.gpu && { z: -D / 2 + CARD_IN + gpuPlugAt(b.gpu), out: CARD_Z + mm(b.gpu.height) },
     });
     add(cs.shell, "case");
-    add(cs.top, "case", [0, 1.2, 0]);
-    add(cs.front, "case", [0, 0, 1.8], { noPick: true });
+    add(cs.top, "case", [0, 2.45, 0]);
+    add(cs.front, "case", [0, 0, 2.2], { noPick: true });
     // Its print and rails are too thin to cast anything but stripes.
     cs.glass.traverse((o) => { o.castShadow = false; });
     add(cs.glass, "case", [-2.6, 0, 0], { noPick: true, fade: true });
@@ -627,18 +711,21 @@ export function createScene(
       panel(cs.front, [[0, 0, 1], D / 2]),
       panel(cs.glass, [[-1, 0, 0], W / 2]),
     ];
-    // The case's corners and the board's face hold back some light (LOOK.ao*): parts get darker toward their feet.
-    // The box starts between the panels' faces, never along one (AO_REACH).
-    caseAo.min.set(-W / 2 + 0.027, dual ? 0.075 : cs.shroud, -D / 2 + 0.02);
-    // Its far side is the tray's face, not the board's (7 mm nearer): stopped at the board, it left the tray and the strip of
-    // wall and floor beside it out, one flat grey with a bright line round it.
-    caseAo.max.set(cs.surf + 0.07, H - 0.02, D / 2 - 0.035);
+    // What takes the case's own light: everything between its panels' inner faces, never along one (AO_REACH), as far back
+    // as the tray's face.
+    inside.box.set(new THREE.Vector3(-W / 2 + 0.027, cs.floor + 0.0075, -D / 2 + 0.02), new THREE.Vector3(cs.surf + 0.07, H - 0.063, D / 2 - 0.035));
+    inside.shelf = cs.shroud;
+    // Light strips tucked behind the door's frame, along its top and down its front edge. Real ones are there; the view doesn't draw them.
+    const strip = th.inside?.strip ?? 0, tint = new THREE.Color(th.inside?.tint ?? "#ffffff"), white = (k: number): Vec3 => [k * tint.r, k * tint.g, k * tint.b];
+    inside.lamps = [
+      { at: [-W / 2 + 0.1, H - 0.12, 0], u: [0.05, 0, 0], v: [0, 0, D / 2 - 0.25], glow: white(strip) },
+      { at: [-W / 2 + 0.1, H * 0.56, D / 2 - 0.1], u: [0.05, 0, 0], v: [0, H * 0.36, 0], glow: white(strip * 0.7) },
+    ];
     // A dark case's walls give back little of the light that gets in, so its parts are lit more from inside, and its
     // corners hold back less, or a black case's board, card and cooler sink into its walls.
     const caseBody = (b.case.look ?? "generic") === "generic" ? th.caseColor : b.case.color;
     const darkCase = new THREE.Color(caseBody).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
     if (darkCase) LOOK.blackLevel.value = th.darkCaseBlack ?? th.blackLevel ?? 0;
-    caseAo.strength = th.finish === "real" ? (darkCase ? 0.5 : 0.52) : 0;
 
     // Everything on the motherboard is placed in the board's own frame (parts3d.ts), turned to face the glass.
     const onBoard = () => {
@@ -649,7 +736,7 @@ export function createScene(
     };
     const BW = mm(b.board.w), BH = mm(b.board.h);
 
-    const board = makeBoard(kit, { ...b.board, color: b.board.source === "generic" ? th.board : b.board.color }, { ppm: 4 });
+    const board = makeBoard(kit, { ...b.board, color: b.board.source === "generic" ? th.board : b.board.color }, { ppm: 6 });
     // Every drive inside: NVMe drives in the M.2 slots, SATA drives in the drive bay (core placeDrives). A slot's
     // heatsink covers its drive, so it stands for the drive. Without the drive list yet, one drive in the first slot.
     const placed = placeDrives(insideDrives(pc), b.board);
@@ -680,17 +767,17 @@ export function createScene(
       const dims = (d: DrivePlace) => (d.at.kind === "bay" && d.at.size === "3.5" ? { w: 1.02, h: 0.26, d: 1.47 } : { w: 0.7, h: 0.07, d: 1.0 });
       // The drives stack up under the shroud, or side by side across the narrow chamber behind the tray, standing on
       // their long edge; a full bay squeezes them a little rather than poke through the case.
-      const space = dual ? W / 2 - 0.06 - (cs.surf + 0.12) : cs.shroud - 0.04 - BAY_FLOOR;
+      const space = dual ? W / 2 - 0.06 - (cs.surf + 0.12) : cs.shroud - 0.04 - (cs.floor + BAY_GAP);
       const fit = Math.min(1, space / bays.reduce((n, d) => n + dims(d).h + 0.05, 0));
       let at = 0;
       for (const d of bays) {
         const s = dims(d), h = s.h * fit;
         const drive = d.at.kind === "bay" && d.at.size === "3.5" ? makeHardDrive(kit, s.w, h, s.d) : makeSataDrive(kit, s.w, h, s.d);
-        if (dual) { drive.rotation.z = Math.PI / 2; drive.position.set(at + h / 2, s.w / 2 + 0.08, 0); }
-        else drive.position.set(0, BAY_FLOOR + at + h / 2, 0);
+        if (dual) { drive.rotation.z = Math.PI / 2; drive.position.set(at + h / 2, cs.floor + s.w / 2 + 0.01, 0); }
+        else drive.position.set(0, cs.floor + BAY_GAP + at + h / 2, 0);
         bay.add(drive);
         drawnDrive(pc, d.drive, drive);
-        if (d.main) { ssdAnchor = bay; ssdLabel = dual ? [at + h / 2, s.w + 0.1, 0] : [0, BAY_FLOOR + at + h, 0]; }
+        if (d.main) { ssdAnchor = bay; ssdLabel = dual ? [at + h / 2, cs.floor + s.w + 0.03, 0] : [0, cs.floor + BAY_GAP + at + h, 0]; }
         at += h + 0.05 * fit;
       }
       if (dual) bay.position.set(cs.surf + 0.12, 0, D / 2 - 0.95);
@@ -713,22 +800,19 @@ export function createScene(
     if (parts.radiator && mount) {
       const rad = parts.radiator;
       rad.position.set(...mount.at);
-      rad.rotation.z = mount.turn;
+      // Under the top panel its hoses come down at the front, clear of the board, and sweep back to the pump in plain view.
+      rad.rotation.set(0, mount.where === "top" ? Math.PI : 0, mount.turn);
       cool.add(rad);
       rad.updateMatrix();
-      radiatorHoseEnds(b.cooler).forEach((end, i) => {
-        const from = (parts.hoses?.[i] ?? new THREE.Vector3(0, 0.4, 0.3)).clone().add(sock);
-        const to = end.clone().applyMatrix4(rad.matrix);
-        // Out of the end tank's fitting first, then the slack between, as a hose hangs.
-        const out = end.clone().add(new THREE.Vector3(-0.14, 0, 0)).applyMatrix4(rad.matrix);
-        const path = [from, from.clone().add(new THREE.Vector3(0, 0.24, 0.14)), from.clone().lerp(out, 0.5).add(new THREE.Vector3(0, 0.1, 0.2)), out, to];
-        cool.add(sleevedHose(kit, path, 0.045));
-      });
+      const ends = radiatorHoseEnds(b.cooler).map((e) => ({ at: e.at.clone().applyMatrix4(rad.matrix), dir: e.dir.clone().transformDirection(rad.matrix) }));
+      (parts.hoses ?? []).forEach((h, i) => cool.add(sleevedHose(kit, { at: h.at.clone().add(sock), dir: h.dir }, ends[i])));
       coolTop = 0.55;
       // In the case's frame, as the case's own fans are placed: the cooler isn't in the scene yet.
       if (mount.where === "top") { cool.updateMatrixWorld(true); radBox = new THREE.Box3().setFromObject(rad); }
     }
-    add(cool, "cpu", [-1.9, 0.9, 0.4]);
+    // Its pump hangs under its radiator, so it isn't shown from above.
+    cool.userData.hangs = !!parts.radiator;
+    add(cool, "cpu", [-0.9, 1.75, 0]);
 
     // Memory sticks in the slots that hold them, as tall as the kit really is
     const ram = onBoard();
@@ -739,7 +823,7 @@ export function createScene(
       stick.position.copy(mid(slot)).setZ(0.04);
       ram.add(stick);
     }
-    add(ram, "ram", [-1.4, 1.4, 0.9]);
+    add(ram, "ram", [-1.9, 0.55, 0.9]);
 
     // Graphics card in the first long slot, its bracket at the back of the case
     let gpu: THREE.Group | null = null, gpuAnchor: Vec3 = [0, 0, 0];
@@ -749,10 +833,8 @@ export function createScene(
       spinPart = "gpu";
       const slot = mid(at("pcie1") ?? PCIE1);
       const card = makeGpu(kit, b.gpu);
-      // The card's edge rests on top of its slot, which stands 11 mm off the board, so it clears the heatsinks under it.
-      const cardZ = 0.1;
-      // Its bracket stands just inside the back, clear of the steel, and shows through its openings.
-      card.position.set(-D / 2 + 0.042 - cs.zBack, slot.y + CARD_UP, cardZ);
+      const cardZ = CARD_Z;
+      card.position.set(-D / 2 + CARD_IN - cs.zBack, slot.y + CARD_UP, cardZ);
       gpu = onBoard();
       gpu.add(card);
       const L = mm(b.gpu.length), T = mm(b.gpu.thick), Hc = mm(b.gpu.height);
@@ -769,20 +851,7 @@ export function createScene(
       add(gpu, "gpu", [-2.4, -0.6, 1.2]);
     }
 
-    // Light inside the case, beside the key that comes in through the glass: what bounces about in there. Low, so the walls
-    // keep their shade and never burn out; the parts get their shape from the key, not from this.
-    // A dark case's walls give back less of it, so its parts are lit a little more.
-    if (th.finish === "real") {
-      const lift = darkCase ? th.darkCaseFill ?? 1 : 1;
-      const bounce = new THREE.PointLight("#ffffff", 1.9 * lift, 9, 0.8);
-      // Just inside the glass: outside it, the pane would mirror it as a bright spot.
-      bounce.position.set(-W / 2 + 0.1, H * 0.58, 0.3);
-      root.add(bounce);
-      // And what comes up off the shroud to the board under the card, which the card hides from every other light.
-      const low = new THREE.PointLight("#ffffff", 0.5 * lift, 2.8, 1.4);
-      low.position.copy(under);
-      root.add(low);
-    } else if (th.interior) {
+    if (th.finish !== "real" && th.interior) {
       for (const [k, x, y, z, far] of [[1, -0.55, H * 0.7, 0.9, 6], [0.6, -0.5, 1.2, 1.4, 4]]) {
         const inner = new THREE.PointLight(accent, th.interior * k, far, 1.7);
         inner.position.set(x, y, z);
@@ -792,7 +861,7 @@ export function createScene(
 
     // Power supply: under the shroud, or behind the board tray in a dual-chamber case
     const psu = makePsu(kit, cs.psu.w, cs.psu.h, 1.6);
-    psu.position.set(cs.psu.x, cs.psu.y, -D / 2 + (dual ? 1.0 : 0.9));
+    psu.position.set(cs.psu.x, cs.psu.y, -D / 2 + (dual ? 1.0 : 0.83));
     add(psu, "psu", [-2.6, -0.1, 0.4]);
 
     // Case fans where this case has them
@@ -809,7 +878,7 @@ export function createScene(
     const fanX = (-W / 2 + cs.surf) / 2;
     // A radiator's own fans take the place of the case's fans where it's mounted.
     if (mount?.where !== "front") row(b.case.fans.front, (i, f) => f.position.set(-0.04, H - 0.32 - cf / 2 - i * (cf + 0.06), D / 2 - 0.17));
-    if (dual) row(b.case.fans.bottom, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, 0.24, D / 2 - 0.3 - cf / 2 - i * (cf + 0.06)); });
+    if (dual) row(b.case.fans.bottom, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, cs.floor + 0.17, D / 2 - 0.3 - cf / 2 - i * (cf + 0.06)); });
     else row(b.case.fans.bottom, (_i, f) => { f.rotation.x = Math.PI / 2 + 0.45; f.position.set(fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65); });
     const sideY = sideFanHeights(b.case.fans.side, cf, H);
     row(b.case.fans.side, (i, f) => { f.rotation.y = Math.PI / 2; f.position.set(cs.surf - 0.17, sideY[i], D / 2 - 0.3 - cf / 2); });
@@ -829,12 +898,9 @@ export function createScene(
       }
     }
 
-    // What the card and what stands on the processor shade (LOOK.aoBox*). A radiator is shade enough under its own panel.
-    caseAo.parts = [gpu, cool].filter((o) => o != null);
-    root.updateMatrixWorld(true);
-    caseAo.boxes.forEach((b, i) => { const o = caseAo.parts[i]; if (o) b.setFromObject(o === cool ? parts.head : o).expandByScalar(-0.04); });
-    // The card's bracket reaches the back wall and shades nothing there.
-    caseAo.boxes[caseAo.parts.indexOf(gpu!)]?.min.setZ(-D / 2 + 0.25);
+    // The power supply's cables and the front panel's leads, from the case's grommets to the plugs they end in
+    const slot1 = mid(at("pcie1") ?? PCIE1);
+    add(makeCables(kit, cableRuns(b, cs, { tall: (id) => board.nodes.find((n) => n.item.id === id)?.top ?? 0.1, card: { y: cs.yTop + slot1.y + CARD_UP, z: -D / 2 + CARD_IN, up: CARD_Z } })), "cables", [0, 0, 0], { loose: true, noPick: true });
 
     // Labels
     if (gpu) addLabel("gpu", gpu, gpuAnchor);
@@ -848,12 +914,12 @@ export function createScene(
     const fansLabel: [THREE.Object3D, Vec3] = mount?.where !== "front" && b.case.fans.front ? [fans, [-0.04, H * 0.78, D / 2 - 0.1]]
       : rearFan ? [rearFan, [0, 0, 0]]
       : mount?.where !== "top" && b.case.fans.top ? [fans, [fanX, H - 0.17, D / 2 - 0.4 - cf / 2]]
-      : b.case.fans.bottom ? [fans, dual ? [fanX, 0.24, D / 2 - 0.3 - cf / 2] : [fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65]]
+      : b.case.fans.bottom ? [fans, dual ? [fanX, cs.floor + 0.17, D / 2 - 0.3 - cf / 2] : [fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65]]
       : [fans, [-0.04, H * 0.78, D / 2 - 0.1]];
     addLabel("fans", ...fansLabel);
 
     const s = Math.max(H / 4.46, D / 4.64);
-    return { target: new THREE.Vector3(0, H * 0.45, 0), cam: new THREE.Vector3(-8.9 * s, 4.5 * s, 9.9 * s), camExploded: new THREE.Vector3(-11 * s, 6.2 * s, 10.8 * s) };
+    return { target: new THREE.Vector3(0, H * 0.45, 0), cam: new THREE.Vector3(-11.6 * s, 2.6 * s, 6.0 * s), camExploded: new THREE.Vector3(-11 * s, 6.2 * s, 10.8 * s) };
   }
 
   // ---------- laptop ----------
@@ -954,7 +1020,7 @@ export function createScene(
   }
 
   // ---------- build / theme ----------
-  const keep = new Set<THREE.Texture>([blobTex, contactTex, dotTex, toonRamp]);
+  const keep = new Set<THREE.Texture>([blobTex, dotTex, toonRamp]);
   /** Frees the GPU copies of a model's shapes, materials and its own textures. Shared painted textures stay for the next build. */
   function freeTree(obj: THREE.Object3D) {
     const textures = new Set<THREE.Texture>();
@@ -969,7 +1035,76 @@ export function createScene(
     });
     for (const t of textures) if (!keep.has(t) && t !== scene.environment && !isSharedTexture(t)) t.dispose();
   }
+  /** Turns on what the parts mark as a light (userData.lamp). Where lamps are on, one whose light fades across it
+   *  is turned up by its userData.gain, or it would give off less than an even one. */
+  function lightLamps(l: NonNullable<SceneTheme["lamps"]>) {
+    const done = new Set<THREE.Material>();
+    root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!m?.userData?.lamp || done.has(m)) return;
+      done.add(m);
+      m.emissive.set(l.color);
+      m.emissiveIntensity = (m.userData.lamp === "blades" ? l.blades : l.glow) * (l.glow > 1 ? m.userData.gain ?? 1 : 1);
+      m.userData.baseEmissive = m.emissive.clone();
+      m.userData.baseEI = m.emissiveIntensity;
+    });
+  }
+  const hasLitBlades = (r: THREE.Object3D) => {
+    let lit = false;
+    r.traverse((o) => { lit ||= ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData?.lamp === "blades"; });
+    return lit;
+  };
+  /** The square of floor the shadow's picture covers. */
+  const floorSpec = (mid: THREE.Vector3, y: number): FloorSpec => ({ x0: mid.x - blob.scale.x / 2, z0: mid.z - blob.scale.y / 2, w: blob.scale.x, d: blob.scale.y, nx: 128, nz: 128, y, lit: !!theme().pool });
+  /** Works the light out for the PC as it stands now, away from the page's own thread. */
+  function startBake(th: SceneTheme, floor: FloorSpec) {
+    const look = th.inside;
+    if (!look) return;
+    const b = inside.box, none = b.isEmpty(), cell = 0.16, pad = 0.03;
+    // The first sheet of points stands just outside the glass, so what's right behind it (the power supply's cover) never
+    // takes its light from the dark behind itself.
+    const at = (v: THREE.Vector3, by: number): [number, number, number] => [v.x + by, v.y + by, v.z + by];
+    const min = none ? [0, 0, 0] as Grid["min"] : [b.min.x - 0.04, b.min.y + pad, b.min.z + pad] as Grid["min"], max = none ? [1, 1, 1] as Grid["max"] : at(b.max, -pad);
+    const grid: Grid = { min, max, n: [0, 1, 2].map((a) => (none ? 2 : Math.max(2, Math.round((max[a] - min[a]) / cell) + 1))) as Grid["n"] };
+    inside.gain = look.gain;
+    inside.card.makeEmpty();
+    for (const e of state.entries) if (e.partId === "gpu") inside.card.expandByObject(e.obj);
+    if (inside.card.isEmpty()) inside.card.set(new THREE.Vector3(0, -1e3, 0), new THREE.Vector3(0, -1e3, 0));
+    const turning = new Set(state.rotors.map((r) => r.rotor));
+    // A fan with lit blades lights the case as a glowing disc would, from both its sides.
+    const lamps = [...inside.lamps];
+    if (th.lamps?.blades) {
+      root.updateMatrixWorld(true);
+      const e = new THREE.Vector3(), size = new THREE.Box3();
+      for (const r of turning) {
+        if (!hasLitBlades(r)) continue;
+        const k = size.setFromObject(r).getSize(e).toArray().sort((a, b) => b - a)[0] * 0.36, m = r.matrixWorld.elements, c = new THREE.Color(th.lamps.color);
+        lamps.push({ at: [0, 1, 2].map((i) => m[12 + i] + 0.13 * m[8 + i]) as Vec3, u: [0, 1, 2].map((i) => m[i] * k) as Vec3, v: [0, 1, 2].map((i) => m[4 + i] * k) as Vec3, glow: [c.r, c.g, c.b].map((x) => x * th.lamps!.blades * 45) as Vec3 });
+      }
+    }
+    // A PC with few lit fans takes more from its light strips, at night above all, so no case goes murky.
+    inside.gain *= Math.min(1.6, Math.max(1, 1 + (5 - (lamps.length - inside.lamps.length)) * (th.pool ? 0.2 : 0.05)));
+    // So do the ring round the pump and the memory's top edges, by how bright they're drawn.
+    if (th.lamps && th.lamps.glow > 1) {
+      root.updateMatrixWorld(true);
+      const around = new THREE.Box3(), c = new THREE.Color(th.lamps.color);
+      root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || (o.material as THREE.Material).userData?.lamp !== true || lamps.length > 9 || o.userData.part === "gpu" || o.userData.part === "fans") return;
+        const mid = around.setFromObject(o).getCenter(new THREE.Vector3()).toArray(), half = around.getSize(new THREE.Vector3()).multiplyScalar(0.5).toArray();
+        const [i, j] = [0, 1, 2].sort((a, b) => half[b] - half[a]), side = (k: number) => [0, 1, 2].map((a) => (a === k ? half[k] : 0)) as Vec3;
+        const power = (th.lamps!.glow * 1.5) / Math.max(0.02, 4 * half[i] * half[j]);
+        // Off the board a little, toward the glass, so it isn't inside what carries it.
+        lamps.push({ at: [mid[0] - half[0] - 0.05, mid[1], mid[2]], u: side(i), v: side(j), glow: [c.r * power, c.g * power, c.b * power] });
+      });
+    }
+    const shown = inside.volume = showLight(guess(grid, look.sky, lamps, floor), grid, floor);
+    blob.material.alphaMap = shown.floor;
+    const soup = soupOf(root, LOOK.blackLevel.value, (o) => turning.has(o) || !!o.userData.shade);
+    const had = baker.start({ soup, lamps, sky: look.sky, grid, floor, rays: 0, bounces: 3 }, [20, 180]);
+    if (had) { shown.to(had, true); baked = true; }
+  }
   let framing: Framing | null = null;
+  let stopSorting = () => {};
   function rebuild() {
     scene.remove(root);
     freeTree(root);
@@ -993,11 +1128,18 @@ export function createScene(
     LOOK.edgeColor.value.set(th.rimColor ?? "#ffffff");
     LOOK.edgeStrength.value = th.edgeLight ?? 0;
     LOOK.blackLevel.value = th.blackLevel ?? 0;
-    caseAo.strength = 0;
-    caseAo.parts = [];
-    renderer.toneMappingExposure = real ? th.exposure ?? 1 : 1;
+    LOOK.gleam.value.setScalar(th.gleam ?? 0.07);
+    inside.box.makeEmpty(); inside.lamps = []; inside.shelf = 0;
+    baker.stop(); baked = false;
+    inside.volume?.dispose(); inside.volume = null;
+    exposure = th.exposure ?? 1;
+    finish.look.shade = real ? th.finishing?.shade ?? 0 : 0;
+    finish.look.bloom = real ? th.finishing?.bloom ?? 0 : 0;
+
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);
+    for (const at of [framing.cam, framing.camExploded]) at.sub(framing.target).multiplyScalar(BACK).add(framing.target);
+    if (real && th.lamps) lightLamps(th.lamps);
     // Each part's pieces that never move on their own are joined into a few shapes, so a frame takes a few hundred
     // fewer draw calls.
     const pickable = new Set<THREE.Object3D>(state.pickables);
@@ -1005,8 +1147,12 @@ export function createScene(
     const moving = new Set([...state.rotors.map((r) => r.rotor), ...[...state.drives.values()].flat()]);
     // (The board's pieces carry the id of the slot or header they belong to, which only the board's own close-up reads.)
     for (const e of state.entries) mergeStatic(e.obj, moving, pickable, ["id"]);
+    assembled = [];
+    root.traverse((o) => { if (o.userData.assembled) assembled.push(o); });
     gatherDrives();
     state.pickables = [...pickable] as THREE.Mesh[];
+    stopSorting();
+    stopSorting = sortWhenIdle(state.pickables);
     // Light from the side the camera looks from
     const side = Math.sign(framing.cam.x) || 1;
     const bb = new THREE.Box3().setFromObject(root);
@@ -1019,20 +1165,14 @@ export function createScene(
     pedMat.color.set(th.pedestal ?? "#ffffff");
     rimMat.color.set(th.accent ?? state.pc!.accent);
     rimMat.opacity = th.pedestalRim ?? 0.8;
-    table.setTones(th.transparent && !ped ? th.table : undefined);
-    table.mesh.scale.set(size.x * 1.08 + 0.22, TABLE_T, size.z * 1.12 + 0.24);
-    table.mesh.position.set(mid.x, -TABLE_T / 2 - 0.001, mid.z);
     const sy = ped ? PED_TOP + 0.002 : 0.003;
-    blob.scale.set(size.x * 1.9 + 0.8, size.z * 1.45 + 0.8, 1);
+    // The floor's shadow reaches well past the PC on every side; until the bake is back a soft round one stands in.
+    const reach = Math.max(size.x, size.z, size.y * 0.6) * 0.9;
+    blob.scale.set(size.x + 2 * reach, size.z + 2 * reach, 1);
     blob.position.set(mid.x, sy, mid.z);
-    (blob.material as THREE.MeshBasicMaterial).opacity = th.shadow ?? 0.3;
     blob.visible = !!th.transparent;
-    // The painted outline is the footprint itself, whatever its size.
-    const share = 1 - (2 * CONTACT.pad) / CONTACT.size;
-    contact.scale.set(size.x / share, size.z / share, 1);
-    contact.position.set(mid.x, sy + 0.001, mid.z);
-    (contact.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, (th.shadow ?? 0.3) * CONTACT_K);
-    contact.visible = !!th.transparent;
+    blob.material.alphaMap = blobTex;
+    blob.material.color.set(th.pool ? th.lamps?.color ?? "#ffffff" : "#000000");
     // Only the PC's own parts get outlines; the stage, shadows and halos stay clean. A flat sheet (a printed label, a
     // vent, the board's print) gets none either: its outline is the same sheet turned away from the camera, a draw call
     // that shows nothing from the front and a dark patch from behind.
@@ -1045,11 +1185,14 @@ export function createScene(
         flatOnly.set(m, (flatOnly.get(m) ?? true) && flat);
       }
     });
+    // A flat sheet shows one side at a time, so a see-through one needn't be drawn twice for its two.
+    for (const [m, flat] of flatOnly) if (flat) m.forceSinglePass = true;
     for (const [m, flat] of flatOnly) if (flat && m.userData.outlineParameters.visible !== false) m.userData.outlineParameters = { ...m.userData.outlineParameters, visible: false };
     keepPart(fade.kept);
     applyHighlights();
     applyExplode(true);
     applyOpen();
+    if (real) startBake(th, floorSpec(mid, sy));
     // What the camera fits to the stage: the PC's box and the turntable. The turntable's sides may run a little
     // past the box, under a page's text, so the PC itself can be bigger; its front edge always shows.
     // Only the parts' solid shapes count, not the glow around fans. The exploded view gets its own box, with every
@@ -1072,11 +1215,6 @@ export function createScene(
     for (const [pts, b] of [[fitPts, box3], [fitPtsApart, apart]] as const) {
       pts.length = 0;
       for (let i = 0; i < 8; i++) pts.push({ v: new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z), x: true, y: true });
-      // The tabletop's front edge stays in view under the PC; its sides may run off past the box.
-      if (table.mesh.visible) {
-        const tp = table.mesh.position, ts = table.mesh.scale;
-        for (let i = 0; i < 4; i++) pts.push({ v: new THREE.Vector3(tp.x + (i & 1 ? 0.5 : -0.5) * ts.x, -TABLE_T, tp.z + (i & 2 ? 0.5 : -0.5) * ts.z), x: true, y: true });
-      }
       if (ped) for (let i = 0; i < 24; i++) {
         const a = (i / 24) * Math.PI * 2;
         for (const [k, x, y] of [[1.02, false, true], [0.62, true, false]] as const) {
@@ -1086,6 +1224,7 @@ export function createScene(
     }
     box3.getBoundingSphere(model);
     panBox.copy(box3).union(apart).expandByScalar(0.25);
+    controls.bounds = panBox;
     // The key's shadow covers the PC, shut or taken apart, and no more.
     aimRig(rig, side, panBox.getBoundingSphere(new THREE.Sphere()), state.pc!.kind === "laptop" ? LAPTOP_KEY_FROM : TOWER_KEY_FROM);
   }
@@ -1154,7 +1293,7 @@ export function createScene(
       pcOffset = [0, 0];
       // A part shown alone keeps its own framing and shift (focusOn).
       if (state.solo) return;
-      if (wasFit && framing) { camAnim = null; camera.position.copy(wantPos(state.exploded)); }
+      if (wasFit && framing) controls.place(wantPos(state.exploded));
       aimOffset(0, 0);
       return;
     }
@@ -1175,8 +1314,8 @@ export function createScene(
     // A part shown alone keeps its own framing (focusOn).
     if (state.solo) return;
     aimOffset(ox, oy);
-    if (camAnim) camAnim.to = wantPos(state.exploded);
-    else camera.position.sub(framing.target).setLength(state.exploded ? fitDApart : fitD).add(framing.target);
+    if (controls.gliding) controls.glideTo(wantPos(state.exploded), framing.target);
+    else controls.place(camera.position.clone().sub(framing.target).setLength(state.exploded ? fitDApart : fitD).add(framing.target));
   }
 
   /**
@@ -1208,11 +1347,17 @@ export function createScene(
     if (!framing) return;
     side = null;
     const want = wantPos(exploded);
-    if (instant) { controls.target.copy(framing.target); camera.position.copy(want); camAnim = null; setOffset(pcOffset); }
-    else camAnim = { from: camera.position.clone(), to: want, t: 0, look: { from: controls.target.clone(), to: framing.target.clone() }, view: { from: offset(), to: pcOffset } };
+    if (instant) { controls.place(want, framing.target); setOffset(pcOffset); }
+    else { glideTo(want, framing.target); aimOffset(...pcOffset); }
   }
-  /** A camera glide; speed is how much of it a second covers (1.4 unless given). It carries the picture's shift too. */
-  let camAnim: { from: THREE.Vector3; to: THREE.Vector3; t: number; speed?: number; look?: { from: THREE.Vector3; to: THREE.Vector3 }; view?: { from: Offset; to: Offset } } | null = null;
+  /** Flies the camera there, carrying on from the speed the sway had. */
+  function glideTo(position: THREE.Vector3, target: THREE.Vector3, pace = PACE) {
+    shiftPace = pace;
+    controls.glideTo(position, target, pace, swaySpeed);
+    swaySpeed = 0;
+    hold.reset(); swayFresh = true;
+    if (reducedMotion()) { controls.place(position, target); if (shift) { setOffset([shift.x.to, shift.y.to]); shift = null; } }
+  }
 
   // The picture's shift on the stage, in px (the camera's view offset): the PC's puts it in the page's box, a part shown
   // alone has its own to sit in the middle of that box. A change of shift glides with the camera, never jumps.
@@ -1224,10 +1369,13 @@ export function createScene(
     if ((!x && !y) || !stageW || !stageH) camera.clearViewOffset();
     else camera.setViewOffset(stageW, stageH, -x, -y, stageW, stageH);
   }
+  /** The shift on its way to another, along with the camera. */
+  let shift: { x: Glide; y: Glide } | null = null, shiftPace = PACE;
   /** Shifts the picture: along with the glide under way, or at once. */
   function aimOffset(x: number, y: number) {
-    if (camAnim) camAnim.view = { from: offset(), to: [x, y] };
-    else setOffset([x, y]);
+    if (!controls.gliding || reducedMotion()) { shift = null; setOffset([x, y]); return; }
+    if (!shift) { const [sx, sy] = offset(); shift = { x: new Glide(sx), y: new Glide(sy) }; }
+    shift.x.to = x; shift.y.to = y;
   }
 
   // A picked part pulls the camera in until it fills most of the view, from the side you were already looking at.
@@ -1248,7 +1396,7 @@ export function createScene(
     if (alone) { soloOutline(mine.map((e) => e.obj)); applyOpen(); }
     _box.getBoundingSphere(_sphere);
     // Framed again before the camera has arrived (the card changed size), it's from the side it's on its way to.
-    const [eye, at] = camAnim?.look ? [camAnim.to, camAnim.look.to] : [camera.position, controls.target];
+    const { position: eye, target: at } = controls.goal();
     let dir = side?.clone() ?? eye.clone().sub(at).normalize();
     // Alone, the part fills the stage by its own size, so a small drive shows as large as a graphics card;
     // the camera may come as close as it needs. In the PC, small parts keep a floor so the view doesn't dive in.
@@ -1257,6 +1405,8 @@ export function createScene(
     const board = alone && id === "motherboard" && state.pc?.kind === "tower";
     // Face on is the board's alone: parts that stand on it, like the memory, would be seen by their edge from there.
     side = board ? dir.clone() : null;
+    // Any other part alone is seen from a little above, so it shows its top as well as its side.
+    if (alone && !board && dir.y < 0.4 && !mine.some((e) => e.obj.userData.hangs)) { dir.y = 0; dir.normalize().multiplyScalar(Math.sqrt(1 - 0.16)).setY(0.4); }
     if (board) dir = faceOn(_box, dir);
     // In the head's small picture there's no close-up to match, so the board is framed like any other part.
     const solo = alone && (!board || stageH < 200) ? soloFrame(_sphere, dir) : null;
@@ -1264,10 +1414,8 @@ export function createScene(
       : Math.min(Math.max(_sphere.radius, 0.45) / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2) * 1.6, camera.position.distanceTo(controls.target));
     controls.minDistance = alone ? Math.min(1, dist * 0.5) : 4;
     // Flying in to a part shown alone is quicker than other glides: it's the way into the part's page.
-    camAnim = {
-      from: camera.position.clone(), to: _sphere.center.clone().addScaledVector(dir, dist), t: 0, speed: alone ? 2.2 : undefined,
-      look: { from: controls.target.clone(), to: _sphere.center.clone() }, view: solo ? { from: offset(), to: solo.offset } : undefined,
-    };
+    glideTo(_sphere.center.clone().addScaledVector(dir, dist), _sphere.center.clone(), alone ? 15 : PACE);
+    if (solo) aimOffset(...solo.offset);
     wake();
   }
 
@@ -1323,6 +1471,9 @@ export function createScene(
     return k < 0.5 ? a.lerp(b, k * 2) : b.lerp(c, (k - 0.5) * 2);
   }
 
+  /** What the heat view's colours go by, near enough to see. */
+  const heatKey = () => Object.entries(parts()).map(([id, p]) => `${id}${p.temp ? heatLevel(p.temp, p.limit).toFixed(2) : ""}`).join();
+  let shownHeat = "";
   function applyHighlights() {
     const all = parts();
     for (const e of state.entries) {
@@ -1346,13 +1497,14 @@ export function createScene(
         const isHov = state.hovered === e.partId || state.marked === e.partId;
         if ((isSel || isHov) && !state.solo && !m.userData.glow) {
           m.emissive.set(theme().highlight);
-          m.emissiveIntensity = isSel ? 0.6 : 0.5;
+          // A lift, not a coat: the part's own shading still shows under it.
+          m.emissiveIntensity = isSel ? 0.16 : 0.12;
         }
         // Case panels go see-through in heat view so internals show
         let op = m.userData.baseOpacity;
         if (state.heat && (e.partId === "case" || e.partId === "chassis")) op = Math.min(op, 0.18);
         // A material the staying part shares with another keeps its look, so the part itself never fades.
-        const k = keptMats.has(m) ? 1 : shownOf(e.partId);
+        const k = keptMats.has(m) ? 1 : shownOf(e.partId) * joinedOf(e);
         m.opacity = op * k;
         // Mesh and vents blend their holes in (realMaterial), so they stay see-through at full opacity too.
         m.transparent = op < 1 || k < 1 || !!m.userData.cutout || !!m.userData.blend;
@@ -1362,26 +1514,33 @@ export function createScene(
     }
   }
 
+  /** Pieces that are only there while the PC is whole. */
+  let assembled: THREE.Object3D[] = [];
   function applyExplode(instant: boolean) {
     if (instant) state.explodeT = state.exploded ? 1 : 0;
     const t = easeInOut(state.explodeT);
+    for (const o of assembled) o.visible = t < 0.03;
     for (const e of state.entries) {
       const { basePos, offset } = e.obj.userData;
       e.obj.position.copy(basePos).addScaledVector(offset, t);
-      e.obj.visible = shownOf(e.partId) > 0 && !(e.fadeWhenExploded && t >= 0.98);
+      const joined = joinedOf(e);
+      e.obj.visible = shownOf(e.partId) > 0 && joined > 0 && !(e.fadeWhenExploded && t >= 0.98);
+      if (e.loose && e.obj.visible) e.obj.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.material.opacity = o.material.userData.baseOpacity * shownOf(e.partId) * joined;
+        o.material.transparent = o.material.opacity < 1;
+      });
     }
     // A part shown alone floats free of the turntable, which fades with the rest; the case or laptop body still stands on it.
     const standing = !fade.kept || fade.kept === "case" || fade.kept === "chassis" ? 1 : 1 - fade.t;
     const th = theme();
     pedestal.visible = !!th.pedestal && standing > 0;
-    blob.visible = contact.visible = !!th.transparent && standing > 0;
-    table.mesh.visible = !!th.table && !!th.transparent && !th.pedestal && standing > 0;
+    blob.visible = !!th.transparent && standing > 0;
     floor.visible = !th.transparent && standing > 0;
     pedMat.transparent = standing < 1;
     pedMat.opacity = standing;
     rimMat.opacity = (th.pedestalRim ?? 0.8) * standing;
-    (blob.material as THREE.MeshBasicMaterial).opacity = (th.shadow ?? 0.3) * standing;
-    (contact.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, (th.shadow ?? 0.3) * CONTACT_K) * standing;
+    (blob.material as THREE.MeshBasicMaterial).opacity = (th.pool ?? th.shadow ?? 0.3) * standing;
     (floor.material as THREE.MeshStandardMaterial).transparent = standing < 1;
     (floor.material as THREE.MeshStandardMaterial).opacity = standing;
   }
@@ -1403,8 +1562,7 @@ export function createScene(
     ptr.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
     ptr.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
     ray.setFromCamera(ptr, camera);
-    const hit = ray.intersectObjects(state.pickables, false).find((h) => shown(h.object));
-    return hit ? (hit.object.userData.part as string) : null;
+    return (firstHit(state.pickables, ray.ray, shown)?.object.userData.part as string | undefined) ?? null;
   }
   /** On screen: neither it nor anything holding it is put away. */
   function shown(o: THREE.Object3D | null) {
@@ -1421,17 +1579,20 @@ export function createScene(
     const id = pick(e);
     select(id);
   });
-  renderer.domElement.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse" || inMotion) return;
-    const id = pick(e);
+
+  // Where the mouse is over the stage, so that once the view stops moving the part under it can be found again. What it
+  // points at is looked up once a frame, not for each of the many moves a mouse can send between two.
+  let pointer: { clientX: number; clientY: number } | null = null, pointed = false;
+  renderer.domElement.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && !inMotion) { pointed = true; wake(); } });
+  container.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") pointer = { clientX: e.clientX, clientY: e.clientY }; });
+  container.addEventListener("pointerleave", () => { pointer = null; pointed = false; });
+  function pointAt() {
+    pointed = false;
+    if (!pointer || inMotion) return;
+    const id = pick(pointer);
     renderer.domElement.style.cursor = id ? "pointer" : "grab";
     hoverFromScene(id);
-  });
-
-  // Where the mouse is over the stage, so that once the view stops moving the part under it can be found again.
-  let pointer: { clientX: number; clientY: number } | null = null;
-  container.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") pointer = { clientX: e.clientX, clientY: e.clientY }; });
-  container.addEventListener("pointerleave", () => { pointer = null; });
+  }
   // While the view moves (a part being framed, the PC pulled apart, a drag), parts and labels slide under a still
   // mouse. Lighting each one it passes makes the highlight jump about, so pointing is ignored until the view stops.
   let inMotion = false;
@@ -1477,41 +1638,48 @@ export function createScene(
   }
 
   // ---------- labels ----------
-  let labelFrame = 0, lookedAt = -Infinity;
-  const _a = new THREE.Vector3(), _l = new THREE.Vector3(), _s = new THREE.Vector3(), lookedFrom = new THREE.Vector3(Infinity, 0, 0);
-  const occluder = new THREE.Raycaster();
-  /** The cards over the view, measured when the anchors are looked at again or a card changes size, not every frame. */
-  let clear: ReturnType<typeof clearBoxes>, clearStale = true;
+  const _a = new THREE.Vector3(), _s = new THREE.Vector3();
+  const occluder = new THREE.Ray();
+  /** The cards over the view, measured when one changes size and now and then, not every frame. */
+  let clear: ReturnType<typeof clearBoxes>, clearStale = true, clearedAt = 0;
+  const CLEAR_MS = 500;
+  /** How many labels have yet to look again for what's in front of their part, and whose turn it is. */
+  let unlooked = 0, turnOf = 0;
+
+  /** Whether something solid is in front of a part's anchor. Undefined when the answer isn't ready yet. */
+  function behind(id: string, l: Label) {
+    l.anchor.getWorldPosition(_a);
+    const far = _a.distanceTo(camera.position) - 0.05;
+    occluder.origin.copy(camera.position);
+    occluder.direction.copy(_a).sub(camera.position).normalize();
+    return blocked(state.pickables, occluder, far, (o) => {
+      const m = o.material as THREE.Material;
+      return o.userData.part !== id && m.visible && m.opacity >= 0.5 && shown(o);
+    });
+  }
 
   function layoutLabels() {
     const all = state.solo ? [] : Object.entries(state.labels);
+    if (!stageW || !all.length) unlooked = 0;
     if (!stageW) return;
     const w = stageW, h = stageH;
-    // Anchors behind something solid get a hollow dot. Finding them casts a ray through the PC for each, so it's done
-    // every few frames while the view moves a fair way, and otherwise about twice a second.
-    const since = labelFrame++ - lookedAt;
-    const look = since >= 12 || (since >= 3 && camera.position.distanceToSquared(lookedFrom) > 0.09);
-    if (look) { lookedAt = labelFrame - 1; lookedFrom.copy(camera.position); }
-    if (look || clearStale) { clear = clearBoxes(); clearStale = false; }
+    // Anchors behind something solid get a hollow dot. Two labels look each frame, in turn, so a turn of the PC never
+    // waits for all of them at once.
+    for (let n = 0; n < 2 && unlooked > 0 && all.length; n++) {
+      const [id, l] = all[turnOf % all.length], hidden = behind(id, l);
+      if (hidden === undefined) break;
+      l.hidden = hidden; turnOf++; unlooked--;
+    }
     const points: LabelPoint[] = [];
     for (const [id, l] of all) {
       l.anchor.getWorldPosition(_a);
-      const dist = _a.distanceTo(camera.position);
-      if (look) {
-        occluder.set(camera.position, _l.copy(_a).sub(camera.position).normalize());
-        occluder.far = dist - 0.05;
-        const hit = occluder.intersectObjects(state.pickables, false).find((x) => {
-          const m = (x.object as THREE.Mesh).material as THREE.Material;
-          return x.object.userData.part !== id && m.visible && m.opacity >= 0.5 && shown(x.object);
-        });
-        l.hidden = !!hit;
-      }
       _s.copy(_a).project(camera);
       const x = (_s.x + 1) / 2 * w, y = (1 - _s.y) / 2 * h;
       points.push({ id, x, y, behind: l.hidden, off: _s.z > 1 || x < -0.05 * w || x > 1.05 * w || y < -0.05 * h || y > 1.05 * h });
     }
-    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot, clear });
+    // The page's own marks first: they measure the page before they move anything, and the labels only move.
     for (const f of watchers) f(points);
+    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot, clear });
   }
   const watchers = new Set<(points: LabelPoint[]) => void>();
   document.fonts?.ready.then(() => { refreshLabels(); invalidate(); });
@@ -1560,10 +1728,10 @@ export function createScene(
     // A stage that can't zoom (Home's) is never looked at closely: one and a half pixels per CSS pixel are as sharp
     // there, and a 4K screen draws a little over half the pixels it would at two.
     const ratio = Math.min(window.devicePixelRatio, controls.enableZoom ? 2 : 1.5);
-    if (ratio !== renderer.getPixelRatio()) { renderer.setPixelRatio(ratio); stageW = 0; }
+    if (ratio !== fullRatio) { fullRatio = ratio; sizeStale = true; }
     if (w !== stageW || h !== stageH) {
       stageW = w; stageH = h;
-      renderer.setSize(w, h, false);
+      sizeStale = true;
       camera.aspect = w / h;
       camera.fov = fovFor(camera.aspect);
       camera.updateProjectionMatrix();
@@ -1576,59 +1744,64 @@ export function createScene(
   }
   const ro = new ResizeObserver(resize);
   ro.observe(container);
+  // A new size empties the canvas, so it's given just before the frame that fills it again. Otherwise the page could
+  // show the empty one in between.
+  let sizeStale = false, fullRatio = renderer.getPixelRatio();
 
-  let spin = false, spinT = 0, spinOff = 0, dragging = false;
-  /** Which way the camera looked when the sway was held, so it can carry on if nothing has moved the view since. */
-  let heldAt: number | null = null;
-  /** The controls are catching up with the sway's own turn, not someone moving the view. */
-  let swayMove = false;
-  const azimuth = () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
-  controls.addEventListener("start", () => { dragging = true; spin = false; heldAt = null; invalidate(); });
-  const _shift = new THREE.Vector3();
-  controls.addEventListener("change", () => {
-    const t = controls.target;
-    if (!panBox.isEmpty() && !panBox.containsPoint(t)) {
-      _shift.copy(t).clamp(panBox.min, panBox.max).sub(t);
-      t.add(_shift); camera.position.add(_shift);
-    }
-    if (!swayMove) invalidate();
-  });
-  controls.addEventListener("end", () => { dragging = false; });
-  const clock = new THREE.Clock();
-  // Draws only while the stage is on screen and the tab is showing, and then only when something on it changes:
-  // the camera, a part's look, the explode. A quarter second more after each change lets the labels settle. Fans turning
-  // in view, pulses and Home's slow sway keep it drawing at 20 frames a second, but only while the window is in front and
-  // someone has moved the pointer or typed in the last few seconds: a window left open, behind a game or minimised draws
+  // ---------- quality ----------
+  /** How much of the full pixel ratio each level draws, and what it never goes below. */
+  const LEVELS = [[0.6, 0.75], [0.8, 1], [1, 0]] as const;
+  let quality: Quality = 2, heldQuality: Quality | null = null;
+  const governor = new QualityGovernor(() => wake());
+  /** Takes on the level the frames' times ask for. Anything else a level changes goes here. */
+  function applyQuality(level: Quality) {
+    quality = level;
+    sizeStale = true;
+  }
+  function applySize() {
+    sizeStale = false;
+    const [share, least] = LEVELS[quality], ratio = Math.min(fullRatio, Math.max(fullRatio * share, least));
+    if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+    renderer.setSize(stageW, stageH, false);
+    // Drawn twice as finely where the screen has few pixels to do it with and the card can take it.
+    finish.setSize(stageW, stageH, ratio, quality > 0, quality === 2 && ratio <= 1.3 && stageW * stageH * ratio * ratio <= 1.7e6);
+  }
+
+  let spin = false;
+  const clock = new FrameClock(), sway = new Sway();
+  /** How much the view moves by itself: none with nobody there, all of it once they are, easing between the two. */
+  const power = new Ramp(0.9);
+  /** The same for the sway alone, which also rests while someone has hold of the PC or it's gliding somewhere. */
+  const hold = new Ramp(0.9), GRAB_S = 0.15;
+  /** The sway starts from the middle again, as the view has been moved since. Held still and let go, it carries on. */
+  let swayFresh = true;
+  /** How fast the sway turned the view on the last frame, in radians a second. */
+  let swaySpeed = 0;
+  // Draws only while the stage is on screen and the tab is showing, and then on every frame the screen shows while
+  // anything on it moves: the camera, a part's look, the explode, the sway, a fan in view. A quarter second more after
+  // each change lets it settle. What moves by itself does so only while the window is in front and someone has used it in
+  // the last two minutes (pace3d.ts), and eases to a stop after: a window left open, behind a game or minimised draws
   // nothing. A part shown alone with no fan of its own, such as memory, stops once it has settled, though the PC's
   // other fans are still turning out of sight. With reduced motion, a still stage draws nothing.
   let raf = 0, onScreen = true, tabShown = !document.hidden, built = false, gone = false;
-  let settleUntil = 0, lastDraw = 0, relabel = false;
+  let settleUntil = 0, relabel = false, drewLast = false;
   // Shadows are cast again only when a part moves or comes and goes: turning the view, or the sway, keeps them, since
   // the light doesn't move with the camera.
   let shadowsStale = true;
   // New readings that came while the stage was parked or hidden, put on its labels once it shows again.
   let readingsStale = false;
-  const SETTLE_MS = 250, AMBIENT_MS = 1000 / FAN_FPS - 1, IDLE_MS = 8_000;
+  const SETTLE_MS = 250;
   const live = () => built && onScreen && tabShown && !gone;
-  let focused = typeof document.hasFocus === "function" ? document.hasFocus() : true, lastInput = performance.now();
-  const awake = () => focused && performance.now() - lastInput < IDLE_MS;
-  /** Someone's using the window: wakes the fans if they had stopped. */
-  const stir = () => { const was = awake(); lastInput = performance.now(); if (!was && focused) invalidate(); };
-  const onFocus = () => { focused = true; stir(); };
-  const onBlur = () => { focused = false; };
-  const inputs = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
-  for (const k of inputs) window.addEventListener(k, stir, { passive: true });
-  window.addEventListener("focus", onFocus);
-  window.addEventListener("blur", onBlur);
+  const use = watchUse(() => invalidate());
   /** Draws on the next frame, never inside the caller: several changes at once make one frame, and the page paints first. */
   function wake() {
     if (raf || !live()) return;
     if (readingsStale) { readingsStale = false; refreshLabels(); applyHighlights(); }
-    clock.getDelta();
     raf = requestAnimationFrame(tick);
   }
   function invalidate() {
     settleUntil = performance.now() + SETTLE_MS;
+    lookAgain();
     wake();
   }
   /** New readings change only the labels' text, unless heat colors the parts: lay the labels out again without drawing. */
@@ -1646,22 +1819,58 @@ export function createScene(
   const onVisibility = () => { tabShown = !document.hidden; invalidate(); };
   document.addEventListener("visibilitychange", onVisibility);
   const unRestore = redrawOnRestore(renderer, scene, invalidate);
-  /** A fan that turns where it can be seen: on a part that's shown, not one put away while another is shown alone. */
-  function fansInView() {
-    for (const { rotor, partId } of state.rotors) if ((parts()[partId]?.fan ?? 1200) > 0 && shown(rotor)) return true;
-    return false;
+  /** Every label looks again for what's in front of its part. */
+  function lookAgain() { unlooked = Object.keys(state.labels).length; }
+  /**
+   * Turns the fans that can be seen: on a part that's shown, not one put away while another is shown alone. Each follows
+   * its reading the way a fan does, taking a moment to change speed. True when any turns.
+   */
+  function turnFans(dt: number, pace: number) {
+    let any = false;
+    for (const { rotor, partId } of state.rotors) {
+      const rpm = parts()[partId]?.fan ?? 1200;
+      if (!shown(rotor)) continue;
+      const to = fanSpeed(rpm, rotor.userData.blades ?? 7, 1 / clock.usual);
+      const speed = (rotor.userData.speed = rotor.userData.speed === undefined ? to : rotor.userData.speed + (to - rotor.userData.speed) * (1 - Math.exp(-dt / 0.4)));
+      if (rpm <= 0 && speed < 0.02) continue;
+      any = true;
+      rotor.rotation.z -= dt * speed * pace;
+    }
+    return any;
   }
-  function tick() {
+  let pulseT = 0, warmAt = 0;
+  const WARM_MS = 3000;
+  let log: MotionLog | null = null;
+  /** The one place a frame is drawn. Only the ink look has outlines, and their pass walks the whole PC a second time. */
+  function draw() {
+    // A part shown alone has no white case round it to light it from every side: it's exposed for itself, as a photo of it would be.
+    const real = theme().finish === "real", alone = real && fade.kept && fade.kept !== "case" ? easeInOut(fade.t) : 0;
+    renderer.toneMappingExposure = real ? exposure * (1 + ALONE * alone) : 1;
+    finish.look.toe = real ? (theme().finishing?.toe ?? 0) * (1 - 0.6 * alone) : 0;
+    finish.render(scene, camera, theme().finish === "real" ? undefined : () => outlined.render(scene, camera));
+  }
+  function tick(now: number) {
     raf = 0;
-    if (!live()) return;
+    if (!live()) { clock.pause(); drewLast = false; return; }
     raf = requestAnimationFrame(tick);
-    const dt = Math.min(clock.getDelta(), 0.05);
-    const still = reducedMotion();
+    const began = performance.now();
+    const dt = clock.step(now), still = reducedMotion();
+    // (A PC just built has shaders to compile and pictures to send over, which says nothing of how it will run.)
+    if (drewLast && clock.gap && began > warmAt) governor.frame(clock.gap);
+    // Everything read from the page comes before anything written to it, or the page would be laid out twice.
+    if (pointed) pointAt();
+    if (clearStale || now - clearedAt > CLEAR_MS) {
+      const was = clear && JSON.stringify(clear);
+      clear = clearBoxes(); clearStale = false; clearedAt = now;
+      if ((clear && JSON.stringify(clear)) !== was) relabel = true;
+    }
+    // (Counted from before the step: the last one has to be drawn too, and with motion off it's the only one.)
+    const relit = lighting;
+    lighting = !!inside.volume?.step(still ? 1 : dt);
     const target = state.exploded ? 1 : 0;
     const exploding = state.explodeT !== target;
-    const turning = !!camAnim;
     if (exploding) {
-      const step = reducedMotion() ? 1 : dt * 1.6;
+      const step = still ? 1 : dt * 1.6;
       state.explodeT = target > state.explodeT ? Math.min(1, state.explodeT + step) : Math.max(0, state.explodeT - step);
       applyExplode(false);
     }
@@ -1677,17 +1886,6 @@ export function createScene(
       applyExplode(false);
       applyHighlights();
     }
-    const swaying = spin && !camAnim && !dragging && !still && awake();
-    if (swaying) spinT += dt;
-    // The sway turns the camera only on the frames that are drawn, so what's drawn is where the camera is.
-    if (swaying && performance.now() - lastDraw >= AMBIENT_MS) {
-      const off = Math.sin(spinT * 0.35) * (fit?.sway ?? SWAY);
-      const d = off - spinOff;
-      spinOff = off;
-      const v = camera.position.clone().sub(controls.target);
-      v.applyAxisAngle(new THREE.Vector3(0, 1, 0), d);
-      camera.position.copy(controls.target).add(v);
-    }
     // Picking another part straight from this one: the old one has already gone, so it shuts at once.
     if (openId && openId !== fade.kept) { openId = null; openT = 0; applyOpen(); }
     const openTo = state.solo && fade.kept === state.solo && fade.t >= 0.6 ? 1 : 0;
@@ -1699,64 +1897,89 @@ export function createScene(
       applyOpen();
       if (openT === 0) openId = null;
     }
-    if (camAnim) {
-      camAnim.t = Math.min(1, camAnim.t + (reducedMotion() ? 1 : dt * (camAnim.speed ?? 1.4)));
-      const k = easeInOut(camAnim.t);
-      camera.position.lerpVectors(camAnim.from, camAnim.to, k);
-      if (camAnim.look) controls.target.lerpVectors(camAnim.look.from, camAnim.look.to, k);
-      const v = camAnim.view;
-      if (v) setOffset([v.from[0] + (v.to[0] - v.from[0]) * k, v.from[1] + (v.to[1] - v.from[1]) * k]);
-      if (camAnim.t >= 1) camAnim = null;
+
+    power.step(use.awake(), dt);
+    hold.step(spin && !controls.held && !controls.busy, dt, controls.held ? GRAB_S : undefined);
+    const pace = still ? 0 : power.v;
+    swaySpeed = 0;
+    if (pace * hold.v > 0) {
+      if (swayFresh) { sway.restart(); swayFresh = false; }
+      const by = sway.step(dt, fit?.sway ?? SWAY, pace * hold.v);
+      swaySpeed = by / dt;
+      controls.turn(by);
     }
-    if (!reducedMotion()) {
-      for (const { rotor, partId } of state.rotors) {
-        const rpm = parts()[partId]?.fan ?? 1200;
-        rotor.rotation.z -= dt * fanSpeed(rpm, rotor.userData.blades ?? 7);
-      }
+    const inputAt = controls.inputAt, moved = controls.update(dt);
+    if (shift) {
+      shift.x.step(dt, shiftPace); shift.y.step(dt, shiftPace);
+      const there = Math.max(shift.x.left(), shift.y.left()) < 0.1;
+      setOffset(there ? [shift.x.to, shift.y.to] : [shift.x.x, shift.y.x]);
+      if (there) shift = null;
     }
+    const fans = pace > 0 && turnFans(dt, pace);
     const pulsing = state.pulses.some((sp) => sp.visible);
     if (pulsing) {
-      const k = reducedMotion() ? 0.8 : 0.65 + Math.sin(clock.elapsedTime * 2.2) * 0.35;
+      pulseT += dt * pace;
+      const k = still ? 0.8 : 0.65 + Math.sin(pulseT * 2.2) * 0.35;
       for (const sp of state.pulses) (sp.material as THREE.SpriteMaterial).opacity = sp.userData.baseOpacity * k;
     }
-    // While the view sways nobody else moves the camera (a drag stops the sway), so a move is the sway's own: it draws at
-    // the ambient rate, not every frame.
-    swayMove = swaying;
-    const moved = controls.update() && !swaying;
-    swayMove = false;
+
+    const changing = exploding || fading || opening;
     const wasMoving = inMotion;
-    inMotion = !!camAnim || dragging || exploding || fading || opening || moved;
+    inMotion = controls.busy || changing;
     if (wasMoving && !inMotion) settleHover();
-    if (exploding || fading || opening) shadowsStale = true;
-    const now = performance.now();
-    if (moved || dragging || exploding || fading || opening || turning) settleUntil = now + SETTLE_MS;
-    const settling = now < settleUntil;
-    const ambient = !still && awake() && (swaying || pulsing || fansInView());
-    if (settling || (ambient && now - lastDraw >= AMBIENT_MS)) {
-      lastDraw = now;
-      relabel = false;
+    if (changing) shadowsStale = true;
+    const ms = performance.now();
+    if (moved || changing || shift) { settleUntil = ms + SETTLE_MS; lookAgain(); }
+    if (relit || lighting) settleUntil = ms + SETTLE_MS;
+    const settling = ms < settleUntil;
+    drewLast = settling || controls.moving || (pace > 0 && (fans || pulsing || hold.v > 0));
+    let drawn = ms, done = ms;
+    if (drewLast) {
+      // The level the frames' times ask for waits until nothing that answers the person is moving.
+      const level = heldQuality ?? governor.level;
+      if (level !== quality && !inMotion) applyQuality(level);
+      if (sizeStale) applySize();
       if (shadowsStale) { renderer.shadowMap.needsUpdate = true; shadowsStale = false; }
       renderer.info.reset();
-      outlined.render(scene, camera);
-      layoutLabels();
-    } else if (relabel) {
-      relabel = false;
-      layoutLabels();
-    } else if (!ambient) {
+      draw();
+      drawn = done = performance.now();
+    } else if (!relabel && !unlooked) {
       cancelAnimationFrame(raf);
       raf = 0;
+      clock.pause();
     }
+    // Turning fans move no label.
+    if (settling || relabel || unlooked) {
+      relabel = false;
+      layoutLabels();
+      done = performance.now();
+    }
+    log?.add({ at: now, drew: drewLast, angle: azimuth(), update: ms - began, render: drawn - ms, labels: done - drawn, input: moved && inputAt && inputAt !== answered ? drawn - inputAt : 0 });
+    answered = inputAt;
   }
+  let answered = 0;
+  const azimuth = () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
 
   return {
     // Both passes of a frame, the parts and their outlines, and the shadows when they were cast.
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    lookFrom(turn, tilt, nearer) {
+      if (!framing) return;
+      const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+      s.theta += THREE.MathUtils.degToRad(turn); s.phi = THREE.MathUtils.clamp(s.phi - THREE.MathUtils.degToRad(tilt), 0.05, Math.PI * 0.49); s.radius /= nearer;
+      controls.place(new THREE.Vector3().setFromSpherical(s).add(controls.target));
+      invalidate();
+    },
+    lit: () => baked && !lighting,
+    holdQuality(level) { heldQuality = level; invalidate(); },
+    motionStats() { log ??= new MotionLog(); return log.read(); },
     setPC(pc, t) {
       state.pc = pc; state.theme = t; state.selected = null; state.solo = null; controls.minDistance = 4;
       fade.t = 0; fade.kept = null; openT = 0; openId = null;
       readingsStale = false; shadowsStale = true;
       rebuild(); resize(); frame(state.exploded, true);
       built = true;
+      warmAt = performance.now() + WARM_MS;
       invalidate();
     },
     update(pc) {
@@ -1767,14 +1990,17 @@ export function createScene(
       // Parked between pages, behind another window or scrolled away, nobody sees the labels: they take the readings
       // when the stage shows again, not on every one.
       if (!live()) { readingsStale = true; return; }
-      refreshLabels();
-      applyHighlights();
-      if (state.heat || glow) invalidate(); else labelsChanged();
+      const said = refreshLabels();
+      // Only the heat view's colours follow the readings, and most readings move none of them.
+      const key = state.heat ? heatKey() : "";
+      const warmer = key !== shownHeat;
+      if (warmer) { shownHeat = key; applyHighlights(); }
+      if (warmer || glow) invalidate(); else if (said) labelsChanged();
     },
     setTheme(t) { state.theme = t; if (state.pc) { shadowsStale = true; rebuild(); } invalidate(); },
     // The page may ask for different room while exploded (Home does), so the fit is read again; the glide goes to it.
     setExploded(v) { state.exploded = v; applyHighlights(); frame(v, false); readFit(); applyFit(); invalidate(); },
-    setHeat(v) { state.heat = v; applyHighlights(); invalidate(); },
+    setHeat(v) { state.heat = v; shownHeat = v ? heatKey() : ""; applyHighlights(); invalidate(); },
     select,
     hover(id) {
       const next = id && parts()[id] ? id : null;
@@ -1793,13 +2019,6 @@ export function createScene(
     setSpin(v) {
       if (v === spin) return;
       spin = v;
-      // Held and let go again with the view where it stopped, the sway carries on from there, so it stays in the range the
-      // stage is fitted for; a view that's been moved or framed since starts a new sway from where it is.
-      if (!v) heldAt = azimuth();
-      else {
-        if (heldAt === null || Math.abs(azimuth() - heldAt) > 1e-6) { spinT = 0; spinOff = 0; }
-        heldAt = null;
-      }
       invalidate();
     },
     mark(id) {
@@ -1823,12 +2042,14 @@ export function createScene(
       io?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       unRestore();
-      for (const k of inputs) window.removeEventListener(k, stir);
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener("blur", onBlur);
+      use.dispose();
+      stopSorting();
       stopDragWatch();
       controls.dispose();
       labels.dispose();
+      baker.stop();
+      inside.volume?.dispose();
+      finish.dispose();
       freeTree(scene);
       for (const t of keep) t.dispose();
       scene.environment?.dispose();

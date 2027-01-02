@@ -113,7 +113,8 @@ export function relax(boxes: { x: number; y: number; w: number; h: number }[], g
 // ---------- the labels ----------
 
 export interface SceneLabels {
-  setItems(items: LabelItem[]): void;
+  /** True when anything they say or show has changed. */
+  setItems(items: LabelItem[]): boolean;
   /** Only the picked part gets a label and nothing is kept clear, as on Home, where the PC is small. */
   setPickedOnly(v: boolean): void;
   /** Lays every label out for this frame. Reads sizes only after something changed. */
@@ -125,6 +126,8 @@ export interface SceneLabels {
 
 interface Node {
   item: LabelItem;
+  /** What's written in the label and in the list, to tell what's new without reading it back from the page. */
+  html: string; rowHtml: string;
   mark: HTMLElement;
   label: HTMLButtonElement;
   line: SVGPathElement;
@@ -156,7 +159,7 @@ export function createSceneLabels(
   let dirty = true, pickedOnly = false;
   // Labels are measured once their font has loaded, so the columns don't space for a fallback font.
   document.fonts?.ready.then(() => { dirty = true; });
-  let sides: Record<string, -1 | 1> = {};
+  let sides: Record<string, -1 | 1> = {}, viewBox = "";
 
   const put = (el: HTMLElement, v: string) => { if (el.style.transform !== v) el.style.transform = v; };
   const path = (n: { line: SVGPathElement; halo: SVGPathElement }, d: string) => {
@@ -167,6 +170,8 @@ export function createSceneLabels(
   function setItems(items: LabelItem[]) {
     const keep = new Map(nodes.map((n) => [n.item.id, n]));
     const next: Node[] = [];
+    // What's written in the same place as before, for the same parts, needs no measuring again.
+    let changed = false;
     items.forEach((it, i) => {
       let n = keep.get(it.id);
       if (!n) {
@@ -192,7 +197,8 @@ export function createSceneLabels(
         label.addEventListener("focus", () => opts.onHover?.(id));
         label.addEventListener("blur", () => opts.onHover?.(null));
         root.append(mark, label);
-        n = { item: it, mark, label, line, halo, row, w: 0, h: 0 };
+        changed = true;
+        n = { item: it, html: "", rowHtml: "", mark, label, line, halo, row, w: 0, h: 0 };
       }
       keep.delete(it.id);
       n.item = it;
@@ -200,18 +206,21 @@ export function createSceneLabels(
       const value = it.value ? `<span class="co-value${it.warn ? " is-warn" : ""}">${esc(it.value)}</span>` : "";
       const code = it.code ? `<span class="co-code">${esc(it.code)}</span>` : "";
       const html = `<span class="co-title">${esc(it.title)}</span>${value}${code}`;
-      if (n.label.innerHTML !== html) { n.label.innerHTML = html; dirty = true; }
+      if (n.html !== html) { n.label.innerHTML = n.html = html; changed = true; }
       const num = String(i + 1);
-      n.mark.dataset.n = num;
+      if (n.mark.dataset.n !== num) { n.mark.dataset.n = num; changed = true; }
       n.mark.classList.toggle("is-warn", !!it.warn);
       const row = `<i>${num}</i><b>${esc(it.title)}${it.code ? ` <small>${esc(it.code)}</small>` : ""}</b><span class="${it.warn ? "is-warn" : ""}">${esc(it.value ?? "")}</span>`;
-      if (n.row.innerHTML !== row) n.row.innerHTML = row;
+      if (n.rowHtml !== row) { n.row.innerHTML = n.rowHtml = row; changed = true; }
       next.push(n);
     });
+    if (keep.size) changed = true;
     for (const n of keep.values()) { n.mark.remove(); n.label.remove(); n.row.remove(); n.line.remove(); n.halo.remove(); }
     nodes = next;
+    if (!changed) return false;
     for (const n of nodes) legend.append(n.row);
     dirty = true;
+    return true;
   }
 
   function setMode(width: number) {
@@ -235,8 +244,10 @@ export function createSceneLabels(
 
   function layout(points: LabelPoint[], view: LabelView) {
     const mode = setMode(view.width);
+    const stage = `0 0 ${view.width} ${view.height}`;
+    // Another size of stage can come with another size of text.
+    if (stage !== viewBox) { svg.setAttribute("viewBox", viewBox = stage); dirty = true; }
     measure();
-    svg.setAttribute("viewBox", `0 0 ${view.width} ${view.height}`);
     const at = new Map(points.map((p) => [p.id, p]));
     const focus = view.hovered ?? view.selected ?? null;
     root.classList.toggle("has-focus", !!focus);
@@ -271,7 +282,8 @@ export function createSceneLabels(
         const x = Math.min(Math.max(s < 0 ? edge - n.w : edge, 12), view.width - 12 - n.w);
         const y = ys[i];
         put(n.label, `translate(${r1(x)}px, ${r1(y)}px)`);
-        n.label.dataset.side = s < 0 ? "left" : "right";
+        const side = s < 0 ? "left" : "right";
+        if (n.label.dataset.side !== side) n.label.dataset.side = side;
         put(n.mark, `translate(${r1(p.x)}px, ${r1(p.y)}px)`);
         // Out from the part to just outside the model, then level into the label's first line.
         const ly = y + Math.min(n.h / 2, 10);

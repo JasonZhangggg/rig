@@ -132,7 +132,8 @@ export function StageMarks({ issues, heat, onOpen, onDone, card: withCard = true
     for (const n of el.querySelectorAll<HTMLElement>("[data-at]")) {
       const q = find(n.dataset.at!);
       if (!q || q.off) { delete n.dataset.placed; continue; }
-      n.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px)`;
+      // To a tenth of a pixel: on whole ones a pin ticks along while the PC under it turns smoothly.
+      n.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)`;
       n.dataset.placed = "";
       // A pin's label and card open toward the middle of the model, so they stay on it.
       if (n.classList.contains("f-pin-at")) {

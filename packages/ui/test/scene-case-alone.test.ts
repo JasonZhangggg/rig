@@ -18,6 +18,7 @@ vi.mock("three", async (real) => {
       return new Proxy(this, { get: (t, k) => (k in t ? t[k as keyof FakeRenderer] : () => {}) });
     }
     render(scene: ThreeModule.Scene, camera: ThreeModule.Camera) {
+      if (scene.name === "finish") return;
       // As WebGL's renderer does, it brings the camera up to date before drawing.
       if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
       if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();

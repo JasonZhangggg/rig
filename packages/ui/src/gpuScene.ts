@@ -3,10 +3,11 @@
 // Pointing at one says what it is and what's on it; clicking zooms in, and a power plug gets a pin map.
 // Drawn only while something moves, so a card at rest costs nothing.
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { endDragsOnRelease } from "./dragEnd";
+import { createOrbit } from "./orbit3d";
+import { FrameClock, Ramp, watchUse } from "./pace3d";
 import { plugPinout, type GpuOutput, type GpuPlug, type GpuPorts, type GpuShape, type OutputKind, type PlugKind, type PlugPinout } from "@rig/core";
-import { FAN_FPS, canvasTex, fanSpeed, gpuPlugAt, isSharedTexture, makeGpu, mm, realMaterial, type Kit } from "./parts3d";
+import { canvasTex, fanSpeed, gpuPlugAt, isSharedTexture, makeGpu, mm, realMaterial, type Kit } from "./parts3d";
 import { IN_USE, INTRO_DELAY, INTRO_FROM, INTRO_MS, pinInk, soft } from "./boardScene";
 import { reducedMotion } from "./appearance";
 import { bakeRoom, drawAsRig, redrawOnRestore } from "./room3d";
@@ -106,14 +107,8 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   scene.add(rim);
 
   const camera = new THREE.PerspectiveCamera(28, 1, 0.01, 60);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.12;
-  controls.screenSpacePanning = true;
-  controls.minDistance = 0.08;
-  controls.maxDistance = 14;
   // The same buttons as the 3D PC: drag turns, right-drag (or Shift-drag) moves, scroll zooms.
-  controls.enablePan = true;
+  const controls = createOrbit(camera, renderer.domElement, { minDistance: 0.08, maxDistance: 14, onInput: () => invalidate(), onGrab: () => { tween = null; } });
   // A drag ends when the button comes up, even outside the window where WebView2 can lose the release.
   const stopDragWatch = endDragsOnRelease(renderer.domElement);
 
@@ -367,7 +362,8 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   }
 
   const target = new THREE.Vector3(), camGoal = new THREE.Vector3(), fromPos = new THREE.Vector3(), fromTarget = new THREE.Vector3();
-  let tweenStart = -1, tweenMs = 650;
+  /** The camera's way to where it's going: how far along it is and how long it takes, in ms. */
+  let tween: { at: number; ms: number } | null = null;
   function frame() {
     scene.updateMatrixWorld(true);
     const box = new THREE.Box3();
@@ -400,7 +396,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     const was = hoverKey; hoverKey = "\0"; hover(was ? was.split("|") : []);
     frame();
     fromPos.copy(camera.position); fromTarget.copy(controls.target);
-    tweenStart = performance.now(); tweenMs = 650;
+    tween = { at: 0, ms: 650 };
     invalidate();
   }
 
@@ -421,7 +417,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     }
     return { id, pin, x: ev.clientX - r.left, y: ev.clientY - r.top };
   }
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), lookAt = new THREE.Vector3();
   let down: { x: number; y: number } | null = null, lastHover = "";
   renderer.domElement.addEventListener("pointerdown", (ev) => { down = { x: ev.clientX, y: ev.clientY }; });
   renderer.domElement.addEventListener("pointermove", (ev) => {
@@ -447,7 +443,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   });
 
   // ---------- frame loop ----------
-  let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false, disposed = false, roomKey = "";
+  let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, disposed = false, roomKey = "";
   // Until the shaders have compiled, off the page's thread where the browser can, nothing is drawn: drawing would make the
   // page wait for them, about a second on a slow PC, just as the close-up opens.
   let ready = false;
@@ -459,19 +455,11 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     camera.updateProjectionMatrix();
     roomKey = "";
     frame();
-    if (tweenStart < 0 && !focused) { camera.position.copy(camGoal); controls.target.copy(target); }
+    if (!tween && !focused) { camera.position.copy(camGoal); controls.target.copy(target); }
     invalidate();
   }
   scene.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(body).expandByScalar(0.1);
-  const shift = new THREE.Vector3();
-  controls.addEventListener("change", () => {
-    const t = controls.target;
-    const c = shift.copy(t).clamp(bounds.min, bounds.max).sub(t);
-    if (c.lengthSq() > 0) { t.add(c); camera.position.add(c); }
-    if (!ticking) invalidate();
-  });
-  controls.addEventListener("start", () => { tweenStart = -1; });
+  controls.bounds = new THREE.Box3().setFromObject(body).expandByScalar(0.1);
   const ro = new ResizeObserver(resize);
   ro.observe(container);
   resize();
@@ -498,49 +486,38 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   }
 
   // ---------- fans ----------
-  // A turning fan is drawn at the fans' own frame rate, not every screen frame: smooth to the eye, light on the PC.
-  let fanRpm: number[] = [], fanTimer = 0, fanAt = 0;
+  // Turning fans are drawn on every frame, while someone is there to see them, and take a moment to start and to stop.
+  let fanRpm: number[] = [];
+  const clock = new FrameClock(), power = new Ramp(0.9), use = watchUse(() => invalidate());
   const spinning = () => !reduced() && fanRpm.some((r) => r > 0) && rotors.length > 0;
   function setFans(rpm: number[]) {
     fanRpm = rpm;
-    if (spinning()) { if (!fanAt) fanAt = performance.now(); invalidate(); }
-    else { fanAt = 0; clearTimeout(fanTimer); fanTimer = 0; }
+    if (spinning()) invalidate();
   }
-  function turnFans() {
-    const now = performance.now(), dt = Math.min(0.2, (now - fanAt) / 1000);
-    fanAt = now;
-    rotors.forEach((r, i) => { r.rotation.z -= dt * fanSpeed(fanRpm[i] ?? fanRpm[0] ?? 0, r.userData.blades ?? 7); });
-    clearTimeout(fanTimer);
-    fanTimer = window.setTimeout(() => { fanTimer = 0; invalidate(); }, 1000 / FAN_FPS - 1);
+  function turnFans(dt: number) {
+    const fps = 1 / clock.usual;
+    rotors.forEach((r, i) => { r.rotation.z -= dt * power.v * fanSpeed(fanRpm[i] ?? fanRpm[0] ?? 0, r.userData.blades ?? 7, fps); });
   }
 
-  const wasT = new THREE.Vector3(), wasP = new THREE.Vector3();
-  function tick() {
+  function tick(now: number) {
     raf = 0;
-    if (spinning()) turnFans();
+    const dt = clock.step(now);
+    power.step(spinning() && use.awake(), dt);
+    if (power.v > 0) turnFans(dt);
     offsetView();
-    let moving = false;
-    if (tweenStart >= 0) {
-      const t = Math.min(1, Math.max(0, performance.now() - tweenStart) / (reduced() ? 1 : tweenMs)), e = 1 - Math.pow(1 - t, 3);
-      camera.position.lerpVectors(fromPos, camGoal, e);
-      controls.target.lerpVectors(fromTarget, target, e);
-      if (t >= 1) { tweenStart = -1; tweenMs = 650; } else moving = true;
+    if (tween) {
+      tween.at += dt * 1000;
+      const t = reduced() ? 1 : Math.min(1, Math.max(0, tween.at) / tween.ms), e = 1 - Math.pow(1 - t, 3);
+      controls.place(v.lerpVectors(fromPos, camGoal, e), lookAt.lerpVectors(fromTarget, target, e));
+      if (t >= 1) tween = null;
     }
-    // Damping keeps easing a drag out; stop once a frame moves less than a twentieth of a pixel.
-    wasT.copy(controls.target); wasP.copy(camera.position);
-    ticking = true;
-    const changed = controls.update();
-    ticking = false;
-    if (changed) {
-      const px = camera.position.distanceTo(controls.target) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, h);
-      const still = (0.05 * px) ** 2;
-      if (wasT.distanceToSquared(controls.target) > still || wasP.distanceToSquared(camera.position) > still) moving = true;
-    }
+    controls.update(dt);
     const t0 = performance.now();
     renderer.render(scene, camera);
     frames++;
     lastMs = performance.now() - t0;
-    if (moving) invalidate();
+    if (tween || controls.moving || power.v > 0) invalidate();
+    else if (!raf) clock.pause();
   }
   const show = () => {
     if (disposed || ready) return;
@@ -548,7 +525,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     const c = renderer.domElement;
     if (!reduced()) c.style.transition = "opacity .24s var(--ease-out)";
     c.style.opacity = "1";
-    if (intro) { tweenStart = performance.now() + INTRO_DELAY; tweenMs = INTRO_MS; }
+    if (intro) tween = { at: -INTRO_DELAY, ms: INTRO_MS };
     invalidate();
   };
   Promise.resolve(renderer.compileAsync?.(scene, camera)).then(show, show);
@@ -564,7 +541,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
-      clearTimeout(fanTimer);
+      use.dispose();
       ro.disconnect();
       unRestore();
       clearFocus();

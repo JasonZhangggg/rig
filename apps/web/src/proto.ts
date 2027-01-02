@@ -2,11 +2,11 @@
 // (&read=msi|asrock for a layout read from a manual, &mb=<maker>|<model> for a board Rig only knows by name).
 // &hot=gpu makes one part read hot.
 import "@rig/ui/styles.css";
-import { coolers, gpus, layoutFromReading, resolveBuild, type BuildInput, type LayoutReading, type PC } from "@rig/core";
+import { coolers, gpus, layoutFromReading, resolveBuild, type BuildInput, type CoolerShape, type LayoutReading, type PC } from "@rig/core";
 import msiRead from "../../../packages/core/test/fixtures/layout-msi-pro-b650-a.json";
 import asrockRead from "../../../packages/core/test/fixtures/layout-asrock-b650m-pro-rs.json";
 import { DemoClient } from "@rig/core/demo";
-import { createBoardScene, createScene, makeCooler, makeGpu, makeRam, plainFan, realMaterial, defaultAppearance, sceneThemeFor, type Kit } from "@rig/ui/proto3d";
+import { createBoardScene, createGpuScene, createScene, makeCooler, makeGpu, makeRam, plainFan, realMaterial, defaultAppearance, sceneThemeFor, type Kit } from "@rig/ui/proto3d";
 
 const presets: Record<string, { title: string; input: BuildInput }> = {
   generic: { title: "Today: one typical tower for every PC", input: {} },
@@ -17,6 +17,10 @@ const presets: Record<string, { title: string; input: BuildInput }> = {
   plain: {
     title: "A typical white case, an RTX 3070 and a liquid cooler Rig can't name: a 360 mm radiator under the top panel",
     input: { gpu: { name: "NVIDIA GeForce RTX 3070" }, board: { manufacturer: "Micro-Star International Co., Ltd.", product: "Z370-A PRO (MS-7B48)" }, cooler: { liquid: true } },
+  },
+  demo: {
+    title: "The demo's PC: a typical white case with the B650 Tomahawk, a 4070 SUPER and an Arctic Liquid Freezer III 360",
+    input: { gpu: { name: "NVIDIA GeForce RTX 4070 SUPER", subsysVendor: "1462" }, board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" }, memory: { slotsTotal: 4, modules: [{ partNumber: "CMK32GX5M2B6000C30", slot: "DIMM_A2" }, { partNumber: "CMK32GX5M2B6000C30", slot: "DIMM_B2" }] }, picks: { cooler: "arctic-lf3-360-argb" } },
   },
   north: {
     title: "Fractal North + ASUS TUF 4070 SUPER (301 mm, 3 fans) + Noctua NH-D15",
@@ -43,6 +47,9 @@ const presets: Record<string, { title: string; input: BuildInput }> = {
 const q = new URLSearchParams(location.search);
 const stage = document.getElementById("stage")!;
 const cap = document.getElementById("cap")!;
+// A script that takes pictures gets a PC that stands still: drawing it turning on every frame, in software, leaves the
+// browser no time to take one.
+if (navigator.webdriver && !q.has("perf") && !q.has("sway")) document.documentElement.dataset.motion = "reduce";
 const w = window as unknown as { __ready?: boolean; __stats?: unknown };
 
 async function cad(n: number) {
@@ -124,7 +131,8 @@ function measure(r: import("@rig/ui/proto3d").THREE.WebGLRenderer, sc: import("@
   loop();
 }
 
-/** One part alone: /proto/?part=gpu:asus-tuf-4070s-oc, cooler:noctua-nh-d15, ram:CMT64GX5M4B6000C30, fan:120, psu, board.
+/** One part alone: /proto/?part=gpu:asus-tuf-4070s-oc, cooler:noctua-nh-d15, ram:CMT64GX5M4B6000C30, fan:120, psu, board;
+ *  gpu:plain and board:plain draw a preset's own. cooler:aio, cooler:air and cooler:tower are the ones Rig draws for a cooler it can't name.
  *  &view=top|side|fans|front. */
 async function showcase(spec: string) {
   const { THREE: T } = await import("@rig/ui/proto3d");
@@ -137,8 +145,12 @@ async function showcase(spec: string) {
   const t0 = performance.now();
   const g = new THREE.Group();
   let title = "";
-  if (kind === "gpu") { const s = gpus[id] ?? Object.values(gpus)[0]; const card = makeGpu(kit, { ...s, source: "picked" }); g.add(card); title = s.model; }
-  else if (kind === "cooler") { const c = coolers[id] ?? coolers["noctua-nh-d15"]; const p = makeCooler(kit, { ...c, source: "picked" }, plainFan("#1b1c1e")); g.add(p.head); if (p.radiator) { p.radiator.position.set(0, 1.4, 0); g.add(p.radiator); } title = c.model; }
+  if (kind === "gpu") { const s = { source: "picked" as const, ...(presets[id] ? resolveBuild(presets[id].input).gpu! : gpus[id] ?? Object.values(gpus)[0]) }; const card = makeGpu(kit, s); g.add(card); title = s.model; }
+  else if (kind === "cooler") { const plain: Record<string, CoolerShape> = {
+      aio: resolveBuild({ cooler: { liquid: true } }).cooler, air: resolveBuild({ picks: { cooler: "air" } }).cooler,
+      tower: { model: "Single tower", source: "generic", kind: "tower", height: 155, fanMm: 120, color: "#2c2d30" },
+    };
+    const c = plain[id] ?? coolers[id] ?? coolers["noctua-nh-d15"]; const p = makeCooler(kit, { ...c, source: "picked" }, plainFan("#1b1c1e")); g.add(p.head); if (p.radiator) { p.radiator.position.set(0, 1.4, 0); g.add(p.radiator); } title = c.model; }
   else if (kind === "ram") {
     // A kit of two stood on their edges, lengthwise to the camera and staggered, as memory is shown on its own: the board
     // frame's X (thickness) faces the camera, its Y (length) runs across, its Z (up from the slot) stands up.
@@ -149,7 +161,7 @@ async function showcase(spec: string) {
   }
   else if (kind === "fan") { g.add(makeFan(kit, Number(id || 120) / 100, 0.25, plainFan("#1b1c1e"))); title = `${id || 120} mm fan`; }
   else if (kind === "psu") { g.add(makePsu(kit, 1.5, 0.86, 1.6)); title = "Power supply"; }
-  else if (kind === "board") { g.add(makeBoard(kit, resolveBuild(presets.atlas.input).board, { ppm: 4 }).group); title = "Motherboard"; }
+  else if (kind === "board") { g.add(makeBoard(kit, resolveBuild((presets[id] ?? presets.atlas).input).board, { ppm: 6 }).group); title = "Motherboard"; }
   const buildMs = performance.now() - t0;
   // Parts are built lying in the board's frame; stand the board up the way a PC holds it, glass side to the camera.
   const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
@@ -266,6 +278,14 @@ async function main() {
     setTimeout(() => { w.__stats = s.stats(); w.__ready = true; }, 3000);
     return;
   }
+  if (q.has("card")) {
+    // &card=asus-tuf-4070s-oc, or a preset's own: the card's close-up page, its ports and plugs drawn (&sel=<port or plug id>).
+    const id = q.get("card")!, shape = { source: "picked" as const, ...(presets[id] ? resolveBuild(presets[id].input).gpu! : gpus[id]) };
+    const s = createGpuScene(stage, shape, shape.ports ?? { outputs: [], power: [], from: "", exact: false });
+    if (q.get("sel")) s.focus(q.get("sel")!);
+    cap.textContent = shape.model;
+    return;
+  }
   const preset = presets[q.get("build") ?? "generic"] ?? presets.generic;
   const t0 = performance.now();
   const build = resolveBuild(preset.input);
@@ -279,9 +299,27 @@ async function main() {
   const th = sceneThemeFor({ ...defaultAppearance, theme: q.has("dark") ? "dark" : "light" });
   // The PC view draws on a see-through canvas, so the page behind it is the theme's own page.
   pageTone(th.bg, q.has("dark"));
+  // Pictures are taken at the best quality, however slowly this machine draws; &perf lets it follow the frames as the app does.
+  if (!q.has("perf")) scene.holdQuality?.(2);
+  // &perf keeps a record of how evenly the view moves and what that costs: __scene.motionStats() in the console. &sway
+  // turns the PC from side to side, as Home does.
+  if (q.has("perf")) { Object.assign(w, { __scene: scene, __pc: pc }); scene.motionStats?.(); }
+  // &gi=key=value,...: tries other values of the light inside the case, such as strip=12,glow=4,gain=1.2.
+  const tune = Object.fromEntries((q.get("gi") ?? "").split(",").filter(Boolean).map((s) => s.split("=")).map(([k, v]) => [k, Number(v)]));
+  if (th.inside) { const { sky } = th.inside; th.inside = { ...th.inside, strip: tune.strip ?? th.inside.strip, gain: tune.gain ?? th.inside.gain, sky: { top: tune.top ?? sky.top, side: tune.side ?? sky.side, floor: tune.floor ?? sky.floor, key: { ...sky.key, glow: tune.glow ?? sky.key.glow } } }; }
+  if (tune.lamp !== undefined || tune.blades !== undefined) th.lamps = { color: q.get("lamp") ?? th.lamps?.color ?? "#dfe9ff", glow: tune.lamp ?? th.lamps?.glow ?? 0, blades: tune.blades ?? th.lamps?.blades ?? 0 };
+  if (tune.shade !== undefined && th.finishing) th.finishing = { ...th.finishing, shade: tune.shade };
+  if (tune.bloom !== undefined && th.finishing) th.finishing = { ...th.finishing, bloom: tune.bloom };
+  if (q.has("bare")) document.head.appendChild(Object.assign(document.createElement("style"), { textContent: ".scene-labels{display:none}" }));
+  if (tune.exp) { th.exposure = tune.exp; if (th.pageLight) th.pageLight = { ...th.pageLight, exposure: tune.exp }; }
+  if (tune.black !== undefined) th.blackLevel = th.darkCaseBlack = tune.black;
+  Object.assign(w, { __lit: () => scene.lit() });
   scene.setPC(pc, { ...th, finish: q.has("ink") ? "ink" : "real" });
   if (q.has("exploded")) scene.setExploded(true);
   if (q.get("solo")) scene.select(q.get("solo"));
+  // &from=turn,tilt,nearer: another side of it, in degrees from how it opens, and how much closer.
+  if (q.has("from")) { const [turn = 0, tilt = 0, nearer = 1] = q.get("from")!.split(",").map(Number); setTimeout(() => scene.lookFrom(turn, tilt, nearer), q.get("solo") ? 1500 : 100); }
+  if (q.has("sway")) scene.setSpin(true);
   const built = performance.now() - t0;
   cap.textContent = `${preset.title} · ${Math.round(build.known * 100)}% of parts real`;
   setTimeout(() => { w.__stats = { ...scene.stats(), buildMs: built, known: build.known, sources: { case: build.case.source, board: build.board.source, gpu: build.gpu?.source, cooler: build.cooler.source, memory: build.memory.source } }; w.__ready = true; }, 2500);

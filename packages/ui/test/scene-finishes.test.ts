@@ -15,7 +15,7 @@ vi.mock("three", async (real) => {
     debug = { checkShaderErrors: false };
     toneMapping = 0;
     constructor() { seen.renderer = this; return new Proxy(this, { get: (t, k) => (k in t ? t[k as keyof FakeRenderer] : () => {}) }); }
-    render(scene: ThreeModule.Scene) { seen.scene = scene; }
+    render(scene: ThreeModule.Scene) { if (scene.name !== "finish") seen.scene = scene; }
   }
   class FakePMREM { fromScene() { return { texture: new THREE.Texture() }; } dispose() {} }
   return { ...THREE, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePMREM };
@@ -24,7 +24,8 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const THREE = await import("three");
 const { createScene } = await import("../src/scene");
-const { LOOK } = await import("../src/parts3d");
+const { GI } = await import("../src/gi/volume");
+const { firstHit } = await import("../src/rays3d");
 const { resolveBuild } = await import("@rig/core");
 const { DemoClient } = await import("@rig/core/demo");
 const { sceneTheme } = await import("../src/themes");
@@ -84,7 +85,9 @@ describe("the 3D PC's finishes", () => {
       const metal = new Map<string, Set<string>>();
       for (const p of parts) {
         const m = matOf(p);
-        expect([0, 0.8]).toContain(m.metalness);
+        // The dust filter is plain shade: it takes no light at all.
+        if (!m.isMeshStandardMaterial) continue;
+        expect([0, 1]).toContain(m.metalness);
         if (m.metalness) metal.set(p.userData.part, (metal.get(p.userData.part) ?? new Set()).add(m.color.getHexString()));
       }
       // Fans, power supply and memory are plastic and paint through and through; the case's ports are its only bare steel.
@@ -105,7 +108,7 @@ describe("the 3D PC's light", () => {
     it(`stays off ${name}'s board and walls, so no bright stripes or hard shadows fall across them`, async () => {
       await draw({ ...LIQUID, picks }, (scene, parts, shape) => {
         const key = scene.children.find((o) => o instanceof THREE.DirectionalLight && o.castShadow) as ThreeModule.DirectionalLight;
-        const to = key.position.clone().sub(key.target.position).normalize(), ray = new THREE.Raycaster();
+        const to = key.position.clone().sub(key.target.position).normalize(), ray = new THREE.Ray();
         const casters: ThreeModule.Mesh[] = [];
         scene.traverseVisible((o) => { if (o instanceof THREE.Mesh && o.castShadow) casters.push(o); });
         const H = shape.case.h / 100, D = shape.case.d / 100;
@@ -114,20 +117,26 @@ describe("the 3D PC's light", () => {
         const lit: string[] = [];
         for (let y = 1; y < H - 0.03; y += 0.12) for (let z = -D / 2 + 0.05; z < D / 2 - 0.05; z += 0.12) {
           ray.set(new THREE.Vector3(board.min.x - 0.001, y, z), to);
-          if (!ray.intersectObjects(casters, false).length) lit.push(`${y.toFixed(2)}, ${z.toFixed(2)}`);
+          if (!firstHit(casters, ray)) lit.push(`${y.toFixed(2)}, ${z.toFixed(2)}`);
         }
         expect(lit).toEqual([]);
       });
     });
   }
 
-  it("draws no lights Rig doesn't know are there: no white line round each fan, the pump or the front", async () => {
+  it("lights only the fans, the pump and the memory, softly by day", async () => {
     await draw(LIQUID, (_s, parts) => {
-      expect(parts.filter((p) => { const e = matOf(p).emissive; return e.r + e.g + e.b > 0; }).map((p) => p.userData.part)).toEqual([]);
+      // Frosted covers and blades (marked `lamp`) carry one pale color. Nothing else glows.
+      const lit = parts.map(matOf).filter((m) => m.isMeshStandardMaterial && m.emissive.r + m.emissive.g + m.emissive.b > 0 && m.emissiveIntensity > 0);
+      expect(lit.filter((m) => !m.userData.lamp)).toEqual([]);
+      for (const m of lit) {
+        expect(m.emissive.getHexString()).toBe("a9c6ff");
+        expect(m.emissiveIntensity).toBeLessThan(3);
+      }
     });
   });
 
-  it("shades the tray the board stands on, not only the board, so a white wall darkens softly into its corners", async () => {
+  it("lights the tray the board stands on with the case's own light, not only the board", async () => {
     await draw(LIQUID, (scene, parts) => {
       const cam = new THREE.PerspectiveCamera();
       cam.position.set(-9, 4, 9);
@@ -136,7 +145,7 @@ describe("the 3D PC's light", () => {
       const ray = new THREE.Raycaster(new THREE.Vector3(-0.5, 2.6, 1.4), new THREE.Vector3(1, 0, 0));
       const wall = ray.intersectObjects(parts, false)[0];
       expect(wall.object.userData.part).toBe("case");
-      expect(LOOK.aoMax.value.x).toBeGreaterThan(wall.point.x - 0.001);
+      expect(GI.giBoxMax.value.x).toBeGreaterThan(wall.point.x - 0.001);
       scene.onAfterRender(null as never, scene, cam, null as never, null as never, null as never);
     });
   });
@@ -153,7 +162,7 @@ describe("the back of the 3D PC", () => {
   for (const [name, input] of [["a radiator over the rear fan's place", LIQUID], ["an air cooler", { ...LIQUID, cooler: undefined }], ["a Lian Li O11", { ...LIQUID, picks: { case: "lianli-o11-evo" } }]] as const) {
     it(`lets no bright slit or disc of the page through, seen through the glass, with ${name}`, async () => {
       await draw(input, (_s, parts, shape) => {
-        const W = shape.case.w / 100, H = shape.case.h / 100, D = shape.case.d / 100, ray = new THREE.Raycaster(), to = new THREE.Vector3();
+        const W = shape.case.w / 100, H = shape.case.h / 100, D = shape.case.d / 100, ray = new THREE.Ray(), to = new THREE.Vector3();
         // The card's bracket has vents of its own that do show the page.
         const card = new THREE.Box3(); for (const p of parts) if (p.userData.part === "gpu") card.expandByObject(p);
         // The pane itself doesn't hide what's behind it, and the grille's steel is mostly holes. What's by the back hides most
@@ -166,7 +175,7 @@ describe("the back of the 3D PC", () => {
             if (y > card.min.y && y < card.max.y) continue;
             to.set(x, y, -D / 2 + 0.01).sub(eye).normalize();
             ray.set(eye, to);
-            if (!ray.intersectObjects(byBack, false).length && !ray.intersectObjects(hides, false).length) through.push(`${x.toFixed(2)}, ${y.toFixed(2)}`);
+            if (!firstHit(byBack, ray) && !firstHit(hides, ray)) through.push(`${x.toFixed(2)}, ${y.toFixed(2)}`);
           }
         }
         expect(through).toEqual([]);
