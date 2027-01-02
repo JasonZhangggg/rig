@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { arm: [baseline, cold, defender, alias, pipe] }
+      matrix: { arm: [busy4, busy12, busy32, busydisk] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

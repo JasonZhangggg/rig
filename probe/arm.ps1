@@ -8,6 +8,23 @@ $exe = "$bin\claude.exe"; Copy-Item $real $exe
 function Reads { $d = Get-CimInstance Win32_PerfRawData_PerfDisk_PhysicalDisk -Filter "Name='_Total'"; [pscustomobject]@{ bytes = [double]$d.DiskReadBytesPersec; ops = [double]$d.DiskReadsPersec } }
 function Cost($name, $block) { $a = Reads; & $block; $b = Reads; "$name read {0:n1} MB in {1} reads" -f (($b.bytes - $a.bytes) / 1MB), ($b.ops - $a.ops) }
 Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors | Format-List
+if ($arm -like "busy*") {
+  (Get-MpPreference).ExclusionPath | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
+  Set-MpPreference -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -DisableBehaviorMonitoring $false
+  Start-Sleep 15
+  Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled, OnAccessProtectionEnabled | Format-List
+  $n = if ($arm -eq "busydisk") { 4 } else { [int]$arm.Substring(4) }
+  $jobs = 1..$n | ForEach-Object { Start-Process pwsh -ArgumentList "-NoProfile", "-Command", "while (`$true) {}" -PassThru }
+  if ($arm -eq "busydisk") { $jobs += Start-Process pwsh -ArgumentList "-NoProfile", "-Command", "while (`$true) { Get-ChildItem C:\Windows\System32 -File | ForEach-Object { [IO.File]::ReadAllBytes(`$_.FullName) | Out-Null } }" -PassThru }
+  Start-Sleep 5
+  foreach ($i in 1..4) {
+    $c = "$bin\u$i\claude.exe"; New-Item -ItemType Directory -Force (Split-Path $c) | Out-Null; Copy-Item $real $c; $old = $env:PATH; $env:PATH = "$bin\u$i;$old"
+    "=== just updated $i"
+    if ($i % 2) { & $probe info 2 } else { & $probe split $c 2 --version }
+    $env:PATH = $old
+  }
+  $jobs | Stop-Process -Force; exit 0
+}
 switch ($arm) {
   "baseline" {
     & $probe split $exe 50 --version | Measure-Object | Out-Null
