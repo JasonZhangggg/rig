@@ -20,6 +20,8 @@ export interface Bundle {
   /** The plug at the `to` end: across, through and along the way out. */
   plug?: { w: number; h: number; d: number; latch?: boolean };
   steps?: number;
+  /** Over which stretch it turns from the first end's width to the other's. */
+  turn?: [number, number];
 }
 
 const SIDES = 7;
@@ -33,7 +35,7 @@ function route(b: Bundle) {
   const wide = new THREE.Vector3();
   return Array.from({ length: n + 1 }, (_, i) => {
     const u = i / n, at = curve.getPointAt(u), along = i === 0 ? b.from.out.clone() : i === n ? b.to.out.clone().negate() : curve.getTangentAt(u);
-    const k = THREE.MathUtils.smoothstep(u, 0.1, 0.9);
+    const k = THREE.MathUtils.smoothstep(u, ...(b.turn ?? [0.1, 0.9]));
     wide.copy(b.from.wide).multiplyScalar(1 - k).addScaledVector(b.to.wide, k);
     wide.addScaledVector(along, -wide.dot(along)).normalize();
     return { at, along, wide: wide.clone(), deep: along.clone().cross(wide), u };
@@ -58,7 +60,7 @@ export function makeCables(kit: Kit, bundles: Bundle[]) {
   for (const b of bundles) {
     const line = route(b), combs = b.combs ?? [];
     for (let c = 0; c < b.cols; c++) for (let row = 0; row < b.rows; row++) {
-      const a = (c - (b.cols - 1) / 2) * b.pitch, e = (row - (b.rows - 1) / 2) * b.pitch, da = wobble() * b.pitch * 0.35, de = wobble() * b.pitch * 0.5;
+      const a = (c - (b.cols - 1) / 2) * b.pitch, e = (row - (b.rows - 1) / 2) * b.pitch, da = wobble() * b.pitch * 0.14, de = wobble() * b.pitch * 0.4;
       const first = pos.length / 3;
       for (const [i, s] of line.entries()) {
         // Free of each other between two combs, held in place at them and at both ends
@@ -99,6 +101,8 @@ export function makeCables(kit: Kit, bundles: Bundle[]) {
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), OUT = X.clone().negate();
 /** How far apart a power plug's pins are, and a slimmer 12 V graphics plug's. */
 const PIN = 0.042, PIN_12V = 0.034;
+/** Sleeves a touch thicker than their spacing, as they press together: with a hair of daylight between two, each gap was a row of bright dots. */
+const WIRE = PIN * 0.56, WIRE_12V = PIN_12V * 0.56;
 
 /** What the scene knows that the build's records don't: where the card stands, and how tall each socket on the board is. */
 export interface CableScene { card?: { y: number; z: number; up: number }; tall: (id: string) => number }
@@ -110,15 +114,20 @@ export function cableRuns(b: Pick<BuildShape, "board" | "gpu">, cs: CaseParts, s
   const at = (id: string) => b.board.items.find((i) => i.id === id);
   const nearest = (y: number) => [...side].sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y))[0];
   const card = b.gpu && sc.card ? { near: cs.surf - sc.card.up, far: cs.surf - sc.card.up - mm(b.gpu.height), top: sc.card.y, low: sc.card.y - mm(b.gpu.thick), end: sc.card.z + mm(b.gpu.length) } : undefined;
+  // A header the card lies over: nothing of its plug could be seen, and the plug wouldn't fit under this card
+  const under = (p: { y: number; z: number }, half: number) => !!card && p.y - half < card.top + 0.05 && p.y + half > card.low - 0.1 && p.z < card.end + 0.1;
 
   const main = at("atx24");
   if (main && side.length) {
-    const p = spot(main), g = nearest(p.y), d = 0.13, x = cs.surf - sc.tall("atx24") - d + 0.004;
+    const p = spot(main), lowest = card && card.end > side[0].z - 0.3 ? card.top + 0.33 : -Infinity;
+    // The nearest grommet whose cable comes out over the card, not behind it
+    const g = [...side].sort((a, b) => Math.abs(a.y - p.y) - Math.abs(b.y - p.y)).find((a) => a.y + a.h / 2 - 0.27 >= lowest) ?? nearest(p.y), d = 0.13, x = cs.surf - sc.tall("atx24") - d + 0.004;
     // The card's own cable shares the grommet when there's no shroud for it to come from: this one keeps to the top then.
-    const y = cs.pass.card || !card ? THREE.MathUtils.clamp(p.y, g.y - g.h / 2 + 0.27, g.y + g.h / 2 - 0.27) : g.y + g.h / 2 - 0.27;
+    const top = g.y + g.h / 2 - 0.27;
+    const y = cs.pass.card || !card ? Math.min(top, Math.max(p.y, g.y - g.h / 2 + 0.27, lowest)) : top;
     out.push({
       from: { at: new THREE.Vector3(tray + 0.012, y, g.z), out: OUT, wide: Y }, to: { at: new THREE.Vector3(x, p.y, p.z), out: OUT, wide: p.upright ? Y : Z },
-      reach: [0.46, 0.2], cols: 12, rows: 2, pitch: PIN, r: 0.0185, combs: [0.62], plug: { w: 12 * PIN + 0.008, h: 2 * PIN + 0.006, d, latch: true },
+      reach: [0.46, 0.2], cols: 12, rows: 2, pitch: PIN, r: WIRE, combs: [0.62], plug: { w: 12 * PIN + 0.008, h: 2 * PIN + 0.006, d, latch: true },
     });
   }
   const cpu = at("eps");
@@ -127,26 +136,32 @@ export function cableRuns(b: Pick<BuildShape, "board" | "gpu">, cs: CaseParts, s
     // A socket far from the top edge is fed from the grommet beside the board
     if (cs.yTop - p.y < 0.5) out.push({
       from: { at: new THREE.Vector3(tray + 0.012, over.y, over.z), out: OUT, wide: Z }, to: { at: new THREE.Vector3(x, p.y, p.z), out: OUT, wide: upright ? Y : Z },
-      reach: [0.36, 0.12], cols: 4, rows: 2, pitch: PIN, r: 0.0185, plug: { w: 4 * PIN + 0.008, h: 2 * PIN + 0.006, d, latch: true },
+      reach: [0.36, 0.12], cols: 4, rows: 2, pitch: PIN, r: WIRE, plug: { w: 4 * PIN + 0.008, h: 2 * PIN + 0.006, d, latch: true },
     });
   }
   if (b.gpu && sc.card && card) {
     const d = 0.12, from = new THREE.Vector3(card.far + 0.02 - d, sc.card.y - 0.082, sc.card.z + gpuPlugAt(b.gpu));
-    const end: CableEnd = { at: from, out: OUT, wide: Z }, look = { cols: 6, rows: 2, pitch: PIN_12V, r: 0.0152, plug: { w: 6 * PIN_12V + 0.008, h: 2 * PIN_12V + 0.014, d } };
+    const end: CableEnd = { at: from, out: OUT, wide: Z }, look = { cols: 6, rows: 2, pitch: PIN_12V, r: WIRE_12V, plug: { w: 6 * PIN_12V + 0.008, h: 2 * PIN_12V + 0.014, d } };
     // Down in front of the card into the shroud, or in a case without one over the card's back to the grommet by the board
     if (cs.pass.card) out.push({ ...look, from: { at: new THREE.Vector3(cs.pass.card.x, cs.shroud - 0.03, cs.pass.card.z), out: Y, wide: Z }, to: end, reach: [Math.min(0.9, (from.y - cs.shroud) * 0.55), 0.24], combs: [0.3, 0.68], steps: 30 });
     else {
       const g = side.filter((s) => s.y + s.h / 2 > card.top + 0.3).sort((p, q) => p.y - q.y)[0];
       if (g) {
-        const y = g.y - g.h / 2 + 0.115, to = new THREE.Vector3(tray + 0.012, y, g.z);
-        out.push({ ...look, from: { at: to, out: OUT, wide: Y }, to: end, reach: [0.3, 0.07], via: [new THREE.Vector3((cs.surf + card.far) / 2, card.top + 0.16, (g.z + from.z * 2) / 3 + 0.12), new THREE.Vector3(card.far + 0.1, card.top + 0.1, from.z + 0.06)], combs: [0.45], steps: 34 });
+        // Forward along the card's side first, clear of a big air cooler hanging over it
+        const y = Math.max(g.y - g.h / 2 + 0.115, card.top + 0.13), to = new THREE.Vector3(tray + 0.012, y, g.z), over = Math.max(cs.zBack + 2.16, from.z + 0.3);
+        out.push({
+          ...look, from: { at: to, out: OUT, wide: Y }, to: end, reach: [0.3, 0.05], turn: [0.72, 1], combs: [0.3, 0.66], steps: 40,
+          via: [new THREE.Vector3((cs.surf + card.far) / 2, card.top + 0.19, (g.z + over) / 2 + 0.05), new THREE.Vector3(card.far - 0.02, card.top + 0.17, over), new THREE.Vector3(from.x - 0.01, card.top - 0.09, over - 0.22)],
+        });
       }
     }
   }
   // The front panel's leads, from the headers along the board's foot down through the slot under it
   if (foot) for (const i of b.board.items) {
     if (!["usb", "front-panel", "audio"].includes(i.kind) || !i.pins || b.board.h - (i.v + i.h) > 14 || i.w < i.h) continue;
-    const p = spot(i), d = 0.1, panel = i.kind === "front-panel", w = mm(i.w);
+    const p = spot(i);
+    if (under(p, 0.03)) continue;
+    const d = 0.1, panel = i.kind === "front-panel", w = mm(i.w);
     const drop = p.y - foot.y, x = cs.surf - 0.03 - d;
     out.push({
       from: { at: new THREE.Vector3(foot.x, foot.y - 0.04, THREE.MathUtils.clamp(p.z + 0.06, foot.z0 + 0.1, foot.z1 - 0.1)), out: Y, wide: Z },
@@ -158,7 +173,7 @@ export function cableRuns(b: Pick<BuildShape, "board" | "gpu">, cs: CaseParts, s
   const usb = b.board.items.find((i) => i.kind === "usb" && i.pins && i.h > i.w);
   if (usb && side.length) {
     const p = spot(usb), h = mm(usb.h) / 2, d = 0.11, g = nearest(p.y);
-    if (!(card && p.y - h < card.top + 0.05 && p.y + h > card.low - 0.1 && p.z < card.end + 0.1)) out.push({
+    if (!under(p, h)) out.push({
       from: { at: new THREE.Vector3(tray + 0.012, THREE.MathUtils.clamp(p.y, g.y - g.h / 2 + 0.08, g.y + g.h / 2 - 0.08), g.z), out: OUT, wide: Y },
       to: { at: new THREE.Vector3(cs.surf - sc.tall(usb.id) - d + 0.004, p.y, p.z), out: OUT, wide: Y }, reach: [0.36, 0.13], steps: 18,
       cols: 2, rows: 1, pitch: 0.058, r: 0.029, plug: { w: mm(usb.h) * 0.94, h: 0.07, d },

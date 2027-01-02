@@ -123,7 +123,7 @@ function folded(line: [number, number][], y0: number, y1: number) {
 function meshFront(kit: Kit, geo: THREE.BufferGeometry, color: string) {
   const g = new THREE.Group();
   // The case's own colour, much darker, so its holes read darker than the steel round them in any theme.
-  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.3), { op: 0.8, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
+  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.3), { op: 0.9, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
   filter.position.z = -0.012;
   // Little light gets in through mesh and filter: without this the gaps round the front fans drew stripes on the board.
   filter.castShadow = true;
@@ -307,6 +307,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     // Dark steel behind the gaps between the panels, so they read as shadow and not as slits of light.
     shell.add(span(W / 2 - t - 0.006, W / 2 - t - 0.001, capY - 0.06, capY + 0.03, -D / 2 + 0.03, D / 2 - 0.05, dark, 0));
     shell.add(span(W / 2 - t - 0.008, W / 2 - t - 0.001, floor, capY, D / 2 - 0.08, D / 2 - 0.041, dark, 0));
+    shell.add(span(-W / 2 + 0.028, -W / 2 + 0.034, capY - 0.06, capY + 0.03, -D / 2 + 0.03, D / 2 - 0.05, dark, 0));
   }
 
   // The power supply's place: under the shroud, by the window in it, or behind the board tray in a dual-chamber case.
@@ -394,12 +395,15 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       trayHoles.push(...cuts.map(([p, q, u, v]) => rectRing(p - 0.008, q + 0.008, u - 0.008, v + 0.008, 0.038, 3)));
     }
   }
-  panel(shell, "-x", tray + t, rectRing(-D / 2 + t + 0.004, D / 2 - 0.06, floor - 0.005, H - t - 0.004, 0), trayHoles, t, inner, { r: 0, holeR: 0.006, seg: 2 });
+  // What shows in its openings is the unlit room behind the tray, where the cables run
+  const unlit = kit.M(new THREE.Color(innerColor).multiplyScalar(0.22), { rough: 1, envI: 0.3 });
+  if (!dual) shell.add(span(tray + 0.1, tray + 0.104, shroud, H - 0.04, -D / 2 + 0.05, D / 2 - 0.07, unlit, 0));
+  panel(shell, "-x", tray + t, rectRing(-D / 2 + t + 0.004, D / 2 - 0.06, floor - 0.008, H - t - 0.004, 0), trayHoles, t, inner, { r: 0, holeR: 0.006, seg: 2 });
   for (const f of pressed) {
     panel(shell, "-x", tray + 0.001, f.ring, f.holes, 0.017, inner, { r: 0.014, holeR: 0.006, seg: 3, open: true });
     // Where a drive's sled is screwed on
     const box = new THREE.Box2().setFromPoints(f.ring);
-    for (const z of [box.min.x + 0.2, box.min.x + 0.5]) screw(shell, "-x", 0, (box.min.y + box.max.y) / 2, tray - 0.0155, 0.022, black, z);
+    for (const z of [box.min.x + 0.2, box.min.x + 0.5]) screw(shell, "-x", 0, (box.min.y + box.max.y) / 2, tray - 0.0155, 0.024, inner, z);
   }
   if (cover) {
     // The H5's wide cable cover beside the board, with the NZXT mark at its foot
@@ -407,6 +411,8 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     panel(shell, "-x", tray, rectRing(z0, z1, shroud, H - 0.42, [0, 0, 0.04, 0.04]), [], 0.18, body, { r: 0.02, seg: 4, open: true });
     const mark = decal(kit, "NZXT", 0.07, { color: "#c4c5c7", weight: 800, spacing: 0.2 });
     mark.rotation.y = -Math.PI / 2;
+    // By how far off it is among the see-through pieces, as the glass in front of it is
+    mark.renderOrder = 0;
     mark.position.set(tray - 0.182, shroud + 0.15, (z0 + z1) / 2);
     shell.add(mark);
   } else {
@@ -448,7 +454,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     if (look !== "north") {
       const ring = upRect(vent.x0, vent.x1, vent.z0, vent.z1, 0.06);
       topHoles.push(ring);
-      const mesh = sheet(kit, facing(flat(ring), "+y", shroud - 0.009), bodyColor);
+      const mesh = sheet(kit, facing(flat(ring), "+y", shroud - 0.0135), bodyColor);
       shell.add(mesh, span(vent.x0 - 0.02, vent.x1 + 0.02, shroud - t - 0.006, shroud - t - 0.001, vent.z0 - 0.02, vent.z1 + 0.02, kit.M("#1a1b1c", { rough: 0.9 }), 0));
     }
     if (plain) {
@@ -457,6 +463,8 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       const n = 11, y0 = floor + 0.2, y1 = shroud - 0.2, lean = 0.2;
       for (let i = 0; i < n; i++) { const z = D / 2 - 2.2 + i * 0.13; sideHoles.push(roundPoly([[z, y0], [z + 0.045, y0], [z + 0.045 + lean, y1], [z + lean, y1]], 0.02, 3)); }
     }
+    if (plain) shell.add(span(x0 + 0.05, x0 + 0.056, floor + 0.1, shroud - 0.09, D / 2 - 2.3, D / 2 - 0.3, unlit, 0));
+    shell.add(span(foot.x - 0.08, foot.x + 0.08, shroud - 0.066, shroud - 0.06, foot.z0 - 0.03, foot.z1 + 0.03, unlit, 0));
     panel(shell, "+y", shroud - t, upRect(x0 + r, x1, z0 + 0.002, z1 - 0.002), topHoles, t, mat, { r: 0, holeR: 0.008, seg: 2 });
     panel(shell, "-x", x0 + t, rectRing(z0 + 0.002, z1 - 0.002, floor - 0.005, shroud - r), sideHoles, t, mat, { r: 0, holeR: 0.008, seg: 2 });
     const bend: Ring = [];

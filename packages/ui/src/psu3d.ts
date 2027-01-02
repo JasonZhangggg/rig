@@ -7,7 +7,7 @@ import { Batch } from "./drives3d";
 import { circleRing, facing, press, rectRing, solid, type Ring } from "./press3d";
 
 /** Every printed face of the power supply in one painted map (side label, top sticker, rear, front), so they cost one draw
- *  call. Regions in canvas pixels: [x, y, w, h]. */
+ *  call; clear wherever the steel shows. Regions in canvas pixels: [x, y, w, h]. */
 const PSU_ATLAS = { W: 1024, H: 1024, label: [0, 0, 1024, 512], sticker: [0, 512, 512, 256], rear: [512, 512, 512, 256], front: [0, 768, 512, 256] } as const;
 /** The modular sockets on the front: left, top, columns, rows and the name printed under each, in the front's own pixels. */
 const CELL = 14;
@@ -27,21 +27,17 @@ function psuAtlas() {
     {
       const [x, y, w, h] = PSU_ATLAS.label;
       g.save();
-      g.beginPath(); g.rect(x, y, w, h); g.clip();
-      g.fillStyle = "#1b1c1e"; g.fillRect(x, y, w, h);
+      g.beginPath(); g.roundRect(x + 2, y + 2, w - 4, h - 4, 34); g.clip();
+      g.fillStyle = "#1a1b1d"; g.fillRect(x, y, w, h);
       const slant = (x0: number, wide: number, y0: number, y1: number, c: string) => {
-        const lean = (y1 - y0) * 0.45;
+        const lean = (y1 - y0) * 0.42;
         g.fillStyle = c; g.beginPath(); g.moveTo(x + x0 + lean, y + y0); g.lineTo(x + x0 + lean + wide, y + y0); g.lineTo(x + x0 + wide, y + y1); g.lineTo(x + x0, y + y1); g.fill();
       };
-      slant(70, 34, 120, 300, "#c9cacc"); slant(132, 34, 120, 300, "#c9cacc"); slant(194, 34, 120, 300, "#c9cacc");
-      slant(262, 900, 120, 300, "#55585d");
-      slant(262, 900, 308, 318, "#c9cacc");
-      g.fillStyle = "rgba(226,227,229,0.55)";
-      [300, 236, 268].forEach((n, k) => g.fillRect(x + 74, y + 372 + k * 30, n, 9));
-      g.strokeStyle = "rgba(226,227,229,0.55)"; g.lineWidth = 3;
-      g.strokeRect(x + 620, y + 364, 330, 96);
-      for (let k = 1; k < 3; k++) { g.beginPath(); g.moveTo(x + 620, y + 364 + k * 32); g.lineTo(x + 950, y + 364 + k * 32); g.stroke(); }
-      for (let k = 1; k < 5; k++) { g.beginPath(); g.moveTo(x + 620 + k * 66, y + 364); g.lineTo(x + 620 + k * 66, y + 460); g.stroke(); }
+      slant(452, 900, 0, h, "#2b2d30");
+      slant(560, 900, 0, h, "#3b3d41");
+      for (const k of [0, 1, 2]) slant(210 + k * 72, 38, 150, 362, "#c6c8cb");
+      g.fillStyle = "rgba(214,216,219,0.6)";
+      [150, 112].forEach((n, k) => g.fillRect(x + w - 76 - n, y + h - 92 + k * 26, n, 9));
       g.restore();
     }
     // Top sticker: silver, with the input ratings and the output table
@@ -64,7 +60,6 @@ function psuAtlas() {
     // Rear: a honeycomb vent, with plain steel left for the inlet and switch
     {
       const [x, y, w, h] = PSU_ATLAS.rear;
-      g.fillStyle = "#1f2022"; g.fillRect(x, y, w, h);
       g.fillStyle = "#060607";
       const hr = 11, dx = hr * 2.05, dy = hr * 1.78;
       for (let row = 0, yy = y + 20; yy < y + h - 14; row++, yy += dy) for (let xx = x + 186 + (row % 2 ? dx / 2 : 0); xx < x + w - 14; xx += dx) {
@@ -76,8 +71,7 @@ function psuAtlas() {
     }
     // Front: each modular socket's cells, with its printed name
     {
-      const [x, y, w, h] = PSU_ATLAS.front;
-      g.fillStyle = "#1f2022"; g.fillRect(x, y, w, h);
+      const [x, y] = PSU_ATLAS.front;
       for (const [sx, sy, cols, rows, name] of SOCKETS) {
         const [sw, sh] = socketSize(cols, rows);
         g.fillStyle = "#121315"; g.fillRect(x + sx, y + sy, sw, sh);
@@ -112,11 +106,11 @@ export function makePsu(kit: Kit, w: number, h: number, d: number, o: { fanUp?: 
   if (onEdge) body.rotation.z = Math.PI / 2;
   g.add(body);
   const paint = kit.M("#1f2022", { rough: 0.62 }), black = kit.M("#121315", { rough: 0.55 }), deep = kit.M("#050506", { rough: 1 });
-  const b = new Batch(), R = Math.min(A, d) * 0.43, well = 0.13, seam = 0.004;
-  // The upper half, a closed box, and the lower one with the fan's round opening, a hairline between them
+  const b = new Batch(), R = Math.min(A, d) * 0.43, well = 0.13;
+  // The upper half, a closed box, and the lower one with the fan's round opening. Both edges are rounded where they meet, which leaves a fine groove
   const y0 = -B / 2 + well;
-  b.add(press(rectRing(-A / 2, A / 2, y0 + seam, B / 2, [0, 0, 0.03, 0.03], 4), [], d, { r: 0.014, backR: 0.014, seg: 3 }).translate(0, 0, -d / 2), paint);
-  b.add(facing(press(rectRing(-A / 2, A / 2, -d / 2, d / 2, 0.016, 3), [circleRing(0, 0, R, 56)], well, { r: 0.022, holeR: 0.016, seg: 4, open: true }), "-y", y0), paint);
+  b.add(press(rectRing(-A / 2, A / 2, y0, B / 2, [0.015, 0.015, 0.03, 0.03], 4), [], d, { r: 0.014, backR: 0.014, seg: 3 }).translate(0, 0, -d / 2), paint);
+  b.add(facing(press(rectRing(-A / 2, A / 2, -d / 2, d / 2, 0.03, 4), [circleRing(0, 0, R, 56)], well, { r: 0.022, holeR: 0.016, backR: 0.007, seg: 4, open: true }), "-y", y0), paint);
   b.add(facing(press(circleRing(0, 0, R + 0.01, 40), [], 0.002, { open: true }), "-y", y0 + 0.004), deep);
   // The fan, deep in its opening. It has no reading of its own, so it stands still.
   const fan = makeFan({ ...kit, spin: undefined }, R * 1.94, 0.08, { blades: 9, blade: "#232427", hub: "#232427", sweep: 0.5, fill: 0.82 });
@@ -144,7 +138,7 @@ export function makePsu(kit: Kit, w: number, h: number, d: number, o: { fanUp?: 
   decals.push(facing(psuDecal(rw, rh, PSU_ATLAS.rear).rotateZ(flip), "-z", -d / 2 - e));
   decals.push(facing(psuDecal(rw, rh, PSU_ATLAS.front).rotateZ(flip), "+z", d / 2 + e));
   const atlas = psuAtlas();
-  const printed = solid(mergeGeometries(decals, false), kit.M("#ffffff", { map: atlas, rough: 0.6 }));
+  const printed = solid(mergeGeometries(decals, false), kit.M("#ffffff", { map: atlas, cutout: true, rough: 0.6 }));
   printed.castShadow = false;
   decals.forEach((x) => x.dispose());
   body.add(printed);
@@ -157,7 +151,7 @@ export function makePsu(kit: Kit, w: number, h: number, d: number, o: { fanUp?: 
   // Each socket's housing stands round its cells
   for (const [x, y, cols, rows] of SOCKETS) { const [cw, ch] = socketSize(cols, rows); on("+z", [x - 3, x + cw + 3, y - 3, y + ch + 3], 0.032, 0.012, black); }
   // The inlet, its three pins down in it, and the rocker switch
-  on("-z", [26, 144, 50, 138], 0.02, 0.022, black);
+  on("-z", [26, 144, 50, 138], 0.02, 0.018, black);
   on("-z", [36, 134, 58, 130], 0.0015, 0, deep, e);
   for (const x of [60, 85, 110]) on("-z", [x - 4, x + 4, 82, 106], 0.014, 0, kit.M("#77797d", { rough: 0.5 }), e);
   on("-z", [46, 124, 166, 228], 0.012, 0.014, black);

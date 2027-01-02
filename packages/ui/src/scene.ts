@@ -804,7 +804,7 @@ export function createScene(
 
     // Power supply: under the shroud, or behind the board tray in a dual-chamber case
     const psu = makePsu(kit, cs.psu.w, cs.psu.h, 1.6);
-    psu.position.set(cs.psu.x, cs.psu.y, -D / 2 + (dual ? 1.0 : 0.9));
+    psu.position.set(cs.psu.x, cs.psu.y, -D / 2 + (dual ? 1.0 : 0.83));
     add(psu, "psu", [-2.6, -0.1, 0.4]);
 
     // Case fans where this case has them

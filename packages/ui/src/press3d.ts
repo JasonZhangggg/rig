@@ -55,7 +55,8 @@ export interface PressOpts {
 
 /**
  * An outline (in X and Y) pressed from z = 0 to `depth`, its front edges rolled over. Holes are cut through, and their
- * edges rolled too. UVs are the outline's own x and y, in scene units.
+ * edges rolled too. UVs are the outline's own x and y, in scene units. A round corner must be at least as round as the edge
+ * rolled along it (r), or the front face turns inside out there.
  */
 export function press(outline: Ring, holes: Ring[], depth: number, o: PressOpts = {}): THREE.BufferGeometry {
   const seg = o.seg ?? 3, pos: number[] = [], nor: number[] = [], uv: number[] = [];
