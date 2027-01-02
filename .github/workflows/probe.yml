@@ -1,0 +1,13 @@
+name: Probe what marks a PC as managed
+on: { push: { branches: [claude/probe-enrollments] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: probe }
+      - shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File probe/probe.ps1

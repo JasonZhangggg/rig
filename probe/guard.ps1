@@ -1,0 +1,3 @@
+if (Get-CimInstance -ClassName Win32_ComputerSystem -Filter 'PartOfDomain = TRUE') { throw 'This PC is managed by a work or school (it is joined to a domain or enrolled in device management), so Rig won''t change its policies. Ask whoever manages it.' }
+if (Get-ChildItem -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Enrollments' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object -Property EnrollmentState -EQ -Value 1 | Where-Object -Property ProviderID -Match -Value '.') { throw 'This PC is managed by a work or school (it is joined to a domain or enrolled in device management), so Rig won''t change its policies. Ask whoever manages it.' }
+"GUARD PASSED"
