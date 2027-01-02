@@ -1338,7 +1338,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     plate([[0.035, zt], [0.3, zt], [0.1, Hc - 0.33], [0.035, Hc - 0.33]]);
     plate([[L - 0.035, 0.12], [L - 0.035, 0.3], [L - 0.1, 0.3], [L - 0.15, 0.035], [L - 0.12, 0.035]]);
     plate([[L - 0.22, zt], [L - 0.05, zt], [L - 0.05, Hc - 0.19]], rimMat);
-    const lit = new THREE.Mesh(faceSlab(xz([[L - 0.13, 0.33], [L - 0.1, 0.33], [L - 0.04, Hc - 0.2], [L - 0.07, Hc - 0.2]]), -T + 0.001, 0.027, 0.002, 2), kit.M("#ffffff", { map: rgbStrip(), emissive: "#ffffff", ei: 1.1, emap: true }));
+    const lit = new THREE.Mesh(faceSlab(xz([[L - 0.13, 0.33], [L - 0.1, 0.33], [L - 0.04, Hc - 0.2], [L - 0.07, Hc - 0.2]]), -T + 0.02, 0.02, 0.002, 2), kit.M("#ffffff", { map: rgbStrip(), emissive: "#ffffff", ei: 1.1, emap: true }));
     card.add(lit);
   } else if (look === "ventus") {
     // Folded grey and black armor between the fans, and an angled grey plate at the far end that leans toward it
