@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 jobs:
-  shots:
+  build:
     runs-on: ubuntu-latest
     if: github.actor != 'github-actions[bot]'
     steps:
@@ -15,16 +15,40 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - name: Browser
-        run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: pnpm --filter @rig/web build
-      - name: Shoot
-        run: |
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: apps/web/dist }
+  shoot:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { mode: [dark, light, panel, phone], part: [0, 1] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: apps/web/dist }
+      - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: |
           (cd apps/web && npx vite preview --port 4173 --strictPort &) ; sleep 5
-          cp .github/shots/shots.mjs .github/shots/asks.json /tmp/pw/ && rm -rf shots && mkdir -p shots
-          OUT=$PWD/shots node /tmp/pw/shots.mjs 2>&1 | tee shots/log.txt
-      - name: Save the shots on the branch
+          cp .github/shots/shots.mjs .github/shots/asks.json /tmp/pw/ && mkdir -p out
+          OUT=$PWD/out MODE=${{ matrix.mode }} PART=${{ matrix.part }} node /tmp/pw/shots.mjs 2>&1 | tee out/log-${{ matrix.mode }}-${{ matrix.part }}.txt
+      - uses: actions/upload-artifact@v4
         if: always()
+        with: { name: "shots-${{ matrix.mode }}-${{ matrix.part }}", path: out }
+  save:
+    needs: shoot
+    if: always() && needs.build.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: shots-*, path: shots, merge-multiple: true }
+      - name: Keep the shots on this branch, to be fetched with git
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -1,6 +1,20 @@
 [
   ["01-league", "How were my temps while playing League?"],
   ["02-compare", "Did Counter-Strike run hotter than last time?"],
-  ["03-day", "What were my temperatures today?"],
-  ["04-none", "How were my temps while playing Valorant?"]
+  ["03-yesterday", "What were my temperatures yesterday?"],
+  ["04-no-data", "How were my temps while playing Valorant?"],
+  ["05-before-after", "Is it running hotter since the driver update?"],
+  ["06-before-after-memory", "Did turning off Widgets free memory?"],
+  ["07-hottest-game", "Which game runs hottest?"],
+  ["08-play-week", "How much did I play this week?"],
+  ["09-crashes-month", "How often has it crashed this month?"],
+  ["10-temps-now", "Are my temps OK right now?"],
+  ["11-before-crash", "What happened before it crashed?"],
+  ["12-drive", "What's filling up my C: drive?"],
+  ["13-m2-slot", "Where is my second M.2 slot?"],
+  ["14-power-button", "How do I plug in the power button?"],
+  ["15-monitor-port", "Which port is my monitor in?"],
+  ["16-manual", "Show me the page in my manual about the front panel"],
+  ["17-drives", "List my drives"],
+  ["18-screens", "What screens do I have and how fast do they run?"]
 ]

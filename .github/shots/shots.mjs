@@ -34,10 +34,16 @@ async function one(mode, [name, q]) {
     await p.screenshot({ path: `${out}/${name}-${mode}.png` });
     const card = p.locator(".msg.claude").last();
     await card.screenshot({ path: `${out}/${name}-${mode}-answer.png` }).catch((e) => console.log(name, mode, "no answer crop", e.message.split("\n")[0]));
+    if (name.startsWith("01") && !m.panel) {
+      await p.getByRole("button", { name: "New chat" }).last().click(); await p.waitForTimeout(400);
+      await p.getByRole("button", { name: /^(Past chats|See all)$/ }).first().click(); await p.waitForTimeout(400);
+      await p.getByRole("dialog", { name: "Past chats" }).getByText(q).first().click(); await p.waitForTimeout(1500);
+      await p.screenshot({ path: `${out}/${name}-${mode}-reopened.png` });
+    }
     console.log("shot", name, mode);
   } catch (e) { console.log("failed", name, mode, e.message.split("\n")[0]); await p.screenshot({ path: `${out}/${name}-${mode}-failed.png` }).catch(() => {}); }
   await ctx.close();
 }
-const jobs = asks.flatMap((a) => Object.keys(MODES).map((m) => [m, a]));
-await Promise.all(Array.from({ length: 4 }, async () => { for (let j; (j = jobs.shift()); ) await one(...j); }));
+const jobs = asks.filter((_, i) => i % 2 === Number(process.env.PART)).map((a) => [process.env.MODE, a]);
+await Promise.all(Array.from({ length: 3 }, async () => { for (let j; (j = jobs.shift()); ) await one(...j); }));
 await browser.close();
