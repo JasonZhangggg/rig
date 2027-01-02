@@ -59,7 +59,8 @@ async function ink(page, clip, hide, scale) {
     for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) { const k = (y * p.width + x) * 4, v = Math.max(...[0, 1, 2].map((n) => Math.abs(p.data[k + n] - q.data[k + n]))); if (v > 24) { t = Math.min(t, y); d = Math.max(d, y + 1); l = Math.min(l, x); r = Math.max(r, x + 1); wy += v * (y + .5); w += v; } }
     return r < 0 ? null : { top: y0 + t / s, bottom: y0 + d / s, left: x0 + l / s, right: x0 + r / s, mid: y0 + (t + d) / 2 / s, mass: y0 + wy / w / s }; }, [a.toString("base64"), b.toString("base64"), clip.x, clip.y, scale]);
 }
-const whole = (b, pad = 2) => ({ x: Math.floor(b.x - pad), y: Math.floor(b.y - pad), width: Math.ceil(b.width + 2 * pad), height: Math.ceil(b.height + 2 * pad) });
+// On a multiple of 4, which every scaling here lands on a whole pixel.
+const whole = (b, pad = 2) => ({ x: Math.floor((b.x - pad) / 4) * 4, y: Math.floor((b.y - pad) / 4) * 4, width: Math.ceil((b.width + 2 * pad + 4) / 4) * 4, height: Math.ceil((b.height + 2 * pad + 4) / 4) * 4 });
 /** The arrow of a row against the capital at the start of its words. */
 async function arrowOf(page, loc, arrow, scale) {
   await loc.scrollIntoViewIfNeeded(); const box = await loc.boundingBox(); await loc.evaluate((e) => e.setAttribute("data-m", "")); await page.mouse.move(2, 2);
@@ -70,7 +71,7 @@ async function arrowOf(page, loc, arrow, scale) {
 }
 
 const result = { name, browser: browser.version(), card: {}, pages: {}, typed: [] };
-const openChat = async (c, title) => { const p = await open(c, "#chat"); await p.getByText(title).first().click(); await wait(1200); return p; };
+const openChat = async (c, title) => { const p = await open(c, "#chat"); if (!(await p.locator(".step-card").count())) await p.getByText(title).first().click({ timeout: 5000 }); await wait(1200); return p; };
 for (const scale of [1, 1.25, 1.5]) for (const dark of [false, true]) {
   const k = `${scale * 100}-${dark ? "dark" : "light"}`, c = await ctx({ scale, dark }), r = (result.card[k] = {});
   try {
@@ -91,14 +92,23 @@ for (const scale of [1, 1.25, 1.5]) for (const dark of [false, true]) {
   const c2 = await ctx({ scale, dark, pc: "comet" });
   try { const p = await open(c2, "#chat"); const s = p.locator(".starter").first(); if (await s.count()) { r.starter = await arrowOf(p, s, "::after", scale); if (r.starter.arrow) { const b = await p.locator(".starters").first().boundingBox(); await p.screenshot({ clip: whole(b, 8), path: path.join(out, `${name}-starters-${k}.png`) }); } } else r.starter = "none"; } catch (e) { r.starterError = String(e).slice(0, 300); }
   await c2.close();
+  const c3 = await ctx({ scale, dark });
+  try { const p = await open(c3, "#changes"); r.typed = {};
+    await p.evaluate(() => { const d = document.createElement("div"); d.id = "m"; d.style.cssText = "position:fixed;inset:40px auto auto 40px;z-index:9999;width:600px;background:var(--surface);padding:20px"; d.innerHTML = '<ol class="bg-crumbs"><li><button type="button">Drive C</button></li><li><button type="button">Users</button></li><li aria-current="page">Downloads</li></ol><ol class="tu-path"><li>Settings</li><li>Display</li></ol><ol class="gm-track"><li class="is-done"><b>Done</b></li><li class="is-bad"><b>Bad</b></li><li class="is-now"><b>Now</b></li></ol>'; document.body.append(d); });
+    for (const [n, sel] of [["crumb", ".bg-crumbs li:nth-child(2)"], ["path", ".tu-path li:nth-child(2)"]]) r.typed[n] = await arrowOf(p, p.locator(`#m ${sel}`), "::before", scale);
+    for (const n of [1, 2, 3]) { const li = p.locator(`#m .gm-track li:nth-child(${n})`), b = await li.boundingBox(); await li.evaluate((e) => e.setAttribute("data-m", "")); const a = await ink(p, whole({ x: b.x, y: b.y, width: 16, height: 16 }, 0), "[data-m]::before { color: transparent !important; }", scale); await li.evaluate((e) => e.removeAttribute("data-m")); r.typed[`step${n}`] = a && { down: +(a.mid - b.y - 8).toFixed(2), right: +((a.left + a.right) / 2 - b.x - 8).toFixed(2) }; }
+    await p.locator("#m").screenshot({ path: path.join(out, `${name}-typed-${k}.png`) });
+    await p.goto(`${base}/`); await wait(1500); const q = p.locator(".ip-qa summary").first(); if (await q.count()) { await q.scrollIntoViewIfNeeded(); await wait(1200); r.typed.plus = await arrowOf(p, q, "::after", scale); }
+  } catch (e) { r.typedError = String(e).slice(0, 300); }
+  await c3.close();
 }
 // Every page, at 100%, with its tabs pressed.
 {
   const typed = new Set(), found = new Map(), c = await ctx({});
   const note = (at, m) => { m.typed.forEach((t) => typed.add(`${t}`)); for (const x of m.rows) { const g = found.get(x.sig) ?? { n: 0, worst: 0, offs: new Set() }; g.n++; g.offs.add(x.off); if (Math.abs(x.off) >= Math.abs(g.worst)) Object.assign(g, { worst: x.off, cap: x.cap, text: x.text, at, one: x.one }); found.set(x.sig, g); } };
-  const todo = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "running", "manuals", "safety", "devices", "sleep", "apps", "test", "web", "settings"], done = new Set();
+  const todo = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "running", "manuals", "safety", "devices", "sleep", "apps", "test", "web", "settings", ...["os", "cpu", "gpu", "ram", "board", "ssd", "hdd", "cooler", "psu", "case", "fans", "monitor", "network", "sound"].map((x) => `pc/${x}`)], done = new Set();
   const until = Date.now() + 9 * 60_000;
-  while (todo.length && Date.now() < until) { const r = todo.shift(); if (done.has(r)) continue; done.add(r);
+  await Promise.all([0, 1, 2, 3].map(async () => { while (todo.length && Date.now() < until) { const r = todo.shift(); if (done.has(r)) continue; done.add(r);
     const p = await open(c, `#${r}`);
     try {
       note(r, await p.evaluate(measure));
@@ -110,7 +120,7 @@ for (const scale of [1, 1.25, 1.5]) for (const dark of [false, true]) {
       note(`${r} / opened`, await p.evaluate(measure));
     } catch (e) { console.log(r, String(e).slice(0, 200)); }
     await p.close();
-  }
+  } }));
   result.pagesRead = [...done];
   result.pages = Object.fromEntries([...found].map(([k, v]) => [k, { ...v, offs: [...v.offs].slice(0, 8) }]).sort((a, b) => Math.abs(b[1].worst) - Math.abs(a[1].worst)));
   result.typed = [...typed];
