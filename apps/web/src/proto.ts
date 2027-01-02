@@ -304,6 +304,7 @@ async function main() {
   const tune = Object.fromEntries((q.get("gi") ?? "").split(",").filter(Boolean).map((s) => s.split("=")).map(([k, v]) => [k, Number(v)]));
   if (th.inside) { const { sky } = th.inside; th.inside = { strip: tune.strip ?? th.inside.strip, gain: tune.gain ?? th.inside.gain, sky: { top: tune.top ?? sky.top, side: tune.side ?? sky.side, floor: tune.floor ?? sky.floor, key: { ...sky.key, glow: tune.glow ?? sky.key.glow } } }; }
   if (tune.lamp !== undefined || tune.blades !== undefined) th.lamps = { color: q.get("lamp") ?? th.lamps?.color ?? "#dfe9ff", glow: tune.lamp ?? th.lamps?.glow ?? 0, blades: tune.blades ?? th.lamps?.blades ?? 0 };
+  if (tune.shade !== undefined && th.finishing) th.finishing = { ...th.finishing, shade: tune.shade };
   if (tune.bloom !== undefined && th.finishing) th.finishing = { ...th.finishing, bloom: tune.bloom };
   if (q.has("bare")) document.head.appendChild(Object.assign(document.createElement("style"), { textContent: ".scene-labels{display:none}" }));
   if (tune.exp) { th.exposure = tune.exp; if (th.pageLight) th.pageLight = { ...th.pageLight, exposure: tune.exp }; }
@@ -312,6 +313,8 @@ async function main() {
   scene.setPC(pc, { ...th, finish: q.has("ink") ? "ink" : "real" });
   if (q.has("exploded")) scene.setExploded(true);
   if (q.get("solo")) scene.select(q.get("solo"));
+  // &from=turn,tilt,nearer: another side of it, in degrees from how it opens, and how much closer.
+  if (q.has("from")) { const [turn = 0, tilt = 0, nearer = 1] = q.get("from")!.split(",").map(Number); setTimeout(() => scene.lookFrom(turn, tilt, nearer), q.get("solo") ? 1500 : 100); }
   if (q.has("sway")) scene.setSpin(true);
   const built = performance.now() - t0;
   cap.textContent = `${preset.title} · ${Math.round(build.known * 100)}% of parts real`;

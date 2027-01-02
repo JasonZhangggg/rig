@@ -55,35 +55,46 @@ void main() {
 	for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? - 1.0 : 1.0, mod( float( i ), 2.0 ) < 0.5 ? - 1.0 : 1.0 ); s += texture2D( tFrom, vUv + o * px ).rgb; }
 	gl_FragColor = vec4( s / 16.0, 1.0 );
 }`;
-const FINISH = `varying vec2 vUv; uniform sampler2D tColor; uniform sampler2D tShade; uniform sampler2D tBloom; uniform vec2 spx; uniform float shade; uniform float bloom; uniform float toneMappingExposure;
+const FINISH = `varying vec2 vUv; uniform sampler2D tColor; uniform sampler2D tShade; uniform sampler2D tBloom; uniform vec2 spx; uniform float shade; uniform float bloom; uniform float toneMappingExposure; uniform vec2 cpx; uniform float finer;
 ${DEPTH}
 ${TONE}
 vec3 screen( vec3 c ) { return mix( 1.055 * pow( max( c, 0.0 ), vec3( 0.41666 ) ) - 0.055, c * 12.92, vec3( lessThanEqual( c, vec3( 0.0031308 ) ) ) ); }
-void main() {
-	vec4 c = texture2D( tColor, vUv );
+vec4 spot( vec2 uv, vec3 glow ) {
+	vec4 c = texture2D( tColor, uv );
 	if ( shade > 0.0 ) {
-		float d = texture2D( tDepth, vUv ).x;
+		float d = texture2D( tDepth, uv ).x;
 		if ( d < 1.0 ) {
 			// The shade is kept at a smaller size: of the spots round this one, those on the same face count.
 			float z = fract( away( d ) * 0.1 ), s = 0.0, w = 0.0;
-			for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? - 0.5 : 0.5, mod( float( i ), 2.0 ) < 0.5 ? - 0.5 : 0.5 ); vec2 t = texture2D( tShade, vUv + o * spx ).xy; float k = max( 0.0, 1.0 - abs( t.y - z ) * 90.0 ) + 1e-3; s += t.x * k; w += k; }
+			for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? - 0.5 : 0.5, mod( float( i ), 2.0 ) < 0.5 ? - 0.5 : 0.5 ); vec2 t = texture2D( tShade, uv + o * spx ).xy; float k = max( 0.0, 1.0 - abs( t.y - z ) * 90.0 ) + 1e-3; s += t.x * k; w += k; }
 			c.rgb *= mix( 1.0, s / w, shade );
 		}
 	}
-	vec3 glow = bloom > 0.0 ? texture2D( tBloom, vUv ).rgb * bloom : vec3( 0.0 );
 	// Colors arrive times their own see-through share; the curve is for the color itself.
 	float a = clamp( c.a, 0.0, 1.0 );
-	vec3 rgb = a > 0.0 ? screen( CustomToneMapping( c.rgb / a + glow ) ) * a : vec3( 0.0 );
-	float halo = ( 1.0 - a ) * clamp( max( glow.r, max( glow.g, glow.b ) ), 0.0, 1.0 );
-	rgb += screen( glow ) * ( 1.0 - a ) * 0.6; a += halo * 0.6;
+	return vec4( a > 0.0 ? screen( CustomToneMapping( c.rgb / a + glow ) ) * a : vec3( 0.0 ), a );
+}
+void main() {
+	vec3 glow = bloom > 0.0 ? texture2D( tBloom, vUv ).rgb * bloom : vec3( 0.0 );
+	vec4 c;
+	// Drawn finer than the screen: each of the finer spots goes through the curve on its own, so a bright edge on a dark one
+	// steps evenly.
+	if ( finer > 1.5 ) c = ( spot( vUv + vec2( - 0.5, - 0.5 ) * cpx, glow ) + spot( vUv + vec2( 0.5, - 0.5 ) * cpx, glow ) + spot( vUv + vec2( - 0.5, 0.5 ) * cpx, glow ) + spot( vUv + vec2( 0.5, 0.5 ) * cpx, glow ) ) * 0.25;
+	else c = spot( vUv, glow );
+	float halo = clamp( max( glow.r, max( glow.g, glow.b ) ), 0.0, 1.0 ) * ( 1.0 - c.a ) * 0.6;
+	c.rgb += screen( glow ) * ( 1.0 - c.a ) * 0.6; c.a += halo;
 	// Under one step of color, so a smooth wall shows no bands.
 	float grain = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5;
-	gl_FragColor = vec4( rgb + grain * a / 255.0, a );
+	gl_FragColor = vec4( c.rgb + grain * c.a / 255.0, c.a );
 }`;
 
 export interface Finish {
-  /** Sets how finely it draws: css size, pixels per css pixel, and whether it can afford the shade and bloom. */
-  setSize(w: number, h: number, ratio: number, full: boolean): void;
+  /**
+   * Sets how finely it draws: css size, pixels per css pixel, whether it can afford the shade and bloom, and whether to draw
+   * twice as finely as the screen and even it out. On a screen with one pixel to a css pixel, thin lines and edges crawl as
+   * the model turns without that.
+   */
+  setSize(w: number, h: number, ratio: number, full: boolean, twice: boolean): void;
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, draw?: () => void): void;
   /** How strong the shade is and how far it reaches (scene units), and the bloom. */
   look: { shade: number; reach: number; bloom: number };
@@ -106,21 +117,22 @@ export function createFinish(renderer: THREE.WebGLRenderer): Finish {
   const down = pass(DOWN, { tFrom: { value: null }, px: { value: new THREE.Vector2() }, knee: { value: 0 } });
   const up = pass(UP, { tFrom: { value: null }, px: { value: new THREE.Vector2() } });
   up.blending = THREE.NoBlending;
-  const finish = pass(FINISH, { ...lens, tColor: { value: main.texture }, tShade: { value: s2.texture }, tBloom: { value: ups[0].texture }, spx: { value: new THREE.Vector2() }, shade: { value: 1 }, bloom: { value: 0 }, toneMappingExposure: { value: 1 } });
+  const finish = pass(FINISH, { ...lens, tColor: { value: main.texture }, tShade: { value: s2.texture }, tBloom: { value: ups[0].texture }, spx: { value: new THREE.Vector2() }, shade: { value: 1 }, bloom: { value: 0 }, toneMappingExposure: { value: 1 }, cpx: { value: new THREE.Vector2() }, finer: { value: 1 } });
   finish.transparent = true;
   const to = (m: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(stage, cam); };
   let rich = true;
   const look = { shade: 1, reach: 0.22, bloom: 0 };
   return {
     look,
-    setSize(w, h, ratio, full) {
+    setSize(w, h, ratio, full, twice) {
       rich = full;
-      const W = Math.max(1, Math.round(w * ratio)), H = Math.max(1, Math.round(h * ratio));
+      const k2 = twice ? 2 : 1, W = Math.max(1, Math.floor(w * ratio) * k2), H = Math.max(1, Math.floor(h * ratio) * k2);
+      finish.uniforms.finer.value = k2; finish.uniforms.cpx.value.set(1 / W, 1 / H);
       main.setSize(W, H);
       // The shade is soft, so a smaller picture of it does.
       const k = Math.min(1, 1100 / Math.max(W, H)), sw = full ? Math.max(1, Math.round(W * k)) : 1, sh = full ? Math.max(1, Math.round(H * k)) : 1;
       s1.setSize(sw, sh); s2.setSize(sw, sh);
-      blooms.forEach((b, i) => b.setSize(full ? Math.max(1, W >> (i + 1)) : 1, full ? Math.max(1, H >> (i + 1)) : 1));
+      blooms.forEach((b, i) => b.setSize(full ? Math.max(1, W >> (i + k2)) : 1, full ? Math.max(1, H >> (i + k2)) : 1));
       ups.forEach((b, i) => b.setSize(blooms[i].width, blooms[i].height));
     },
     render(scene, camera, draw) {

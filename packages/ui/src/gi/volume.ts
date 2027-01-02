@@ -76,23 +76,19 @@ function mean(t: THREE.Texture): [number, number, number] {
   return m;
 }
 
-/** A light strip the bake sees and the view doesn't draw: hidden behind the case's own frame, as real ones are. */
-export interface Lamp { at: [number, number, number]; u: [number, number, number]; v: [number, number, number]; glow: number; color?: [number, number, number] }
-
 /**
  * The PC as plain triangles for the bake, as it stands now. Left out: what's hidden, glass (light goes through it), what
  * turns, and pieces too small to change the light.
  */
-export function soupOf(root: THREE.Object3D, black: number, skip: (o: THREE.Object3D) => boolean, lamps: Lamp[] = []): Soup {
+export function soupOf(root: THREE.Object3D, black: number, skip: (o: THREE.Object3D) => boolean): Soup {
   const tri: number[] = [], mat: number[] = [], mats: number[] = [], ids = new Map<THREE.Material, number>();
   const idOf = (m: THREE.MeshStandardMaterial) => {
     let id = ids.get(m);
     if (id !== undefined) return id;
-    id = mats.length / 8; ids.set(m, id);
+    id = mats.length / 4; ids.set(m, id);
     const k = m.map ? mean(m.map) : [1, 1, 1], lift = m.map ? 0 : black;
     const of = (x: number, t: number) => Math.min(0.9, lift + (1 - lift) * x * t);
-    const e = m.emissiveIntensity * (m.userData.lamp ? 1 : 0);
-    mats.push(of(m.color.r, k[0]), of(m.color.g, k[1]), of(m.color.b, k[2]), m.emissive.r * e, m.emissive.g * e, m.emissive.b * e, m.alphaMap ? 0.45 : 0, 0);
+    mats.push(of(m.color.r, k[0]), of(m.color.g, k[1]), of(m.color.b, k[2]), m.alphaMap ? 0.45 : 0);
     return id;
   };
   root.updateMatrixWorld(true);
@@ -116,11 +112,6 @@ export function soupOf(root: THREE.Object3D, black: number, skip: (o: THREE.Obje
     }
   };
   walk(root);
-  for (const l of lamps) {
-    const id = mats.length / 8; const [r, g, b] = l.color ?? [1, 1, 1]; mats.push(0.5, 0.5, 0.5, l.glow * r, l.glow * g, l.glow * b, 0, 0);
-    const q = (a: number, b: number) => [0, 1, 2].map((i) => l.at[i] + l.u[i] * a + l.v[i] * b), [p0, p1, p2, p3] = [q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)];
-    tri.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3); mat.push(id, id);
-  }
   return { tri: new Float32Array(tri), mat: new Uint16Array(mat), mats: new Float32Array(mats) };
 }
 
@@ -161,6 +152,9 @@ if ( giAmount > 0.0 ) {
 	vec3 lo = wp - giBoxMin, hi = giBoxMax - wp;
 	if ( min( min( lo.x, min( lo.y, lo.z ) ), min( hi.x, min( hi.y, hi.z ) ) ) > - ${reach.toFixed(4)} ) {
 		vec3 wn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
+		// What looks out through an opening (the power supply's back, the front fans) is lit from out there.
+		float out_ = max( max( smoothstep( 0.3, 0.8, - wn.z ) * ( 1.0 - smoothstep( 0.1, 0.3, lo.z ) ), smoothstep( 0.3, 0.8, wn.z ) * ( 1.0 - smoothstep( 0.15, 0.35, hi.z ) ) ), smoothstep( 0.3, 0.8, wn.y ) * ( 1.0 - smoothstep( 0.05, 0.2, hi.y ) ) );
+		float k = giAmount * ( 1.0 - 0.85 * out_ );
 		// Read a little off the surface, clear of what's behind it.
 		vec3 cell = ( giMax - giMin ) / max( giSize - 1.0, vec3( 1.0 ) );
 		vec3 at = clamp( ( wp + wn * cell * 0.7 - giMin ) / ( giMax - giMin ), 0.0, 1.0 );
@@ -181,9 +175,9 @@ if ( giAmount > 0.0 ) {
 			hot = L.rgb / max( m, 1e-5 ) * len * 7.0 * nl * BRDF_GGX( ld, normalize( vViewPosition ), normal, material );
 		}
 		#endif
-		reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, flat_, giAmount );
-		reflectedLight.directDiffuse *= 1.0 - giAmount;
-		reflectedLight.indirectSpecular *= mix( 1.0, open, giAmount );
-		reflectedLight.directSpecular = mix( reflectedLight.directSpecular, hot, giAmount );
+		reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, flat_, k );
+		reflectedLight.directDiffuse *= 1.0 - k;
+		reflectedLight.indirectSpecular *= mix( 1.0, open, k );
+		reflectedLight.directSpecular = mix( reflectedLight.directSpecular, hot, k );
 	}
 }`;

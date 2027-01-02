@@ -24,8 +24,8 @@ import { IO_CLEARANCE, makeCase, makePsu, rearFanX } from "./case3d";
 import { cableRuns, makeCables } from "./cables3d";
 import { BOARD, LAPTOP, makeLaptopBody } from "./laptop3d";
 import { createFinish } from "./post3d";
-import { createBaker, floorPicture, GI, guess, soupOf, volumeOf, type Lamp, type LightVolume } from "./gi/volume";
-import type { FloorSpec, Grid, Sky } from "./gi/bake";
+import { createBaker, floorPicture, GI, guess, soupOf, volumeOf, type LightVolume } from "./gi/volume";
+import type { FloorSpec, Grid, Lamp, Sky } from "./gi/bake";
 import type { TableTones } from "./table3d";
 
 export interface SceneTheme {
@@ -111,6 +111,8 @@ export interface PCScene {
    * Returns a function that stops it.
    */
   watch(f: (points: LabelPoint[]) => void): () => void;
+  /** Looks from there at once, for scripted pictures: turned and tilted from how the view opens, in degrees, and how many times nearer. */
+  lookFrom(turn: number, tilt: number, nearer: number): void;
   /** Whether the light inside the case has been worked out (gi/), for scripted pictures. */
   lit(): boolean;
   /** Triangles and draw calls in the last frame. */
@@ -653,12 +655,12 @@ export function createScene(
     ];
     // What takes the case's own light: everything between its panels' inner faces, never along one (AO_REACH), as far back
     // as the tray's face.
-    inside.box.set(new THREE.Vector3(-W / 2 + 0.027, cs.floor + 0.005, -D / 2 + 0.02), new THREE.Vector3(cs.surf + 0.07, H - 0.02, D / 2 - 0.035));
-    // Light strips tucked behind the door's frame, along its top and down its front edge.
-    const strip = th.inside?.strip ?? 0;
+    inside.box.set(new THREE.Vector3(-W / 2 + 0.027, cs.floor + 0.005, -D / 2 + 0.02), new THREE.Vector3(cs.surf + 0.07, H - 0.06, D / 2 - 0.035));
+    // Light strips tucked behind the door's frame, along its top and down its front edge. Real ones are there; the view doesn't draw them.
+    const strip = th.inside?.strip ?? 0, white = (k: number): Vec3 => [k, k, k];
     inside.lamps = [
-      { at: [-W / 2 + 0.1, H - 0.12, 0], u: [0.05, 0, 0], v: [0, 0, D / 2 - 0.25], glow: strip },
-      { at: [-W / 2 + 0.1, H * 0.56, D / 2 - 0.1], u: [0.05, 0, 0], v: [0, H * 0.36, 0], glow: strip * 0.7 },
+      { at: [-W / 2 + 0.1, H - 0.12, 0], u: [0.05, 0, 0], v: [0, 0, D / 2 - 0.25], glow: white(strip) },
+      { at: [-W / 2 + 0.1, H * 0.56, D / 2 - 0.1], u: [0.05, 0, 0], v: [0, H * 0.36, 0], glow: white(strip * 0.7) },
     ];
     // A dark case's walls give back little of the light that gets in, so its parts are lit more from inside, and its
     // corners hold back less, or a black case's board, card and cooler sink into its walls.
@@ -1014,11 +1016,11 @@ export function createScene(
       for (const r of turning) {
         if (!hasLitBlades(r)) continue;
         const k = size.setFromObject(r).getSize(e).toArray().sort((a, b) => b - a)[0] * 0.36, m = r.matrixWorld.elements, c = new THREE.Color(th.lamps.color);
-        for (const s of [-1, 1]) lamps.push({ at: [0, 1, 2].map((i) => m[12 + i] + s * 0.13 * m[8 + i]) as Vec3, u: [0, 1, 2].map((i) => m[i] * k) as Vec3, v: [0, 1, 2].map((i) => m[4 + i] * k) as Vec3, glow: th.lamps.blades * 1.6, color: [c.r, c.g, c.b] });
+        lamps.push({ at: [0, 1, 2].map((i) => m[12 + i] + 0.13 * m[8 + i]) as Vec3, u: [0, 1, 2].map((i) => m[i] * k) as Vec3, v: [0, 1, 2].map((i) => m[4 + i] * k) as Vec3, glow: [c.r, c.g, c.b].map((x) => x * th.lamps!.blades * 5) as Vec3 });
       }
     }
-    const soup = soupOf(root, LOOK.blackLevel.value, (o) => turning.has(o) || !!o.userData.shade, lamps);
-    baker.start({ soup, sky: look.sky, grid, floor, rays: 0, bounces: 3 }, [20, 180]);
+    const soup = soupOf(root, LOOK.blackLevel.value, (o) => turning.has(o) || !!o.userData.shade);
+    baker.start({ soup, lamps, sky: look.sky, grid, floor, rays: 0, bounces: 3 }, [20, 180]);
   }
   let framing: Framing | null = null;
   let stopSorting = () => {};
@@ -1405,7 +1407,8 @@ export function createScene(
         const isHov = state.hovered === e.partId || state.marked === e.partId;
         if ((isSel || isHov) && !state.solo && !m.userData.glow) {
           m.emissive.set(theme().highlight);
-          m.emissiveIntensity = isSel ? 0.6 : 0.5;
+          // A lift, not a coat: the part's own shading still shows under it.
+          m.emissiveIntensity = isSel ? 0.16 : 0.12;
         }
         // Case panels go see-through in heat view so internals show
         let op = m.userData.baseOpacity;
@@ -1667,7 +1670,8 @@ export function createScene(
     const [share, least] = LEVELS[quality], ratio = Math.min(fullRatio, Math.max(fullRatio * share, least));
     if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
     renderer.setSize(stageW, stageH, false);
-    finish.setSize(stageW, stageH, ratio, quality > 0);
+    // Drawn twice as finely where the screen has few pixels to do it with and the card can take it.
+    finish.setSize(stageW, stageH, ratio, quality > 0, quality === 2 && ratio <= 1.3 && stageW * stageH * ratio * ratio <= 1.7e6);
   }
 
   let spin = false;
@@ -1858,6 +1862,13 @@ export function createScene(
   return {
     // Both passes of a frame, the parts and their outlines, and the shadows when they were cast.
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    lookFrom(turn, tilt, nearer) {
+      if (!framing) return;
+      const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+      s.theta += THREE.MathUtils.degToRad(turn); s.phi = THREE.MathUtils.clamp(s.phi - THREE.MathUtils.degToRad(tilt), 0.05, Math.PI * 0.49); s.radius /= nearer;
+      controls.place(new THREE.Vector3().setFromSpherical(s).add(controls.target));
+      invalidate();
+    },
     lit: () => lit,
     holdQuality(level) { heldQuality = level; invalidate(); },
     motionStats() { log ??= new MotionLog(); return log.read(); },

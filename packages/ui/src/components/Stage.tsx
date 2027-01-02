@@ -90,6 +90,7 @@ function lateScene(el: HTMLDivElement, opts: { onSelect: (id: string | null) => 
       watchers.set(f, real ? real.watch(f) ?? null : null);
       return () => { watchers.get(f)?.(); watchers.delete(f); };
     },
+    lookFrom(turn, tilt, nearer) { real?.lookFrom(turn, tilt, nearer); },
     lit: () => real?.lit() ?? false,
     stats: () => real?.stats() ?? { triangles: 0, calls: 0 },
     dispose() { gone = true; real?.dispose(); },

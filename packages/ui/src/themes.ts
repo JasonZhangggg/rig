@@ -12,18 +12,18 @@ export const sceneTheme: SceneTheme = {
   gpuShroud: "#2D2E2D", gpuBack: "#555755", gpuFanRing: "#5A5C5A", psu: "#262726", laptopShell: "#C6C8CA",
   chip: "#1B1C1B", battery: "#303130", ssd: "#26331A", keys: "#2B2D31", trackpad: "#C6C7C4",
   screenBg: "#0B0C0F", screenPanel: "#232C3D", screenLine: "#6A7793",
-  ...sceneColorsOf(defaultAppearance), highlight: "#D1D1D6", accent: "#D1D1D6",
+  ...sceneColorsOf(defaultAppearance), highlight: "#8FBCFF", accent: "#D1D1D6",
   hemi: 0.16, key: 3.0, rim: 0.7, fill: 0.22, edgeLight: 0, blackLevel: 0.012, darkCaseBlack: 0.012, exposure: 1.1, transparent: true, shadow: 0.62, edge: "#8E8E93", edgeOpacity: 0.35,
   glow: 0, glowBlend: "normal", interior: 1.5, darkCaseFill: 1.5, finish: "real", inkLight: { hemi: 0.75, key: 1.8, rim: 0.6 },
-  pageLight: { hemi: 0.92, key: 2.1, fill: 0.35, exposure: 1.05 },
-  inside: { sky: { top: 0.9, side: 0.75, floor: 0.6, key: { dir: [-0.8, 0.5, 0.33], cos: 0.8, glow: 5 } }, strip: 14, gain: 1 }, finishing: { shade: 0.9, bloom: 0.12 },
+  pageLight: { hemi: 0.95, key: 2.0, fill: 1.1, exposure: 1.05 },
+  inside: { sky: { top: 0.9, side: 0.75, floor: 0.6, key: { dir: [-0.8, 0.5, 0.33], cos: 0.8, glow: 5 } }, strip: 14, gain: 1 }, finishing: { shade: 0.9, bloom: 0 },
   lamps: { color: "#f3f6ff", glow: 0.7, blades: 0.12 },
 };
 
 /** The same PC at night: a graphite case on black, its parts picked out by the light inside. */
 export const sceneThemeDark: SceneTheme = {
   ...sceneTheme,
-  bg: "#1C1C1E", floor: "#0A0A0A", caseColor: "#3A3A3C", trim: "#0A0A0A", glass: "#6C6C70", glassOpacity: 0.1,
+  bg: "#1C1C1E", floor: "#0A0A0A", caseColor: "#2C2D31", trim: "#0A0A0A", glass: "#6C6C70", glassOpacity: 0.1,
   board: "#151514", heatsink: "#5A5C5A", fins: "#8E908C", fanFrame: "#1E1F20", ram: "#3A3B3A",
   gpuShroud: "#242524", gpuBack: "#4A4C4A", gpuFanRing: "#6A6C6A", psu: "#1C1D1C", laptopShell: "#3A3A3C",
   chip: "#2A2B2A", trackpad: "#48484A",

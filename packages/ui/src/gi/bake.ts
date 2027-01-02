@@ -10,7 +10,7 @@ export interface Soup {
   tri: Float32Array;
   /** Each triangle's material, an index into `mats`. */
   mat: Uint16Array;
-  /** Eight numbers a material: color (linear), glow (linear), how much light goes through (0 solid), unused. */
+  /** Four numbers a material: color (linear) and how much light goes through (0 solid). */
   mats: Float32Array;
 }
 export interface Sky {
@@ -21,7 +21,9 @@ export interface Sky {
 }
 export interface Grid { min: [number, number, number]; max: [number, number, number]; n: [number, number, number] }
 export interface FloorSpec { x0: number; z0: number; w: number; d: number; nx: number; nz: number; y: number }
-export interface BakeJob { soup: Soup; sky: Sky; grid: Grid; floor: FloorSpec; rays: number; bounces: number }
+/** A glowing sheet: its middle, its two half sides, and its light from both faces. Rays are sent to it, not left to find it by chance. */
+export interface Lamp { at: [number, number, number]; u: [number, number, number]; v: [number, number, number]; glow: [number, number, number] }
+export interface BakeJob { soup: Soup; sky: Sky; lamps: Lamp[]; grid: Grid; floor: FloorSpec; rays: number; bounces: number }
 /** light: red, green, blue and how much of the room a point sees; lean: which way it comes from (times its brightness). */
 export interface Baked { light: Float32Array; lean: Float32Array; floor: Float32Array }
 
@@ -154,7 +156,7 @@ export function bake(job: BakeJob): Baked {
     for (let k = 0; k < 4; k++) {
       bvh.trace(ox, oy, oz, dx, dy, dz, far);
       if (bvh.hit < 0) return left;
-      const pass = mats[mat[bvh.id[bvh.hit]] * 8 + 6];
+      const pass = mats[mat[bvh.id[bvh.hit]] * 4 + 3];
       // Mesh lets each ray by or stops it, in the share of its holes.
       if (pass <= 0 || rnd() > pass) return left;
       const t = bvh.t + 1e-4; ox += dx * t; oy += dy * t; oz += dz * t;
@@ -176,7 +178,7 @@ export function bake(job: BakeJob): Baked {
       go(ox, oy, oz, dx, dy, dz);
       if (bvh.hit < 0) { met[k] = -1; out++; continue; }
       const h = bvh.hit, t = bvh.t;
-      if (bvh.back && mats[mat[bvh.id[h]] * 8 + 6] <= 0) behind++;
+      if (bvh.back && mats[mat[bvh.id[h]] * 4 + 3] <= 0) behind++;
       met[k] = bvh.id[h];
       const q = h * 9, T = bvh.tri;
       let gx = T[q + 4] * T[q + 8] - T[q + 5] * T[q + 7], gy = T[q + 5] * T[q + 6] - T[q + 3] * T[q + 8], gz = T[q + 3] * T[q + 7] - T[q + 4] * T[q + 6];
@@ -192,6 +194,29 @@ export function bake(job: BakeJob): Baked {
   function turn(i: number, r: number): [number, number, number] {
     const m = i * 9, x = dirs[r * 3], y = dirs[r * 3 + 1], z = dirs[r * 3 + 2];
     return [turned[m] * x + turned[m + 1] * y + turned[m + 2] * z, turned[m + 3] * x + turned[m + 4] * y + turned[m + 5] * z, turned[m + 6] * x + turned[m + 7] * y + turned[m + 8] * z];
+  }
+
+  // What comes straight from the lamps: the same for every bounce.
+  const own = new Float32Array(count * 6), PER = 4;
+  for (const l of job.lamps) {
+    const [ux, uy, uz] = l.u, [vx, vy, vz] = l.v, nxl = uy * vz - uz * vy, nyl = uz * vx - ux * vz, nzl = ux * vy - uy * vx, area = 4 * Math.hypot(nxl, nyl, nzl);
+    for (let i = 0; i < count; i++) {
+      if (dead[i]) continue;
+      const ox = at(i, 0), oy = at(i, 1), oz = at(i, 2);
+      for (let k = 0; k < PER; k++) {
+        const a = ((k & 1) + rnd()) - 1, b = ((k >> 1) + rnd()) - 1;
+        let dx = l.at[0] + ux * a + vx * b - ox, dy = l.at[1] + uy * a + vy * b - oy, dz = l.at[2] + uz * a + vz * b - oz;
+        const d = Math.hypot(dx, dy, dz) || 1e-6;
+        dx /= d; dy /= d; dz /= d;
+        const facingIt = Math.abs(dx * nxl + dy * nyl + dz * nzl) * 4 / area;
+        go(ox, oy, oz, dx, dy, dz, d - 0.03);
+        if (bvh.hit >= 0) continue;
+        // Close up it can fill no more than half the view.
+        const w = Math.min(0.5, (area * facingIt) / (d * d + area * 0.1) / 12.566) / PER, m = (l.glow[0] + l.glow[1] + l.glow[2]) / 3 * w;
+        own[i * 6] += l.glow[0] * w; own[i * 6 + 1] += l.glow[1] * w; own[i * 6 + 2] += l.glow[2] * w;
+        own[i * 6 + 3] += dx * m; own[i * 6 + 4] += dy * m; own[i * 6 + 5] += dz * m;
+      }
+    }
   }
 
   let light = new Float32Array(count * 4), lean = new Float32Array(count * 4);
@@ -218,8 +243,8 @@ export function bake(job: BakeJob): Baked {
         let cr: number, cg: number, cb: number;
         if (met[k] < 0) cr = cg = cb = skyAt(sky, dx, dy, dz);
         else {
-          const m = mat[met[k]] * 8;
-          cr = mats[m + 3]; cg = mats[m + 4]; cb = mats[m + 5];
+          const m = mat[met[k]] * 4;
+          cr = cg = cb = 0;
           if (round) {
             read(hx[k * 3], hx[k * 3 + 1], hx[k * 3 + 2]);
             const f = facing((s[0] + s[1] + s[2]) / 3, s[3], s[4], s[5], hn[k * 3] / 127, hn[k * 3 + 1] / 127, hn[k * 3 + 2] / 127);
@@ -229,8 +254,9 @@ export function bake(job: BakeJob): Baked {
         const l = (cr + cg + cb) / 3;
         R += cr; G += cg; B += cb; X += dx * l; Y += dy * l; Z += dz * l;
       }
-      nl[i * 4] = R / rays; nl[i * 4 + 1] = G / rays; nl[i * 4 + 2] = B / rays; nl[i * 4 + 3] = seen[i];
-      nd[i * 4] = X / rays; nd[i * 4 + 1] = Y / rays; nd[i * 4 + 2] = Z / rays;
+      const o = i * 6;
+      nl[i * 4] = R / rays + own[o]; nl[i * 4 + 1] = G / rays + own[o + 1]; nl[i * 4 + 2] = B / rays + own[o + 2]; nl[i * 4 + 3] = seen[i];
+      nd[i * 4] = X / rays + own[o + 3]; nd[i * 4 + 1] = Y / rays + own[o + 4]; nd[i * 4 + 2] = Z / rays + own[o + 5];
     }
     fillDead(nl, nd, dead, nx, ny, nz);
     light = nl; lean = nd;
