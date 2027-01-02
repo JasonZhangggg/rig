@@ -20,6 +20,8 @@ dotnet build helper/RigHelper           # the helper
 
 Before saying a change works, run `pnpm typecheck` and the tests for the packages it touches. The screens (`packages/ui`) are the exception: run the test files for what you changed, like `pnpm --filter @rig/ui exec vitest run test/logs.test.tsx test/chat.test.tsx`, and leave the whole suite to CI, which runs it on every pull request. It keeps four cores busy for six to eight minutes, and several at once on one machine make each other's tests time out. The change works once the pull request's `check` is green, so read that before saying so.
 
+To look at a page without Windows, run `node tools/shot.mjs <folder> logs=#logs gpu=#pc/gpu`: it starts the website and takes each picture as soon as the page has settled, in two to five seconds. Add `--3d` only to look at the 3D PC, which takes ten to fifteen. To press things first, use its `openPages` and `settled` in a script of your own, not fixed waits.
+
 For anything the person sees on Windows, run `pnpm desktop` and check the real window, and read the log.
 
 ## Debugging the app
