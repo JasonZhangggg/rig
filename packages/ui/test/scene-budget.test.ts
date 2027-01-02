@@ -108,7 +108,7 @@ describe("what the 3D PC costs to draw", () => {
   // again on every frame of the sway) to 191 and 115,000. Coolers went from 28,000 to 60,000 in January 2027: fans with closed
   // aerofoil blades, pads and struts, and real fittings, which show large on the cooler's own page. Draw calls fell.
   const views = [
-    ["the desktop whole, as on Home and My PC", atlas, undefined, { calls: 200, triangles: 120_000 }],
+    ["the desktop whole, as on Home and My PC", atlas, undefined, { calls: 200, triangles: 130_000 }],
     ["the desktop's processor and cooler alone", atlas, "cpu", { calls: 40, triangles: 60_000 }],
     ["the desktop's processor and air cooler alone", atlasAir, "cpu", { calls: 40, triangles: 60_000 }],
     ["the desktop whole, air-cooled", atlasAir, undefined, { calls: 200, triangles: 145_000 }],

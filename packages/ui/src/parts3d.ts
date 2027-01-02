@@ -405,7 +405,7 @@ function lamp(kit: Kit, ei = 0.1) {
   return m;
 }
 export interface FanLook {
-  blades: number; blade: string; bladeOp?: number;
+  blades: number; blade: string;
   /** Square frame color; missing for a frameless graphics card fan that sits in its shroud. */
   frame?: string;
   hub?: string; sticker?: { text: string; bg: string; color: string };
@@ -663,7 +663,7 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
     if (look.rgb) g.add(new THREE.Mesh(kept(`fan-rings|${size}|${thick}`, () => joined(mouths(size, thick))), lamp(kit)));
   }
   const rotor = new THREE.Group();
-  const rotorMat = tintMat(kit, { rough: 0.42, op: look.bladeOp ?? 1 });
+  const rotorMat = tintMat(kit, { rough: 0.42 });
   if (look.rgb && "emissiveMap" in rotorMat) { (rotorMat as THREE.MeshStandardMaterial).emissiveMap = bladeGlow(); rotorMat.userData.lamp = "blades"; }
   const shape = [size, thick, hubR, tipR, look.blades, look.blade, look.hub, look.sweep, look.fill, look.ring, look.pairs, !!look.sticker].join("|");
   rotor.add(new THREE.Mesh(kept(`fan-rotor|${shape}`, () => rotorGeometry(look, thick, size, hubR, tipR)), rotorMat));
@@ -704,7 +704,7 @@ export function fanSpeed(rpm: number, blades: number) {
  */
 function spinBlur(kit: Kit, look: FanLook, r0: number, r1: number, z: number) {
   const tone = new THREE.Color(look.blade).lerp(new THREE.Color(look.frame ?? look.hub ?? look.blade), 0.6);
-  const m = kit.M(tone, { op: 0.6 * (look.bladeOp ?? 1) });
+  const m = kit.M(tone, { op: 0.6 });
   m.userData.outlineParameters = { visible: false };
   const front = new THREE.RingGeometry(r0, r1, 64), back = front.clone().rotateY(Math.PI);
   return new THREE.Mesh(joined([front.translate(0, 0, -z), back.translate(0, 0, z)]), m);
@@ -1849,7 +1849,7 @@ function wraith(kit: Kit, h: number, amd: boolean) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.025, 10, 96), lamp(kit));
   ring.position.z = h * 0.93;
   g.add(opensBy(ring, 0, 0, h * 0.75));
-  const f = makeFan(kit, 0.98, 0.2, { blades: 7, blade: "#2a2b2e", bladeOp: 0.85, hub: "#141416", sticker: amd ? { text: "AMD", bg: "#141416", color: "#e8e8e8" } : undefined, sweep: -0.7, fill: 0.85 });
+  const f = makeFan(kit, 0.98, 0.2, { blades: 7, blade: "#4a4d52", hub: "#141416", sticker: amd ? { text: "AMD", bg: "#141416", color: "#e8e8e8" } : undefined, sweep: -0.7, fill: 0.85 });
   f.position.z = h * 0.8;
   g.add(opensBy(f, 0, 0, h * 0.75));
   return g;

@@ -179,9 +179,9 @@ export function radiatorMount(c: Pick<CaseShape, "w" | "h" | "d" | "layout">, co
   // The glass, from the board's face; the radiator's fans hang under it, 0.25 deep.
   const glassZ = cs.surf + W / 2 - 0.05;
   const topY = H - 0.06 - th - cs.yTop;
-  // Its hoses bend round behind its rear end, so it stands that far off the back.
+  // It stands clear of the back by the room a rear fan and its cables take.
   if (c.layout === "dual-chamber") return { where: "top", at: [Math.min(D - 0.27 - len / 2, Math.max(len / 2 + 0.12, boardW / 2 + 0.6)), topY, glassZ * 0.48], turn: 0 };
-  // Front: standing on end with its fans facing in and its hoses at the top, with room over it for them to bend.
+  // Front: standing on end with its fans facing in and its hoses at the top.
   const frontTop = H - 0.3;
   const frontRoom = frontTop - (cs.shroud + 0.05);
   const topRoom = D - 0.63;
