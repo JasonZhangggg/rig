@@ -474,14 +474,15 @@ pub async fn run(runs: &Runs, id: String, req: RunRequest, on_line: impl Fn(Stri
 }
 
 async fn run_exe(exe: &Path, runs: &Runs, id: String, req: RunRequest, quiet_limit: Duration, on_line: impl Fn(String)) -> Result<Done, String> {
-    let dir = RunDir::new().map_err(|e| e.to_string())?;
+    let not_ready = |e: std::io::Error| format!("Rig couldn't get Claude Code's question ready. {e} Try again.");
+    let dir = RunDir::new().map_err(not_ready)?;
     let system_file = dir.0.join("system.txt");
-    std::fs::write(&system_file, &req.system).map_err(|e| e.to_string())?;
+    std::fs::write(&system_file, &req.system).map_err(not_ready)?;
     let mcp_file = match &req.rig_tools {
         Some(t) => {
-            let rig = std::env::current_exe().map_err(|e| e.to_string())?;
+            let rig = std::env::current_exe().map_err(not_ready)?;
             let file = dir.0.join("mcp.json");
-            std::fs::write(&file, mcp_config(&rig, &t.session).to_string()).map_err(|e| e.to_string())?;
+            std::fs::write(&file, mcp_config(&rig, &t.session).to_string()).map_err(not_ready)?;
             Some(file)
         }
         None => None,
