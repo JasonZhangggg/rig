@@ -30,7 +30,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean; /** Bes
   // Only what the box needs of the chat, so an answer's words coming in don't draw it again.
   const data = useAppSelector(({ data: d }) => ({
     answering: d.answering, next: d.next, chat: chatKey(d), here: d.chat.some((m) => m.pending), failed: !!d.chat[d.chat.length - 1]?.error,
-    asked: [...d.chat].reverse().find((m) => m.from === "you" && m.text.trim())?.text,
+    asked: [...d.chat].reverse().find((m) => m.from === "you" && !m.report && m.text.trim())?.text,
   }));
   const chat = data.chat;
   const kept = `${pc.id}|${chat}`;

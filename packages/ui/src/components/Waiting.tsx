@@ -14,7 +14,7 @@ function useWaits(): { prompts: Prompt[]; reads: AdminReadAsk[]; chatId: string 
   const { chat, answering } = useData("chat", "answering");
   const last = chat[chat.length - 1];
   const reads = useMemo(() => (answering && last?.pending ? (last.adminReads ?? []).filter((a) => a.state === "waiting" || a.state === "looking") : []), [answering, last]);
-  return { prompts: s?.prompts ?? [], reads, chatId: chat.find((m) => m.from === "you")?.id ?? "" };
+  return { prompts: s?.prompts ?? [], reads, chatId: chat.find((m) => m.from === "you" && !m.report)?.id ?? "" };
 }
 
 /** How many of Rig's questions wait on the person, for the count on Ask in the sidebar. */

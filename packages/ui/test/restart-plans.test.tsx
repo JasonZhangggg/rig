@@ -57,6 +57,7 @@ async function applyFix(n: number) {
 async function restart() {
   const box = await within(steps()[2]).findByRole("textbox", {}, { timeout: 4000 });
   fireEvent.change(box, { target: { value: "restart" } });
+  await waitFor(() => expect(within(steps()[2]).getByRole("button", { name: "Apply" }).hasAttribute("disabled")).toBe(false));
   fireEvent.click(within(steps()[2]).getByRole("button", { name: "Apply" }));
   await within(steps()[2]).findByRole("timer");
 }
@@ -107,7 +108,7 @@ describe("A plan from Ask", () => {
     const r = steps()[2];
     expect(stateOf(r)).toBe("is-now");
     await within(r).findByText("This restarts your PC in one minute.");
-    expect(within(r).getByText("Step 3 of 4")).toBeTruthy();
+    expect(steps().map((li) => li.getAttribute("aria-current"))).toEqual([null, null, "step", null]);
     expect(within(within(r).getByRole("list", { name: "Before you restart" })).getAllByRole("listitem").map((li) => [li.className, li.textContent])).toEqual([
       ["is-bad", "Open apps close when the PC restarts. Save your work first."],
       ["is-ok", "Nothing else changes. The steps before it take effect."],
@@ -117,8 +118,8 @@ describe("A plan from Ask", () => {
     expect(within(steps()[2]).getByRole("timer").textContent).toMatch(/^Restarting in (1:00|0:59|0:58)\. Save your work now\. Rig goes on with the plan once Windows starts again\.$/);
     expect(within(steps()[2]).getByRole("button", { name: "Cancel restart" })).toBeTruthy();
     // The countdown says it all: no values read back under it.
-    expect(within(steps()[2]).queryByText("Rig read it back")).toBeNull();
-    expect(within(steps()[2]).queryByText("What changed")).toBeNull();
+    expect(within(steps()[2]).queryByText(/It worked/)).toBeNull();
+    expect(within(steps()[2]).queryByRole("list", { name: "What changed" })).toBeNull();
     expect(chipOf()).toBe("Restarting");
 
     // Windows starts again: the plan goes on by itself and runs the check.

@@ -94,14 +94,16 @@ describe("Changes", () => {
     const sheet = openRow(card.title);
     fireEvent.click(sheet.getByRole("button", { name: "Make it again…" }));
     // Nothing runs until Rig reads the settings now and the person applies.
-    fireEvent.click(await sheet.findByRole("button", { name: "Read current settings" }));
-    fireEvent.click(await sheet.findByRole("button", { name: "Show what runs" }));
-    const apply = sheet.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    const read = vi.spyOn(client, "previewStep"), made = vi.spyOn(client, "applyStep");
+    fireEvent.click(await sheet.findByRole("button", { name: "Review" }));
+    const apply = await sheet.findByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(made).not.toHaveBeenCalled();
     await waitFor(() => expect(apply.disabled).toBe(false));
     fireEvent.click(apply);
     // The row says so, and the card stays to show what happened.
     expect(await within(row).findByText(/ By you\. You made it again after the update\.$/)).toBeTruthy();
-    expect(sheet.getByRole("region", { name: "Changes a registry value" })).toBeTruthy();
+    expect(within(sheet.getByRole("region", { name: "Change one setting" })).getByText("It worked. Rig checked it afterwards.")).toBeTruthy();
   });
 
   it("says when Windows logged trouble after a change, with what it found", async () => {

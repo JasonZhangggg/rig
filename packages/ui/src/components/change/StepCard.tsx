@@ -1,14 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, currentCommand, DOWNLOAD_WORDS, helperStep, outsideNotice, outsideReason, taintedReason, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type OutsideKind, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
-import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, NativeWhat } from "./native";
-import { stale } from "./order";
-import { DownloadDone, keptBy } from "./DownloadDone";
-import { BriefChanges, ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, RecipeSays, RigSays, Scripts, TouchGlance, Untied, type BriefChange } from "./parts";
+import { checkStep, currentCommand, DOWNLOAD_WORDS, helperStep, outsideReason, recipeCaution, recipeOf, recipeSetting, rulesVersion, takesEffectWords, taintedReason, type Allowed, type HelperStep, type OutsideKind, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier } from "@rig/core";
+import { AUTO_RAN, ChatCard, newerKind, tooOld } from "./ChatStep";
+import { DownloadProgress, isDownload } from "./DownloadProgress";
+import { ElsewhereFoot, key, lookOf, OutsideText, useBusy, useStale, type Look, type Ready } from "./look";
+import { knownNative, nativeDoes, nativeOf, nativeOwnDoes } from "./native";
+import { ClaudeSays, Fact, GlanceFrame, NativeSays, Scripts } from "./parts";
 import { ReadBack, ResultView, TechFold } from "./Result";
 import { showAboveDock } from "./Settle";
-import { DownloadProgress, isDownload } from "./DownloadProgress";
-import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, saidOnce, saidText, touchName, touchShort, undoPlan, value, type RedKind } from "./words";
-import { useHoldSheet } from "../sheetHold";
+import { redWords, saidOnce } from "./words";
 
 export interface StepCardProps {
   /** A command, a native op, or one of Rig's recipes, which the card shows as the command it compiles to. */
@@ -54,26 +53,6 @@ export interface StepCardProps {
   row?: boolean;
 }
 
-type Ready = Extract<PreviewReply, { outcome: "ready" }>;
-
-function useBusy(): [boolean, (f: () => Promise<void> | void) => void] {
-  const [busy, setBusy] = useState(false);
-  useHoldSheet(busy);
-  return [busy, (f) => { setBusy(true); void (async () => f())().catch(() => {}).finally(() => setBusy(false)); }];
-}
-
-/** True once the helper's preview has passed its expiry time. The card redraws when it does. */
-function useStale(expiresAt?: string): boolean {
-  const [, redraw] = useState(0);
-  const old = expiresAt ? stale(expiresAt) : false;
-  useEffect(() => {
-    if (!expiresAt || old) return;
-    const t = setTimeout(() => redraw((n) => n + 1), Math.min(Math.max(Date.parse(expiresAt) - Date.now(), 0) + 50, 2 ** 31 - 1));
-    return () => clearTimeout(t);
-  }, [expiresAt, old]);
-  return old;
-}
-
 /** `now`: what the card stands at. A button that goes with it (Undo) hands the keyboard to the card, never to the page. */
 function Frame({ tone, title, chips, place, lead, focus, now, bare, children }: { now?: string; tone: "t2" | "t3" | "refused" | "plain"; title: string; chips: ReactNode; place?: string; lead?: ReactNode; focus?: boolean; bare?: boolean; children: ReactNode }) {
   const box = useRef<HTMLElement>(null);
@@ -98,12 +77,6 @@ function Frame({ tone, title, chips, place, lead, focus, now, bare, children }: 
   );
 }
 
-const OutsideText = ({ read }: { read?: OutsideKind[] }) => <p className="cc-note cc-outside">{outsideNotice(read)}</p>;
-
-const ElsewhereFoot = ({ pcName }: { pcName: string }) => (
-  <div className="proposal-foot"><span className="faint">Changes are made in the Rig app on {pcName}. Open Rig there to apply this.</span></div>
-);
-
 function WaitFoot({ waitsFor, onDecline }: { waitsFor: NonNullable<StepCardProps["waitsFor"]>; onDecline: () => void }) {
   return (
     <div className="proposal-foot">
@@ -111,131 +84,6 @@ function WaitFoot({ waitsFor, onDecline }: { waitsFor: NonNullable<StepCardProps
       <button className="btn ghost sm" type="button" onClick={onDecline}>Not now</button>
     </div>
   );
-}
-
-/** What differs between a command's card and a native op's: the heading, what changes, the risk and undo words, and the scripts. The rest of the card is the same. */
-interface Look {
-  title: string;
-  /** Claude's sentence, or a recipe's. */
-  does: string;
-  /** The sentence as the card shows it: labelled as Claude's, or as Rig's own recipe. */
-  says: ReactNode;
-  /** Whose words `does` is: Rig's own, or the AI's, which Rig hasn't checked. */
-  own: boolean;
-  /** The values it changes, for a chat card's face: as they are now, and as they will be where Rig knows it. */
-  brief: (ready?: Ready) => BriefChange[];
-  /** The button's own words, and while it runs, for a change nothing runs in: "Download", "Downloading…". */
-  act?: [string, string];
-  /** Windows asks for permission before it runs. */
-  admin: boolean;
-  /** When the change is seen, for one of Rig's recipes. */
-  when?: string;
-  /** What the change costs, for a recipe that has a cost. */
-  caution?: string;
-  /** `what` is in plain words (a native op's), not paths and values, so a tidy card keeps it out of Technical details. */
-  plainWhat?: boolean;
-  whatLabel: string;
-  /** What changes, with Rig's read of it once it has one. */
-  what: (ready?: Ready) => ReactNode;
-  /** What Rig read and found, under Claude's sentence. */
-  facts: (ready?: Ready) => ReactNode;
-  folds: (open?: boolean) => ReactNode;
-  /** `saved`: Rig keeps a copy of everything it changes, so Undo puts all of it back. */
-  amber: { risk: ReactNode; undo: ReactNode; noUndo: boolean; saved: boolean };
-  red: { kind: RedKind; reasons: string[]; instead?: Readonly<Record<string, string | null>>; risk: string; undo: ReactNode; noUndo: boolean; words?: { head: string; chip: string; word: string } };
-  /** What the person ticks before Apply, from Rig's read, or null. */
-  confirm: (ready?: Ready) => string | null;
-  /** What Rig checked before the card could be approved, shown with the risk and undo, not under Technical details. */
-  checked?: (ready?: Ready) => ReactNode;
-  /** What Review says runs. */
-  exact: string;
-  /** The change script's commands, as Rig found them. Native ops run none. */
-  runs: FoundCommand[];
-}
-
-const key = (t: Touch) => `${t.kind}|${touchName(t)}`.toLowerCase();
-
-function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string, word: string, recipe?: RecipeStep, rigBuilt?: { title: string }): Look {
-  const commands = verdict?.commands ?? [];
-  const admin = verdict?.status === "allowed" && verdict.admin;
-  const runs = runCommands(cmd, commands);
-  const plan = undoPlan(cmd, runs);
-  const kind = verdict?.status === "allowed" ? redKind(cmd, verdict) : "none";
-  const words = redWords(kind, word);
-  const own = recipe && recipeOf(recipe.id);
-  return {
-    title: own ? own.title : rigBuilt ? rigBuilt.title : headline(cmd, commands, word), does: cmd.does, runs, own: !!own || !!rigBuilt, admin,
-    brief: (ready) => {
-      const read = new Map(ready?.touches.map((t) => [key(t.touch), t.value]));
-      // One setting, whatever else goes with it, like hibernation and its file.
-      const kept = cmd.touches.filter((t) => t.kind !== "other");
-      const setting = recipe && kept.length === 1 ? recipeSetting(recipe, read.get(key(kept[0]))) : null;
-      if (setting?.now) return [{ name: "", before: setting.now, after: setting.after }];
-      return cmd.touches.flatMap((t) => (read.has(key(t)) ? [{ name: touchShort(t), before: value(read.get(key(t))!), said: true as const }] : []));
-    },
-    when: own ? takesEffectWords(own) : undefined, caution: recipe ? recipeCaution(recipe) : undefined,
-    says: own ? <RecipeSays does={cmd.does} when={takesEffectWords(own)} caution={recipeCaution(recipe)} /> : rigBuilt ? <RigSays text={cmd.does} /> : <ClaudeSays text={cmd.does} />,
-    whatLabel: own || rigBuilt ? "It changes" : "Claude says it changes",
-    what: (ready) => {
-      const read = new Map(ready?.touches.map((t) => [key(t.touch), t.value]));
-      return <TouchGlance touches={cmd.touches.map((touch) => ({ touch, now: !ready ? undefined : read.has(key(touch)) ? read.get(key(touch))! : false }))} />;
-    },
-    facts: (ready) => (
-      <>
-        {ready && <Printed label={`The read script printed (on ${pcName})`} text={ready.read} />}
-        {runs.length > 0 && <Fact label="What it runs" note="found by Rig"><CommandList commands={runs} /></Fact>}
-      </>
-    ),
-    folds: (open) => <Scripts cmd={cmd} open={open} />,
-    amber: { risk: riskLine(runs, admin), undo: own?.script ? `Yes. Undo turns ${own.title.toLowerCase()} back ${recipe!.params.state === "on" ? "off" : "on"}, the way Windows does it.` : <>{plan.line}<Untied names={plan.untied} /></>, noUndo: plan.kind === "none", saved: plan.kind === "saved" && !plan.untied.length },
-    red: {
-      kind, reasons: verdict?.status === "allowed" ? redReasons(verdict) : [], risk: `High. Read it slowly.${admin ? " Needs admin, so Windows asks first." : ""}`,
-      undo: <>{redBack(kind, plan, word)}{kind !== "none" && <Untied names={plan.untied} />}</>, noUndo: words.word === "permanent",
-    },
-    exact: `These scripts are exactly what runs on ${pcName}.`,
-    confirm: () => null,
-  };
-}
-
-const nativeRisk: Record<Tier, string> = { 0: "Low.", 1: "Low.", 2: "Medium.", 3: "High. Read it slowly." };
-const nativeBack = "Yes. Rig keeps how it was, and Undo puts it back.";
-
-function nativeLook(native: NonNullable<ReturnType<typeof nativeOf>>, verdict: Verdict | undefined, pcName: string, word: string): Look {
-  const { op, part, look } = native;
-  const reasons = verdict?.status === "allowed" ? [...new Set(verdict.reasons)] : [];
-  const tier = verdict?.status === "allowed" ? verdict.tier : 2;
-  const own = part.red?.(op, word);
-  return {
-    title: part.title(op, look), does: part.does?.(op) ?? nativeDoes(op), own: !!part.does?.(op), ...(op.name === "download" ? { act: ["Download", "Downloading…"] as [string, string] } : {}), admin: verdict?.status === "allowed" && verdict.admin,
-    brief: (ready) => (part.still?.(op) || op.name === "download" || op.name === "runInstaller" ? [] : part.changes(op, ready?.read, undefined, look).map((c) => ({ name: c.place, before: c.before, after: c.after }))),
-    says: <NativeSays own={part.does?.(op) ?? null} said={nativeDoes(op)} />, whatLabel: "What changes", runs: [], plainWhat: true,
-    what: (ready) => <NativeWhat op={op} part={part} read={ready?.read} look={look} />,
-    facts: (ready) => part.more?.(op, ready?.read, pcName, look, word),
-    folds: () => null,
-    amber: { risk: <>{nativeRisk[tier]}{reasons.length > 0 && <ul className="cc-plain cc-reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>}</>, undo: part.undo?.(op) ?? (part.back && tier < 3 ? `Yes. ${part.back(op, look)}` : nativeBack), noUndo: false, saved: !part.undo },
-    red: {
-      kind: own?.kind ?? "lowers", reasons: verdict?.status === "allowed" ? redReasons(verdict) : [], risk: nativeRisk[3],
-      undo: own?.undo ?? `${nativeBack} Until you undo it, the ${word} is less protected.`, noUndo: own?.noUndo ?? false, words: own?.words, instead: own?.instead,
-    },
-    exact: `This is exactly what changes on ${pcName}.`,
-    confirm: (ready) => part.confirm?.(op, ready?.read) ?? null,
-    ...(part.checked ? { checked: (ready?: Ready) => part.checked!(op, ready?.read) } : {}),
-  };
-}
-
-/** How the card shows this step, or null for a native op this app doesn't know. */
-function lookOf(step: HelperStep, verdict: Verdict | undefined, pcName: string, word: string, looks?: ScreenLook[], recipe?: RecipeStep, rigBuilt?: { title: string }): Look | null {
-  if (step.kind === "command") return commandLook(step.cmd, verdict, pcName, word, recipe, rigBuilt);
-  const native = nativeOf(step.op, looks);
-  return native && nativeLook(native, verdict, pcName, word);
-}
-
-/** A step's heading, as its card shows it and the changes log keeps it. */
-export function stepHeadline(step: HelperStep | RecipeStep, commands: FoundCommand[] = [], looks?: ScreenLook[], word = "PC"): string {
-  if (step.kind === "recipe") return recipeOf(step.id) ? recipeDoes(step).replace(/\.$/, "") : "A change";
-  if (step.kind === "command") return headline(step.cmd, commands, word);
-  const native = nativeOf(step.op, looks);
-  return native ? native.part.title(native.op, native.look) : "A change";
 }
 
 interface TierProps extends HelperCardProps { look: Look; verdict: Allowed; ready?: Ready; retry?: string }
@@ -257,7 +105,7 @@ function Summary({ look, ready, risk, undo, noUndo }: { look: Look; ready?: Read
 }
 
 /** What Rig read and checked about one step: the glance, Claude's sentence and what Rig read. */
-function Body({ look, ready, tainted, outside, retry, risk, undo, noUndo, tidy, saved, techOpen, brief, tier }: TierProps & { risk: ReactNode; undo: ReactNode; noUndo: boolean; saved?: boolean; techOpen?: boolean; brief?: boolean; /** The risk, in a word, on a chat card. A red card says it over everything else. */ tier?: ReactNode }) {
+function Body({ look, ready, tainted, outside, retry, risk, undo, noUndo, tidy, saved, techOpen }: TierProps & { risk: ReactNode; undo: ReactNode; noUndo: boolean; saved?: boolean; techOpen?: boolean }) {
   if (tidy) {
     return (
       <>
@@ -269,35 +117,6 @@ function Body({ look, ready, tainted, outside, retry, risk, undo, noUndo, tidy, 
           {look.facts(ready)}
           {look.folds()}
         </TechFold>
-      </>
-    );
-  }
-  if (brief) {
-    // In the chat the card's face is what the person decides on: one sentence, the values now and after, how careful to
-    // be and whether it goes back. Everything Rig read and found, and what runs, waits under Details, open on a red card.
-    const said = look.own ? look.does : saidText(look.does);
-    const undoes = noUndo ? null : saved ? "Can be undone" : null;
-    return (
-      <>
-        {tainted && <OutsideText read={outside} />}
-        <p className="cc-does">{said ?? "The AI didn't say what this does."}{said && !look.own && <span className="faint"> (the AI's words)</span>}{look.when && <span className="faint"> {look.when}</span>}</p>
-        <BriefChanges changes={look.brief(ready)} />
-        {look.caution && <p className="callout warn"><strong>Read first:</strong> {look.caution}</p>}
-        {ready && look.checked?.(ready)}
-        <p className="cc-tags">
-          {tier}
-          {undoes && <span>{undoes}</span>}
-          {look.admin && <span>Windows asks for permission first</span>}
-        </p>
-        {!saved && !noUndo && <p className="cc-note cc-undo-note">{typeof undo === "string" ? undo.replace(/^Yes\. /, "") : undo}</p>}
-        {retry && <p className="cc-note" role="status">{retry}</p>}
-        <TechFold label="Details" open={techOpen}>
-          <GlanceFrame label={look.whatLabel} what={look.what(ready)} risk={risk} undo={undo} noUndo={noUndo} />
-          {look.facts(ready)}
-          {tier && look.folds(techOpen)}
-        </TechFold>
-        {/* A red card shows exactly what runs, before its word can be typed. */}
-        {!tier && look.folds(techOpen)}
       </>
     );
   }
@@ -323,7 +142,7 @@ function ReadFirst({ busy, again, onRead }: { busy: boolean; again: boolean; onR
 /** A tier 1 step (a scan, a settings file Rig saves first) is low risk, and its chip says so; tier 2 asks for a look first. */
 const tierChip = (tier: Tier) => (tier <= 1 ? <span className="chip ok">Low risk</span> : <span className="chip warn">Check first</span>);
 
-/** A card in the chat, not one a page opened for the person: short, with the rest under Details. */
+/** A card in the chat, not one a page opened for the person: it steps through (ChatStep.tsx). */
 const inChat = (p: Pick<StepCardProps, "tidy" | "byPerson">) => !p.tidy && !p.byPerson;
 
 /** Tier 1 and 2: look, then Review, then Apply. Apply wakes up a moment after Review, so a double press can't apply. */
@@ -334,7 +153,6 @@ function AmberCard(p: TierProps) {
   const foot = useRef<HTMLDivElement>(null);
   const review = useRef<HTMLButtonElement>(null);
   const back = useRef(false);
-  const brief = inChat(p);
   useEffect(() => { if (!p.ready) setReviewing(false); }, [p.ready]);
   useEffect(() => {
     if (!reviewing) {
@@ -350,9 +168,9 @@ function AmberCard(p: TierProps) {
     return () => clearTimeout(t);
   }, [reviewing]);
   return (
-    <Frame tone="t2" title={p.look.title} place={p.place} chips={brief ? null : tierChip(p.verdict.tier)}>
-      <Body {...p} {...p.look.amber} brief={brief} tier={tierChip(p.verdict.tier)} techOpen={reviewing || undefined} />
-      {!brief && p.look.folds(reviewing)}
+    <Frame tone="t2" title={p.look.title} place={p.place} chips={tierChip(p.verdict.tier)}>
+      <Body {...p} {...p.look.amber} />
+      {p.look.folds(reviewing)}
       {busy && isDownload(p.step) ? <DownloadProgress /> : !p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : reviewing && p.ready ? (
         <div className="proposal-foot" ref={foot} tabIndex={-1} role="group" aria-label="Apply this change?">
           <span className="faint">{p.look.exact}</span>
@@ -499,8 +317,8 @@ function RedCard(p: TierProps) {
   return (
     <Frame tone="t3" title={p.look.title} place={p.place} lead={lead} bare={p.tidy && !p.place} chips={<span className="chip tier-red">{words.chip}</span>}>
       {/* After outside text the card's own reasons say why it asks for the word, so the general note isn't repeated. */}
-      <Body {...p} {...p.look.red} tainted={p.tainted && !p.verdict.reasons.includes(taintedReason)} brief={inChat(p)} techOpen={inChat(p) || undefined} />
-      {!p.tidy && !inChat(p) && p.look.folds()}
+      <Body {...p} {...p.look.red} tainted={p.tainted && !p.verdict.reasons.includes(taintedReason)} />
+      {!p.tidy && p.look.folds()}
       {busy && isDownload(p.step) ? <DownloadProgress /> : !p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : p.ready ? (
         <>
           {tick && <label className="cc-confirm"><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} disabled={busy} /> {tick}</label>}
@@ -541,8 +359,6 @@ export function RefusedCard({ step, verdict, place, onSteps }: { step: HelperSte
 }
 
 const refusal = (refused: string): Refused => ({ status: "refused", why: "refused", commands: [], rulesVersion, refused });
-/** A native op of a kind this copy of Rig doesn't know, from a newer Rig. */
-const newerKind = refusal("This copy of Rig doesn't know this kind of change, so it won't make it. Update Rig, then ask again.");
 
 function resultChip(o: StepOutcome, step: HelperStep, looks?: ScreenLook[]) {
   const a = o.apply.outcome;
@@ -556,29 +372,18 @@ function resultChip(o: StepOutcome, step: HelperStep, looks?: ScreenLook[]) {
   return <span className="chip quiet">{a === "rolledBack" ? "Put back" : "Nothing changed"}</span>;
 }
 
-const AUTO_RAN = "Auto is on, so Rig made this small change without asking. To check each change first, pick Ask every time in the chat box.";
-
 function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus: boolean }) {
   const [busy, run] = useBusy();
   const a = p.outcome.apply.outcome;
-  const brief = inChat(p);
-  const kept = keptBy(p.step, p.outcome);
-  if (kept && brief) {
-    return (
-      <Frame tone="plain" title={kept.file} place={p.place} chips={resultChip(p.outcome, p.step, p.looks)} focus={p.focus} now={p.outcome.undo?.outcome ?? "done"}>
-        <DownloadDone kept={kept} canApply={p.canApply} busy={busy} onDelete={() => run(() => p.onUndo())} />
-      </Frame>
-    );
-  }
   return (
     <Frame tone="plain" title={p.look.title} place={p.place} chips={resultChip(p.outcome, p.step, p.looks)} focus={p.focus} now={p.outcome.undo?.outcome ?? "done"}>
       <ReadBack step={p.step} recipe={p.recipe} outcome={p.outcome} looks={p.looks} />
       <div className="cc-facts">
         {p.outcome.auto && a === "applied" && <p className="cc-note" role="status">{AUTO_RAN}</p>}
-        {!p.tidy && !brief && p.look.says}
-        <ResultView step={p.step} outcome={p.outcome} runs={p.look.runs} pcName={p.pcName} word={p.word} canApply={p.canApply} looks={p.looks} busy={busy} tidy={p.tidy} brief={brief ? <>{p.look.says}{p.look.folds()}</> : undefined} onUndo={(force) => run(() => p.onUndo(force))} />
+        {!p.tidy && p.look.says}
+        <ResultView step={p.step} outcome={p.outcome} runs={p.look.runs} pcName={p.pcName} word={p.word} canApply={p.canApply} looks={p.looks} busy={busy} tidy={p.tidy} onUndo={(force) => run(() => p.onUndo(force))} />
       </div>
-      {!p.tidy && !brief && p.look.folds()}
+      {!p.tidy && p.look.folds()}
       {p.canApply && (a === "limit" || a === "declined") && (
         <div className="proposal-foot">
           <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>
@@ -589,13 +394,12 @@ function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus
   );
 }
 
-const tooOld = "This waited too long to run, so Rig needs to read the settings again. Nothing changed.";
-
 /** The card's props once a recipe is the command it compiles to. */
 interface HelperCardProps extends StepCardProps { step: HelperStep; recipe?: RecipeStep }
 
 /** One command, native or recipe step: the card for its tier, a refusal, or what happened after Apply. A recipe is shown as the command it compiles to, under its own title. */
 export function StepCard(p: StepCardProps) {
+  if (inChat(p) && !p.row) return <ChatCard {...p} />;
   // Until it's made, a change an older Rig wrote shows the script that would run now.
   if (p.step.kind === "command" && !p.outcome) return <HelperCard {...p} step={{ ...p.step, cmd: currentCommand(p.step.cmd) }} />;
   if (p.step.kind !== "recipe") return <HelperCard {...p} step={p.step} />;
@@ -620,8 +424,8 @@ function HelperCard(p: HelperCardProps) {
   if (p.declined) {
     return (
       <Frame tone="plain" title={look.title} place={p.place} chips={<span className="chip quiet">Not now</span>}>
-        <div className="cc-facts">{!inChat(p) && look.says}<p className="cc-note">This step didn't run, so it changed nothing on {p.pcName}.</p></div>
-        {inChat(p) ? <TechFold label="Details">{look.says}{look.folds()}</TechFold> : look.folds()}
+        <div className="cc-facts">{look.says}<p className="cc-note">This step didn't run, so it changed nothing on {p.pcName}.</p></div>
+        {look.folds()}
       </Frame>
     );
   }

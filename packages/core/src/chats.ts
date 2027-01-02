@@ -3,6 +3,7 @@
 
 import type { ChatMessage } from "./client";
 import { shortName } from "./attachments";
+import { isAsk } from "./cardReport";
 
 /** One saved conversation with Rig about one PC. */
 export interface SavedChat {
@@ -49,7 +50,7 @@ const WORDS_CHARS = 20_000;
 
 /** A conversation's name in the list: its first question, on one line. */
 export function chatTitle(messages: ChatMessage[]): string {
-  const first = messages.find((m) => m.from === "you");
+  const first = messages.find(isAsk);
   const q = first?.text.replace(/\s+/g, " ").trim() ?? "";
   // A question that was only a picture or a file is named by it.
   const file = first?.attachments?.[0]?.name;

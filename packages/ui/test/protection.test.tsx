@@ -34,11 +34,11 @@ afterEach(() => cleanup());
 describe("the card that turns a protection off", () => {
   it("says which protection, for how long, what is open meanwhile, and that it comes back on by itself", () => {
     show(proposal());
-    expect(screen.getByText("Turns off Windows Firewall on public networks for 15 minutes")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Turn off Windows Firewall on public networks for 15 minutes" })).toBeTruthy();
     expect(screen.getByText(row.risk)).toBeTruthy();
     expect(screen.getByText(/Rig turns it back on by itself after 15 minutes, also if the PC restarts or Rig is closed\./)).toBeTruthy();
     expect(screen.getByText(/Keeping it off is a separate choice only you can make there\./)).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: "What changes" })).getByRole("listitem").textContent).toBe("Windows Firewall on public networks:On→ changed to Off for 15 minutes");
+    expect(within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem").textContent).toBe("Windows Firewall on public networks: On →  changes to Off for 15 minutes");
   });
 
   it("counts down once it is off, and turns it back on now through the card's own undo", () => {
