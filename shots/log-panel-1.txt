@@ -1,0 +1,9 @@
+shot 04-no-data panel
+shot 06-before-after-memory panel
+shot 02-compare panel
+shot 08-play-week panel
+shot 10-temps-now panel
+shot 12-drive panel
+shot 14-power-button panel
+shot 16-manual panel
+shot 18-screens panel
