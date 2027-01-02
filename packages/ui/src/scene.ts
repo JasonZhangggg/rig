@@ -1103,7 +1103,9 @@ export function createScene(
     const shown = inside.volume = showLight(guess(grid, look.sky, lamps, floor), grid, floor);
     blob.material.alphaMap = shown.floor;
     const soup = soupOf(root, LOOK.blackLevel.value, (o) => turning.has(o) || !!o.userData.shade);
-    const had = baker.start({ soup, lamps, sky: look.sky, grid, floor, rays: 0, bounces: 3 }, [20, 180]);
+    // One clean answer, never a quick one first: few rays leave grain, which looks like stains on a white panel. The plain
+    // stand-in (guess) stays until then.
+    const had = baker.start({ soup, lamps, sky: look.sky, grid, floor, rays: 0, bounces: 3 }, [180]);
     if (had) { shown.to(had, true); baked = true; }
   }
   let framing: Framing | null = null;

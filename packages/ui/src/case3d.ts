@@ -207,8 +207,8 @@ const INNER_LIFT = new THREE.Color("#7c7e83");
  */
 function grommet(kit: Kit, n: "-x" | "+y", x: number, y: number, z: number, w: number, h: number) {
   const g = new THREE.Group();
-  const lip = 0.024, short = Math.min(w, h), long = Math.max(w, h), r = short * 0.32;
-  const ring = press(rectRing(-w / 2, w / 2, -h / 2, h / 2, r), [rectRing(-w / 2 + lip, w / 2 - lip, -h / 2 + lip, h / 2 - lip, r - lip * 0.6)], 0.034, { r: 0.012, seg: 3, open: true });
+  const lip = 0.024, short = Math.min(w, h), long = Math.max(w, h), r = short * 0.17;
+  const ring = press(rectRing(-w / 2, w / 2, -h / 2, h / 2, r), [rectRing(-w / 2 + lip, w / 2 - lip, -h / 2 + lip, h / 2 - lip, Math.max(0.006, r - lip * 0.6))], 0.034, { r: 0.007, seg: 3, open: true });
   const put = (geo: THREE.BufferGeometry, m: THREE.Material) => g.add(solid(facing(geo, n), m));
   put(ring.translate(0, 0, -0.018), kit.M(RUBBER, { rough: 0.8 }));
   put(flat(rectRing(-w / 2 + 0.01, w / 2 - 0.01, -h / 2 + 0.01, h / 2 - 0.01, r * 0.8)).toNonIndexed().translate(0, 0, -0.016), kit.M(HOLE, { rough: 1 }));
@@ -334,8 +334,8 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
   // ---------- the steel box ----------
   const sideZ1 = plain || look === "h5-flow" ? D / 2 - 0.04 - GAP : D / 2;
   const capY = plain ? H - 0.12 : H - t;
-  // The panel over the tray's far side, its edges rolled over as bent steel is: wide enough to catch a line of light.
-  panel(shell, "+x", W / 2 - t, rectRing(-sideZ1, D / 2, base, capY - (plain ? GAP : 0), 0.015), [], t, body, { r: 0.012, seg: 3 });
+  // The panel over the tray's far side. Its edge is folded steel: under a millimetre round, and it still holds a line of light.
+  panel(shell, "+x", W / 2 - t, rectRing(-sideZ1, D / 2, base, capY - (plain ? GAP : 0), 0.009), [], t, body, { r: 0.006, seg: 2 });
   // The floor and back are a lighter paint than the panels that close round them, so they stop a hair inside those
   // panels' outer faces: two colours in one plane flicker as the view turns.
   const lap = 0.004;
@@ -420,24 +420,24 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
   const over = { y: yTop + 0.12, z: zBack + 0.4 };
   const cover = look === "h5-flow", trayHoles: Ring[] = [];
   const pressed: { ring: Ring; holes: Ring[] }[] = [];
-  trayHoles.push(rectRing(over.z - 0.2, over.z + 0.2, over.y - 0.048, over.y + 0.048, 0.03, 3));
-  if (!cover) for (const y of rows) trayHoles.push(rectRing(zSide - 0.085, zSide + 0.085, y - gh / 2 + 0.005, y + gh / 2 - 0.005, 0.05, 3));
+  trayHoles.push(rectRing(over.z - 0.2, over.z + 0.2, over.y - 0.048, over.y + 0.048, 0.02, 3));
+  if (!cover) for (const y of rows) trayHoles.push(rectRing(zSide - 0.085, zSide + 0.085, y - gh / 2 + 0.005, y + gh / 2 - 0.005, 0.025, 3));
   const wide = D / 2 - 0.34 - zSide;
   if (plain && wide > 1) {
     // Beside the grommets the sheet is pressed into two broad raised fields, with cut-outs through them to the far side.
     const z0 = zSide + 0.47, z1 = D / 2 - 0.36, y0 = shroud + 0.2, y1 = yTop - 0.4, mid = (y0 + y1) / 2, zc = z1 - 0.2;
     for (const [a, b] of [[y0, mid - 0.05], [mid + 0.05, y1]]) {
       const cuts: [number, number, number, number][] = [[zc - 0.07, zc + 0.07, a + 0.16, b - 0.16], [z0 + 0.13, zc - 0.2, b - 0.3, b - 0.16], [z0 + 0.13, zc - 0.2, a + 0.16, a + 0.3]];
-      pressed.push({ ring: rectRing(z0, z1, a, b, 0.07), holes: cuts.map(([p, q, u, v]) => rectRing(p, q, u, v, 0.03, 4)) });
-      trayHoles.push(...cuts.map(([p, q, u, v]) => rectRing(p - 0.008, q + 0.008, u - 0.008, v + 0.008, 0.038, 3)));
+      pressed.push({ ring: rectRing(z0, z1, a, b, 0.025), holes: cuts.map(([p, q, u, v]) => rectRing(p, q, u, v, 0.01, 3)) });
+      trayHoles.push(...cuts.map(([p, q, u, v]) => rectRing(p - 0.008, q + 0.008, u - 0.008, v + 0.008, 0.018, 3)));
     }
   }
   // What shows in its openings is the unlit room behind the tray, where the cables run
   const unlit = kit.M(new THREE.Color(innerColor).multiplyScalar(0.22), { rough: 1, envI: 0.3 });
   if (!dual) shell.add(span(tray + 0.1, tray + 0.104, shroud, H - 0.04, -D / 2 + 0.05, D / 2 - 0.07, unlit, 0));
-  panel(shell, "-x", tray + t, rectRing(-D / 2 + t + 0.004, D / 2 - 0.06, floor - 0.008, H - t - 0.004, 0), trayHoles, t, inner, { r: 0, holeR: 0.006, seg: 2 });
+  panel(shell, "-x", tray + t, rectRing(-D / 2 + t + 0.004, D / 2 - 0.06, floor - 0.008, H - t - 0.004, 0), trayHoles, t, inner, { r: 0, holeR: 0.004, seg: 2 });
   for (const f of pressed) {
-    panel(shell, "-x", tray + 0.001, f.ring, f.holes, 0.017, inner, { r: 0.014, holeR: 0.006, seg: 3, open: true });
+    panel(shell, "-x", tray + 0.001, f.ring, f.holes, 0.017, inner, { r: 0.008, holeR: 0.004, seg: 2, open: true });
     // Where a drive's sled is screwed on
     const box = new THREE.Box2().setFromPoints(f.ring);
     for (const z of [box.min.x + 0.2, box.min.x + 0.5]) screw(shell, "-x", 0, (box.min.y + box.max.y) / 2, tray - 0.0155, 0.024, inner, z);
@@ -459,7 +459,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     if (!dual) {
       // A bar beside them, which the cables are laced behind
       const z0 = zSide + 0.17, y0 = rows[rows.length - 1] - gh / 2, y1 = rows[0] + gh / 2;
-      panel(shell, "-x", tray - 0.05, rectRing(z0, z0 + 0.13, y0, y1, 0.045), [], 0.03, body, { r: 0.012, backR: 0.008, seg: 3 });
+      panel(shell, "-x", tray - 0.05, rectRing(z0, z0 + 0.13, y0, y1, 0.012), [], 0.03, body, { r: 0.005, backR: 0.004, seg: 2 });
       for (const y of [y0 + 0.14, (y0 + y1) / 2, y1 - 0.14]) shell.add(span(tray - 0.054, tray + 0.001, y - 0.04, y + 0.04, z0 + 0.035, z0 + 0.095, inner, 0));
     }
   }
@@ -472,37 +472,37 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     const mat = look === "h5-flow" ? body : inner;
     // Bent from one sheet, as a real one is: a top and a side toward the glass with a round edge between them, open to the
     // back, where the power supply shows through its opening, and closed at the front.
-    const x0 = -W / 2 + (plain ? 0.05 : 0.03), x1 = W / 2 - t, z0 = -D / 2 + t, z1 = D / 2 - 0.085, r = 0.05;
+    const x0 = -W / 2 + (plain ? 0.05 : 0.03), x1 = W / 2 - t, z0 = -D / 2 + t, z1 = D / 2 - 0.085, r = 0.024;
     const topHoles: Ring[] = [], sideHoles: Ring[] = [];
     // A long slot at the board's foot for the front panel's leads, and one in front of the card for its power cable
     const foot = { x: surf - 0.13, y: shroud, z0: zBack + 0.25, z1: zBack + 2.35 };
     pass.foot = foot;
-    topHoles.push(upRect(foot.x - 0.045, foot.x + 0.045, foot.z0, foot.z1, 0.04));
+    topHoles.push(upRect(foot.x - 0.045, foot.x + 0.045, foot.z0, foot.z1, 0.02));
     const cardX = at.card ? Math.max(x0 + 0.17, surf - at.card.out - 0.1) : 0;
     if (at.card) {
       pass.card = { x: cardX, z: at.card.z };
       shell.add(grommet(kit, "+y", cardX, shroud - 0.002, at.card.z, 0.17, 0.5));
-      topHoles.push(upRect(cardX - 0.08, cardX + 0.08, at.card.z - 0.245, at.card.z + 0.245, 0.05));
+      topHoles.push(upRect(cardX - 0.08, cardX + 0.08, at.card.z - 0.245, at.card.z + 0.245, 0.025));
     }
     // Vents over the front of it, under the front fans: a fine mesh set into the sheet
     const vent = { x0: -W / 2 + 0.3, x1: surf - 0.35, z0: D / 2 - 1.2, z1: D / 2 - 0.35 };
     const clear = !at.card || at.card.z + 0.35 < vent.z0;
     if (!clear) vent.x0 = cardX + 0.2;
     if (look !== "north") {
-      const ring = upRect(vent.x0, vent.x1, vent.z0, vent.z1, 0.06);
+      const ring = upRect(vent.x0, vent.x1, vent.z0, vent.z1, 0.02);
       topHoles.push(ring);
       const mesh = sheet(kit, facing(flat(ring), "+y", shroud - 0.0135), bodyColor);
       shell.add(mesh, span(vent.x0 - 0.02, vent.x1 + 0.02, shroud - t - 0.006, shroud - t - 0.001, vent.z0 - 0.02, vent.z1 + 0.02, kit.M("#1a1b1c", { rough: 0.9 }), 0));
     }
     if (plain) {
       // The window the power supply's label shows through, and long slots to breathe through beside it
-      sideHoles.push(rectRing(-D / 2 + 0.26, -D / 2 + 1.52, floor + 0.14, shroud - 0.13, 0.07));
-      for (let i = 0; i < 4; i++) { const y = floor + 0.235 + i * 0.115; sideHoles.push(rectRing(D / 2 - 1.95, D / 2 - 0.55, y, y + 0.032, 0.016, 4)); }
+      sideHoles.push(rectRing(-D / 2 + 0.26, -D / 2 + 1.52, floor + 0.14, shroud - 0.13, 0.015));
+      for (let i = 0; i < 4; i++) { const y = floor + 0.235 + i * 0.115; sideHoles.push(rectRing(D / 2 - 1.95, D / 2 - 0.55, y, y + 0.032, 0.006, 3)); }
     }
     if (plain) shell.add(span(x0 + 0.05, x0 + 0.056, floor + 0.1, shroud - 0.09, D / 2 - 2.3, D / 2 - 0.3, unlit, 0));
     shell.add(span(foot.x - 0.08, foot.x + 0.08, shroud - 0.066, shroud - 0.06, foot.z0 - 0.03, foot.z1 + 0.03, unlit, 0));
-    panel(shell, "+y", shroud - t, upRect(x0 + r, x1, z0 + 0.002, z1 - 0.002), topHoles, t, mat, { r: 0, holeR: 0.008, seg: 2 });
-    panel(shell, "-x", x0 + t, rectRing(z0 + 0.002, z1 - 0.002, floor - 0.005, shroud - r), sideHoles, t, mat, { r: 0, holeR: 0.008, seg: 2 });
+    panel(shell, "+y", shroud - t, upRect(x0 + r, x1, z0 + 0.002, z1 - 0.002), topHoles, t, mat, { r: 0, holeR: 0.004, seg: 2 });
+    panel(shell, "-x", x0 + t, rectRing(z0 + 0.002, z1 - 0.002, floor - 0.005, shroud - r), sideHoles, t, mat, { r: 0, holeR: 0.004, seg: 2 });
     // It runs on over both sheets it joins, a hair proud of them: where they only met, or lay at the same height, the seam broke
     // into a dotted line.
     const bend: Ring = [], over = 0.03, lift = 0.0008, arc = (k: number, by: number) => { const a = Math.PI / 2 + (k / 10) * (Math.PI / 2); return new THREE.Vector2(x0 + r + by * Math.cos(a), shroud - r + by * Math.sin(a)); };
@@ -557,7 +557,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
   const capZ1 = plain ? sideZ1 : D / 2;
   if (plain) {
     // One sheet bent down over both sides, its bends as round as the front's corners
-    const R = 0.075, y = capY;
+    const R = 0.026, y = capY;
     const rail = (s: 1 | -1) => {
       const ring: Ring = [new THREE.Vector2(s * W / 2, y)];
       const arc = (rad: number, k: number) => { const a = (k / 7) * Math.PI / 2; return new THREE.Vector2(s * (W / 2 - R + rad * Math.cos(a)), H - R + rad * Math.sin(a)); };
@@ -567,10 +567,10 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       panel(top, "+z", -D / 2, ring, [], capZ1 + D / 2, body, { r: 0.004, backR: 0.004, seg: 1 });
     };
     rail(1); rail(-1);
-    const vent = upRect(-W / 2 + 0.2, W / 2 - 0.2, -D / 2 + 0.25, D / 2 - 0.62, 0.09);
-    panel(top, "+y", H - t, upRect(-W / 2 + R, W / 2 - R, -D / 2, capZ1), [vent], t, body, { r: 0, holeR: 0.011, seg: 3 });
+    const vent = upRect(-W / 2 + 0.2, W / 2 - 0.2, -D / 2 + 0.25, D / 2 - 0.62, 0.025);
+    panel(top, "+y", H - t, upRect(-W / 2 + R, W / 2 - R, -D / 2, capZ1), [vent], t, body, { r: 0, holeR: 0.004, seg: 2 });
     top.add(sheet(kit, facing(flat(vent), "+y", H - 0.0135), bodyColor));
-    panel(top, "+y", H - 0.019, upRect(-W / 2 + 0.19, W / 2 - 0.19, -D / 2 + 0.24, D / 2 - 0.61, 0.09), [], 0.001, kit.M("#1a1b1c", { rough: 1 }));
+    panel(top, "+y", H - 0.019, upRect(-W / 2 + 0.19, W / 2 - 0.19, -D / 2 + 0.24, D / 2 - 0.61, 0.025), [], 0.001, kit.M("#1a1b1c", { rough: 1 }));
   } else {
     panel(top, "+y", H - t, upRect(-W / 2, W / 2, -D / 2, capZ1, 0.02), [], t, body, { r: 0.0115, seg: 4 });
     const len = look === "o11-evo" ? D - 0.5 : D * 0.62, zc = look === "o11-evo" ? 0 : -D / 2 + 0.2 + len / 2;
@@ -621,10 +621,10 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     // A moulded frame with round corners, and set into it a mesh folded along an upright blade nearer the glass side: its two
     // faces take the light apart, so the front has a shape from any side.
     const x0 = -W / 2 + 0.13, x1 = W / 2 - 0.13, y0 = base + 0.3, y1 = H - 0.15, ridge = -W / 2 + 0.68, z0 = D / 2 + 0.002, z1 = D / 2 + 0.05;
-    panel(front, "+z", zf, rectRing(-W / 2, W / 2, base, H, [0.05, 0.05, 0.085, 0.085], 8), [rectRing(x0, x1, y0, y1, 0.06, 6)], 0.105, body, { r: 0.05, holeR: 0.016, seg: 6 });
+    panel(front, "+z", zf, rectRing(-W / 2, W / 2, base, H, [0.02, 0.02, 0.028, 0.028], 6), [rectRing(x0, x1, y0, y1, 0.02, 4)], 0.105, body, { r: 0.014, holeR: 0.005, seg: 4 });
     // Its back edge beside the door is dark: seen from behind through the seam it was a bright dotted line.
     front.add(span(-W / 2 + 0.0005, -W / 2 + 0.07, base + 0.012, H - 0.06, zf - 0.003, zf + 0.008, kit.M(light ? "#5a5c5f" : HOLE, { rough: 1 }), 0));
-    const mesh = folded([[x0 - 0.004, z0], [ridge, z1], [x1 + 0.004, z0]], y0 - 0.004, y1 + 0.004), sheetAt = rectRing(x0, x1, y0, y1, 0.02);
+    const mesh = folded([[x0 - 0.004, z0], [ridge, z1], [x1 + 0.004, z0]], y0 - 0.004, y1 + 0.004), sheetAt = rectRing(x0, x1, y0, y1, 0.012);
     front.add(meshFront(kit, mesh, bodyColor, c.fans.front ? flat(sheetAt).translate(0, 0, D / 2 - 0.002) : undefined, col.filter));
     if (c.fans.front) {
       // The steel the fans screw to, each in its round opening, right behind the mesh: the fans show through it as darker rounds
@@ -640,7 +640,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
         front.add(sheet);
       }
     }
-    panel(front, "+z", z1 - 0.008, rectRing(ridge - 0.035, ridge + 0.035, y0 - 0.006, y1 + 0.006), [], 0.023, body, { r: 0.014, seg: 4 });
+    panel(front, "+z", z1 - 0.008, rectRing(ridge - 0.035, ridge + 0.035, y0 - 0.006, y1 + 0.006), [], 0.023, body, { r: 0.005, seg: 2 });
   }
 
   // ---------- the glass side ----------
@@ -662,9 +662,9 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     for (const [a, b, u, v] of [[-D / 2, end, base, base + 0.05], [-D / 2, end, H - 0.04, H - t - 0.001], [-D / 2, -D / 2 + 0.05, base + 0.05, H - 0.04]]) panel(glass, "-x", -W / 2 + t, rectRing(a, b, u, v, 0.006), [], t, body, { r: 0.006, seg: 2 });
   } else {
     // A steel door with a window in it, the glass set in behind on a dark gasket
-    const y1 = capY - GAP, win = { z0: -D / 2 + 0.17, z1: sideZ1 - 0.14, y0: base + 0.17, y1: y1 - 0.09 }, T = 0.026, r = 0.1;
+    const y1 = capY - GAP, win = { z0: -D / 2 + 0.17, z1: sideZ1 - 0.14, y0: base + 0.17, y1: y1 - 0.09 }, T = 0.026, r = 0.03;
     const hole = (by: number) => rectRing(win.z0 + by, win.z1 - by, win.y0 + by, win.y1 - by, r - by, 8);
-    panel(glass, "-x", -W / 2 + T, rectRing(-D / 2, sideZ1, base, y1, 0.015), [hole(0)], T, body, { r: 0.012, holeR: 0.016, seg: 4 });
+    panel(glass, "-x", -W / 2 + T, rectRing(-D / 2, sideZ1, base, y1, 0.009), [hole(0)], T, body, { r: 0.006, holeR: 0.005, seg: 2 });
     panel(glass, "-x", -W / 2 + T - 0.0005, hole(-0.004), [hole(0.018)], 0.006, kit.M(light ? "#35373a" : "#17181a", { rough: 0.6 }), { open: true });
     const pane = solid(facing(press(hole(0.016), [], 0.01, { r: 0.002, seg: 1 }), "-x", -W / 2 + T + 0.0105), kit.M(col.glass, { op: col.glassOpacity, glass: true }));
     glass.add(pane);

@@ -1,4 +1,4 @@
-// Runs the light bake (bake.ts) away from the page's own thread: a rough answer first, then a clean one.
+// Runs the light bake (bake.ts) away from the page's own thread.
 import { bake, type BakeJob } from "./bake";
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<{ id: number; job: BakeJob; passes: number[] }>) => void) | null; postMessage(m: unknown, t: Transferable[]): void };

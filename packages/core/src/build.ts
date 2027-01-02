@@ -41,7 +41,7 @@ export interface GpuShape {
   length: number; height: number; thick: number;
   fans: number; fanMm: number;
   shroud: string; backplate: boolean;
-  /** The maker's cooler design the 3D view draws ("tuf", "strix", "ventus", "fe"); missing: a plain card. */
+  /** The maker's cooler design the 3D view draws ("tuf", "strix", "ventus", "fe", "fe30"); missing: a plain card. */
   look?: string;
   /** Its display outputs and power plugs, for the card close-up (gpuPorts.ts). */
   ports?: GpuPorts;
@@ -216,6 +216,8 @@ export const gpus: Record<string, Omit<GpuShape, "source"> & { chip: string; mak
     ports: ports([["dp", 3, "1.4a"], ["hdmi", 1, "2.1a"]], ["16-pin"], fromSpec("MSI"), true) },
   "nvidia-fe-4070s": { model: "NVIDIA RTX 4070 SUPER Founders Edition", chip: "RTX 4070 SUPER", maker: "10de", length: 244, height: 112, thick: 40, fans: 2, fanMm: 90, shroud: "#2b2c2e", backplate: true, look: "fe",
     ports: ports([["hdmi", 1, "2.1a"], ["dp", 3, "1.4a"]], ["16-pin"], fromSpec("NVIDIA"), true) },
+  "nvidia-fe-3070": { model: "NVIDIA RTX 3070 Founders Edition", chip: "RTX 3070", maker: "10de", length: 242, height: 112, thick: 40, fans: 2, fanMm: 85, shroud: "#2b2c2e", backplate: true, look: "fe30",
+    ports: ports([["hdmi", 1, "2.1"], ["dp", 3, "1.4a"]], ["12-pin"], fromSpec("NVIDIA"), true) },
 };
 
 /**
