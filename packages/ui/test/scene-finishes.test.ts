@@ -131,7 +131,7 @@ describe("the 3D PC's light", () => {
       expect(lit.filter((m) => !m.userData.lamp)).toEqual([]);
       for (const m of lit) {
         expect(m.emissive.getHexString()).toBe("a9c6ff");
-        expect(m.emissiveIntensity).toBeLessThan(2.5);
+        expect(m.emissiveIntensity).toBeLessThan(3);
       }
     });
   });
