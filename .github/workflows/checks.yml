@@ -36,7 +36,7 @@ jobs:
         with: { ref: "${{ inputs.ref }}" }
       - uses: ./.github/actions/node
       - name: One version everywhere
-        run: pnpm version:check && node --test tools/version.test.mjs
+        run: pnpm version:check && node --test tools/version.test.mjs tools/ci.test.mjs
       - run: pnpm -r typecheck
       - run: pnpm --filter @rig/web build
 
