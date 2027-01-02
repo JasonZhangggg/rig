@@ -43,19 +43,25 @@ export async function claudeCodeStatus(host: AiHost): Promise<AiStatus> {
     const account = info.authMethod ? ACCOUNTS[info.authMethod] : undefined;
     return { mode: "claude-code", state: "ready", version, ...(account ? { account } : {}), ...where };
   } catch (e) {
-    return { mode: "claude-code", state: "error", message: `Rig couldn't check Claude Code on this PC: ${e instanceof Error ? e.message : String(e)}` };
+    return { mode: "claude-code", state: "error", message: `Rig couldn't check Claude Code on this PC. ${e instanceof Error ? e.message : String(e)}` };
   }
 }
 
-/** Claude Code, when it's ready to run; otherwise why not, in plain words. */
-async function ready(host: AiHost): Promise<ClaudeCodeHost> {
-  const st = await claudeCodeStatus(host);
-  if (st.state === "ready" && host.claudeCode) return host.claudeCode;
-  const words = st.state === "missing" ? "Claude Code isn't installed on this PC. Install it, or pick another way for Rig's AI in Settings."
-    : st.state === "signed-out" ? "Claude Code isn't signed in. Sign in from Settings, then try again."
-    : st.state === "error" ? st.message
-    : "Claude Code runs from the Rig app on a Windows PC. Use your own API key here, or ask in the Rig app.";
-  throw new AiUnavailable(st, words);
+/**
+ * Claude Code, to run. Nothing is checked first: a run says by itself when Claude Code is missing or signed out, and a
+ * check that starts it twice more only adds ways for a question to fail.
+ */
+function claudeCode(host: AiHost): ClaudeCodeHost {
+  const cc = host.claudeCode;
+  if (!cc) throw new AiUnavailable({ mode: "claude-code", state: "unsupported" }, "Claude Code runs from the Rig app on a Windows PC. Use your own API key here, or ask in the Rig app.");
+  return {
+    ...cc,
+    run: (req, onLine, signal) => cc.run(req, onLine, signal).catch((e: unknown) => {
+      signal?.throwIfAborted();
+      const message = e instanceof Error ? e.message : String(e);
+      throw new AiUnavailable({ mode: "claude-code", state: "error", message }, message);
+    }),
+  };
 }
 
 /** The conversation as one prompt, with the newest question last. Null when there's no question. */
@@ -232,7 +238,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
     status: () => claudeCodeStatus(host),
 
     async ask(req, onEvent, signal, read) {
-      const cc = await ready(host);
+      const cc = claudeCode(host);
       const made = await chatContext(req, deps.data(), deps.now(), read, "claude-code");
       const prompt = typeof made === "string" ? null : conversationPrompt(req.messages, made.ctx.timeZone);
       if (typeof made === "string" || !prompt) {
@@ -266,7 +272,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
         else if (!r || r.is_error || r.subtype !== "success" || (code !== 0 && !stream.text)) problem = runProblem(r, stderr);
       } catch (e) {
         if (signal?.aborted) return;
-        problem = runProblem(null, e instanceof Error ? e.message : String(e));
+        throw e;
       } finally {
         stream.end();
         runs.delete(session);
@@ -281,7 +287,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
     },
 
     async findManual(target, signal) {
-      const r = structured(await runToEnd(await ready(host), {
+      const r = structured(await runToEnd(claudeCode(host), {
         prompt: manualQuestion(target), builtIn: WEB,
         system: `${MANUAL_RULES}\n- ${LOOK_UP} When you're done, answer with found true, the PDF's address and the manual's title, or found false if you can't find it.`,
         schema: { type: "object", properties: { found: { type: "boolean" }, url: { type: "string" }, title: { type: "string" } }, required: ["found"] },
@@ -294,7 +300,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
     },
 
     async findRequirements(game, signal) {
-      const r = structured(await runToEnd(await ready(host), {
+      const r = structured(await runToEnd(claudeCode(host), {
         prompt: `Game: ${game}`, builtIn: WEB, schema: requirementsSchema,
         system: `${REQUIREMENTS_RULES}\n- ${LOOK_UP} When you're done, answer with found true, the game's name as the page gives it, the page's address and the minimum and recommended lines, or found false if you can't find them.`,
       }, signal));
@@ -308,7 +314,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
     async readBoardLayout(page, board, signal) {
       // Rig's server holds this board's read for this PC for 3 minutes, and takes a reading only while it does.
       const inTime = AbortSignal.timeout(LAYOUT_LIMIT_MS);
-      const r = await runToEnd(await ready(host), {
+      const r = await runToEnd(claudeCode(host), {
         prompt: layoutQuestion(page, board), system: READER, builtIn: [], images: [{ data: page.image, mediaType: page.mediaType }],
       }, signal ? AbortSignal.any([signal, inTime]) : inTime);
       const reading = parseReading(r.result ?? "");
@@ -316,7 +322,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
     },
 
     async readManualFacts(pages, board, signal) {
-      const r = await runToEnd(await ready(host), { prompt: factsQuestion(pages, board), system: FACTS_READER, builtIn: [] }, signal);
+      const r = await runToEnd(claudeCode(host), { prompt: factsQuestion(pages, board), system: FACTS_READER, builtIn: [] }, signal);
       return parseFacts(r.result ?? "", pages.map((p) => p.n));
     },
   };
