@@ -57,8 +57,8 @@ export const MATTE = { env: 0.7, minRough: 0.34, metal: 1, metalEnv: 1.15, metal
 export const LOOK = {
   // The light theme's values (themes.ts) until a PC view sets its theme's.
   edgeColor: { value: new THREE.Color("#ffffff") }, edgeStrength: { value: 0.3 }, blackLevel: { value: 0.036 },
-  /** What the glass shows of the room's two tall lights. */
-  gleam: { value: new THREE.Color(0.07, 0.07, 0.075) },
+  /** What the glass shows of a tall light in the room, and how high the glass reaches. */
+  gleam: { value: new THREE.Color(0.07, 0.07, 0.075) }, gleamTop: { value: 4.6 },
 };
 /**
  * How far into a wall the case's own light (gi/volume.ts) reaches, so the wall's inner face is always in it and its outer face never is:
@@ -94,6 +94,8 @@ export function lookShader(m: THREE.Material) {
         float turn = fwidth(facing), curve = smoothstep(0.004, 0.03, turn) * (1.0 - smoothstep(0.2, 0.5, turn));
         outgoingLight += edgeColor * edgeStrength * curve * smoothstep(0.8, 1.0, 1.0 - facing) * (1.0 - smoothstep(0.04, 0.3, lum));
       }
+      // White paint seen edge on gives back a little less, so a white case keeps its outline on a white page.
+      outgoingLight *= 1.0 - 0.2 * smoothstep(0.45, 0.8, dot(diffuseColor.rgb, vec3(0.333))) * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
       // A light far brighter than white would win every pixel its edge only grazes, and the edge would step.
       outgoingLight = min(outgoingLight, vec3(2.4));
       #include <opaque_fragment>`)
@@ -154,21 +156,21 @@ function glassShader(m: THREE.MeshStandardMaterial, op: number) {
   m.premultipliedAlpha = true;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.glassBase = { value: Math.max(op, 0.01) };
-    sh.uniforms.gleam = LOOK.gleam;
+    sh.uniforms.gleam = LOOK.gleam; sh.uniforms.gleamTop = LOOK.gleamTop;
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float glassBase;\nuniform vec3 gleam;")
+      .replace("#include <common>", "#include <common>\nuniform float glassBase;\nuniform vec3 gleam;\nuniform float gleamTop;")
       .replace("#include <opaque_fragment>", `outgoingLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * diffuseColor.a * ${GLASS.haze.toFixed(3)}
         + (reflectedLight.directSpecular + reflectedLight.indirectSpecular) * saturate(diffuseColor.a / glassBase);
       {
-        // Two tall soft lights in the room, mirrored in the pane: a broad slanted band and a narrow one beside it. They stand
-        // where the pane's own flat reflection puts them, so they slide across it as the PC turns.
+        // A tall soft light in the room, mirrored in the pane where its flat face puts it, so it slides across as the PC turns.
         vec3 at = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz, away = normalize(at - cameraPosition);
         vec3 face = normalize((vec4(normal, 0.0) * viewMatrix).xyz), back = reflect(away, face);
         vec3 side = abs(face.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
         float far = 14.0 / max(0.12, dot(back, face));
         vec3 on = at + back * far;
-        float s = dot(on, side) + on.y * 0.8, band = mod(s + 9.0, 22.0), w = fwidth(s) + 0.12;
-        float lit = smoothstep(0.0, w, band) * (1.0 - smoothstep(4.6, 4.6 + w, band)) * (0.35 + 0.13 * band) + 0.8 * smoothstep(5.6, 5.6 + w, band) * (1.0 - smoothstep(6.3, 6.3 + w, band));
+        float s = dot(on, side) + on.y * 0.8, band = mod(s + 9.0, 22.0);
+        // Broad and soft, and only high on the pane: lower down it would stand between the eye and the parts.
+        float lit = smoothstep(0.0, 4.0, band) * (1.0 - smoothstep(5.0, 9.5, band)) * smoothstep(0.45, 1.0, at.y / gleamTop);
         float graze = pow(1.0 - saturate(dot(-away, face)), 3.0);
         outgoingLight += gleam * lit * (1.0 + 4.0 * graze) * saturate(diffuseColor.a / glassBase);
       }
@@ -761,7 +763,7 @@ const gpuDesigns: Record<string, GpuDesign> = {
     edge: "GEFORCE RTX", edgeColor: "#f4f6f8", edgeLit: 1.4, backText: "", flow: true,
   },
   generic: {
-    shroud: ["#25272a", false, 0.55], trim: ["#a3a8b0", true, 0.28], rim: ["#2e3135", false, 0.5], back: ["#2b2d31", false, 0.55], bracket: ["#94989f", true, 0.45],
+    shroud: ["#2a2c30", false, 0.3], trim: ["#a9aeb6", true, 0.28], rim: ["#43474e", false, 0.4], back: ["#5f646d", true, 0.34], bracket: ["#94989f", true, 0.45],
     fins: "#a3a8ae", depth: 0.32, wall: 0.45, rise: [0.3, 0.82], rimW: 0.022,
     fan: { blades: 9, blade: "#1b1c1e", hub: "#1b1c1e", sweep: -0.55, fill: 0.8 },
     edgeColor: "#c9ccd1", edgeLight: "white", flow: true,
@@ -1802,7 +1804,8 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   }
   const fanLook: FanLook = arctic
     ? { blades: 5, blade: "#1f2023", frame: "#1a1b1d", hub: "#1a1b1d", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 }
-    : fallbackFan ?? plainFan("#1d1e20");
+    // Seen from the side and a little below, lit blades under the top panel are bright slivers and nothing else.
+    : { ...(fallbackFan ?? plainFan("#1d1e20")), rgb: undefined, blade: "#33363b" };
   for (let k = 0; k < n; k++) {
     const f = makeFan(kit, fan, 0.25, { ...fanLook, w: fan, h: fan });
     f.rotation.x = Math.PI / 2;

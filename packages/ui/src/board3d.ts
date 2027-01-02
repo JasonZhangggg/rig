@@ -87,7 +87,7 @@ function satin(m: THREE.Material): THREE.Material {
 }
 
 /** The board's few finishes: black plastic, painted heatsinks in two tones with a lighter grey plate, and bare steel. */
-const TONE = { plastic: "#1f2023", sink: "#3d4147", deep: "#1a1b1e", cover: "#2c2e33", plate: "#858a91", latch: "#54585e", can: "#24262a" };
+const TONE = { plastic: "#1f2023", sink: "#737881", deep: "#1a1b1e", cover: "#2c2e33", plate: "#858a91", latch: "#54585e", can: "#24262a" };
 
 export const PITCH = 0.0254; // 2.54 mm between header pins
 
@@ -584,7 +584,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         // A power stage heatsink, built lying along X with its tall side toward +Y (the board's edge) and turned for the one
         // beside the ports: a slope of slanted fins facing the processor, held between solid ends under a lighter spine.
         const along = W >= H, L = along ? W : H, T = along ? H : W;
-        const body = M(TONE.sink, { rough: 0.2 }), deep = M(TONE.deep, { rough: 0.7 }), plate = M(TONE.plate, { rough: 0.5 });
+        const body = M(TONE.sink, { metal: true, rough: 0.4, roughMap: brushed([1, 1]) }), deep = M(TONE.deep, { rough: 0.7 }), plate = M(TONE.plate, { rough: 0.5 });
         const b = new Batch(), put = (mat: THREE.Material) => (geo: THREE.BufferGeometry) => { b.add(geo, mat, along ? undefined : QUARTER); };
         const y0 = -T / 2, y1 = T / 2, slope = T * 0.42;
         put(deep)(chamferSlab(cutRect(L, T), 0.03, 0.004));
@@ -660,7 +660,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         // An M.2 heatsink, drawn along X and turned when the slot stands up: a dark base, a painted plate whose middle is cut
         // into slanted ribs, a lighter end, its screw, and the slot's name.
         const along = W >= H, L = along ? W : H, T = along ? H : W, turn = along ? undefined : QUARTER;
-        const b = new Batch(), body = M(TONE.sink, { rough: 0.2 }), deep = M(TONE.deep, { rough: 0.7 });
+        const b = new Batch(), body = M(TONE.sink, { metal: true, rough: 0.4, roughMap: brushed([1, 1]) }), deep = M(TONE.deep, { rough: 0.7 });
         b.add(chamferSlab(pts(rect(-L / 2, L / 2, -T / 2, T / 2, Math.min(0.03, T * 0.15))), 0.036, 0.006), deep, turn);
         const plan = rect(-L / 2 + 0.006, L / 2 - 0.006, -T / 2 + 0.006, T / 2 - 0.006, Math.min(0.028, T * 0.14));
         const put = (p: Pt[], z0: number, z1: number, mat: THREE.Material) => { if (p.length > 2) b.add(chamferSlab(pts(p), z1 - z0, Math.min(0.006, T * 0.1)).translate(0, 0, z0), mat, turn); };
@@ -668,7 +668,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         if (L > 0.4 && T > 0.12) {
           const left = slice(plan, -L, a - 0.014, SLANT);
           const lg = chamferSlab(pts(left), 0.034, 0.006).translate(0, 0, 0.034);
-          b.add(planarUV(lg, -L / 2, -L / 2 + T * 2, -T / 2, T / 2), M("#ffffff", { rough: 0.5, map: plateArt(`m2-${it.name}`, 512, 256, TONE.sink, [{ text: it.name, x: 0.13, y: 0.52, size: 62, color: "#a9adb3", align: "left" }]) }), turn);
+          b.add(planarUV(lg, -L / 2, -L / 2 + T * 2, -T / 2, T / 2), M("#ffffff", { metal: true, rough: 0.4, map: plateArt(`m2-${it.name}`, 512, 256, TONE.sink, [{ text: it.name, x: 0.13, y: 0.52, size: 62, color: "#a9adb3", align: "left" }]) }), turn);
           for (let k = 0; k < n; k++) put(slice(plan, a + k * (w + 0.014), a + k * (w + 0.014) + w, SLANT), 0.034, 0.066, body);
           put(slice(plan, e, L, SLANT), 0.034, 0.068, body);
           put(slice(rect(-L / 2, L / 2 - 0.1, -T / 2 + 0.018, T / 2 - 0.018), e + 0.02, e + 0.055, SLANT), 0.064, 0.074, M(TONE.plate, { rough: 0.5 }));
@@ -684,7 +684,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         // one in the lighter grey.
         const k = Math.min(0.07, W * 0.2, H * 0.2);
         const shape = (i: number): Pt[] => [[-W / 2 + i, -H / 2 + k], [-W / 2 + k, -H / 2 + i], [W / 2 - i, -H / 2 + i], [W / 2 - i, H / 2 - k], [W / 2 - k, H / 2 - i], [-W / 2 + i, H / 2 - i]];
-        const b = new Batch(), body = M(TONE.sink, { rough: 0.2 }), deep = M(TONE.deep, { rough: 0.7 }), plate = M(TONE.plate, { rough: 0.5 });
+        const b = new Batch(), body = M(TONE.sink, { metal: true, rough: 0.4, roughMap: brushed([1, 1]) }), deep = M(TONE.deep, { rough: 0.7 }), plate = M(TONE.plate, { rough: 0.5 });
         b.add(chamferSlab(pts(shape(0)), 0.05, 0.01), deep);
         const put = (p: Pt[], z0: number, z1: number, mat: THREE.Material) => { if (p.length > 2) b.add(chamferSlab(pts(p), z1 - z0, 0.008).translate(0, 0, z0), mat); };
         const plan = shape(0.012), gap = 0.014, x = (f: number) => W * f;
@@ -788,7 +788,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
     b.box(x - r, x + r, y - r, y + r, 0, 0.008, chipMat);
   }
   for (const c of more.chips) { const [x, y, w, h] = box(c); b.add(chamferSlab(cutRect(w, h, 0.003, x, y), 0.016, 0.003), chipMat); }
-  if (more.codec) { const [x, y, w, h] = box(more.codec); b.add(chamferSlab(cutRect(w, h, 0.02, x, y), 0.03, 0.006), kit.M(TONE.sink, { rough: 0.5 })); b.add(chamferSlab(cutRect(w * 0.5, 0.012, 0, x, y), 0.004, 0.001).translate(0, 0, 0.029), kit.M(TONE.plate, { rough: 0.5 })); }
+  if (more.codec) { const [x, y, w, h] = box(more.codec); b.add(chamferSlab(cutRect(w, h, 0.02, x, y), 0.03, 0.006), kit.M("#3d4147", { rough: 0.5 })); b.add(chamferSlab(cutRect(w * 0.5, 0.012, 0, x, y), 0.004, 0.001).translate(0, 0, 0.029), kit.M(TONE.plate, { rough: 0.5 })); }
   for (const s of more.slots) {
     const [x, y, w, h] = box(s), q = new THREE.Group(), qb = new Batch();
     slotPieces(qb, w, h, chipMat, kit.M(TONE.latch, { rough: 0.5 }));

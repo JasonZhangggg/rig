@@ -89,7 +89,7 @@ export function makeCables(kit: Kit, bundles: Bundle[]) {
   wires.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   wires.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
   wires.setIndex(idx);
-  g.add(solid(wires, kit.M(SLEEVE, { rough: 0.9 })));
+  g.add(solid(wires, kit.M(SLEEVE, { rough: 0.35 })));
   const plugs = kit.M("#1d1e20", { rough: 0.6 });
   for (const h of hard) g.add(solid(h, plugs));
   return g;

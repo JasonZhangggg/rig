@@ -143,7 +143,7 @@ export function aimRig(rig: Rig, side: number, on: THREE.Sphere, from: readonly 
   // Deep enough for a view that moves the key further off (the flat-lay).
   cam.near = 0.5; cam.far = 2 * r + 30;
   cam.updateProjectionMatrix();
-  rig.rim.position.set(c.x - 6 * side, c.y + 5, c.z - 6);
+  rig.rim.position.set(c.x - 7 * side, c.y + 6, c.z + 0.5);
   rig.rim.target.position.copy(c); rig.rim.target.updateMatrixWorld();
   rig.fill.position.set(c.x - 7 * side, c.y + 3, c.z + 6);
   rig.fill.target.position.copy(c); rig.fill.target.updateMatrixWorld();

@@ -54,7 +54,7 @@ function walnut() {
  * Fine round holes in rows set off by half a hole, as an alpha map (white is steel), and how wide one tile of it is. At a
  * few pixels a hole its smaller copies blend it into an even satin tone; up close each hole is round and clean.
  */
-const HOLE_PITCH = 0.019, ROW = Math.sqrt(3) / 2;
+const HOLE_PITCH = 0.034, ROW = Math.sqrt(3) / 2;
 /**
  * Gives a repeating print its own smaller copies, each faded toward the print's mean by `keep` (flat once that runs out).
  * Plainly halved, rows of holes two or three pixels apart stay crisp dots that crawl as the PC turns.
@@ -144,7 +144,7 @@ function folded(line: [number, number][], y0: number, y1: number) {
 function meshFront(kit: Kit, geo: THREE.BufferGeometry, color: string) {
   const g = new THREE.Group();
   // The case's own colour, much darker, so its holes read darker than the steel round them in any theme.
-  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.3), { op: 0.94, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
+  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.3), { op: 0.88, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
   filter.position.z = -0.012;
   // Little light gets in through mesh and filter: without this the gaps round the front fans drew stripes on the board.
   filter.castShadow = true;
@@ -280,7 +280,7 @@ export interface AtTheBack { slots?: number; bracketTo?: number; io?: { v: numbe
 /** How far the case stands off the table: open dark space under it, as on any real case's feet. */
 const STAND: Record<string, number> = { generic: 0.17, north: 0.15, "h5-flow": 0.16, "o11-evo": 0.14 };
 /** The gap round each outer panel, and how thick the sheet is. */
-const GAP = 0.02, t = 0.02;
+const GAP = 0.024, t = 0.02;
 
 export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack = {}): CaseParts {
   const W = mm(c.w), H = mm(c.h), D = mm(c.d);
@@ -603,7 +603,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     const x0 = -W / 2 + 0.13, x1 = W / 2 - 0.13, y0 = base + 0.3, y1 = H - 0.15, ridge = -W / 2 + 0.68, z0 = D / 2 + 0.002, z1 = D / 2 + 0.05;
     panel(front, "+z", zf, rectRing(-W / 2, W / 2, base, H, [0.05, 0.05, 0.085, 0.085], 8), [rectRing(x0, x1, y0, y1, 0.06, 6)], 0.105, body, { r: 0.05, holeR: 0.016, seg: 6 });
     // Its back edge beside the door is dark: seen from behind through the seam it was a bright dotted line.
-    front.add(span(-W / 2 + 0.0005, -W / 2 + 0.07, base + 0.012, H - 0.06, zf - 0.003, zf + 0.008, dark, 0));
+    front.add(span(-W / 2 + 0.0005, -W / 2 + 0.07, base + 0.012, H - 0.06, zf - 0.003, zf + 0.008, kit.M(light ? "#5a5c5f" : HOLE, { rough: 1 }), 0));
     front.add(meshFront(kit, folded([[x0 - 0.004, z0], [ridge, z1], [x1 + 0.004, z0]], y0 - 0.004, y1 + 0.004), bodyColor));
     panel(front, "+z", z0 - 0.02, rectRing(ridge - 0.035, ridge + 0.035, y0 - 0.006, y1 + 0.006), [], 0.083, body, { r: 0.014, seg: 4 });
   }
@@ -630,13 +630,14 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     const y1 = capY - GAP, win = { z0: -D / 2 + 0.17, z1: sideZ1 - 0.14, y0: base + 0.17, y1: y1 - 0.09 }, T = 0.026, r = 0.1;
     const hole = (by: number) => rectRing(win.z0 + by, win.z1 - by, win.y0 + by, win.y1 - by, r - by, 8);
     panel(glass, "-x", -W / 2 + T, rectRing(-D / 2, sideZ1, base, y1, 0.015), [hole(0)], T, body, { r: 0.012, holeR: 0.009, seg: 4 });
-    panel(glass, "-x", -W / 2 + T - 0.0005, hole(-0.004), [hole(0.014)], 0.006, kit.M("#17181a", { rough: 0.6 }), { open: true });
+    panel(glass, "-x", -W / 2 + T - 0.0005, hole(-0.004), [hole(0.02)], 0.006, kit.M(light ? "#35373a" : "#17181a", { rough: 0.6 }), { open: true });
     // Its ground edge, a fine bright line inside the gasket.
-    panel(glass, "-x", -W / 2 + T + 0.006, hole(0.011), [hole(0.02)], 0.004, kit.M("#b4cbc3", { gloss: 0.15 }), { open: true });
+    panel(glass, "-x", -W / 2 + T + 0.006, hole(0.017), [hole(0.031)], 0.004, kit.M("#9db5ad", { gloss: 0.2 }), { open: true });
     const pane = solid(facing(press(hole(-0.03), [], 0.01, { r: 0.002, seg: 1 }), "-x", -W / 2 + T + 0.0105), kit.M(col.glass, { op: col.glassOpacity, glass: true }));
     glass.add(pane);
     // What shows in the seams round it is dark, whatever is lit behind: or they break up into dots as the PC turns.
-    glass.add(span(-W / 2 + 0.022, -W / 2 + 0.03, base, capY + 0.02, sideZ1 - 0.02, sideZ1 + GAP + 0.02, dark, 0), span(-W / 2 + 0.022, -W / 2 + 0.03, y1 - 0.02, y1 + GAP + 0.02, -D / 2 + 0.014, sideZ1, dark, 0));
+    const seam = kit.M(light ? "#5a5c5f" : HOLE, { rough: 1 });
+    glass.add(span(-W / 2 + 0.022, -W / 2 + 0.03, base, capY + 0.02, sideZ1 - 0.02, sideZ1 + GAP + 0.02, seam, 0), span(-W / 2 + 0.022, -W / 2 + 0.03, y1 - 0.02, y1 + GAP + 0.02, -D / 2 + 0.014, sideZ1, seam, 0));
     // Two thumb screws hold it at the back
     for (const y of [base + 0.3, y1 - 0.3]) screw(glass, "-z", -W / 2 + 0.05, y, -D / 2 + 0.006, 0.05, body, 0, 0.035);
   }

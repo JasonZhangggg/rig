@@ -212,7 +212,7 @@ export function bake(job: BakeJob): Baked {
         go(ox, oy, oz, dx, dy, dz, d - 0.03);
         if (bvh.hit >= 0) continue;
         // Close up it can fill no more than half the view.
-        const w = Math.min(0.5, (area * facingIt) / (d * d + area * 0.1) / 12.566) / PER, m = (l.glow[0] + l.glow[1] + l.glow[2]) / 3 * w;
+        const w = Math.min(0.5, (area * facingIt) / (d * d + area * 0.1 + 0.12) / 12.566) / PER, m = (l.glow[0] + l.glow[1] + l.glow[2]) / 3 * w;
         own[i * 6] += l.glow[0] * w; own[i * 6 + 1] += l.glow[1] * w; own[i * 6 + 2] += l.glow[2] * w;
         own[i * 6 + 3] += dx * m; own[i * 6 + 4] += dy * m; own[i * 6 + 5] += dz * m;
       }

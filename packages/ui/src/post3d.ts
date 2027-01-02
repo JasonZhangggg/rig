@@ -55,32 +55,43 @@ void main() {
 	for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? - 1.0 : 1.0, mod( float( i ), 2.0 ) < 0.5 ? - 1.0 : 1.0 ); s += texture2D( tFrom, vUv + o * px ).rgb; }
 	gl_FragColor = vec4( s / 16.0, 1.0 );
 }`;
-const FINISH = `varying vec2 vUv; uniform sampler2D tColor; uniform sampler2D tShade; uniform sampler2D tBloom; uniform vec2 spx; uniform float shade; uniform float bloom; uniform float toneMappingExposure; uniform vec2 cpx; uniform float finer;
+const FINISH = `varying vec2 vUv; uniform sampler2D tColor; uniform sampler2D tShade; uniform sampler2D tBloom; uniform vec2 spx; uniform float shade; uniform float bloom; uniform float toneMappingExposure; uniform vec2 cpx; uniform float finer; uniform float toe;
 ${DEPTH}
 ${TONE}
 vec3 screen( vec3 c ) { return mix( 1.055 * pow( max( c, 0.0 ), vec3( 0.41666 ) ) - 0.055, c * 12.92, vec3( lessThanEqual( c, vec3( 0.0031308 ) ) ) ); }
-vec4 spot( vec2 uv, vec3 glow ) {
+float shadeAt( vec2 uv ) {
+	float d = texture2D( tDepth, uv ).x;
+	if ( shade <= 0.0 || d >= 1.0 ) return 1.0;
+	// The shade is kept at a smaller size: of the spots round this one, those on the same face count.
+	float z = fract( away( d ) * 0.1 ), s = 0.0, w = 0.0;
+	for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? - 0.5 : 0.5, mod( float( i ), 2.0 ) < 0.5 ? - 0.5 : 0.5 ); vec2 t = texture2D( tShade, uv + o * spx ).xy; float k = max( 0.0, 1.0 - abs( t.y - z ) * 90.0 ) + 1e-3; s += t.x * k; w += k; }
+	return mix( 1.0, s / w, shade );
+}
+vec4 spot( vec2 uv, vec3 glow, float dim ) {
 	vec4 c = texture2D( tColor, uv );
-	if ( shade > 0.0 ) {
-		float d = texture2D( tDepth, uv ).x;
-		if ( d < 1.0 ) {
-			// The shade is kept at a smaller size: of the spots round this one, those on the same face count.
-			float z = fract( away( d ) * 0.1 ), s = 0.0, w = 0.0;
-			for ( int i = 0; i < 4; i ++ ) { vec2 o = vec2( i < 2 ? - 0.5 : 0.5, mod( float( i ), 2.0 ) < 0.5 ? - 0.5 : 0.5 ); vec2 t = texture2D( tShade, uv + o * spx ).xy; float k = max( 0.0, 1.0 - abs( t.y - z ) * 90.0 ) + 1e-3; s += t.x * k; w += k; }
-			c.rgb *= mix( 1.0, s / w, shade );
-		}
-	}
+	c.rgb *= dim;
 	// Colors arrive times their own see-through share; the curve is for the color itself.
 	float a = clamp( c.a, 0.0, 1.0 );
-	return vec4( a > 0.0 ? screen( CustomToneMapping( c.rgb / a + glow ) ) * a : vec3( 0.0 ), a );
+	vec3 v = a > 0.0 ? screen( CustomToneMapping( c.rgb / a + glow ) ) : vec3( 0.0 );
+	// The darkest parts are drawn deeper, and everything from mid grey up is left alone.
+	vec3 up = 1.0 - min( v, 1.0 );
+	v -= toe * v * up * up * up;
+	return vec4( v * a, a );
 }
 void main() {
 	vec3 glow = bloom > 0.0 ? texture2D( tBloom, vUv ).rgb * bloom : vec3( 0.0 );
 	vec4 c;
 	// Drawn finer than the screen: each of the finer spots goes through the curve on its own, so a bright edge on a dark one
-	// steps evenly.
-	if ( finer > 1.5 ) c = ( spot( vUv + vec2( - 0.5, - 0.5 ) * cpx, glow ) + spot( vUv + vec2( 0.5, - 0.5 ) * cpx, glow ) + spot( vUv + vec2( - 0.5, 0.5 ) * cpx, glow ) + spot( vUv + vec2( 0.5, 0.5 ) * cpx, glow ) ) * 0.25;
-	else c = spot( vUv, glow );
+	// steps evenly, and a little of the spots just past this pixel's edge counts too, so a line thinner than a pixel stays one line.
+	float dim = shadeAt( vUv );
+	if ( finer > 1.5 ) {
+		c = vec4( 0.0 );
+		for ( int y = 0; y < 4; y ++ ) for ( int x = 0; x < 4; x ++ ) {
+			bool ex = x == 0 || x == 3, ey = y == 0 || y == 3;
+			if ( ex && ey ) continue;
+			c += spot( vUv + ( vec2( float( x ), float( y ) ) - 1.5 ) * cpx, glow, dim ) * ( ex || ey ? 0.0575 : 0.135 );
+		}
+	} else c = spot( vUv, glow, dim );
 	float halo = clamp( max( glow.r, max( glow.g, glow.b ) ), 0.0, 1.0 ) * ( 1.0 - c.a ) * 0.6;
 	c.rgb += screen( glow ) * ( 1.0 - c.a ) * 0.6; c.a += halo;
 	// Under one step of color, so a smooth wall shows no bands.
@@ -97,7 +108,7 @@ export interface Finish {
   setSize(w: number, h: number, ratio: number, full: boolean, twice: boolean): void;
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, draw?: () => void): void;
   /** How strong the shade is and how far it reaches (scene units), and the bloom. */
-  look: { shade: number; reach: number; bloom: number };
+  look: { shade: number; reach: number; bloom: number; /** How much deeper the darkest parts are drawn. */ toe: number };
   dispose(): void;
 }
 
@@ -117,11 +128,11 @@ export function createFinish(renderer: THREE.WebGLRenderer): Finish {
   const down = pass(DOWN, { tFrom: { value: null }, px: { value: new THREE.Vector2() }, knee: { value: 0 } });
   const up = pass(UP, { tFrom: { value: null }, px: { value: new THREE.Vector2() } });
   up.blending = THREE.NoBlending;
-  const finish = pass(FINISH, { ...lens, tColor: { value: main.texture }, tShade: { value: s2.texture }, tBloom: { value: ups[0].texture }, spx: { value: new THREE.Vector2() }, shade: { value: 1 }, bloom: { value: 0 }, toneMappingExposure: { value: 1 }, cpx: { value: new THREE.Vector2() }, finer: { value: 1 } });
+  const finish = pass(FINISH, { ...lens, tColor: { value: main.texture }, tShade: { value: s2.texture }, tBloom: { value: ups[0].texture }, spx: { value: new THREE.Vector2() }, shade: { value: 1 }, bloom: { value: 0 }, toneMappingExposure: { value: 1 }, cpx: { value: new THREE.Vector2() }, finer: { value: 1 }, toe: { value: 0 } });
   finish.transparent = true;
   const to = (m: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(stage, cam); };
   let rich = true;
-  const look = { shade: 1, reach: 0.22, bloom: 0 };
+  const look = { shade: 1, reach: 0.22, bloom: 0, toe: 0 };
   return {
     look,
     setSize(w, h, ratio, full, twice) {
@@ -155,7 +166,7 @@ export function createFinish(renderer: THREE.WebGLRenderer): Finish {
         blooms.forEach((b, i) => { down.uniforms.tFrom.value = from.texture; down.uniforms.px.value.set(0.5 / from.width, 0.5 / from.height); down.uniforms.knee.value = i ? 0 : 1; to(down, b); from = b; });
         for (let i = 2; i >= 0; i--) { up.uniforms.tFrom.value = from.texture; up.uniforms.px.value.set(1 / from.width, 1 / from.height); to(up, ups[i]); from = ups[i]; }
       }
-      finish.uniforms.shade.value = ao ? look.shade : 0; finish.uniforms.bloom.value = glow ? look.bloom : 0;
+      finish.uniforms.shade.value = ao ? look.shade : 0; finish.uniforms.toe.value = look.toe; finish.uniforms.bloom.value = glow ? look.bloom : 0;
       finish.uniforms.spx.value.set(1 / s2.width, 1 / s2.height);
       finish.uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
       to(finish, null);

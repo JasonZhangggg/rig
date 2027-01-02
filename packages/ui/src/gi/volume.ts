@@ -213,6 +213,8 @@ if ( giAmount > 0.0 ) {
 		vec3 uvw = ( at * ( giSize - 1.0 ) + 0.5 ) / giSize;
 		vec4 L = texture( giLight, uvw ) * vec4( vec3( giGain ), 1.0 );
 		vec3 lean = texture( giLean, uvw ).xyz * giGain;
+		// The door's own edges stand in front of the strips beside them, and get next to none of their light.
+		float door = mix( 0.15, 1.0, smoothstep( 0.0, 0.03, lo.x ) ); L.rgb *= door; lean *= door;
 		float m = dot( L.rgb, vec3( 1.0 / 3.0 ) );
 		vec3 flat_ = L.rgb * giFacing( m, lean, wn ) * material.diffuseColor;
 		vec3 wv = normalize( cameraPosition - wp ), rd = reflect( - wv, wn );
@@ -246,6 +248,7 @@ if ( giAmount > 0.0 ) {
 			}
 		}
 		#endif
+		hot /= 1.0 + 12.0 * length( fwidth( normal ) );
 		reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, flat_, k );
 		reflectedLight.directDiffuse *= 1.0 - k;
 		reflectedLight.indirectSpecular *= mix( 1.0, open, k );

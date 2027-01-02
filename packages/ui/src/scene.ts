@@ -76,7 +76,7 @@ export interface SceneTheme {
   /** The PC's own lights (the ring round the pump, the memory's top edge, the fans), all one color: how bright, and how much the fans' frosted blades carry. */
   lamps?: { color: string; glow: number; blades: number };
   /** How strong the fine shade where things meet is, and the bloom round what's brighter than white. */
-  finishing?: { shade: number; bloom: number };
+  finishing?: { shade: number; bloom: number; /** How much deeper the darkest parts are drawn. */ toe?: number };
   /** How much of the room's tall lights the side glass mirrors. */
   gleam?: number;
   /** How much the light outside the PC falls off from its top to its feet, 0 to 1. */
@@ -293,6 +293,8 @@ export function createScene(
     if (!v || inside.box.isEmpty()) return;
     GI.giLight.value = v.light; GI.giLean.value = v.lean;
     GI.giMin.value.fromArray(v.grid.min); GI.giMax.value.fromArray(v.grid.max); GI.giSize.value.fromArray(v.grid.n);
+    // Taken apart, the parts float: hard shadows of one on another would say they touch.
+    rig.key.shadow.bias = state.explodeT > 0 ? -1 : -0.0004;
     GI.giFall.value.set(theme().fall ?? 0, inside.box.max.y);
     GI.giBoxMin.value.copy(inside.box.min); GI.giBoxMax.value.copy(inside.box.max);
     inside.lamps.forEach((l, i) => {
@@ -652,8 +654,8 @@ export function createScene(
       boardW: mm(b.board.w), atx: plug24 && -mid(plug24).y, card: b.gpu && { z: -D / 2 + CARD_IN + gpuPlugAt(b.gpu), out: CARD_Z + mm(b.gpu.height) },
     });
     add(cs.shell, "case");
-    add(cs.top, "case", [0, 2.7, 0]);
-    add(cs.front, "case", [0, 0, 2.7], { noPick: true });
+    add(cs.top, "case", [0, 2.45, 0]);
+    add(cs.front, "case", [0, 0, 2.2], { noPick: true });
     // Its print and rails are too thin to cast anything but stripes.
     cs.glass.traverse((o) => { o.castShadow = false; });
     add(cs.glass, "case", [-2.6, 0, 0], { noPick: true, fade: true });
@@ -1025,8 +1027,21 @@ export function createScene(
       for (const r of turning) {
         if (!hasLitBlades(r)) continue;
         const k = size.setFromObject(r).getSize(e).toArray().sort((a, b) => b - a)[0] * 0.36, m = r.matrixWorld.elements, c = new THREE.Color(th.lamps.color);
-        lamps.push({ at: [0, 1, 2].map((i) => m[12 + i] + 0.13 * m[8 + i]) as Vec3, u: [0, 1, 2].map((i) => m[i] * k) as Vec3, v: [0, 1, 2].map((i) => m[4 + i] * k) as Vec3, glow: [c.r, c.g, c.b].map((x) => x * th.lamps!.blades * 15) as Vec3 });
+        lamps.push({ at: [0, 1, 2].map((i) => m[12 + i] + 0.13 * m[8 + i]) as Vec3, u: [0, 1, 2].map((i) => m[i] * k) as Vec3, v: [0, 1, 2].map((i) => m[4 + i] * k) as Vec3, glow: [c.r, c.g, c.b].map((x) => x * th.lamps!.blades * 45) as Vec3 });
       }
+    }
+    // So do the ring round the pump and the memory's top edges, by how bright they're drawn.
+    if (th.lamps && th.lamps.glow > 1) {
+      root.updateMatrixWorld(true);
+      const around = new THREE.Box3(), c = new THREE.Color(th.lamps.color);
+      root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || (o.material as THREE.Material).userData?.lamp !== true || lamps.length > 9 || o.userData.part === "gpu" || o.userData.part === "fans") return;
+        const mid = around.setFromObject(o).getCenter(new THREE.Vector3()).toArray(), half = around.getSize(new THREE.Vector3()).multiplyScalar(0.5).toArray();
+        const [i, j] = [0, 1, 2].sort((a, b) => half[b] - half[a]), side = (k: number) => [0, 1, 2].map((a) => (a === k ? half[k] : 0)) as Vec3;
+        const power = (th.lamps!.glow * 1.5) / Math.max(0.02, 4 * half[i] * half[j]);
+        // Off the board a little, toward the glass, so it isn't inside what carries it.
+        lamps.push({ at: [mid[0] - half[0] - 0.05, mid[1], mid[2]], u: side(i), v: side(j), glow: [c.r * power, c.g * power, c.b * power] });
+      });
     }
     const shown = inside.volume = showLight(guess(grid, look.sky, lamps, floor), grid, floor);
     blob.material.alphaMap = shown.floor;
@@ -1066,6 +1081,7 @@ export function createScene(
     renderer.toneMappingExposure = real ? th.exposure ?? 1 : 1;
     finish.look.shade = real ? th.finishing?.shade ?? 0 : 0;
     finish.look.bloom = real ? th.finishing?.bloom ?? 0 : 0;
+    finish.look.toe = real ? th.finishing?.toe ?? 0 : 0;
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);
     if (real && th.lamps) lightLamps(th.lamps);
