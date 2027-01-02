@@ -36,9 +36,11 @@ import {
   memoryTestFact, chipDriverFact, chipDriverInUse, graphicsChips, type GraphicsChip,
   cleanAttachments, fileSize, modelText, shortName, type Attachment, readNeedsAdmin,
   WATCH_WHATS, WATCH_LIMITS, checkWatch, describeWatches, type Watch,
+  type BoardLayout, type ManualPage, type Range,
   lastAsk, newPlan, CHECK_READS, CHECK_LABEL, PLAN_MAX, type Plan, type PlanPart,
 } from "@rig/core";
 import { excerpt, shortTitle, type PageMatch } from "./manuals";
+import { VISUAL_RULES, showVisual, visualTool } from "./visuals";
 import {
   COMPUTER_MS, COMPUTER_ROUNDS, COMPUTER_TOOLSET, NOT_EXECUTED, appActivity, appToolDefinitions, isAppTool, prunePictures, runAppTool, runToolsetMember,
   toolsetActivity, type ResultBlock, type ScreenSession,
@@ -87,9 +89,13 @@ export interface ChatContext {
   /** What the graphics cards run at under load, by voltage, for Rig's tuning advice. */
   volts?: readonly CardVolts[];
   /** The last week's heat, for the same advice: without it nothing knows how much room is left. */
-  history?: () => Promise<HistoryPoint[]>;
+  history?: (range?: Range) => Promise<HistoryPoint[]>;
   /** The PC's manuals, without their text. */
   manuals?: Manual[];
+  /** One page of a manual Rig has read. */
+  readManualPage?: (manualId: string, page: number) => Promise<ManualPage | null>;
+  /** What was read of a board model's layout from its manual, or null when nobody has read it. */
+  readLayout?: (maker: string, model: string) => Promise<BoardLayout | null>;
   /** Full-text search over the PC's read manuals, best pages first. `part` is a part key or kind. */
   searchManuals?: (query: string, part?: string) => Promise<PageMatch[]>;
   /** Live reads: signs where the answer stopped, for the app on the PC to send back with the results. Missing when they can't be done from here. */
@@ -147,6 +153,8 @@ export interface Progress {
   reads: PcRead[];
   proposed: boolean;
   recorded: boolean;
+  /** ToolSession.visuals. */
+  visuals?: number;
   added: { logs: number; scripts: number };
   /** The answer's text so far, for its seal. */
   text: string;
@@ -199,6 +207,8 @@ How to answer:
 - Use the PC's own readings and settings first. Name real numbers ("the CPU is at 88°C, its limit is 100°C").
 - When the question is about a specific part (a fan header, a BIOS setting, a driver, a warranty, an error code), use the part's manual when Rig has read it (see Manuals); otherwise search the maker's support pages, read the page, and base the answer on it. Prefer the maker's own site over forums.
 - If you are unsure or the readings don't show something, say so instead of guessing.
+
+${VISUAL_RULES}
 
 Diagnosing:
 - Each issue in the PC block comes with its evidence and how sure Rig is (sure, likely or possible). Build on it, and say how sure you are in plain words. Don't turn a "possible" into a fact.
@@ -1079,6 +1089,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
       required: ["steps"],
     },
   },
+  visualTool,
   {
     name: "start_recording",
     description: `Start a recording on the person's PC: for a set time the Rig app there keeps closer readings so you can diagnose a problem you can't see in the latest readings. It only reads; nothing on the PC changes. The person sees a card with a Stop button. What it can capture:\n${captureKinds.map((k) => `- ${k}: ${captures[k].label}`).join("\n")}`,
@@ -1769,6 +1780,7 @@ export function activityFor(name: string, raw: unknown, ctx: Pick<ChatContext, "
     case "propose_change": return "Getting a change ready for you to review";
     case "propose_plan": return "Getting a plan ready for you to review";
     case "show_steps": return "Writing out the steps";
+    case "show_visual": return "Drawing it for you";
     case "add_custom_log": return "Setting up a custom log";
     case "watch_for": return "Setting up a watch";
     case "remove_custom_log": return "Turning off a custom log";
@@ -1849,6 +1861,8 @@ export interface ToolSession {
   screen?: ScreenSession;
   /** This answer set up a watch already: one per answer. */
   watched?: boolean;
+  /** How many visuals this answer shows. */
+  visuals?: number;
   /** Custom logs this answer added, by id, so a watch can count one at once. */
   logsAdded?: string[];
 }
@@ -1932,6 +1946,7 @@ export async function runTool(name: string, raw: unknown, ctx: ChatContext, s: T
     }
     case "watch_for": return watchFor(input, ctx, s, emit, now);
     case "search_manuals": return searchManuals(input, ctx, s);
+    case "show_visual": return showVisual(input, ctx, s, emit, now);
     case "cite": return cite(input, ctx, s, now);
     default: {
       if (!isAppTool(name)) return failed(`Unknown tool ${name}`);
@@ -2248,7 +2263,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
   if (!messages.length) { await emit({ type: "error", message: "Ask a question first." }); await emit({ type: "done" }); return; }
   const s: ToolSession = {
     tainted: p.tainted, ...(p.outside ? { outside: p.outside } : {}), proposed: p.proposed, recorded: p.recorded, added: p.added, sources: new Map(p.sources),
-    looks: p.looks ?? [], seen: new Set(p.seen ?? []), downloads: new Set(p.downloads ?? []), question: p.question, round: p.round, resumes: p.resumes,
+    looks: p.looks ?? [], seen: new Set(p.seen ?? []), downloads: new Set(p.downloads ?? []), question: p.question, round: p.round, resumes: p.resumes, visuals: p.visuals ?? 0,
   };
   if (ctx.computerTaint) ctx.computerTaint.now = () => s.tainted;
   /** Tool results go back in the order the model asked for them. */
@@ -2266,7 +2281,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
   const now = ctx.now ?? new Date();
   let text = p.text;
   // A card, steps or another thing on screen is an answer even with no words beside it.
-  let showed = p.proposed || p.recorded || p.added.logs + p.added.scripts > 0;
+  let showed = p.proposed || p.recorded || !!p.visuals || p.added.logs + p.added.scripts > 0;
   const show: typeof emit = (e) => { if (e.type !== "activity") showed = true; return emit(e); };
   const say = async (t: string) => { text += t; await emit({ type: "text", text: t }); };
   // The seal covers what the app keeps for this answer: its text, or the error it shows when there's none.
@@ -2413,7 +2428,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
         // written on, so cutting a web page or a citation out of an earlier turn makes the next request fail.
         const resumeWith = await ctx.pause({
           ...p, round: round + 1, resumes: s.resumes + 1, messages, results, reads, text,
-          tainted: s.tainted, ...(s.tainted ? { outside: outsideOf(s) } : {}), proposed: s.proposed, recorded: s.recorded, added: s.added, sources: [...s.sources], looks: s.looks, seen: [...s.seen], downloads: [...s.downloads],
+          tainted: s.tainted, ...(s.tainted ? { outside: outsideOf(s) } : {}), proposed: s.proposed, recorded: s.recorded, visuals: s.visuals, added: s.added, sources: [...s.sources], looks: s.looks, seen: [...s.seen], downloads: [...s.downloads],
         });
         await emit({ type: "reads", reads, resume: resumeWith });
         return;

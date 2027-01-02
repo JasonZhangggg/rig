@@ -1,6 +1,6 @@
 // Small SVG charts drawn with theme colors (CSS variables), no chart library.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { formatTemp, toUnit, type HistoryKey, type HistoryPoint, type ReadingUnit } from "@rig/core";
+import { formatTemp, intoIt, toUnit, type HistoryKey, type HistoryPoint, type ReadingUnit } from "@rig/core";
 import { useTempUnit } from "./state";
 import { dateText } from "./dateText";
 import { useScrub, type TipContent } from "./components/Tip";
@@ -40,6 +40,10 @@ interface LineChartProps {
   pin?: number | null;
   /** Escape dismissed the readout, so whatever pinned it can let go. */
   onUnpin?: () => void;
+  /** Times count from zero, the start of what's charted, so the axis and the readout say how far in they are. */
+  elapsed?: boolean;
+  /** One point of the lead line to name on the chart itself, like its highest. */
+  spot?: { t: number; v: number };
 }
 
 const names: Record<HistoryKey, string> = {
@@ -105,7 +109,18 @@ export function LineChart(props: LineChartProps) {
 
 const NO_MARKS: NonNullable<LineChartProps["marks"]> = [];
 
-function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, unit: kind = "temp", label = "Temperature history", marks = NO_MARKS, pin = null, onUnpin }: LineChartProps) {
+/** A dot on the lead line with its figure over it, or under it with no room above. */
+function Spot({ x, y, says, w, top }: { x: number; y: number; says: string; w: number; top: number }) {
+  const half = says.length * 3.6, over = y - 10 > top + 4;
+  return (
+    <g className="chart-spot">
+      <circle cx={x} cy={y} r={4} className="chart-dot gpu" />
+      <text x={Math.min(Math.max(x, 44 + half), w - 16 - half)} y={over ? y - 11 : y + 21} textAnchor="middle">{says}</text>
+    </g>
+  );
+}
+
+function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, unit: kind = "temp", label = "Temperature history", marks = NO_MARKS, pin = null, onUnpin, elapsed, spot }: LineChartProps) {
   const unit = useTempUnit();
   const percent = kind === "percent", rpm = kind === "rpm";
   // Everything but the readout, worked out once per set of points, so following the pointer stays quick on a month of readings.
@@ -147,7 +162,11 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
     const span = t1 - t0;
     const day = 864e5;
     const ticks: { t: number; label: string }[] = [];
-    if (span <= 2 * 36e5) {
+    if (elapsed) {
+      // From zero, in whole steps of which a few fit.
+      const every = [5, 10, 15, 30, 60, 120, 240].map((m) => m * 60_000).find((s) => span / s <= 5) ?? 480 * 60_000;
+      for (let t = 0; t <= t1; t += every) ticks.push({ t, label: t ? intoIt(t) : "Start" });
+    } else if (span <= 2 * 36e5) {
       const every = (span <= 20 * 60_000 ? 5 : span <= 70 * 60_000 ? 10 : 30) * 60_000;
       for (let t = Math.ceil(t0 / every) * every; t <= t1; t += every) ticks.push({ t, label: clock(t) });
     } else if (span <= 8 * 36e5) {
@@ -204,6 +223,7 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
           </>
         )}
         {series.map((s) => <path key={s.key} d={path(s.key)} className={`chart-line ${s.cls}`} vectorEffect="non-scaling-stroke" />)}
+        {spot && <Spot x={x(spot.t)} y={y(cv(spot.v))} says={percent ? `${Math.round(spot.v)}%` : rpm ? `${Math.round(spot.v).toLocaleString("en-US")} rpm` : formatTemp(spot.v, unit)} w={w} top={pad.t} />}
         {labelled.map((m) => (
           <g key={m.n} className={`chart-mark${m.strong ? " strong" : ""}`}>
             {m.until == null && <line x1={x(m.t)} x2={x(m.t)} y1={pad.t} y2={pad.t + ih} vectorEffect="non-scaling-stroke" />}
@@ -213,11 +233,11 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
       </>
     );
     return { points, span, day, pad, ih, x, y, cv, layer };
-  }, [raw, series, w, h, limit, bands, kind, unit, marks, percent, rpm]);
+  }, [raw, series, w, h, limit, bands, kind, unit, marks, percent, rpm, elapsed, spot]);
   const { points, span, day, pad, ih, x, y, cv } = g;
 
   const fmt = (v: number | null | undefined) => (v == null ? "–" : percent ? `${Math.round(v)}%` : rpm ? `${Math.round(v).toLocaleString("en-US")} rpm` : formatTemp(v, unit));
-  const whenText = (t: number) => span < 10 * 60_000 ? clock(t, true) : span <= 1.5 * day ? clock(t)
+  const whenText = (t: number) => elapsed ? `${intoIt(t)} in` : span < 10 * 60_000 ? clock(t, true) : span <= 1.5 * day ? clock(t)
     : dateText(new Date(t), span > 10 * day ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
   const lead = series[series.length - 1].key;
   const reading = (p: HistoryPoint): TipContent => ({

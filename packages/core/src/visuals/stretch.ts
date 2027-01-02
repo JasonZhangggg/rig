@@ -1,0 +1,54 @@
+// "What were my temperatures last night?": readings over any stretch, with what Windows and Rig logged in it.
+
+import { appLink, stretchWords } from "../appLink";
+import { HISTORY_WINDOW_MS, type HistoryKey } from "../model";
+import { eventTitle, limitsOf, type PCEvent } from "../recordings";
+import { none, textOf, timeOf, type Built, type VisualData, type VisualInput, type VisualKind } from "./data";
+import { MEASURES, gapsIn, isMeasure, lineOf, peakOf, readStretch, readingName, thin } from "./readings";
+import type { LinesVisual } from "./types";
+import { visualText } from "./words";
+
+const DAY = 864e5;
+/** What's worth a mark on the readings: trouble, never an install or a sleep. */
+const TROUBLE: readonly PCEvent["kind"][] = ["crash", "driver", "hardware", "shutdown", "disk"];
+/** More marks than this hide the lines. */
+const MARKS = 3;
+
+/** The part each measure's readings are on, for opening Logs on its charts. */
+const PART = { temperature: undefined, usage: undefined, fans: "fans", memory: "ram", drive: "ssd", motherboard: "motherboard" } as const;
+const CHIP = { cpu: 0, gpu: 1 } as const;
+
+async function build(input: VisualInput, d: VisualData): Promise<Built> {
+  const to = Math.min(timeOf(input.to) ?? d.now, d.now), from = timeOf(input.from) ?? to - DAY;
+  if (from >= to) return none("from must be before to, and both in the past.");
+  if (to - from > 30 * DAY) return none("At most 30 days at once: Rig keeps ten-minute readings for a month.");
+  const span = { from, to }, measure = isMeasure(input.measure) ? input.measure : "temperature";
+  const range = d.now - from <= DAY ? "24h" : d.now - from <= 7 * DAY ? "7d" : "30d";
+  const points = await readStretch(d, span, await d.history(range));
+  const words = stretchWords(from, to, d.timeZone, d.now);
+  if (points.length < 2) return none(`Rig has no readings from ${words}: neither Rig nor its background recorder was running then, or the PC was off.`);
+  const all: readonly HistoryKey[] = MEASURES[measure].keys, one = all.length > 1 && (input.part === "cpu" || input.part === "gpu") ? CHIP[input.part] : undefined;
+  const keys = (one !== undefined ? all.slice(one, one + 1) : [...all]).filter((k) => points.some((p) => p[k] != null));
+  if (!keys.length) return none(`Rig has readings from ${words}, but none of ${measure}.`);
+  const lead = keys[keys.length - 1], laptop = d.view.kind === "laptop", limits = limitsOf(d.view);
+  const limit = lead === "gpu" ? { v: limits.gpu, guess: limits.gpuGuess } : lead === "cpu" ? { v: limits.cpu, guess: limits.cpuGuess } : undefined;
+  const marks = d.events.filter((e) => TROUBLE.includes(e.kind) && e.t >= from && e.t <= to).slice(0, MARKS).reverse().map((e) => ({ t: e.t, label: eventTitle(e) }));
+  const peak = peakOf(points, lead), gaps = to - from <= 2 * DAY ? gapsIn(points, span) : [];
+  const part = one !== undefined ? textOf(input.part) : PART[measure];
+  const visual: LinesVisual = {
+    kind: "lines", title: TITLE[measure], span, unit: MEASURES[measure].unit, lines: keys.map((k) => lineOf(points, k, readingName(k, laptop), k === lead)), points: thin(points, keys),
+    ...(limit?.v ? { limit: { v: limit.v, ...(limit.guess ? { guess: true as const } : {}) } } : {}),
+    ...(peak ? { peak } : {}), ...(marks.length ? { marks } : {}), ...(gaps.length ? { gaps } : {}),
+    open: appLink({ kind: "logs", from: Math.round(from), to: Math.round(Math.max(to, from + HISTORY_WINDOW_MS)), ...(part ? { part } : {}) }),
+  };
+  return { visual, says: visualText(visual, d) };
+}
+const TITLE = { temperature: "Temperatures", usage: "How hard it worked", fans: "Fastest fan", memory: "Memory in use", drive: "Drive temperature", motherboard: "Motherboard temperature" } as const;
+
+export const readings: VisualKind = {
+  what: "readings",
+  answers: "What were my temperatures last night? Was the PC busy this morning? What did the readings look like before it crashed? (When no game is named.)",
+  fields: ["from", "to", "measure", "part"],
+  takes: "from, to: the stretch, at most 30 days. Leave both out for the last 24 hours. measure: temperature (default), usage, fans, memory, drive or motherboard. part: cpu or gpu for one of them alone. Crashes and driver resets in the stretch are marked by themselves.",
+  build,
+};

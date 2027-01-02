@@ -1,0 +1,39 @@
+// Visuals read back from a saved chat. A chat is a file on the device, and a newer Rig may have written it, so each one
+// is checked field by field for what its drawing needs, and one that doesn't fit is left out rather than half drawn.
+
+import type { Drawing, ShownVisual, Visual } from "./types";
+
+type Raw = Record<string, unknown>;
+type Check = (v: unknown) => boolean;
+const obj = (v: unknown): v is Raw => !!v && typeof v === "object" && !Array.isArray(v);
+const num: Check = (v) => typeof v === "number" && Number.isFinite(v);
+const str: Check = (v) => typeof v === "string" && v.length <= 400;
+const or = (c: Check, other: unknown): Check => (v) => v === other || c(v);
+const list = (c: Check, max = 400): Check => (v) => Array.isArray(v) && v.length <= max && v.every(c);
+/** An object with these fields; `?` at the end of a name means it may be missing. */
+const has = (fields: Record<string, Check>): Check => (v) => obj(v) && Object.entries(fields).every(([k, c]) => (k.endsWith("?") ? v[k.slice(0, -1)] === undefined || c(v[k.slice(0, -1)]) : c(v[k])));
+
+const span = has({ from: num, to: num });
+const point: Check = (v) => Array.isArray(v) && v.length > 1 && v.length < 8 && num(v[0]) && v.slice(1).every(or(num, null));
+const DRAWINGS: Record<Drawing, Check> = {
+  lines: has({ unit: str, lines: list(has({ name: str, high: or(num, null), usual: or(num, null) }), 6), points: list(point, 2000), "limit?": has({ v: num }), "peak?": has({ t: num, v: num }), "marks?": list(has({ t: num, label: str })), "gaps?": list(span), "spans?": list(span) }),
+  pairs: has({ unit: str, was: str, now: str, rows: list(has({ name: str, was: num, now: num })) }),
+  bars: has({ unit: str, rows: list(has({ name: str, v: num, "of?": num, "says?": str })) }),
+  columns: has({ unit: str, each: str, cols: list(has({ t: num, v: or(num, null) })), "lead?": num }),
+  events: has({ rows: list(has({ t: num, title: str, "says?": str, "times?": num })) }),
+  space: has({ total: num, free: num, parts: list(has({ name: str, gb: num, "top?": list(has({ name: str, gb: num })) })) }),
+  board: has({ board: has({ w: num, h: num, form: str, source: str, items: list(has({ id: str, kind: str, label: str, u: num, v: num, w: num, h: num })) }), spots: list(str), label: str }),
+  pins: has({ cols: num, rows: num, pins: list(has({ n: num, name: or(str, null) })) }),
+  ports: has({ ports: list(has({ kind: str, name: str, state: str, "holds?": str })) }),
+  page: has({ manualId: str, page: num, "find?": str }),
+  table: has({ head: list(str, 8), rows: list(list(str, 8)), "figures?": list(num, 8), "lead?": num }),
+};
+const base = has({ title: str, "span?": span, "sub?": str, "note?": str, "open?": str });
+
+const isVisual = (v: unknown): v is Visual => obj(v) && base(v) && typeof v.kind === "string" && Object.hasOwn(DRAWINGS, v.kind) && DRAWINGS[v.kind as Drawing](v);
+
+/** The visuals of a saved answer that this Rig can draw, where each came in its text. */
+export function cleanVisuals(raw: unknown): ShownVisual[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r) => (obj(r) && num(r.at) && isVisual(r.visual) ? [{ at: r.at as number, visual: r.visual }] : []));
+}

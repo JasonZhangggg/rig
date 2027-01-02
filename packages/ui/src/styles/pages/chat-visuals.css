@@ -1,0 +1,30 @@
+/* What Rig draws in an answer (pages/chat/visuals). One card: what it is and when it's from, then the drawing with room
+   around it. Nothing in it competes with the one blue mark. Sizes follow the card's own width, so the panel beside a
+   page and a phone get the same narrow drawing. */
+.viz { container: viz / inline-size; display: grid; gap: 14px; margin: 4px 0; padding: 18px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); line-height: 1.45; }
+.viz > * { min-width: 0; }
+.viz-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.viz-head > div { display: grid; gap: 1px; min-width: 0; }
+.viz-head b { font-size: 15px; font-weight: 600; }
+.viz-head span { color: var(--text-3); font-size: 13px; }
+.viz-open { flex: none; font-size: 13px; }
+.viz-note { margin: 0; color: var(--text-3); font-size: 13px; }
+
+/* The key is the figures too: each line's name with its highest. */
+.viz-keys { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.viz-keys li { display: flex; align-items: baseline; gap: 8px; color: var(--text-2); }
+.viz-keys i { flex: none; align-self: center; width: 14px; height: 3px; border-radius: 2px; background: var(--p-cpu); }
+.viz-keys i.lg-gpu { background: var(--p-gpu); }
+.viz-keys small { margin-left: 6px; color: var(--text-3); font-size: 12px; }
+.viz-fig { color: var(--text-3); }
+.viz-fig b { color: var(--text); font-weight: 600; }
+.viz .chart { height: 200px; }
+.chart-spot text { fill: var(--text); font: 600 13px/1 var(--font); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.viz-marks { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: 13px; }
+.viz-marks li { display: flex; gap: 8px; }
+.viz-marks li > b { min-width: 12px; font-weight: 600; }
+.viz-marks li > span { color: var(--text-3); }
+@container viz (max-width: 420px) {
+  .viz-keys { display: grid; gap: 6px; }
+  .viz-keys .viz-fig { margin-left: auto; }
+}

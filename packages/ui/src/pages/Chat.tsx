@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { CHAT_TURNS, chatTitle, cleanAdminReads, cleanAskContext, cleanAttachments, makerLinks, makerUrl, type Attachment, type ChatMessage, type MakerLink } from "@rig/core";
-import { chatKey, useActions, useAppSelector, useData, useStillPC, useTempText, useUI } from "../state";
+import { CHAT_TURNS, chatTitle, cleanAdminReads, cleanAskContext, cleanAttachments, cleanVisuals, makerLinks, makerUrl, type Attachment, type ChatMessage, type MakerLink } from "@rig/core";
+import { chatKey, useActions, useAppSelector, useData, useStillPC, useTempText, useTempUnit, useUI } from "../state";
 import { dateText } from "../dateText";
 import { RecordingCard } from "./logs/RecordingCard";
 import { TestCard } from "./chat/TestCard";
@@ -14,7 +14,8 @@ import { StarterGrid, useStarters } from "./chat/starters";
 import { PastChats, Pencil, RecentChats } from "./chat/PastChats";
 import { ErrorWords, ReadCtx } from "./chat/links";
 import { Sources } from "./chat/Sources";
-import { Answer, Line, pagesOf, plainAnswer } from "./chat/Answer";
+import { Line, pagesOf, plainAnswer } from "./chat/Answer";
+import { AnswerFlow, copyFlow } from "./chat/visuals/AnswerFlow";
 import { CopyButton } from "../components/Copy";
 import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity, Thinking } from "./chat/Activity";
@@ -259,7 +260,7 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean, area: RefObje
       }
     }
     el.scrollTop = el.scrollHeight;
-  }, [chat.length, last?.text, last?.activity?.length, last?.steps, last?.sources, last?.error, last?.proposal, last?.script, last?.restart, answering]);
+  }, [chat.length, last?.text, last?.activity?.length, last?.steps, last?.visuals, last?.sources, last?.error, last?.proposal, last?.script, last?.restart, answering]);
   const jump = (byKeys: boolean) => {
     stick.current = true;
     // Going down is the person's choice: the question isn't brought back up under them after it.
@@ -282,6 +283,7 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean, area: RefObje
  */
 const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: { m: ChatMessage; last: boolean; fresh: boolean; board: BoardLinks | null; chatId: string | null; shown: ReadonlySet<string> }) {
   const inUnit = useTempText();
+  const unit = useTempUnit();
   const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
   if (m.report) return <ReportLine text={m.text} fresh={fresh} />;
@@ -296,6 +298,7 @@ const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: 
   const done = !m.pending;
   const read = [...(m.sources ?? []).map((x) => x.url), ...(m.links ?? []).map((l) => l.url)];
   const pages = pagesOf(m.sources);
+  const visuals = useMemo(() => cleanVisuals(m.visuals), [m.visuals]);
   // Words fade in only in an answer watched arriving: one already under way when Ask opens shows as it stands.
   return (
     <div className={`msg claude${last ? " is-last" : ""}${isNew}`}>
@@ -304,7 +307,7 @@ const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: 
       <div className="body">
         {/* Words that are only spaces don't count as written yet: Thinking's clock and steps carry on. */}
         <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} worked={m.worked} />
-        {text.trim() ? <Answer text={text} board={board} pages={pages} live={m.pending && fresh} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
+        {text.trim() || visuals.length ? <AnswerFlow text={m.text} visuals={visuals} board={board} pages={pages} live={m.pending && fresh} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
         {m.steps && <ol className="answer-list steps">{m.steps.map((s, i) => <li key={s}><Line text={inUnit(s)} board={board} pages={pages} />{at === i + 1 && <FirmwareRestart m={m} step={at} />}</li>)}</ol>}
         {m.links && <StepLinks links={m.links} />}
         {m.steps && m.firmwareSetup && !at && <FirmwareRestart m={m} />}
@@ -322,7 +325,7 @@ const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: 
         {m.script && <ScriptCard m={m} />}
         {m.error && done && <p className="msg-failed" role="note"><Warn /><span><ErrorWords text={m.error} /></span></p>}
         {m.stopped && done && <p className="msg-stopped">You stopped this answer.</p>}
-        {done && <Acts m={m} last={last} copy={text.trim() || m.steps ? copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links)) : null} />}
+        {done && <Acts m={m} last={last} copy={text.trim() || m.steps || visuals.length ? copyText(copyFlow(m.text, visuals, unit), m.steps?.map(inUnit), m.links && makerLinks(m.links)) : null} />}
       </div>
       </ReadCtx.Provider>
     </div>

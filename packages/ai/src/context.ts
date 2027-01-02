@@ -61,7 +61,7 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
   const computer = live && read ? data.computer?.({ by, chat: req.chatId ?? "device", tainted: () => taint.now(), ...(app ? { app } : {}) }) : undefined;
   const volts = data.cardVolts?.(id);
   const ctx: ChatContext = {
-    ...base, now, events, recordings, manuals, changes, ...(volts ? { volts } : {}), ...(data.history ? { history: () => data.history!(id) } : {}),
+    ...base, now, events, recordings, manuals, changes, ...(volts ? { volts } : {}), ...(data.history ? { history: (range) => data.history!(id, range) } : {}),
     ...(typeof req.tz === "string" && req.tz.length <= 64 ? { timeZone: req.tz } : {}),
     ...(live && Array.isArray(req.probes) ? { probes: req.probes } : {}),
     ...(live && Array.isArray(req.watches) ? { watches: cleanWatches(req.watches) } : {}),
@@ -71,6 +71,8 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     ...(live && Array.isArray(req.testResults) ? { tests: req.testResults.filter((t) => typeof t?.at === "number" && typeof t.line === "string").slice(0, 6).map((t) => ({ at: t.at, line: t.line.slice(0, 300) })) } : {}),
     ...(live && read ? { readNow: read } : live ? { readsOff: "Rig's helper on this PC can't look at its settings yet. Update Rig." } : {}),
     ...(computer ? { computer, computerTaint: taint } : {}),
+    readManualPage: (mid, n) => data.manualPage(id, mid, n),
+    ...(data.boardLayout ? { readLayout: async (maker, model) => (await data.boardLayout!(id, maker, model)).layout ?? null } : {}),
     ...(known ? {
       startRecording: (r) => data.record(id, r),
       readRecording: (rid) => data.recording(id, rid),

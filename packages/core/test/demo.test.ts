@@ -79,7 +79,7 @@ describe("demo history", () => {
       };
       // Memory ran 5 points higher before Atlas turned Widgets off, just after its restore point two weeks ago: 2291 windows.
       // The hot Wednesday evening warms more as it goes on, and the card holds itself a degree under its limit.
-      expect(await month("demo-atlas")).toEqual({ points: 4320, cpu: 205128, gpu: 204361, fan: 4910765, cpuLoad: 82417, mem: 141161 + 5 * 2291, busy: 648 });
+      expect(await month("demo-atlas")).toEqual({ points: 4320, cpu: 205600, gpu: 205298, fan: 4974105, cpuLoad: 83929, mem: 141449 + 5 * 2291, busy: 696 });
       expect(await month("demo-pebble")).toEqual({ points: 4320, cpu: 253682, gpu: 0, fan: 9662040, cpuLoad: 76781, mem: 259527, busy: 390 });
     } finally {
       if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
