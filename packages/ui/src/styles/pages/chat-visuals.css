@@ -28,3 +28,47 @@
   .viz-keys { display: grid; gap: 6px; }
   .viz-keys .viz-fig { margin-left: auto; }
 }
+
+/* Lists (Events, Space, Table). Events are the app's timeline rows, closer together and without rules: the line between
+   the dots already joins them. */
+.viz-events { margin: -8px 0; }
+.viz-events .rows.timeline > .row { grid-template-columns: minmax(0, 1fr); padding: 8px 0 8px 22px; border-top: 0; }
+.viz-events .row-main { flex-wrap: nowrap; gap: 14px; }
+.viz-events .row-time { width: 64px; padding-top: 1px; }
+.viz-events .row-time span { display: block; }
+.viz-events .rows.timeline > .row::before { top: 14px; width: 8px; height: 8px; background: var(--data-quiet); box-shadow: none; }
+.viz-events .rows.timeline > .row:not(:last-child)::after { top: 26px; bottom: -10px; left: 3.25px; }
+.viz-events .rows.timeline > .row:has(.viz-moment)::before { background: var(--hi); }
+.viz-moment { font-weight: 600; }
+.viz-times { color: var(--text-3); font-size: 13px; font-weight: 400; }
+
+.viz-free { margin: 0; color: var(--text-2); font-size: 14px; }
+.viz-free b { font-size: 20px; font-weight: 600; }
+.viz-free .is-look { color: var(--look-text); }
+/* The bar's free end is the card's own color, which would leave the bar with no end. */
+.viz .sbar > .sbar-free { background: var(--card-well); }
+.viz-parts { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: 14px; }
+.viz-parts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 16px; }
+.viz-parts b { font-weight: 400; }
+.viz-parts small { grid-column: 1 / -1; color: var(--text-3); font-size: 13px; overflow-wrap: anywhere; }
+.viz-parts .is-lead > :not(small) { color: var(--text); font-weight: 600; }
+
+.viz-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.viz-table :is(th, td) { padding: 7px 0 7px 20px; text-align: left; vertical-align: top; font-weight: 400; }
+.viz-table :is(th, td):first-child { padding-left: 0; }
+.viz-table thead th { padding-top: 0; color: var(--text-3); font: var(--t-label); vertical-align: bottom; }
+.viz-table tbody tr { border-top: 1px solid var(--line); }
+.viz-table tbody th { overflow-wrap: anywhere; }
+.viz-table .is-fig { text-align: right; }
+.viz-table td.is-fig { white-space: nowrap; }
+.viz-table td { color: var(--text-2); }
+.viz-table th small { display: none; color: var(--text-3); font-size: 13px; font-weight: 400; }
+/* The dot hangs in the card's margin, so the names stay in one line down. */
+.viz-table .is-lead th { position: relative; font-weight: 600; }
+.viz-table .is-lead th::before { content: ""; position: absolute; top: 14px; left: -12px; width: 6px; height: 6px; border-radius: 50%; background: var(--hi); }
+.viz-table .is-lead td { color: var(--text); }
+@container viz (max-width: 420px) {
+  .viz-table .is-wide { display: none; }
+  .viz-table th small { display: block; }
+  .viz-table :is(th, td) { padding-left: 12px; }
+}
