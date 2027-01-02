@@ -141,10 +141,10 @@ function folded(line: [number, number][], y0: number, y1: number) {
  * A mesh front facing +z, its dust filter behind it as real ones have: what's right behind it, the fans, shows faintly
  * and the rest of the inside doesn't. The filter is painted before the mesh (scene.ts facePanels keeps their order).
  */
-function meshFront(kit: Kit, geo: THREE.BufferGeometry, color: string) {
+function meshFront(kit: Kit, geo: THREE.BufferGeometry, color: string, op = 0.8) {
   const g = new THREE.Group();
   // The case's own colour, much darker, so its holes read darker than the steel round them in any theme.
-  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.05), { op: 0.8, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
+  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.05), { op, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
   filter.position.z = -0.012;
   // Little light gets in through mesh and filter: without this the gaps round the front fans drew stripes on the board.
   filter.castShadow = true;
@@ -165,7 +165,7 @@ function glassPanel(kit: Kit, h: number, d: number, color: string, op: number, b
   const cut = 0.003;
   const pane = new THREE.Mesh(new THREE.BoxGeometry(T, h - 2 * cut, d - 2 * cut), kit.M(color, { op, glass: true }));
   g.add(pane);
-  const edge = kit.M("#8fa39b", { op: 0.55, rough: 0.2 });
+  const edge = kit.M("#d3e0da", { op: 0.8, rough: 0.2 });
   for (const sy of [-1, 1]) g.add(span(-T / 2, T / 2, sy * (h / 2 - cut), sy * h / 2, -d / 2, d / 2, edge, 0));
   for (const sz of [-1, 1]) g.add(span(-T / 2, T / 2, -h / 2 + cut, h / 2 - cut, sz * (d / 2 - cut), sz * d / 2, edge, 0));
   if (border > 0) {
@@ -604,7 +604,19 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     panel(front, "+z", zf, rectRing(-W / 2, W / 2, base, H, [0.05, 0.05, 0.085, 0.085], 8), [rectRing(x0, x1, y0, y1, 0.06, 6)], 0.105, body, { r: 0.05, holeR: 0.016, seg: 6 });
     // Its back edge beside the door is dark: seen from behind through the seam it was a bright dotted line.
     front.add(span(-W / 2 + 0.0005, -W / 2 + 0.07, base + 0.012, H - 0.06, zf - 0.003, zf + 0.008, kit.M(light ? "#5a5c5f" : HOLE, { rough: 1 }), 0));
-    front.add(meshFront(kit, folded([[x0 - 0.004, z0], [ridge, z1], [x1 + 0.004, z0]], y0 - 0.004, y1 + 0.004), bodyColor));
+    front.add(meshFront(kit, folded([[x0 - 0.004, z0], [ridge, z1], [x1 + 0.004, z0]], y0 - 0.004, y1 + 0.004), bodyColor, c.fans.front ? 0.28 : 0.8));
+    if (c.fans.front) {
+      // The steel the fans screw to: through the mesh there's only them to see, each in its round opening, and not the white
+      // inside of the case. Black toward the mesh and the case's own color toward the inside.
+      const cf = mm(c.fans.size), y = (i: number) => H - 0.32 - cf / 2 - i * (cf + 0.06), open = [...Array(c.fans.front).keys()].map(y).filter((m) => m - cf / 2 > y0).map((m) => circleRing(-0.04, m, cf * 0.49));
+      const plate = flat(rectRing(x0, x1, y0, y1, 0.02), open);
+      for (const [s, m] of [[THREE.FrontSide, kit.M("#050506", { rough: 1, envI: 0 })], [THREE.BackSide, kit.M(bodyColor, { rough: 0.7, side: THREE.BackSide })]] as const) {
+        m.side = s;
+        const sheet = new THREE.Mesh(plate, m);
+        sheet.position.z = D / 2 - (s === THREE.FrontSide ? 0.019 : 0.031);
+        front.add(sheet);
+      }
+    }
     panel(front, "+z", z0 - 0.02, rectRing(ridge - 0.035, ridge + 0.035, y0 - 0.006, y1 + 0.006), [], 0.083, body, { r: 0.014, seg: 4 });
   }
 

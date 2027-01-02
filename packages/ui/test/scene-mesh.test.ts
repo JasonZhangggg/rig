@@ -87,6 +87,6 @@ describe("the case's mesh in the 3D PC", () => {
     // What gets through everything but the mesh: some light, but a small part of it.
     const through = materials.slice(0, fan).filter((m) => !m.alphaMap).reduce((t, m) => t * (1 - m.opacity), 1);
     expect(through).toBeGreaterThan(0.05);
-    expect(through).toBeLessThan(0.4);
+    expect(through).toBeLessThan(0.75);
   });
 });

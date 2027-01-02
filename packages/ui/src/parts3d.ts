@@ -162,17 +162,14 @@ function glassShader(m: THREE.MeshStandardMaterial, op: number) {
       .replace("#include <opaque_fragment>", `outgoingLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * diffuseColor.a * ${GLASS.haze.toFixed(3)}
         + (reflectedLight.directSpecular + reflectedLight.indirectSpecular) * saturate(diffuseColor.a / glassBase);
       {
-        // A tall soft light in the room, mirrored in the pane where its flat face puts it, so it slides across as the PC turns.
+        // One broad soft light in the room, mirrored in the pane where its flat face puts it, so it drifts across as the PC turns.
         vec3 at = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz, away = normalize(at - cameraPosition);
         vec3 face = normalize((vec4(normal, 0.0) * viewMatrix).xyz), back = reflect(away, face);
         vec3 side = abs(face.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-        float far = 14.0 / max(0.12, dot(back, face));
-        vec3 on = at + back * far;
-        // A wide soft light and a narrow one beside it, their edges clean: between them the pane is perfectly clear.
-        float s = mod(dot(on, side) + on.y * 0.8 + 10.6, 22.0), soft = 0.05 + fwidth(s) * 0.75;
-        soft = min(soft, 0.4);
-        float lit = smoothstep(0.0, soft, s) * (1.0 - smoothstep(3.0, 3.0 + soft, s)) + 0.7 * smoothstep(3.7, 3.7 + soft, s) * (1.0 - smoothstep(4.4, 4.4 + soft, s));
-        lit *= mix(0.3, 1.0, smoothstep(0.0, 1.0, at.y / gleamTop));
+        vec3 on = at + back * 4.0 / max(0.2, dot(back, face));
+        // One clean edge and a long fade: a second edge, or an even fill, reads as a stripe painted on.
+        float s = mod(dot(on, side) + on.y * 0.7 - 1.6, 8.0);
+        float lit = smoothstep(0.0, 0.1 + fwidth(s), s) * pow(1.0 - smoothstep(0.1, 3.0, s), 1.8) * smoothstep(0.25, 1.05, at.y / gleamTop);
         float graze = pow(1.0 - saturate(dot(-away, face)), 3.0);
         outgoingLight += gleam * lit * (1.0 + 4.0 * graze) * saturate(diffuseColor.a / glassBase);
       }
@@ -183,7 +180,7 @@ function glassShader(m: THREE.MeshStandardMaterial, op: number) {
 }
 /** How much of glass's own lit color shows over what's behind it, as a share of its tint, and how much of the room it
  *  reflects: enough for a faint sheen of the studio's lights, not so much that the room's grey veils a dark case's inside. */
-export const GLASS = { haze: 0.12, env: 0.18 };
+export const GLASS = { haze: 0.12, env: 0.04 };
 
 // ---------- textures ----------
 const texCache = new Map<string, THREE.Texture>();

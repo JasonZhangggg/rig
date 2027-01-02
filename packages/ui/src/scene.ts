@@ -83,6 +83,8 @@ export interface SceneTheme {
   outside?: string;
   /** How much of it the case's top, its sides and its front get, and how bright the line along its rounded edges is. */
   faces?: [top: number, side: number, front: number, edge: number];
+  /** How far that light falls off from front to back, how much the case's outline darkens (a white case on a white page), and how bright the edges of the parts inside are. */
+  lines?: [sweep: number, outline: number, parts: number];
   /** How much the light outside the PC falls off from its top to its feet, 0 to 1. */
   fall?: number;
   /** On a dark page a shadow can't show, so the PC stands in a faint pool of light instead: how bright it is. */
@@ -320,6 +322,7 @@ export function createScene(
     GI.giOut.value.set(theme().outside ?? "#ffffff").lerp(WHITE, alone);
     GI.giFallBy.value = by + (0.72 - by) * alone;
     GI.giFaces.value.set(...(theme().faces ?? [1, 1, 1, 0])).lerp(EVEN, alone);
+    GI.giLines.value.set(...(theme().lines ?? [0, 0, 0])).multiplyScalar(1 - alone);
     under.visible = alone > 0.5 && !theme().pool && fade.kept !== "motherboard";
     if (alone < 0.5) { GI.giFall.value.set(0, 1 / Math.max(1, inside.box.max.y), 0, 0); overOf = ""; return; }
     const key = `${root.uuid} ${fade.kept}`;
@@ -338,7 +341,7 @@ export function createScene(
     }
     GI.giFall.value.set(toLight.x * k, toLight.y * k, toLight.z * k, -lo * k);
   }
-  scene.onAfterRender = () => { GI.giAmount.value = 0; GI.giFallBy.value = 0; GI.giOut.value.copy(WHITE); GI.giFaces.value.copy(EVEN); };
+  scene.onAfterRender = () => { GI.giAmount.value = 0; GI.giFallBy.value = 0; GI.giOut.value.copy(WHITE); GI.giFaces.value.copy(EVEN); GI.giLines.value.set(0, 0, 0); };
   let baked = false, lighting = false, exposure = 1;
   const baker = createBaker((b, done) => { inside.volume?.to(b); baked = done; lighting = true; invalidate(); });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));
