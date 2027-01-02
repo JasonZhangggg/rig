@@ -1,0 +1,31 @@
+# Throwaway: pictures of what Ask draws, for review. Lives only on claude/ask-visuals-shots.
+name: Ask visuals screenshots
+on:
+  push:
+    branches: [claude/ask-visuals-shots]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Browser
+        run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: pnpm --filter @rig/web build
+      - name: Shoot
+        run: |
+          (cd apps/web && npx vite preview --port 4173 --strictPort &) ; sleep 5
+          cp .github/shots/shots.mjs .github/shots/asks.json /tmp/pw/ && rm -rf shots && mkdir -p shots
+          OUT=$PWD/shots node /tmp/pw/shots.mjs 2>&1 | tee shots/log.txt
+      - name: Save the shots on the branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f shots && git commit -qm "Shots" && git push origin HEAD:claude/ask-visuals-shots
