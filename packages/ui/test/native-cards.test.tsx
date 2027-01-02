@@ -22,31 +22,57 @@ function show(p: Proposal, more: Partial<ChangeCardsProps> = {}) {
   return on;
 }
 const button = (name: string | RegExp) => screen.queryByRole("button", { name });
+/** What the card says beside one of its labels: "Changes", "Undo", "Risk". */
 const glance = (dt: string) => screen.getByText(dt, { selector: "dt" }).nextElementSibling!.textContent;
-const changes = (name = "What changes") => within(screen.getByRole("list", { name })).getAllByRole("listitem").map((li) => li.textContent);
+/** Each value as it reads on the card: "Game recording: On → Off". */
+const changes = (name = "What it changes", at = within(document.body)) => within(at.getByRole("list", { name })).getAllByRole("listitem").map(seen);
+/** The words on screen, without the ones only a screen reader gets. */
+function seen(el: HTMLElement) {
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(".sr-only").forEach((x) => x.remove());
+  return copy.textContent;
+}
+/** What opens under "Details": the full places, and what Rig read. */
+const details = () => screen.getByText("Details", { selector: "summary" }).closest("details")!;
+/** Apply wakes up a moment after what runs is in view, so this waits for it. */
+const wakes = (b: HTMLButtonElement) => waitFor(() => expect(b.disabled).toBe(false));
+/** Past the moment Apply waits, so a button still off then is off for another reason. */
+const aMoment = () => act(async () => { await new Promise((r) => setTimeout(r, 600)); });
 /** A proposal of one native op, before Rig has read the current settings. */
 const unread = (op: NativeOp): Proposal => ({ id: "p", title: "A change", steps: [{ kind: "native", op }], tier: 2, rows: [], status: "waiting", previews: [] });
 
-beforeEach(() => { location.hash = ""; localStorage.clear(); });
+beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollBy = () => {}; });
 afterEach(() => cleanup());
 
 describe("a settings file card", () => {
-  it("shows the file, each value before and after from Rig's read, and its tier", () => {
-    show(demoProposal(card("fileEdit")));
-    expect(screen.getByRole("heading", { name: "Changes 2 values in GameUserSettings.ini" })).toBeTruthy();
-    // Tier 1: Rig saves the file first, so the card says low risk, not the amber Check first riskier changes get.
-    expect(screen.getByText("Low risk").className).toBe("chip ok");
-    expect(glance("What changes")).toContain("GameUserSettings.ini");
-    expect(glance("What changes")).toContain("C:\\Users\\Sam\\AppData\\Local\\Pal\\Saved\\Config\\Windows\\GameUserSettings.ini");
-    expect(changes()).toEqual([
-      "/Script/Engine.GameUserSettings › bUseVSync:True→ changed to False",
-      "/Script/Engine.GameUserSettings › FrameRateLimit:0.000000→ changed to 141.000000",
+  it("shows the file, each value before and after from Rig's read, and its risk, with the full places open before Apply", async () => {
+    const on = show(demoProposal(card("fileEdit")));
+    expect(screen.getByRole("heading", { name: "Change 2 values in GameUserSettings.ini" })).toBeTruthy();
+    expect(changes()).toEqual(["bUseVSync: True → False", "FrameRateLimit: 0.000000 → 141.000000"]);
+    // Tier 1: Rig saves the file first, so the card says low, not the medium that riskier changes get.
+    expect(glance("Risk")).toMatch(/^Low\.Rig changes only the text of the values listed and saves a copy of the file first/);
+    expect(glance("Undo")).toBe("Yes. Rig keeps how it was, and Undo puts it back.");
+    expect(glance("Claude says")).toMatch(/^Turns off vsync and caps Palworld/);
+    expect(screen.queryByText("What it does")).toBeNull();
+    expect(screen.queryByText("Change script")).toBeNull();
+    // The first press only opens the whole path, each place in the file and the lines that change.
+    expect(details().open).toBe(false);
+    expect(button("Apply")).toBeNull();
+    fireEvent.click(button("Review")!);
+    expect(details().open).toBe(true);
+    const full = within(details());
+    expect(details().textContent).toContain("C:\\Users\\Sam\\AppData\\Local\\Pal\\Saved\\Config\\Windows\\GameUserSettings.ini");
+    expect(changes("What changes", full)).toEqual([
+      "/Script/Engine.GameUserSettings › bUseVSync:True→False",
+      "/Script/Engine.GameUserSettings › FrameRateLimit:0.000000→141.000000",
     ]);
-    expect(glance("How risky")).toMatch(/^Low\.Rig changes only the text of the values listed and saves a copy of the file first/);
-    expect(glance("Can it be undone")).toBe("Yes. Rig keeps how it was, and Undo puts it back.");
-    expect(screen.getByRole("region", { name: "The lines that change (on Atlas)" }).textContent).toContain("+ bUseVSync=False");
-    expect(screen.getByText(/Turns off vsync and caps Palworld/).textContent).toMatch(/\(the AI's words\)$/);
-    expect(screen.queryByLabelText("Change script")).toBeNull();
+    expect(full.getByRole("region", { name: "The lines that change (on Atlas)" }).textContent).toContain("+ bUseVSync=False");
+    const apply = button("Apply") as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    await wakes(apply);
+    expect(on.onCommandStep).not.toHaveBeenCalled();
+    fireEvent.click(apply);
+    expect(on.onCommandStep.mock.calls).toEqual([[0, "apply"]]);
   });
 
   it("says in its own words why it won't edit a browser profile", () => {
@@ -54,28 +80,30 @@ describe("a settings file card", () => {
     expect(screen.getByRole("heading", { name: "Rig won't make this change" })).toBeTruthy();
     expect(screen.getByText(/^Rig never edits sign-in, key or browser profile files\./)).toBeTruthy();
     expect(screen.queryByText(/saved passwords/)).toBeNull();
-    expect(button(/Apply|Review|Read current settings/)).toBeNull();
+    expect(button(/Apply|Review/)).toBeNull();
     fireEvent.click(button("Show me the steps")!);
     expect(on.onSteps).toHaveBeenCalledWith(0);
   });
 
   it("says when it adds a key or reaches past your own folders, and asks more for it", () => {
-    show(unread({ name: "fileEdit", does: "Turns off the intro.", path: "C:\\Users\\Public\\Game\\settings.json", format: "json", edits: [{ at: ["intro"], value: false, add: true }] }));
-    const risk = glance("How risky");
+    const on = show(unread({ name: "fileEdit", does: "Turns off the intro.", path: "C:\\Users\\Public\\Game\\settings.json", format: "json", edits: [{ at: ["intro"], value: false, add: true }] }));
+    const risk = glance("Risk");
     expect(risk).toMatch(/^Medium\./);
     expect(risk).toContain("It adds a key the file may not have yet");
     expect(risk).toContain("The file isn't in your own folders");
-    expect(changes()).toEqual(["intro:As it is now→ changed to false"]);
-    expect(button("Read current settings")).toBeTruthy();
+    expect(changes()).toEqual(["intro: As it is now → false"]);
+    // Nothing has been read, so Review reads first, and there is nothing to apply until it has.
+    fireEvent.click(button("Review")!);
+    expect(on.onCommandStep.mock.calls).toEqual([[0, "read"]]);
+    expect(button("Apply")).toBeNull();
   });
 });
 
 describe("a download card", () => {
   it("shows the maker's site, where Rig keeps the file, the checksum and that Rig never runs it", () => {
     show(demoProposal(card("download")));
-    expect(screen.getByRole("heading", { name: "Downloads amd_chipset_am5.zip from download.msi.com" })).toBeTruthy();
-    expect(screen.getByText("Check first")).toBeTruthy();
-    const what = glance("What changes")!;
+    expect(screen.getByRole("heading", { name: "Download amd_chipset_am5.zip from download.msi.com" })).toBeTruthy();
+    const what = glance("Changes")!;
     expect(what).toContain("From download.msi.com");
     expect(what).toContain("https://download.msi.com/dvr_exe/mb/amd_chipset_am5.zip");
     expect(what).toContain("C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5.zip");
@@ -83,16 +111,16 @@ describe("a download card", () => {
     expect(what).toContain("Maker's checksum Listed on the maker's page");
     expect(what).toContain("SHA-256 5d2c7a9e41b0");
     expect(what).toContain("AMD chipset driver for the MAG B650 TOMAHAWK WIFI (Claude's words)");
-    expect(changes()).toEqual(["amd_chipset_am5.zip:Not downloaded yet→ changed to Downloaded, checked and kept"]);
-    expect(glance("How risky")).toMatch(/It never runs it/);
-    expect(glance("Can it be undone")).toBe("Yes. Undo deletes the file Rig kept and what it unpacked. A file that changed since stays.");
+    expect(changes("What changes")).toEqual(["amd_chipset_am5.zip:Not downloaded yet→Downloaded, checked and kept"]);
+    expect(glance("Risk")).toMatch(/^Medium\..*It never runs it/);
+    expect(glance("Undo")).toBe("Yes. Undo deletes the file Rig kept and what it unpacked. A file that changed since stays.");
     expect(screen.getByText(/It keeps it only if its checksum is the one the maker's page lists and it's signed by a maker Rig knows; otherwise Rig deletes it\. Rig never runs a file it downloads\./)).toBeTruthy();
   });
 
   it("says so when the maker's page lists no checksum, and still asks for a signature", () => {
     const { sha256: _s, ...op } = demoDownloadCard.op as NativeOp & { sha256?: string };
     show(unread(op as NativeOp));
-    expect(glance("What changes")).toContain("Maker's checksum None listed");
+    expect(glance("Changes")).toContain("Maker's checksum None listed");
     expect(screen.getByText(/It keeps it only if it's signed by a maker Rig knows/)).toBeTruthy();
   });
 
@@ -102,7 +130,7 @@ describe("a download card", () => {
     cleanup();
     show(unread({ ...demoDownloadCard.op, url: "https://download.msi.com.evil.example/amd_chipset_am5.zip" } as NativeOp));
     expect(screen.getByText(/Rig only downloads from the makers' own sites on its list/)).toBeTruthy();
-    expect(button("Apply")).toBeNull();
+    expect(button(/Apply|Review|^Download/)).toBeNull();
   });
 
   it("says the size, the checksum result and who signed it once it ran, and offers to delete it", () => {
@@ -124,21 +152,23 @@ describe("a download card", () => {
 describe("an installer card", () => {
   it("is red, names the file Rig downloaded and what Rig checked, and says Rig can't undo it", () => {
     show(demoProposal(card("runInstaller")));
-    expect(screen.getByRole("heading", { name: "Runs the installer AMD_Chipset_Software.exe" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Run the installer AMD_Chipset_Software.exe" })).toBeTruthy();
     expect(screen.getByText("This runs an installer, and Rig can't undo what it does.")).toBeTruthy();
-    const what = glance("What changes")!;
+    const what = glance("Changes")!;
     expect(what).toContain("AMD chipset driver for the MAG B650 TOMAHAWK WIFI (Claude's words)");
     expect(what).toContain("C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\\AMD_Chipset_Software.exe");
-    expect(changes()).toEqual(["AMD_Chipset_Software.exe:Downloaded, not run yet→ changed to Starts once you approve"]);
-    expect(glance("Can it be undone")).toBe("No. Rig can't undo what an installer does. Uninstall it from Windows' Apps list, or go back to the restore point Rig makes first.");
+    expect(changes("What changes")).toEqual(["AMD_Chipset_Software.exe:Downloaded, not run yet→Starts once you approve"]);
+    expect(details().open).toBe(true);
+    expect(glance("Undo")).toBe("No. Rig can't undo what an installer does. Uninstall it from Windows' Apps list, or go back to the restore point Rig makes first.");
     expect(screen.getByText(/Rig makes a restore point first, then starts the installer with nothing added of its own, behind Windows' permission prompt/)).toBeTruthy();
     expect(screen.getByRole("region", { name: "The file Rig checked (on Atlas)" }).textContent).toContain("Signed by Advanced Micro Devices, Inc., as when Rig downloaded it.");
   });
 
-  it("is still offered after the chat read the maker's page, and asks for the typed word", () => {
+  it("is still offered after the chat read the maker's page, and asks for the typed word", async () => {
     const on = show({ ...demoProposal(card("runInstaller")), tainted: true }, { tainted: true });
     expect(screen.getByText(/suggested after reading outside text/)).toBeTruthy();
     const apply = button("Apply") as HTMLButtonElement;
+    await aMoment();
     expect(apply.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(/to turn on Apply/), { target: { value: "install" } });
     expect(apply.disabled).toBe(false);
@@ -149,7 +179,7 @@ describe("an installer card", () => {
   it("refuses a file outside Rig's downloads folder, and one that isn't an installer", () => {
     show(unread({ ...demoInstallerCard.op, place: "C:\\Windows\\System32\\cmd.exe" } as NativeOp));
     expect(screen.getByRole("heading", { name: "Rig won't make this change" })).toBeTruthy();
-    expect(button("Apply")).toBeNull();
+    expect(button(/Apply|Review/)).toBeNull();
     cleanup();
     show(unread({ ...demoInstallerCard.op, place: "C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\\install.bat" } as NativeOp));
     expect(screen.getByText(/Rig only starts an installer: a file ending in \.exe or \.msi/)).toBeTruthy();
@@ -157,21 +187,25 @@ describe("an installer card", () => {
 
   it("says how the installer ended once it ran, and offers no Undo", () => {
     show(demoProposal(card("runInstaller")), { outcomes: [{ apply: demoApply(card("runInstaller")) }] });
-    expect(screen.getByRole("status").textContent).toBe("Rig started AMD_Chipset_Software.exe. The installer finished without an error (exit code 0).");
+    // Rig can't check what an installer did, so the card says only that it ran.
+    expect(screen.getAllByRole("status").map((x) => x.textContent)).toEqual(["It ran.", "Rig started AMD_Chipset_Software.exe. The installer finished without an error (exit code 0)."]);
+    expect(screen.queryByText(/It worked/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "What changed" })).toBeNull();
     expect(button("Undo")).toBeNull();
   });
 });
 
 describe("a Safe Mode card", () => {
-  it("says what happens at the next restart, that Rig doesn't restart, how to turn it off, and asks for the recovery key", () => {
+  it("says what happens at the next restart, that Rig doesn't restart, how to turn it off, and asks for the recovery key", async () => {
     const on = show(demoProposal(card("safeMode")));
-    expect(screen.getByRole("heading", { name: "Turns on Safe Mode at the next start" })).toBeTruthy();
-    expect(screen.getByText("This makes your PC start in Safe Mode.")).toBeTruthy();
-    expect(changes()).toEqual(["Next restart:Windows as usual→ changed to Safe Mode"]);
+    expect(screen.getByRole("heading", { name: "Turn on Safe Mode, until it's turned off" })).toBeTruthy();
+    expect(screen.getByText("This makes your PC start in Safe Mode every time, until it's turned off.")).toBeTruthy();
+    expect(changes()).toEqual(["Next restart: Windows as usual → Safe Mode"]);
     expect(screen.getByText(/In Safe Mode most apps don't start, Rig's helper among them.*Rig won't restart the PC; you do\./)).toBeTruthy();
     expect(screen.getByText(/open Rig after the restart and use its card, or open System Configuration \(msconfig\), go to Boot and untick Safe boot/)).toBeTruthy();
     expect(screen.getByText("Drive encryption (BitLocker) is on. Windows may ask for its recovery key at the next start.")).toBeTruthy();
     const apply = button("Apply") as HTMLButtonElement;
+    await aMoment();
     fireEvent.change(screen.getByLabelText(/to turn on Apply/), { target: { value: "safe" } });
     expect(apply.disabled).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: "I have my BitLocker recovery key." }));
@@ -180,10 +214,11 @@ describe("a Safe Mode card", () => {
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
   });
 
-  it("is still offered after the chat read outside text, and asks for the typed word", () => {
+  it("is still offered after the chat read outside text, and asks for the typed word", async () => {
     const on = show({ ...demoProposal(card("safeMode")), tainted: true }, { tainted: true });
     expect(screen.getByText(/suggested after reading outside text/)).toBeTruthy();
     const apply = button("Apply") as HTMLButtonElement;
+    await aMoment();
     fireEvent.click(screen.getByRole("checkbox", { name: "I have my BitLocker recovery key." }));
     expect(apply.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(/to turn on Apply/), { target: { value: "safe" } });
@@ -194,7 +229,8 @@ describe("a Safe Mode card", () => {
 
   it("says Windows starts in Safe Mode next once it ran, and that Rig didn't restart it", () => {
     show(demoProposal(card("safeMode")), { outcomes: [{ apply: demoApply(card("safeMode")) }] });
-    expect(screen.getByRole("status").textContent).toMatch(/^Windows starts in Safe Mode at the next restart\. Rig didn't restart it\./);
+    expect(screen.getByText(/^Windows starts in Safe Mode at the next restart\. Rig didn't restart it\./)).toBeTruthy();
+    expect(changes("What changed")).toEqual(["Next restart: Windows as usual → Safe Mode (minimal)"]);
     expect(button("Undo")).toBeTruthy();
   });
 });
@@ -202,18 +238,18 @@ describe("a Safe Mode card", () => {
 describe("a graphics setting card", () => {
   it("shows the setting's plain name, the program, and its value now and after", () => {
     show(demoProposal(card("gpu")));
-    expect(screen.getByRole("heading", { name: "Changes Low latency mode for cyberpunk2077.exe" })).toBeTruthy();
-    expect(glance("What changes")).toContain("Setting Low latency mode");
-    expect(glance("What changes")).toContain("Program cyberpunk2077.exe");
-    expect(changes()).toEqual(["Low latency mode:Off: the game decides→ changed to On: at most one frame waits"]);
+    expect(screen.getByRole("heading", { name: "Change Low latency mode for cyberpunk2077.exe" })).toBeTruthy();
+    expect(details().textContent).toContain("Setting Low latency mode");
+    expect(details().textContent).toContain("Program cyberpunk2077.exe");
+    expect(changes()).toEqual(["Low latency mode: Off: the game decides → On: at most one frame waits"]);
     expect(screen.getByRole("region", { name: "NVIDIA's settings now (on Atlas)" }).textContent).toContain("(the driver's default)");
   });
 
   it("says all programs when it's for the whole PC", () => {
     show(unread({ name: "gpu", vendor: "nvidia", setting: "vsync", value: "off", does: "Turns off vertical sync everywhere." }));
-    expect(screen.getByRole("heading", { name: "Changes Vertical sync for all programs" })).toBeTruthy();
-    expect(glance("What changes")).toContain("Program All programs");
-    expect(changes()).toEqual(["Vertical sync:As it is now→ changed to Off"]);
+    expect(screen.getByRole("heading", { name: "Change Vertical sync for all programs" })).toBeTruthy();
+    expect(details().textContent).toContain("Program All programs");
+    expect(changes()).toEqual(["Vertical sync: As it is now → Off"]);
   });
 });
 
@@ -222,22 +258,25 @@ describe("an app window card", () => {
 
   it("shows the app, the path and the value now and after in the app's words, on a red card", () => {
     show(demoProposal(screenCard()), { canApply: false });
-    expect(screen.getByRole("heading", { name: "Changes a setting in NVIDIA Control Panel" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Change a setting in NVIDIA Control Panel" })).toBeTruthy();
     expect(screen.getByText("Can't promise an undo")).toBeTruthy();
     expect(screen.getByRole("note").textContent).toContain("Rig can't promise to undo this.");
-    expect(glance("What changes")).toContain("App NVIDIA Control Panel");
-    expect(glance("What changes")).toContain("Path Change resolution › Output dynamic range (names and values in the app's own words)");
-    expect(changes()).toEqual(["Output dynamic range:Limited→ changed to Full"]);
-    expect(glance("How risky")).toMatch(/^High\./);
-    expect(glance("Can it be undone")).toMatch(/^Not for sure\. Undo walks the same path/);
+    // A red card keeps its details open from the start.
+    expect(details().open).toBe(true);
+    expect(details().textContent).toContain("App NVIDIA Control Panel");
+    expect(details().textContent).toContain("Path Change resolution › Output dynamic range (names and values in the app's own words)");
+    expect(changes()).toEqual(["Output dynamic range: Limited → Full"]);
+    expect(glance("Risk")).toMatch(/^High\./);
+    expect(glance("Undo")).toMatch(/^Not for sure\. Undo walks the same path/);
     expect(screen.getByText(/Rig will click through NVIDIA Control Panel's window to set it/).textContent).toContain("A Stop bar shows at the top of the screen while it does");
     expect(screen.getByText("Changes are made in the Rig app on Atlas. Open Rig there to apply this.")).toBeTruthy();
     expect(button("Apply")).toBeNull();
   });
 
-  it("asks for the card's word before Apply, on the PC", () => {
+  it("asks for the card's word before Apply, on the PC", async () => {
     show(demoProposal(screenCard()));
     const apply = button("Apply") as HTMLButtonElement;
+    await aMoment();
     expect(apply.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(/Type permanent/), { target: { value: "permanent" } });
     expect(apply.disabled).toBe(false);
@@ -254,9 +293,9 @@ describe("an app window card", () => {
 
   it("says what Rig set once it ran, and that undo walks the same path, as the card said before", () => {
     show(demoProposal(screenCard()), { outcomes: [{ apply: demoApply(screenCard()) }] });
-    expect(screen.getByText("Applied")).toBeTruthy();
+    expect(screen.getByText("It worked. Rig checked it afterwards.")).toBeTruthy();
     expect(screen.getByText("Rig set Output dynamic range to Full in NVIDIA Control Panel and read it back.")).toBeTruthy();
-    expect(changes("What changed")).toEqual(["Output dynamic range:Limited→ changed to Full"]);
+    expect(changes("What changed")).toEqual(["Output dynamic range: Limited → Full"]);
     expect(screen.getByText(walksBack)).toBeTruthy();
     expect(screen.queryByText(/the way Rig read it before/)).toBeNull();
     expect(button("Undo")).toBeTruthy();
@@ -286,18 +325,20 @@ describe("a firmware setting card", () => {
 
   it("shows the setting, the maker, now and after, that it applies at the next restart, and the BitLocker line", () => {
     show(demoProposal(sealed()));
-    expect(screen.getByRole("heading", { name: "Changes Virtualization (Intel VT-x or AMD-V) in firmware" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Change Virtualization (Intel VT-x or AMD-V) in firmware" })).toBeTruthy();
     expect(screen.getByText("This changes a firmware setting.")).toBeTruthy();
-    expect(glance("What changes")).toContain("Maker Dell");
-    expect(changes()).toEqual(["Virtualization (Intel VT-x or AMD-V):Off→ changed to On"]);
+    expect(details().open).toBe(true);
+    expect(details().textContent).toContain("Maker Dell");
+    expect(changes()).toEqual(["Virtualization (Intel VT-x or AMD-V): Off → On"]);
     expect(screen.getByText(/It applies at the next restart\. Rig won't restart the PC for you\./)).toBeTruthy();
     expect(screen.getByText("Drive encryption (BitLocker) is on. Windows may ask for its recovery key at the next start.")).toBeTruthy();
-    expect(glance("Can it be undone")).toBe("Yes. Undo sets the old value back, and that also applies at the next restart.");
+    expect(glance("Undo")).toBe("Yes. Undo sets the old value back, and that also applies at the next restart.");
   });
 
-  it("turns on Apply only once the word is typed and the recovery key box is ticked", () => {
+  it("turns on Apply only once the word is typed and the recovery key box is ticked", async () => {
     const on = show(demoProposal(sealed()));
     const apply = button("Apply") as HTMLButtonElement;
+    await aMoment();
     fireEvent.change(screen.getByLabelText(/to turn on Apply/), { target: { value: "firmware" } });
     expect(apply.disabled).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: "I have my BitLocker recovery key." }));
@@ -315,7 +356,7 @@ describe("a firmware setting card", () => {
   it("says Rig won't turn the security chip back off, and offers no Undo once it's on", () => {
     const c = { ...card("firmware"), op: { name: "firmware" as const, setting: "tpm", value: "on", does: "Turns on the security chip for Windows 11." }, read: "Security chip (TPM): Off\nDrive encryption on drive C: off\nMaker: HP", after: "Security chip (TPM): On\nDrive encryption on drive C: off\nMaker: HP" };
     show(demoProposal(c));
-    expect(glance("Can it be undone")).toBe("No. Rig won't turn Security chip (TPM) off again. You can in firmware setup.");
+    expect(glance("Undo")).toBe("No. Rig won't turn Security chip (TPM) off again. You can in firmware setup.");
     expect(screen.getByText("HP asks you to press a key at the next start to confirm.")).toBeTruthy();
     cleanup();
     show(demoProposal(c), { outcomes: [{ apply: demoApply(c) }] });
@@ -335,8 +376,8 @@ describe("a kind of change this Rig doesn't know", () => {
     const on = show(unread({ name: "refreshRate", does: "Sets the screen to 144 Hz.", hz: 144 } as unknown as NativeOp));
     expect(screen.getByRole("heading", { name: "Rig won't make this change" })).toBeTruthy();
     expect(screen.getByText(/This copy of Rig doesn't know this kind of change, so it won't make it\. Update Rig, then ask again\./)).toBeTruthy();
-    expect(screen.getByText("Claude says").parentElement!.textContent).toContain("Sets the screen to 144 Hz.");
-    expect(button(/Apply|Review|Read current settings/)).toBeNull();
+    expect(glance("Claude says")).toBe("Sets the screen to 144 Hz.");
+    expect(button(/Apply|Review/)).toBeNull();
     fireEvent.click(button("Show me the steps")!);
     expect(on.onSteps).toHaveBeenCalledWith(0);
   });
@@ -344,21 +385,28 @@ describe("a kind of change this Rig doesn't know", () => {
   it("is refused when Rig won't make it, with Rig's reason", () => {
     show(unread({ name: "gpu", vendor: "amd", setting: "vsync", value: "off", does: "Turns off vsync." } as unknown as NativeOp));
     expect(screen.getByText("Rig can only change NVIDIA's graphics settings for now.")).toBeTruthy();
-    expect(button("Read current settings")).toBeNull();
+    expect(button(/Apply|Review/)).toBeNull();
   });
 });
 
 describe("a proposal with commands and native steps", () => {
-  it("shows every step in order, and counts each one", () => {
+  it("shows every step in order, counts where it is, and opens only the one that's next", async () => {
     const parts = [demoProposal(card("registry")), demoProposal(card("gpu")), demoProposal(card("fileEdit"))];
-    const p: Proposal = { ...parts[0], steps: parts.flatMap((x) => x.steps), previews: parts.flatMap((x) => x.previews!) };
+    const p: Proposal = { ...parts[0], title: "Get ready for a game", steps: parts.flatMap((x) => x.steps), previews: parts.flatMap((x) => x.previews!) };
     const on = show(p);
-    const heads = screen.getAllByRole("heading").map((h) => h.textContent);
-    expect(heads).toEqual(["Changes a registry value", "Changes Low latency mode for cyberpunk2077.exe", "Changes 2 values in GameUserSettings.ini"]);
-    expect(screen.getAllByText(/^\d of 3$/).map((x) => x.textContent)).toEqual(["1 of 3", "2 of 3", "3 of 3"]);
-    expect(screen.getAllByText("Apply 1 of 3 first.")).toHaveLength(2);
-    fireEvent.click(button("Show what runs")!);
+    const box = within(screen.getByRole("region", { name: "Get ready for a game" }));
+    const steps = [...box.getByRole("list", { name: "Steps" }).children] as HTMLElement[];
+    expect(steps.map((li) => within(li).getByRole("heading").textContent)).toEqual(["Change one setting", "Change Low latency mode for cyberpunk2077.exe", "Change 2 values in GameUserSettings.ini"]);
+    expect(box.getByText("Step 1 of 3")).toBeTruthy();
+    expect(steps.map((li) => li.getAttribute("aria-current"))).toEqual(["step", null, null]);
+    // The steps after it have nothing to press until this one is settled.
+    expect(steps.map((li) => within(li).queryAllByRole("button").length > 0)).toEqual([true, false, false]);
+    fireEvent.click(button("Review")!);
     expect(on.onCommandStep).not.toHaveBeenCalled();
+    const apply = button("Apply step 1") as HTMLButtonElement;
+    await wakes(apply);
+    fireEvent.click(apply);
+    expect(on.onCommandStep.mock.calls).toEqual([[0, "apply"]]);
   });
 });
 
@@ -367,8 +415,8 @@ describe("after a native change", () => {
 
   it("shows each value before and after, and Undo", () => {
     const on = show(demoProposal(card("gpu")), { outcomes: [done("gpu")] });
-    expect(screen.getByText("Applied")).toBeTruthy();
-    expect(changes("What changed")).toEqual(["Low latency mode:Off: the game decides→ changed to On: at most one frame waits"]);
+    expect(screen.getByText("It worked. Rig checked it afterwards.")).toBeTruthy();
+    expect(changes("What changed")).toEqual(["Low latency mode: Off: the game decides → On: at most one frame waits"]);
     expect(screen.getByText("Undo puts it back the way Rig read it before.")).toBeTruthy();
     fireEvent.click(button("Undo")!);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "undo");
@@ -385,9 +433,10 @@ describe("after a native change", () => {
   it("shows a rollback and what Rig couldn't put back", () => {
     const apply = { outcome: "rolledBack" as const, result: { before: "", after: "", output: "", alsoChanged: [], touches: [] }, sentinels: [], error: "The file was in use.", left: ["GameUserSettings.ini"] };
     show(demoProposal(card("fileEdit")), { outcomes: [{ apply }] });
-    expect(screen.getByRole("status").textContent).toBe("Rig stopped this and put back what it had saved.");
-    expect(screen.getByText("It stopped with an error: The file was in use.")).toBeTruthy();
-    expect(screen.getByText("Rig couldn't put back").closest(".cc-fact")!.textContent).toContain("GameUserSettings.ini");
+    expect(screen.getByText("Didn't work")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("This didn't work. Rig put back what it had saved.");
+    expect(glance("Why")).toBe("The file was in use.");
+    expect(glance("Not put back")).toBe("Rig couldn't put these back:GameUserSettings.ini");
     expect(button("Undo")).toBeNull();
   });
 });
@@ -397,7 +446,7 @@ describe("on the website", () => {
     show(demoProposal(card("fileEdit")), { canApply: false });
     expect(changes()).toHaveLength(2);
     expect(screen.getByText("Changes are made in the Rig app on Atlas. Open Rig there to apply this.")).toBeTruthy();
-    expect(button("Show what runs")).toBeNull();
+    expect(button("Review")).toBeNull();
     expect(button("Apply")).toBeNull();
   });
 });
@@ -443,7 +492,7 @@ describe("applying a native step through the app", () => {
     expect(screen.getByRole("heading", { name: "Restarts into BIOS setup" })).toBeTruthy();
     expect(screen.getByText(/^Restarts this PC in one minute and opens its BIOS setup\./)).toBeTruthy();
     expect(screen.queryByText(/firmware setup/i)).toBeNull();
-    expect(changes()).toEqual(["Next restart:Starts Windows→ changed to Opens BIOS setup"]);
+    expect(changes("What changes")).toEqual(["Next restart:Starts Windows→Opens BIOS setup"]);
     fireEvent.click(restart);
     expect((await screen.findByRole("timer", {}, { timeout: 4000 })).textContent).toMatch(/^Restarting in (1:00|0:5\d)\. Save your work now\. BIOS setup opens next\.$/);
     fireEvent.click(screen.getByRole("button", { name: "Cancel restart" }));
@@ -463,7 +512,7 @@ describe("applying a native step through the app", () => {
     expect(link.href).toBe("https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/support");
     expect(link.target).toBe("_blank");
     expect(link.textContent).toContain("(opens in your browser)");
-    expect(await screen.findByRole("heading", { name: "Downloads amd_chipset_am5.zip from download.msi.com" }, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Download amd_chipset_am5.zip from download.msi.com" }, { timeout: 4000 })).toBeTruthy();
   });
 
   it("reads, applies and undoes from the card in the demo", async () => {
@@ -473,16 +522,15 @@ describe("applying a native step through the app", () => {
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: card("fileEdit").ask } });
     fireEvent.keyDown(box, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("button", { name: "Show what runs" }, { timeout: 4000 }));
-    expect(screen.getByText("This is exactly what changes on Atlas.")).toBeTruthy();
+    const review = await screen.findByRole("button", { name: "Review" }, { timeout: 4000 });
+    expect(screen.getByText("Next you see exactly what changes. Nothing changes yet.")).toBeTruthy();
+    fireEvent.click(review);
     const applyButton = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(applyButton.disabled).toBe(false));
     fireEvent.click(applyButton);
     expect(await screen.findByRole("list", { name: "What changed" }, { timeout: 4000 })).toBeTruthy();
-    expect(changes("What changed")).toEqual([
-      "/Script/Engine.GameUserSettings › bUseVSync:True→ changed to False",
-      "/Script/Engine.GameUserSettings › FrameRateLimit:0.000000→ changed to 141.000000",
-    ]);
+    expect(screen.getByText("It worked. Rig checked it afterwards.")).toBeTruthy();
+    expect(changes("What changed")).toEqual(["bUseVSync: True → False", "FrameRateLimit: 0.000000 → 141.000000"]);
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(await screen.findByText("Put back the way it was.", {}, { timeout: 4000 })).toBeTruthy();
   });
