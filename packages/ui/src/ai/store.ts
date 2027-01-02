@@ -92,7 +92,8 @@ export class AiStore {
       status = e instanceof AiUnavailable && "state" in e.status ? e.status : errorStatus(mode, e);
     }
     if (this.runs[mode] !== run) return status;
-    this.patch((s) => ({ checking: s.checking.filter((m) => m !== mode), ...(status ? { status: { ...s.status, [mode]: status } } : {}) }));
+    // A check that couldn't tell changes nothing an earlier one did tell: a sign-in under way keeps its steps on screen.
+    this.patch((s) => ({ checking: s.checking.filter((m) => m !== mode), ...(status && !(status.state === "error" && s.status[mode]) ? { status: { ...s.status, [mode]: status } } : {}) }));
     return status;
   }
 
