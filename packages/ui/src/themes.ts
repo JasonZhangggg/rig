@@ -13,10 +13,10 @@ export const sceneTheme: SceneTheme = {
   chip: "#1B1C1B", battery: "#303130", ssd: "#26331A", keys: "#2B2D31", trackpad: "#C6C7C4",
   screenBg: "#0B0C0F", screenPanel: "#232C3D", screenLine: "#6A7793",
   ...sceneColorsOf(defaultAppearance), highlight: "#8FBCFF", accent: "#D1D1D6",
-  hemi: 0.16, key: 3.0, rim: 0.7, fill: 0.22, edgeLight: 0, blackLevel: 0.007, darkCaseBlack: 0.012, exposure: 1.1, transparent: true, shadow: 0.62, edge: "#8E8E93", edgeOpacity: 0.35,
+  hemi: 0.16, key: 3.0, rim: 0.7, fill: 0.22, edgeLight: 0, blackLevel: 0.026, darkCaseBlack: 0.012, exposure: 1.1, transparent: true, shadow: 0.62, edge: "#8E8E93", edgeOpacity: 0.35,
   glow: 0, glowBlend: "normal", interior: 1.5, darkCaseFill: 1.5, finish: "real", inkLight: { hemi: 0.75, key: 1.8, rim: 0.6 },
   pageLight: { hemi: 0.72, key: 2.2, fill: 0.55, exposure: 1.0 },
-  inside: { sky: { top: 0.55, side: 0.36, floor: 0.22, key: { dir: [-0.62, 0.72, 0.31], cos: 0.88, glow: 15 } }, strip: 70, gain: 0.95 }, finishing: { shade: 0.9, bloom: 0, toe: 0.45 }, gleam: 0.075, fall: 0.06, faces: [0.94, 0.76, 0.66, 1.6], lines: [0, 0.35, 0.16],
+  inside: { sky: { top: 0.55, side: 0.36, floor: 0.22, key: { dir: [-0.62, 0.72, 0.31], cos: 0.88, glow: 15 } }, strip: 70, gain: 0.95 }, finishing: { shade: 0.9, bloom: 0, toe: 0.3 }, gleam: 0.075, fall: 0.06, faces: [0.94, 0.76, 0.66, 1.6], lines: [0, 0.35, 0.24],
   lamps: { color: "#ffffff", glow: 0.12, blades: 0.12 },
 };
 
@@ -28,10 +28,10 @@ export const sceneThemeDark: SceneTheme = {
   gpuShroud: "#242524", gpuBack: "#4A4C4A", gpuFanRing: "#6A6C6A", psu: "#1C1D1C", laptopShell: "#3A3A3C",
   chip: "#2A2B2A", trackpad: "#48484A",
   // The room is dark: an edge light draws the case's outline, and most of the light is the PC's own, from inside.
-  hemi: 0.05, key: 0.3, rim: 3, fill: 0.05, edgeLight: 0, blackLevel: 0.016, darkCaseBlack: undefined, exposure: 1, shadow: 0.85, edge: "#6A6A6E", edgeOpacity: 0.3,
+  hemi: 0.05, key: 0.3, rim: 3, fill: 0.05, edgeLight: 0, blackLevel: 0.022, darkCaseBlack: undefined, exposure: 1, shadow: 0.85, edge: "#6A6A6E", edgeOpacity: 0.3,
   glow: 0, glowBlend: "normal", interior: 2.2, darkCaseFill: 1.4, inkLight: { hemi: 1.05, key: 1.7, rim: 0.8 }, pageLight: undefined,
-  inside: { sky: { top: 0.05, side: 0.03, floor: 0.02, key: { dir: [-0.8, 0.5, 0.33], cos: 0.8, glow: 0.5 } }, strip: 84, tint: "#ecf1ff", gain: 1.75 }, finishing: { shade: 0.9, bloom: 0.6, toe: 0.1 }, gleam: 0.055, pool: 0.36, fall: 0.5, outside: "#cfd0d3", faces: [2.3, 0.74, 0.66, 3.2], lines: [1, 0, 0.14],
-  lamps: { color: "#cddcff", glow: 2.4, blades: 0.9 },
+  inside: { sky: { top: 0.05, side: 0.03, floor: 0.02, key: { dir: [-0.8, 0.5, 0.33], cos: 0.8, glow: 0.5 } }, strip: 84, tint: "#f3f6ff", gain: 1.75 }, finishing: { shade: 0.9, bloom: 0.6, toe: 0.1 }, gleam: 0.055, pool: 0.36, fall: 0.5, outside: "#dfe0e3", faces: [2.3, 0.95, 0.85, 2.8], lines: [1, 0, 0.14],
+  lamps: { color: "#dbe6ff", glow: 2.4, blades: 0.9 },
 };
 
 /** The 3D look in the theme and colors picked in Settings, Appearance. Heat follows the status colors. */

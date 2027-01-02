@@ -293,7 +293,7 @@ export function createScene(
   const rig = lightRig(scene);
   // The light inside this PC's case (gi/) belongs to this view alone, so its materials read it only while it draws:
   // another view (a close-up of the card or the board) drawn with the same kind of material is lit by its own studio.
-  const inside = { volume: null as LightShown | null, box: new THREE.Box3(), lamps: [] as Lamp[] };
+  const inside = { volume: null as LightShown | null, box: new THREE.Box3(), lamps: [] as Lamp[], shelf: 0 };
   const v3 = new THREE.Vector3();
   scene.onBeforeRender = (_r, _s, cam) => {
     facePanels(cam.position);
@@ -301,6 +301,8 @@ export function createScene(
     if (!v || inside.box.isEmpty()) return;
     GI.giLight.value = v.light; GI.giLean.value = v.lean;
     GI.giMin.value.fromArray(v.grid.min); GI.giMax.value.fromArray(v.grid.max); GI.giSize.value.fromArray(v.grid.n);
+    const row = (v.grid.max[1] - v.grid.min[1]) / (v.grid.n[1] - 1);
+    if (inside.shelf) GI.giShelf.value.set(inside.shelf, v.grid.min[1] + Math.ceil((inside.shelf - v.grid.min[1]) / row + 0.6) * row); else GI.giShelf.value.setScalar(-1e3);
     // Taken apart, the parts float: hard shadows of one on another would say they touch.
     rig.key.shadow.bias = state.explodeT > 0 ? -1 : -0.0004;
     fallOver();
@@ -690,7 +692,7 @@ export function createScene(
     const at = (id: string) => b.board.items.find((i) => i.id === id);
     const mid = (i: { u: number; v: number; w: number; h: number }) => new THREE.Vector3(mm(i.u + i.w / 2), -mm(i.v + i.h / 2), 0);
     const rearIo = b.board.items.find((i) => i.kind === "io"), plug24 = at("atx24");
-    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame }, {
+    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame, filter: (th.lamps?.glow ?? 0) > 1 ? 0.6 : 0.9 }, {
       slots: b.gpu ? gpuSlots(b.gpu) : 0, bracketTo: b.gpu && mid(at("pcie1") ?? PCIE1).y + CARD_UP + gpuBracket(b.gpu).y0, io: rearIo && { v: mm(rearIo.v), h: mm(rearIo.h) },
       boardW: mm(b.board.w), atx: plug24 && -mid(plug24).y, card: b.gpu && { z: -D / 2 + CARD_IN + gpuPlugAt(b.gpu), out: CARD_Z + mm(b.gpu.height) },
     });
@@ -710,6 +712,7 @@ export function createScene(
     // What takes the case's own light: everything between its panels' inner faces, never along one (AO_REACH), as far back
     // as the tray's face.
     inside.box.set(new THREE.Vector3(-W / 2 + 0.027, cs.floor + 0.0075, -D / 2 + 0.02), new THREE.Vector3(cs.surf + 0.07, H - 0.063, D / 2 - 0.035));
+    inside.shelf = cs.shroud;
     // Light strips tucked behind the door's frame, along its top and down its front edge. Real ones are there; the view doesn't draw them.
     const strip = th.inside?.strip ?? 0, tint = new THREE.Color(th.inside?.tint ?? "#ffffff"), white = (k: number): Vec3 => [k * tint.r, k * tint.g, k * tint.b];
     inside.lamps = [
@@ -1119,7 +1122,7 @@ export function createScene(
     LOOK.edgeStrength.value = th.edgeLight ?? 0;
     LOOK.blackLevel.value = th.blackLevel ?? 0;
     LOOK.gleam.value.setScalar(th.gleam ?? 0.07);
-    inside.box.makeEmpty(); inside.lamps = [];
+    inside.box.makeEmpty(); inside.lamps = []; inside.shelf = 0;
     baker.stop(); baked = false;
     inside.volume?.dispose(); inside.volume = null;
     exposure = th.exposure ?? 1;
@@ -1136,6 +1139,8 @@ export function createScene(
     const moving = new Set([...state.rotors.map((r) => r.rotor), ...[...state.drives.values()].flat()]);
     // (The board's pieces carry the id of the slot or header they belong to, which only the board's own close-up reads.)
     for (const e of state.entries) mergeStatic(e.obj, moving, pickable, ["id"]);
+    assembled = [];
+    root.traverse((o) => { if (o.userData.assembled) assembled.push(o); });
     gatherDrives();
     state.pickables = [...pickable] as THREE.Mesh[];
     stopSorting();
@@ -1501,9 +1506,12 @@ export function createScene(
     }
   }
 
+  /** Pieces that are only there while the PC is whole. */
+  let assembled: THREE.Object3D[] = [];
   function applyExplode(instant: boolean) {
     if (instant) state.explodeT = state.exploded ? 1 : 0;
     const t = easeInOut(state.explodeT);
+    for (const o of assembled) o.visible = t < 0.03;
     for (const e of state.entries) {
       const { basePos, offset } = e.obj.userData;
       e.obj.position.copy(basePos).addScaledVector(offset, t);

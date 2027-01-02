@@ -22,6 +22,8 @@ export const GI = {
   giFaces: { value: new THREE.Vector4(1, 1, 1, 0) },
   /** How far that light falls off from the case's front to its back, how much its outline darkens, and the line of light along the edges of the parts inside. */
   giLines: { value: new THREE.Vector3() },
+  /** The power supply's cover (y) and the lowest light worked out over it: what stands on it takes none from the dark underneath. */
+  giShelf: { value: new THREE.Vector2(-1e3, -1e3) },
 };
 const empty = (() => { const t = new THREE.Data3DTexture(new Uint16Array(4), 1, 1, 1); t.type = THREE.HalfFloatType; t.needsUpdate = true; return t; })();
 GI.giLight.value = GI.giLean.value = empty;
@@ -195,7 +197,7 @@ export const GI_PARS = `
 uniform highp sampler3D giLight;
 uniform highp sampler3D giLean;
 uniform vec3 giMin; uniform vec3 giMax; uniform vec3 giSize; uniform vec3 giBoxMin; uniform vec3 giBoxMax;
-uniform float giAmount; uniform float giGain; uniform vec3 giOut; uniform vec4 giFall; uniform float giFallBy; uniform vec4 giFaces; uniform vec3 giLines;
+uniform float giAmount; uniform float giGain; uniform vec3 giOut; uniform vec4 giFall; uniform float giFallBy; uniform vec4 giFaces; uniform vec3 giLines; uniform vec2 giShelf;
 uniform vec3 giStripA[ 2 ]; uniform vec3 giStripB[ 2 ]; uniform vec3 giStripGlow[ 2 ];
 float giFacing( float m, vec3 lean, vec3 n ) {
 	float len = length( lean ), r = min( 0.95, len / max( m, 1e-5 ) );
@@ -215,7 +217,11 @@ export const giFragment = (reach: number) => `
 		float k = giAmount * ( 1.0 - 0.85 * out_ );
 		// Read a little off the surface, clear of what's behind it.
 		vec3 cell = ( giMax - giMin ) / max( giSize - 1.0, vec3( 1.0 ) );
-		vec3 at = clamp( ( wp + wn * cell * 0.7 - giMin ) / ( giMax - giMin ), 0.0, 1.0 );
+		vec3 from = wp + wn * cell * 0.7;
+		if ( wp.y > giShelf.x - 0.005 ) from.y = max( from.y, giShelf.y );
+		// The wall behind the front fans: the gap they leave is a few dark, patchy spots, so it takes the light of the room in front of them.
+		if ( wn.z < - 0.7 && hi.z < 0.08 ) from.z -= 2.0 * cell.z;
+		vec3 at = clamp( ( from - giMin ) / ( giMax - giMin ), 0.0, 1.0 );
 		vec3 uvw = ( at * ( giSize - 1.0 ) + 0.5 ) / giSize;
 		vec4 L = texture( giLight, uvw ) * vec4( vec3( giGain ), 1.0 );
 		vec3 lean = texture( giLean, uvw ).xyz * giGain;
@@ -234,6 +240,10 @@ export const giFragment = (reach: number) => `
 			vec2 o = wp.yz + rd.yz * t, a = smoothstep( giBoxMin.yz - soft, giBoxMin.yz + soft, o ) * ( 1.0 - smoothstep( giBoxMax.yz - soft, giBoxMax.yz + soft, o ) );
 			open = max( open, a.x * a.y );
 		}
+		#endif
+		// Brushed metal always finds some of the room's light to mirror, or it's as black as the plastic beside it.
+		#ifdef STANDARD
+		open = max( open, 0.35 * metalnessFactor );
 		#endif
 		float len = length( lean );
 		vec3 hot = vec3( 0.0 );
@@ -255,7 +265,8 @@ export const giFragment = (reach: number) => `
 			}
 		}
 		#endif
-		hot /= 1.0 + 12.0 * length( fwidth( normal ) );
+		// A top seen edge on is a row of slots and ribs thinner than a pixel, each with its own shine.
+		hot *= smoothstep( 0.02, 0.3, saturate( dot( normal, normalize( vViewPosition ) ) ) ) / ( 1.0 + 12.0 * length( fwidth( normal ) ) );
 		reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, flat_, k );
 		reflectedLight.directDiffuse *= 1.0 - k;
 		// Black parts in front of black parts: what tells them apart is the light their rounded edges catch. Only on a tight curve
@@ -269,7 +280,7 @@ export const giFragment = (reach: number) => `
 		if ( giFaces.w > 0.0 ) {
 			// A box of one color in one soft light has no faces. A photographer's flags give each its own tone, and a gradient across it.
 			vec3 wn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), q = clamp( ( wp - giBoxMin ) / ( giBoxMax - giBoxMin ), 0.0, 1.0 ), sq = wn * wn;
-			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ) * mix( 1.0, 0.3 + 1.5 * q.z * q.z, giLines.x ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y ) * ( wn.z < 0.0 ? 1.25 : mix( 1.0, 1.4 - q.x, giLines.x ) );
+			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ) * mix( 1.0, 0.45 + 1.1 * q.z * q.z, giLines.x ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y ) * ( wn.z < 0.0 ? 1.25 : mix( 1.0, 1.4 - q.x, giLines.x ) );
 			float up_ = wn.y > 0.0 ? giFaces.x * ( 1.08 - 0.34 * q.x ) : 0.7;
 			fall *= ( sq.x * side_ + sq.y * up_ + sq.z * front_ ) * ( 1.0 - giLines.y * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.5 ) );
 			float bevel = smoothstep( 0.03, 0.2, 1.0 - max( abs( wn.x ), max( abs( wn.y ), abs( wn.z ) ) ) ) * saturate( 0.25 + wn.y + 0.35 * abs( wn.z ) ) * ( 1.0 - smoothstep( 0.45, 0.95, length( fwidth( nonPerturbedNormal ) ) ) );

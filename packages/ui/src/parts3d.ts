@@ -627,7 +627,7 @@ function rotorGeometry(look: FanLook, thick: number, size: number, hubR: number,
   const cap: [number, number][] = look.sticker ? [[hubR * 0.88, z1], [hubR * 0.87, z1 - 0.002], [0, z1 - 0.002]]
     : [[hubR * 0.76, z1 + e * 0.1], [hubR * 0.745, z1 - 0.005], [hubR * 0.715, z1 - 0.005], [hubR * 0.7, z1 + e * 0.16], [hubR * 0.45, z1 + e * 0.34], [hubR * 0.2, z1 + e * 0.43], [0, z1 + e * 0.45]];
   const list: [THREE.BufferGeometry, THREE.ColorRepresentation][] = [[turned([[0, z0], [hubR, z0], ...edge, ...cap], 48), hub]];
-  list.push([bladesGeometry(look.blades, hubR * 0.95, tipR, thick * 0.6, sweep, look.fill ?? 0.8, !look.ring && !look.pairs, size * 0.0135), look.blade]);
+  list.push([bladesGeometry(look.blades, hubR * 0.95, tipR, thick * (look.rgb ? 0.46 : 0.6), sweep, look.fill ?? 0.8, !look.ring && !look.pairs, size * 0.0135), look.blade]);
   const t = size * 0.006;
   const band = (half: number, from?: number, by?: number) => {
     const g = new THREE.LatheGeometry([[tipR - t, half], [tipR - t, -half], [tipR + t / 2, -half], [tipR + t / 2, half], [tipR - t, half]].map(([r, z]) => new THREE.Vector2(r, z)), by ? 12 : 64, from === undefined ? 0 : from + Math.PI / 2, by ?? Math.PI * 2);
@@ -669,6 +669,7 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
     g.add(frame);
     if (look.rgb) {
       const { duct, mouth } = fanRadii(size), cover = lamp(kit);
+      cover.userData.gain = 1.5;
       if ("emissiveMap" in cover) { (cover as THREE.MeshStandardMaterial).emissiveMap = ringGlow(); cover.userData.gain = 1.5; }
       // v runs round the flare's curve, from the lip in to the duct
       g.add(new THREE.Mesh(kept(`fan-rings|${size}|${thick}`, () => setUV(joined(mouths(size, thick)), (x, y) => [0.5, Math.asin(THREE.MathUtils.clamp((mouth + 0.002 - Math.hypot(x, y)) / (mouth + 0.002 - duct), 0, 1)) / (Math.PI / 2)])), cover));
@@ -2141,5 +2142,5 @@ const YZX = new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
 /** The default case and cooler fan when the model isn't known: frosted blades in a frame of its color, its corner pads a
  *  step nearer grey. */
 export const plainFan = (frame: string, blade = FROST): FanLook => ({
-  blades: 7, blade, frame, hub: frame, pads: `#${new THREE.Color(frame).lerp(new THREE.Color("#808388"), 0.2).getHexString()}`, sweep: -0.5, fill: 0.86,
+  blades: 9, blade, frame, hub: frame, pads: `#${new THREE.Color(frame).lerp(new THREE.Color("#808388"), 0.2).getHexString()}`, sweep: -0.5, fill: 0.86,
 });

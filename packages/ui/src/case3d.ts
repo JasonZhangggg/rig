@@ -11,7 +11,7 @@ import { circleRing, facing, press, rectRing, roundPoly, solid, type PressOpts, 
 
 export { makePsu } from "./psu3d";
 
-export interface CaseColors { caseColor: string; glass: string; glassOpacity: number; trim: string; fanFrame: string }
+export interface CaseColors { caseColor: string; glass: string; glassOpacity: number; trim: string; fanFrame: string; /** How much the dust filter behind the front holds back: less where the fans light up, so they shine through. */ filter?: number }
 
 export interface CaseParts {
   /** Panels that stay put. */
@@ -83,7 +83,7 @@ function fineMesh() {
     for (let row = -1; row <= 4; row++) for (let k = -1; k <= 4; k++) { g.beginPath(); g.ellipse((k + (row % 2 ? 0.75 : 0.25)) * p, (row + 0.5) * p, p * 0.34, (p * 0.34) / ROW, 0, 0, Math.PI * 2); g.fill(); }
   }, { data: true });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  settle(t, 0.62, [1, 0.85, 0.45, 0.1]);
+  settle(t, 0.62, [1, 0.8, 0.34, 0.05]);
   // Less sharpening along a slant than other prints get: the front is mostly seen at one, where crisp rows crawl as it turns.
   t.anisotropy = 6;
   return { tex: t, w: HOLE_PITCH * 4, h: HOLE_PITCH * 4 * ROW };
@@ -141,10 +141,12 @@ function folded(line: [number, number][], y0: number, y1: number) {
  * A mesh front facing +z, its dust filter behind it as real ones have: what's right behind it, the fans, shows faintly
  * and the rest of the inside doesn't. The filter is painted before the mesh (scene.ts facePanels keeps their order).
  */
-function meshFront(kit: Kit, geo: THREE.BufferGeometry, color: string, op = 0.8) {
+function meshFront(kit: Kit, geo: THREE.BufferGeometry, color: string, behind?: THREE.BufferGeometry, op = 0.8) {
   const g = new THREE.Group();
   // The case's own colour, much darker, so its holes read darker than the steel round them in any theme.
-  const filter = new THREE.Mesh(geo.clone(), kit.M(new THREE.Color(color).multiplyScalar(0.05), { op, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
+  const shade = behind ? new THREE.MeshBasicMaterial({ color: "#060607", transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })
+    : kit.M(new THREE.Color(color).multiplyScalar(0.05), { op, side: THREE.DoubleSide, rough: 1, envI: 0.3 });
+  const filter = new THREE.Mesh(behind ?? geo.clone(), shade);
   filter.position.z = -0.012;
   // Little light gets in through mesh and filter: without this the gaps round the front fans drew stripes on the board.
   filter.castShadow = true;
@@ -604,16 +606,19 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     panel(front, "+z", zf, rectRing(-W / 2, W / 2, base, H, [0.05, 0.05, 0.085, 0.085], 8), [rectRing(x0, x1, y0, y1, 0.06, 6)], 0.105, body, { r: 0.05, holeR: 0.016, seg: 6 });
     // Its back edge beside the door is dark: seen from behind through the seam it was a bright dotted line.
     front.add(span(-W / 2 + 0.0005, -W / 2 + 0.07, base + 0.012, H - 0.06, zf - 0.003, zf + 0.008, kit.M(light ? "#5a5c5f" : HOLE, { rough: 1 }), 0));
-    front.add(meshFront(kit, folded([[x0 - 0.004, z0], [ridge, z1], [x1 + 0.004, z0]], y0 - 0.004, y1 + 0.004), bodyColor, c.fans.front ? 0.28 : 0.8));
+    const mesh = folded([[x0 - 0.004, z0], [ridge, z1], [x1 + 0.004, z0]], y0 - 0.004, y1 + 0.004), sheetAt = rectRing(x0, x1, y0, y1, 0.02);
+    front.add(meshFront(kit, mesh, bodyColor, c.fans.front ? flat(sheetAt).translate(0, 0, D / 2 - 0.002) : undefined, col.filter));
     if (c.fans.front) {
-      // The steel the fans screw to: through the mesh there's only them to see, each in its round opening, and not the white
-      // inside of the case. Black toward the mesh and the case's own color toward the inside.
+      // The steel the fans screw to, each in its round opening, right behind the mesh: the fans show through it as darker rounds
+      // and the white inside of the case not at all. Grey toward the mesh and the case's own color toward the inside. Gone once the
+      // PC comes apart (scene.ts), when there are no fans behind it.
       const cf = mm(c.fans.size), y = (i: number) => H - 0.32 - cf / 2 - i * (cf + 0.06), open = [...Array(c.fans.front).keys()].map(y).filter((m) => m - cf / 2 > y0).map((m) => circleRing(-0.04, m, cf * 0.49));
-      const plate = flat(rectRing(x0, x1, y0, y1, 0.02), open);
-      for (const [s, m] of [[THREE.FrontSide, kit.M("#050506", { rough: 1, envI: 0 })], [THREE.BackSide, kit.M(bodyColor, { rough: 0.7, side: THREE.BackSide })]] as const) {
-        m.side = s;
+      const plate = flat(sheetAt, open);
+      for (const [side, z, m] of [[THREE.FrontSide, D / 2 - 0.004, kit.M(light ? "#737477" : "#17181a", { rough: 1, envI: 0.3 })], [THREE.BackSide, D / 2 - 0.031, kit.M(bodyColor, { rough: 0.7, side: THREE.BackSide })]] as const) {
+        m.side = side;
         const sheet = new THREE.Mesh(plate, m);
-        sheet.position.z = D / 2 - (s === THREE.FrontSide ? 0.019 : 0.031);
+        sheet.position.z = z;
+        sheet.userData.assembled = true;
         front.add(sheet);
       }
     }
