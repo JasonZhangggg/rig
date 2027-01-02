@@ -6,7 +6,7 @@ import { coolers, gpus, layoutFromReading, resolveBuild, type BuildInput, type L
 import msiRead from "../../../packages/core/test/fixtures/layout-msi-pro-b650-a.json";
 import asrockRead from "../../../packages/core/test/fixtures/layout-asrock-b650m-pro-rs.json";
 import { DemoClient } from "@rig/core/demo";
-import { createBoardScene, createScene, makeCooler, makeGpu, makeRam, plainFan, realMaterial, defaultAppearance, sceneThemeFor, type Kit } from "@rig/ui/proto3d";
+import { createBoardScene, createGpuScene, createScene, makeCooler, makeGpu, makeRam, plainFan, realMaterial, defaultAppearance, sceneThemeFor, type Kit } from "@rig/ui/proto3d";
 
 const presets: Record<string, { title: string; input: BuildInput }> = {
   generic: { title: "Today: one typical tower for every PC", input: {} },
@@ -127,7 +127,8 @@ function measure(r: import("@rig/ui/proto3d").THREE.WebGLRenderer, sc: import("@
   loop();
 }
 
-/** One part alone: /proto/?part=gpu:asus-tuf-4070s-oc, cooler:noctua-nh-d15, ram:CMT64GX5M4B6000C30, fan:120, psu, board.
+/** One part alone: /proto/?part=gpu:asus-tuf-4070s-oc, cooler:noctua-nh-d15, ram:CMT64GX5M4B6000C30, fan:120, psu, board;
+ *  gpu:plain and board:plain draw a preset's own.
  *  &view=top|side|fans|front. */
 async function showcase(spec: string) {
   const { THREE: T } = await import("@rig/ui/proto3d");
@@ -140,7 +141,7 @@ async function showcase(spec: string) {
   const t0 = performance.now();
   const g = new THREE.Group();
   let title = "";
-  if (kind === "gpu") { const s = gpus[id] ?? Object.values(gpus)[0]; const card = makeGpu(kit, { ...s, source: "picked" }); g.add(card); title = s.model; }
+  if (kind === "gpu") { const s = { source: "picked" as const, ...(presets[id] ? resolveBuild(presets[id].input).gpu! : gpus[id] ?? Object.values(gpus)[0]) }; const card = makeGpu(kit, s); g.add(card); title = s.model; }
   else if (kind === "cooler") { const c = coolers[id] ?? coolers["noctua-nh-d15"]; const p = makeCooler(kit, { ...c, source: "picked" }, plainFan("#1b1c1e")); g.add(p.head); if (p.radiator) { p.radiator.position.set(0, 1.4, 0); g.add(p.radiator); } title = c.model; }
   else if (kind === "ram") {
     // A kit of two stood on their edges, lengthwise to the camera and staggered, as memory is shown on its own: the board
@@ -152,7 +153,7 @@ async function showcase(spec: string) {
   }
   else if (kind === "fan") { g.add(makeFan(kit, Number(id || 120) / 100, 0.25, plainFan("#1b1c1e"))); title = `${id || 120} mm fan`; }
   else if (kind === "psu") { g.add(makePsu(kit, 1.5, 0.86, 1.6)); title = "Power supply"; }
-  else if (kind === "board") { g.add(makeBoard(kit, resolveBuild(presets.atlas.input).board, { ppm: 4 }).group); title = "Motherboard"; }
+  else if (kind === "board") { g.add(makeBoard(kit, resolveBuild((presets[id] ?? presets.atlas).input).board, { ppm: 6 }).group); title = "Motherboard"; }
   const buildMs = performance.now() - t0;
   // Parts are built lying in the board's frame; stand the board up the way a PC holds it, glass side to the camera.
   const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
@@ -267,6 +268,14 @@ async function main() {
     if (sel) s.highlight(board.items.some((i) => i.id === sel) ? { id: sel } : { kind: sel as never });
     cap.textContent = `${board.model}${sel ? ` · ${sel}` : ""}`;
     setTimeout(() => { w.__stats = s.stats(); w.__ready = true; }, 3000);
+    return;
+  }
+  if (q.has("card")) {
+    // &card=asus-tuf-4070s-oc, or a preset's own: the card's close-up page, its ports and plugs drawn (&sel=<port or plug id>).
+    const id = q.get("card")!, shape = { source: "picked" as const, ...(presets[id] ? resolveBuild(presets[id].input).gpu! : gpus[id]) };
+    const s = createGpuScene(stage, shape, shape.ports ?? { outputs: [], power: [], from: "", exact: false });
+    if (q.get("sel")) s.focus(q.get("sel")!);
+    cap.textContent = shape.model;
     return;
   }
   const preset = presets[q.get("build") ?? "generic"] ?? presets.generic;

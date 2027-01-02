@@ -123,7 +123,7 @@ describe("the 3D PC's light", () => {
 
   it("draws no lights Rig doesn't know are there: no white line round each fan, the pump or the front", async () => {
     await draw(LIQUID, (_s, parts) => {
-      expect(parts.filter((p) => { const e = matOf(p).emissive; return e.r + e.g + e.b > 0; }).map((p) => p.userData.part)).toEqual([]);
+      expect(parts.filter((p) => { const { emissive: e, emissiveIntensity: k } = matOf(p); return (e.r + e.g + e.b) * k > 0; }).map((p) => p.userData.part)).toEqual([]);
     });
   });
 
