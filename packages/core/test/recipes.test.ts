@@ -81,7 +81,6 @@ describe("Rig's recipes", () => {
     expect(built(recipeCommand(recipe("menuDelay", { ms: 250 }))).run).toContain("-Name 'MenuShowDelay' -Type String -Value '250'");
     expect(built(recipeCommand(recipe("sysMain", { state: "off" }))).run).toBe("Set-Service -Name 'SysMain' -StartupType Disabled");
     const web = built(recipeCommand(recipe("startWebSearch", { state: "off" })));
-    expect(web.run).toMatch(/^if \(Get-CimInstance .*PartOfDomain/);
     expect(web.touches).toEqual([{ kind: "registry", key: "HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer", value: "DisableSearchBoxSuggestions" }]);
   });
 

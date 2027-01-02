@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { checkStep } from "@rig/core";
 import type { FakeRound } from "../src/testing";
 import { SEAL } from "../src/context";
-import { ask, chatSetup, lastToolResults, of, said, type Said } from "./harness";
+import { ask, atlas, chatSetup, lastToolResults, of, said, type Said } from "./harness";
 
 const THEME = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 const darkMode = {
@@ -203,6 +203,28 @@ describe("general command steps", () => {
   it("builds a policy step from its shorthand", async () => {
     const policy = await proposal({ policy: { scope: "user", key: "Microsoft\\Windows\\Explorer", name: "DisableSearchBoxSuggestions", type: "dword", value: 1 } });
     expect(policy.p).toMatchObject({ tier: 2, steps: [{ kind: "command", cmd: { touches: [{ kind: "registry", key: "HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer", value: "DisableSearchBoxSuggestions" }] } }] });
+  });
+
+  // Rig once found this out only after the person had approved the change and Windows had asked for permission.
+  it("never puts a policy on a card for a PC a work or school manages, however it's asked for", async () => {
+    const { facts } = await atlas();
+    const key = "HKLM\\Software\\Policies\\Microsoft\\Edge";
+    for (const step of [
+      { policy: { scope: "machine", key: "Microsoft\\Edge", name: "StartupBoostEnabled", type: "dword", value: 0 } },
+      { registry: { key, name: "StartupBoostEnabled", type: "dword", value: 0 } },
+      { recipe: { id: "edgeStartupBoost", params: { state: "off" } } },
+    ]) {
+      const t = await chatSetup([propose([step]), { text: "Ask your IT team." }]);
+      const events = await t.live(ask("Stop Edge starting early"), { facts: { ...facts, managed: "mdm" } as typeof facts, recipes: true });
+      expect(of(events, "proposal"), JSON.stringify(step)).toHaveLength(0);
+      expect(lastToolResults(t.seen[1])).toContain("a work or school manages this PC, so Rig won't change its policies");
+      expect(JSON.stringify(t.seen[0])).toContain("enrolled in its device management");
+    }
+    // The person's own settings still go on a card there, and a policy does where nobody manages the PC.
+    const own = await chatSetup([propose([{ registry: { key: THEME, name: "AppsUseLightTheme", type: "dword", value: 0 } }]), { text: "." }]);
+    expect(of(await own.live(ask("Dark mode"), { facts: { ...facts, managed: "mdm" } as typeof facts }), "proposal")).toHaveLength(1);
+    const home = await chatSetup([propose([{ recipe: { id: "edgeStartupBoost", params: { state: "off" } } }]), { text: "." }]);
+    expect(of(await home.live(ask("Stop Edge starting early"), { facts: { ...facts, managed: null } as typeof facts }), "proposal")).toHaveLength(1);
   });
 
   it("builds device steps from their shorthand and refuses parts Windows needs", async () => {

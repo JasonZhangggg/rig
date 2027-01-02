@@ -214,6 +214,16 @@ describe("the page's rows", () => {
     // Nor does a set count it as still to change.
     expect(setRows(null, old).find((x) => x.set.id === "usual")!.todo.map((x) => x.id)).not.toContain("consumerFeatures");
   });
+  it("leave out the policies a work or school decides on a PC it manages, and lock them both ways", () => {
+    const pc: SettingsPC = { kind: "tower", os: "Windows 11 Enterprise", managed: true };
+    const rows = settingGroups(null, pc).flatMap((g) => g.rows);
+    const shown = rows.filter(settingApplies).map((x) => x.recipe.id);
+    for (const x of SETTING_RECIPES) expect(shown.includes(x.id) && !!x.policy, x.id).toBe(false);
+    expect(shown).toContain("fileExtensions");
+    expect(rows.find((x) => x.recipe.id === "widgets")).toMatchObject({ misfit: "Your work or school decides it", locked: true });
+    expect(setRows(null, pc).find((x) => x.set.id === "backgroundApps")!.todo).toEqual([]);
+    expect(settingGroups(null, { ...pc, managed: false }).flatMap((g) => g.rows).find((x) => x.recipe.id === "widgets")).toMatchObject({ misfit: null, locked: false });
+  });
   it("leave out what only Windows 11 has on Windows 10", () => {
     const rows = (os: string) => settingGroups(null, { kind: "tower", os }).flatMap((g) => g.rows).filter(settingApplies).map((x) => x.recipe.id);
     for (const id of ["taskbarAlignment", "widgets", "endTaskOnTaskbar", "classicContextMenu", "startLayout"]) {

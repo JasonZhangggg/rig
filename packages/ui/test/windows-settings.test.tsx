@@ -252,6 +252,20 @@ describe("Windows settings", () => {
     expect((await dialog("Update timing").findAllByText(/driver/i)).length).toBeGreaterThan(0);
   });
 
+  it("says who decides a policy on a PC a work or school manages, and offers no change to it", async () => {
+    fast();
+    const client = new DemoClient();
+    (client as unknown as { pcs: Record<string, { facts: { managed?: string } }> }).pcs["demo-atlas"].facts.managed = "domain";
+    await show(client, "demo-atlas", "windows");
+    search("store apps in the background");
+    expect(stateOf("Store apps in the background").textContent).toBe("Your work or school decides it");
+    press("Store apps in the background");
+    const sheet = dialog("Store apps in the background");
+    expect(sheet.getByText("A work or school manages this PC, and this setting is theirs to change. Ask whoever manages it.")).toBeTruthy();
+    for (const r of sheet.getAllByRole("radio")) expect((r as HTMLInputElement).disabled).toBe(true);
+    expect(sheet.queryByRole("button", { name: /Read current|Apply|Change/ })).toBeNull();
+  });
+
   // Fast startup needs hibernation, so with it off its own switch says On and does nothing.
   it("turns hibernation off, says how it goes back, and then says fast startup is off with it", async () => {
     fast();
