@@ -142,8 +142,10 @@ interface Entry { obj: THREE.Object3D; partId: string; fadeWhenExploded?: boolea
 interface Label { anchor: THREE.Object3D; hidden: boolean }
 /** Shapes with no depth, which need no outline. */
 const FLAT = new Set(["PlaneGeometry", "CircleGeometry", "RingGeometry", "ShapeGeometry"]);
-/** The camera's vertical field of view on a landscape stage, in degrees. */
-const BASE_FOV = 32;
+/** The camera's vertical field of view on a landscape stage, in degrees: a long lens, as a product is photographed with. A wider one pulls the near corner at you. */
+const BASE_FOV = 20;
+/** How much further back that stands than the 32 degrees the views' camera spots were set for. */
+const BACK = Math.tan(THREE.MathUtils.degToRad(16)) / Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2));
 /**
  * Where a desktop's key comes from (room3d.ts aimRig): the glass side, from a little above and in front. It lights the
  * outside alone (case3d keeps it out of the inside). It came from high up before, through a steel top that let it by, and
@@ -281,7 +283,7 @@ export function createScene(
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 200);
   // The same buttons as every other 3D view in Rig: drag turns, right-drag (or Shift-drag) moves, scroll zooms.
   const controls = createOrbit(camera, renderer.domElement, {
-    minDistance: 4, maxDistance: 22, maxPolarAngle: Math.PI * 0.49,
+    minDistance: 4 * BACK, maxDistance: 22 * BACK, maxPolarAngle: Math.PI * 0.49,
     onInput: () => invalidate(),
     // Held, the sway stops; a click lets it go on, and a view that's been turned by hand stays where it was put.
     onRelease: (used) => { if (used) { spin = false; swayFresh = true; } },
@@ -324,7 +326,7 @@ export function createScene(
     const alone = fade.kept && fade.kept !== "case" ? fade.t : 0, by = theme().fall ?? 0;
     // Taken apart, the case's white insides stand in the open too: a little less light keeps them from going blank.
     GI.giOut.value.set(theme().outside ?? "#ffffff").multiplyScalar(1 - 0.22 * easeInOut(state.explodeT)).lerp(WHITE, alone);
-    GI.giDeep.value = theme().pool ? 0.6 : 0;
+    GI.giDeep.value = theme().pool ? 0.42 : 0;
     GI.giFallBy.value = by + (0.72 - by) * alone;
     GI.giFaces.value.set(...(theme().faces ?? [1, 1, 1, 0])).lerp(EVEN, alone);
     GI.giLines.value.set(...(theme().lines ?? [0, 0, 0, 0])).multiplyScalar(1 - alone);
@@ -396,7 +398,7 @@ export function createScene(
   const fadeAtEdges = (m: THREE.Material) => {
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = `varying vec3 vOnView;\n${sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n\tvOnView = gl_Position.xyw;")}`;
-      sh.fragmentShader = `varying vec3 vOnView;\n${sh.fragmentShader.replace("#include <opaque_fragment>", "#include <opaque_fragment>\n\tvec2 onView = abs( vOnView.xy / vOnView.z );\n\tgl_FragColor.a *= smoothstep( 1.0, 0.8, max( onView.x, onView.y ) );")}`;
+      sh.fragmentShader = `varying vec3 vOnView;\n${sh.fragmentShader.replace("#include <opaque_fragment>", "#include <opaque_fragment>\n\tvec2 onView = abs( vOnView.xy / vOnView.z );\n\tgl_FragColor.a *= smoothstep( 1.0, 0.86, max( onView.x, onView.y ) );")}`;
     };
   };
   fadeAtEdges(blob.material);
@@ -695,7 +697,7 @@ export function createScene(
     const at = (id: string) => b.board.items.find((i) => i.id === id);
     const mid = (i: { u: number; v: number; w: number; h: number }) => new THREE.Vector3(mm(i.u + i.w / 2), -mm(i.v + i.h / 2), 0);
     const rearIo = b.board.items.find((i) => i.kind === "io"), plug24 = at("atx24");
-    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame, filter: 0.5, shine: th.lamps && new THREE.Color(th.lamps.color).multiplyScalar(th.lamps.blades * 0.35 + 0.26) }, {
+    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame, filter: 0.5 }, {
       slots: b.gpu ? gpuSlots(b.gpu) : 0, bracketTo: b.gpu && mid(at("pcie1") ?? PCIE1).y + CARD_UP + gpuBracket(b.gpu).y0, io: rearIo && { v: mm(rearIo.v), h: mm(rearIo.h) },
       boardW: mm(b.board.w), atx: plug24 && -mid(plug24).y, card: b.gpu && { z: -D / 2 + CARD_IN + gpuPlugAt(b.gpu), out: CARD_Z + mm(b.gpu.height) },
     });
@@ -869,16 +871,16 @@ export function createScene(
     spinPart = "fans";
     const fans = new THREE.Group();
     const cf = mm(b.case.fans.size);
-    const row = (n: number, place: (i: number, f: THREE.Group) => void, face = false) => {
+    const row = (n: number, place: (i: number, f: THREE.Group) => void) => {
       for (let i = 0; i < n; i++) {
-        const f = makeFan(kit, cf, 0.25, { ...cs.fan, face, w: cf + 0.05, h: cf + 0.05 });
+        const f = makeFan(kit, cf, 0.25, { ...cs.fan, w: cf + 0.05, h: cf + 0.05 });
         place(i, f);
         fans.add(f);
       }
     };
     const fanX = (-W / 2 + cs.surf) / 2;
     // A radiator's own fans take the place of the case's fans where it's mounted.
-    if (mount?.where !== "front") row(b.case.fans.front, (i, f) => f.position.set(-0.04, H - 0.32 - cf / 2 - i * (cf + 0.06), D / 2 - 0.17), true);
+    if (mount?.where !== "front") row(b.case.fans.front, (i, f) => f.position.set(-0.04, H - 0.32 - cf / 2 - i * (cf + 0.06), D / 2 - 0.17));
     if (dual) row(b.case.fans.bottom, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, cs.floor + 0.17, D / 2 - 0.3 - cf / 2 - i * (cf + 0.06)); });
     else row(b.case.fans.bottom, (_i, f) => { f.rotation.x = Math.PI / 2 + 0.45; f.position.set(fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65); });
     const sideY = sideFanHeights(b.case.fans.side, cf, H);
@@ -1084,7 +1086,7 @@ export function createScene(
       }
     }
     // A PC with few lit fans takes more from its light strips, at night above all, so no case goes murky.
-    inside.gain *= Math.min(1.6, Math.max(1, 1 + (5 - (lamps.length - inside.lamps.length)) * (th.pool ? 0.2 : 0.12)));
+    inside.gain *= Math.min(1.6, Math.max(1, 1 + (5 - (lamps.length - inside.lamps.length)) * (th.pool ? 0.2 : 0.05)));
     // So do the ring round the pump and the memory's top edges, by how bright they're drawn.
     if (th.lamps && th.lamps.glow > 1) {
       root.updateMatrixWorld(true);
@@ -1139,6 +1141,7 @@ export function createScene(
 
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);
+    for (const at of [framing.cam, framing.camExploded]) at.sub(framing.target).multiplyScalar(BACK).add(framing.target);
     if (real && th.lamps) lightLamps(th.lamps);
     // Each part's pieces that never move on their own are joined into a few shapes, so a frame takes a few hundred
     // fewer draw calls.

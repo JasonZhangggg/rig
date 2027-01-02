@@ -11,7 +11,7 @@ import { circleRing, facing, press, rectRing, roundPoly, solid, type PressOpts, 
 
 export { makePsu } from "./psu3d";
 
-export interface CaseColors { caseColor: string; glass: string; glassOpacity: number; trim: string; fanFrame: string; /** How much the dust filter behind the front holds back: less where the fans light up, so they shine through. */ filter?: number; /** The light the front fans' lit rings leave on that filter: soft, and behind the mesh. */ shine?: THREE.Color }
+export interface CaseColors { caseColor: string; glass: string; glassOpacity: number; trim: string; fanFrame: string; /** How much the dust filter behind the front holds back: less where the fans light up, so they shine through. */ filter?: number; }
 
 export interface CaseParts {
   /** Panels that stay put. */
@@ -151,12 +151,6 @@ function folded(line: [number, number][], y0: number, y1: number) {
   return g;
 }
 
-/** A lit fan's ring as a dust filter shows it: a soft band of light, brightest at the ring and gone a little way off it. */
-const ringShine = () => canvasTex("ring-shine", 128, 128, (g, w) => {
-  const grad = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
-  for (const [t, v] of [[0, 20], [0.4, 34], [0.6, 84], [0.7, 190], [0.745, 255], [0.79, 180], [0.88, 48], [1, 0]]) grad.addColorStop(t, `rgb(${v},${v},${v})`);
-  g.fillStyle = grad; g.fillRect(0, 0, w, w);
-});
 /**
  * A mesh front facing +z, its dust filter behind it as real ones have: what's right behind it, the fans, shows faintly
  * and the rest of the inside doesn't. The filter is painted before the mesh (scene.ts facePanels keeps their order).
@@ -501,10 +495,9 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       shell.add(mesh, span(vent.x0 - 0.02, vent.x1 + 0.02, shroud - t - 0.006, shroud - t - 0.001, vent.z0 - 0.02, vent.z1 + 0.02, kit.M("#1a1b1c", { rough: 0.9 }), 0));
     }
     if (plain) {
-      // The window the power supply's label shows through, and a row of slanted vents beside it
+      // The window the power supply's label shows through, and long slots to breathe through beside it
       sideHoles.push(rectRing(-D / 2 + 0.26, -D / 2 + 1.52, floor + 0.14, shroud - 0.13, 0.07));
-      const n = 11, y0 = floor + 0.2, y1 = shroud - 0.2, lean = 0.2;
-      for (let i = 0; i < n; i++) { const z = D / 2 - 2.2 + i * 0.13; sideHoles.push(roundPoly([[z, y0], [z + 0.045, y0], [z + 0.045 + lean, y1], [z + lean, y1]], 0.02, 3)); }
+      for (let i = 0; i < 4; i++) { const y = floor + 0.235 + i * 0.115; sideHoles.push(rectRing(D / 2 - 1.95, D / 2 - 0.55, y, y + 0.032, 0.016, 4)); }
     }
     if (plain) shell.add(span(x0 + 0.05, x0 + 0.056, floor + 0.1, shroud - 0.09, D / 2 - 2.3, D / 2 - 0.3, unlit, 0));
     shell.add(span(foot.x - 0.08, foot.x + 0.08, shroud - 0.066, shroud - 0.06, foot.z0 - 0.03, foot.z1 + 0.03, unlit, 0));
@@ -639,15 +632,6 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       // PC comes apart (scene.ts), when there are no fans behind it.
       const cf = mm(c.fans.size), y = (i: number) => H - 0.32 - cf / 2 - i * (cf + 0.06), open = [...Array(c.fans.front).keys()].map(y).filter((m) => m - cf / 2 > y0).map((m) => circleRing(-0.04, m, cf * 0.49));
       const plate = flat(sheetAt, open);
-      if (col.shine) for (const ring of open) {
-        const at = new THREE.Box2().setFromPoints(ring).getCenter(new THREE.Vector2());
-        const glow = new THREE.Mesh(new THREE.PlaneGeometry(cf * 1.3, cf * 1.3), new THREE.MeshBasicMaterial({ map: ringShine(), color: col.shine, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-        glow.position.set(at.x, at.y, D / 2 - 0.002);
-        glow.renderOrder = 0.5;
-        glow.userData.assembled = true;
-        glow.raycast = () => {};
-        front.add(glow);
-      }
       for (const [side, z, m] of [[THREE.FrontSide, D / 2 - 0.004, kit.M("#1b1c1e", { rough: 1, envI: 0.3 })], [THREE.BackSide, D / 2 - 0.031, kit.M(bodyColor, { rough: 0.7, side: THREE.BackSide })]] as const) {
         m.side = side;
         const sheet = new THREE.Mesh(plate, m);
@@ -680,11 +664,9 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     // A steel door with a window in it, the glass set in behind on a dark gasket
     const y1 = capY - GAP, win = { z0: -D / 2 + 0.17, z1: sideZ1 - 0.14, y0: base + 0.17, y1: y1 - 0.09 }, T = 0.026, r = 0.1;
     const hole = (by: number) => rectRing(win.z0 + by, win.z1 - by, win.y0 + by, win.y1 - by, r - by, 8);
-    panel(glass, "-x", -W / 2 + T, rectRing(-D / 2, sideZ1, base, y1, 0.015), [hole(0)], T, body, { r: 0.012, holeR: 0.009, seg: 4 });
-    panel(glass, "-x", -W / 2 + T - 0.0005, hole(-0.004), [hole(0.02)], 0.006, kit.M(light ? "#35373a" : "#17181a", { rough: 0.6 }), { open: true });
-    // Its ground edge, a fine bright line inside the gasket.
-    panel(glass, "-x", -W / 2 + T + 0.006, hole(0.017), [hole(0.031)], 0.004, kit.M("#9db5ad", { gloss: 0.2 }), { open: true });
-    const pane = solid(facing(press(hole(-0.03), [], 0.01, { r: 0.002, seg: 1 }), "-x", -W / 2 + T + 0.0105), kit.M(col.glass, { op: col.glassOpacity, glass: true }));
+    panel(glass, "-x", -W / 2 + T, rectRing(-D / 2, sideZ1, base, y1, 0.015), [hole(0)], T, body, { r: 0.012, holeR: 0.016, seg: 4 });
+    panel(glass, "-x", -W / 2 + T - 0.0005, hole(-0.004), [hole(0.018)], 0.006, kit.M(light ? "#35373a" : "#17181a", { rough: 0.6 }), { open: true });
+    const pane = solid(facing(press(hole(0.016), [], 0.01, { r: 0.002, seg: 1 }), "-x", -W / 2 + T + 0.0105), kit.M(col.glass, { op: col.glassOpacity, glass: true }));
     glass.add(pane);
     // What shows in the seams round it is dark, whatever is lit behind: or they break up into dots as the PC turns.
     const seam = kit.M(light ? "#5a5c5f" : HOLE, { rough: 1 });

@@ -38,7 +38,7 @@
 /* ----- The PC: the largest, calmest thing on the first screen -----
    The model fills its space: clear of the views in the top left corner and of the parts' narrow list low on the left,
    close to the tile's other edges, the desk shown whole. Its slow turn is kept small so it can be this big. */
-.f-pc .stage-slot { --fit-x: .5; --fit-y: .5; --fit-sway: .05; --fit-inset: 40px 12px 8px 190px; inset: 0; }
+.f-pc .stage-slot { --fit-x: .5; --fit-y: .5; --fit-sway: .05; --fit-inset: 40px 26px 34px 190px; inset: 0; }
 .f-pc.no-side .stage-slot { --fit-inset: 20px; }
 /* Exploded, the parts spread past the case (the power supply down and left, the top panel up), so the PC steps back,
    clear of the list and of the tile's top. */

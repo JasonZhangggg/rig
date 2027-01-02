@@ -84,13 +84,8 @@ describe("the cooler the 3D view draws", () => {
     expect(resolveBuild({ cooler: { name: "NZXT Kraken X63", liquid: true }, picks: { cooler: "noctua-nh-d15" } }).cooler).toMatchObject({ kind: "dual-tower", source: "picked" });
   });
 
-  it("tells the cooler with lit fans from the plain one by its name", () => {
-    expect(coolerFromName("Arctic Liquid Freezer III 360 A-RGB")).toMatchObject({ lit: true, radiator: 360 });
-    expect(coolerFromName("Arctic Liquid Freezer III 360")?.lit).toBeUndefined();
-  });
-
   it("shows the demo's desktop with its liquid cooler", async () => {
     const atlas = (await new DemoClient().machines()).find((p) => p.name === "Atlas")!;
-    expect(resolveBuild({ cooler: atlas.cooler, picks: atlas.picks }).cooler).toMatchObject({ kind: "aio", model: "Arctic Liquid Freezer III 360 A-RGB" });
+    expect(resolveBuild({ cooler: atlas.cooler, picks: atlas.picks }).cooler).toMatchObject({ kind: "aio", model: "Arctic Liquid Freezer III 360" });
   });
 });

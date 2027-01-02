@@ -115,7 +115,7 @@ export function makeCables(kit: Kit, bundles: Bundle[]) {
   wires.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
   wires.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   wires.setIndex(idx);
-  const sleeves = kit.M(SLEEVE, { rough: 0.35 });
+  const sleeves = kit.M(SLEEVE, { rough: 0.75 });
   sleeves.vertexColors = true;
   g.add(solid(wires, sleeves));
   const plugs = kit.M("#1d1e20", { rough: 0.6 });

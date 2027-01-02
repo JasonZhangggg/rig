@@ -24,22 +24,17 @@ function psuAtlas() {
     g.fillStyle = STEEL; g.fillRect(0, 0, PSU_ATLAS.W, PSU_ATLAS.H);
     const font = (wt: number, px: number, it = false) => `${it ? "italic " : ""}${wt} ${px}px Arial, Helvetica, sans-serif`;
     const r = rng(27);
-    // Side label: slanted bars and a broad band running off it, lines of print and a small table. No maker or wattage:
+    // Side label: plain, with lines of print. No maker or wattage:
     // Windows never says them.
     {
       const [x, y, w, h] = PSU_ATLAS.label;
       g.save();
       g.beginPath(); g.roundRect(x + 2, y + 2, w - 4, h - 4, 34); g.clip();
       g.fillStyle = "#1a1b1d"; g.fillRect(x, y, w, h);
-      const slant = (x0: number, wide: number, y0: number, y1: number, c: string) => {
-        const lean = (y1 - y0) * 0.42;
-        g.fillStyle = c; g.beginPath(); g.moveTo(x + x0 + lean, y + y0); g.lineTo(x + x0 + lean + wide, y + y0); g.lineTo(x + x0 + wide, y + y1); g.lineTo(x + x0, y + y1); g.fill();
-      };
-      slant(452, 900, 0, h, "#2b2d30");
-      slant(560, 900, 0, h, "#3b3d41");
-      for (const k of [0, 1, 2]) slant(210 + k * 72, 38, 150, 362, "#c6c8cb");
-      g.fillStyle = "rgba(214,216,219,0.6)";
-      [150, 112].forEach((n, k) => g.fillRect(x + w - 76 - n, y + h - 92 + k * 26, n, 9));
+      // A quiet label: a name's worth of print, and two small lines under it.
+      g.fillStyle = "rgba(214,216,219,0.5)"; g.fillRect(x + 70, y + h / 2 - 22, 190, 15);
+      g.fillStyle = "rgba(214,216,219,0.28)";
+      [150, 112].forEach((n, k) => g.fillRect(x + 70, y + h / 2 + 12 + k * 24, n, 8));
       g.restore();
     }
     // Top sticker: silver, with the input ratings and the output table

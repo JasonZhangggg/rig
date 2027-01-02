@@ -32,8 +32,8 @@ export class Ramp {
   reset() { this.u = 0; }
 }
 
-/** How fast the sway goes through its turn, in radians a second: there and back in 18 seconds. */
-const RATE = 0.35;
+/** How fast the sway goes through its turn, in radians a second: there and back in 28 seconds, slow enough to look at rather than watch. */
+const RATE = 0.225;
 /** The slow turn from side to side about where it started. */
 export class Sway {
   private phase = 0;

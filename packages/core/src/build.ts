@@ -59,8 +59,6 @@ export interface CoolerShape {
   color: string; fanColor?: string;
   /** The drawn design ("nh-d15", "pa120", "lf3", "wraith"); missing: a plain cooler of its kind. */
   look?: string;
-  /** Its own fans are the lit kind ("A-RGB" in its name). */
-  lit?: boolean;
 }
 
 export type RadiatorMm = 120 | 140 | 240 | 280 | 360 | 420;
@@ -235,7 +233,6 @@ export const coolers: Record<string, Omit<CoolerShape, "source">> = {
   "noctua-nh-d15": { model: "Noctua NH-D15", kind: "dual-tower", height: 165, fanMm: 140, color: "#c8ccd1", fanColor: "#d9c4a3", look: "nh-d15" },
   "thermalright-pa120se": { model: "Thermalright Peerless Assassin 120 SE", kind: "dual-tower", height: 155, fanMm: 120, color: "#c9ccd0", fanColor: "#1c1d20", look: "pa120" },
   "arctic-lf3-360": { model: "Arctic Liquid Freezer III 360", kind: "aio", height: 0, fanMm: 120, radiator: 360, color: "#1f2023", look: "lf3" },
-  "arctic-lf3-360-argb": { model: "Arctic Liquid Freezer III 360 A-RGB", kind: "aio", height: 0, fanMm: 120, radiator: 360, color: "#1f2023", look: "lf3", lit: true },
   "amd-wraith-prism": { model: "AMD Wraith Prism", kind: "low-profile", height: 93, fanMm: 120, color: "#2a2a2a", look: "wraith" },
 };
 
@@ -576,11 +573,11 @@ export function coolerFromName(name: string): CoolerShape | undefined {
   const lower = name.toLowerCase().replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
   const model = name.trim();
   if (!lower) return undefined;
-  if (/liquid freezer (iii|3)\b/.test(lower) && /(?<!\d)360(?!\d)/.test(lower)) return { ...coolers[/rgb/.test(lower) ? "arctic-lf3-360-argb" : "arctic-lf3-360"], source: "catalog" };
+  if (/liquid freezer (iii|3)\b/.test(lower) && /(?<!\d)360(?!\d)/.test(lower)) return { ...coolers["arctic-lf3-360"], source: "catalog" };
   if (/nh-?d15/.test(lower)) return { ...coolers["noctua-nh-d15"], source: "catalog" };
   if (/peerless assassin 120/.test(lower)) return { ...coolers["thermalright-pa120se"], source: "catalog" };
   if (/wraith prism/.test(lower)) return { ...coolers["amd-wraith-prism"], source: "catalog" };
-  if (liquidNames.some((re) => re.test(lower))) return { ...liquidShape(lower, model), ...(/liquid freezer/.test(lower) ? { look: "lf3", lit: /rgb/.test(lower) } : {}), source: "estimated" };
+  if (liquidNames.some((re) => re.test(lower))) return { ...liquidShape(lower, model), ...(/liquid freezer/.test(lower) ? { look: "lf3" } : {}), source: "estimated" };
   if (airNames.some((re) => re.test(lower))) {
     const kind = lowProfile.test(lower) ? "low-profile" : dualTowers.test(lower) ? "dual-tower" : "tower";
     return { model, source: "estimated", kind, height: kind === "low-profile" ? 60 : kind === "dual-tower" ? 158 : 155, fanMm: /(?<!\d)140(?!\d)|nh-?d15|nh-?u14/.test(lower) ? 140 : 120, color: "#c9ccd0" };

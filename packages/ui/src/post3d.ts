@@ -8,7 +8,8 @@ const VERT = "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_
 const DEPTH = `
 uniform highp sampler2D tDepth; uniform vec2 nearFar; uniform vec4 lens;
 float away( float d ) { return nearFar.x * nearFar.y / ( nearFar.y - d * ( nearFar.y - nearFar.x ) ); }
-vec3 place( vec2 uv ) { float z = away( texture2D( tDepth, uv ).x ); return vec3( ( uv * 2.0 - 1.0 ) * lens.xy * z + lens.zw * z, - z ); }`;
+// A spot is put where the depth it reads was taken, not where it was asked for, or a slanted wall comes out in steps.
+vec3 place( vec2 at ) { vec2 n = vec2( textureSize( tDepth, 0 ) ), uv = ( floor( at * n - 0.01 ) + 0.5 ) / n; float z = away( texture2D( tDepth, uv ).x ); return vec3( ( uv * 2.0 - 1.0 ) * lens.xy * z + lens.zw * z, - z ); }`;
 
 const SHADE = `varying vec2 vUv; uniform vec2 px; uniform float reach; uniform float scale;
 ${DEPTH}
