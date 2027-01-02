@@ -475,12 +475,12 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     if (look === "h5-flow") {
       // The shroud's glass side is perforated along its length
       const ring = rectRing(-D / 2 + 0.3, D / 2 - 0.3, floor + 0.07, shroud - 0.1, 0.03);
-      shell.add(sheet(kit, facing(flat(ring), "-x", x0 - 0.004), bodyColor));
-      panel(shell, "-x", x0 + 0.001, ring, [], 0.0025, kit.M("#3c3d40", { rough: 0.9 }), { open: true });
+      shell.add(sheet(kit, facing(flat(ring), "-x", x0 - 0.011), bodyColor));
+      panel(shell, "-x", x0 + 0.001, ring, [], 0.008, kit.M("#3c3d40", { rough: 0.9 }), { open: true });
     }
     if (look === "north") {
       const slit = kit.M("#0c0c0d", { rough: 0.9 });
-      for (let i = 0; i < 5; i++) shell.add(span(x0 - 0.002, x0 + 0.002, base + 0.2 + i * 0.12, base + 0.25 + i * 0.12, D / 2 - 1.0, D / 2 - 0.2, slit, 0));
+      for (let i = 0; i < 5; i++) shell.add(span(x0 - 0.005, x0 + 0.002, base + 0.2 + i * 0.12, base + 0.25 + i * 0.12, D / 2 - 1.0, D / 2 - 0.2, slit, 0));
     }
   } else {
     pass.foot = { x: surf - 0.12, y: floor + 0.02, z0: zBack + 0.2, z1: zBack + 2.35 };

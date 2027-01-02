@@ -20,8 +20,6 @@ export interface Bundle {
   /** The plug at the `to` end: across, through and along the way out. */
   plug?: { w: number; h: number; d: number; latch?: boolean };
   steps?: number;
-  /** Over which stretch it turns from the first end's width to the other's. */
-  turn?: [number, number];
 }
 
 const SIDES = 7;
@@ -35,7 +33,7 @@ function route(b: Bundle) {
   const wide = new THREE.Vector3();
   return Array.from({ length: n + 1 }, (_, i) => {
     const u = i / n, at = curve.getPointAt(u), along = i === 0 ? b.from.out.clone() : i === n ? b.to.out.clone().negate() : curve.getTangentAt(u);
-    const k = THREE.MathUtils.smoothstep(u, ...(b.turn ?? [0.1, 0.9]));
+    const k = THREE.MathUtils.smoothstep(u, 0.1, 0.9);
     wide.copy(b.from.wide).multiplyScalar(1 - k).addScaledVector(b.to.wide, k);
     wide.addScaledVector(along, -wide.dot(along)).normalize();
     return { at, along, wide: wide.clone(), deep: along.clone().cross(wide), u };
@@ -147,11 +145,12 @@ export function cableRuns(b: Pick<BuildShape, "board" | "gpu">, cs: CaseParts, s
     else {
       const g = side.filter((s) => s.y + s.h / 2 > card.top + 0.3).sort((p, q) => p.y - q.y)[0];
       if (g) {
-        // Forward along the card's side first, clear of a big air cooler hanging over it
-        const y = Math.max(g.y - g.h / 2 + 0.115, card.top + 0.13), to = new THREE.Vector3(tray + 0.012, y, g.z), over = Math.max(cs.zBack + 2.16, from.z + 0.3);
+        // A right-angled plug turns it forward along the card's side, clear of a big air cooler hanging over the card
+        const y = Math.max(g.y - g.h / 2 + 0.115, card.top + 0.13), x = card.far - 0.045, side = card.top - 0.13, start = from.z + 0.13, over = Math.max(cs.zBack + 2.24, start + 0.3);
         out.push({
-          ...look, from: { at: to, out: OUT, wide: Y }, to: end, reach: [0.3, 0.05], turn: [0.72, 1], combs: [0.3, 0.66], steps: 40,
-          via: [new THREE.Vector3((cs.surf + card.far) / 2, card.top + 0.19, (g.z + over) / 2 + 0.05), new THREE.Vector3(card.far - 0.02, card.top + 0.17, over), new THREE.Vector3(from.x - 0.01, card.top - 0.09, over - 0.22)],
+          ...look, from: { at: new THREE.Vector3(tray + 0.012, y, g.z), out: OUT, wide: Y }, to: { at: new THREE.Vector3(x, side, start), out: Z, wide: Y },
+          reach: [0.3, Math.max(0.06, (over - start) * 0.4)], combs: [0.3, 0.66], steps: 40, plug: { w: 6 * PIN_12V + 0.02, h: 0.1, d: 0.26 },
+          via: [new THREE.Vector3((cs.surf + card.far) / 2, card.top + 0.19, (g.z + over) / 2 + 0.05), new THREE.Vector3(card.far - 0.02, card.top + 0.16, over)],
         });
       }
     }

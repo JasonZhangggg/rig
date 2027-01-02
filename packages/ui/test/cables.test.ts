@@ -117,7 +117,7 @@ describe("the cables in the 3D PC", () => {
           // Out through the grommet it starts in
           if (part === "case" && at < 0.12) continue;
           // A typical Mini-ITX board's record has the foot of its 24-pin socket under the card: the plug is right where it says
-          if (part === "gpu" && mix[4] === "itx" && at > long - 0.35) continue;
+          if (part === "gpu" && mix[4] === "itx" && at > long - 0.55) continue;
           const key = `${part} ${((h.object as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()} near ${h.point.toArray().map((q) => q.toFixed(1)).join(", ")}, ${Math.round((at / long) * 10) * 10}% along`;
           hit.set(key, (hit.get(key) ?? 0) + 1);
         }
