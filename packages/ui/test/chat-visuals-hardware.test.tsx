@@ -20,15 +20,17 @@ vi.mock("../src/manuals/pdf", () => ({
 
 const { RigApp } = await import("../src/App");
 const { closeManual } = await import("../src/manuals/viewerState");
+const { dropCopy, hasCopy } = await import("../src/manuals/cache");
 const { Board } = await import("../src/pages/chat/visuals/Board");
 const { Pins } = await import("../src/pages/chat/visuals/Pins");
 const { Ports } = await import("../src/pages/chat/visuals/Ports");
 const { sheetFor } = await import("../src/pages/chat/visuals/Page");
 const { ringFor } = await import("../src/manuals/onPage");
 
+const BOARD_MANUAL = "demo-manual-1";
 beforeAll(() => { DemoClient.pace = 0; });
 beforeEach(() => { location.hash = ""; localStorage.clear(); Object.assign(pdf, { drawn: [], looked: [], closed: 0, fail: false }); });
-afterEach(() => { act(() => closeManual()); cleanup(); });
+afterEach(async () => { act(() => closeManual()); cleanup(); await dropCopy(BOARD_MANUAL); });
 
 async function openAsk(client = new DemoClient()) {
   render(<RigApp client={client} />);
@@ -123,6 +125,8 @@ describe("a manual's page in an answer", () => {
     fireEvent.click(page);
     const viewer = within(await screen.findByRole("dialog", { name: /MAG B650/ }));
     expect((viewer.getByLabelText("Page number") as HTMLInputElement).value).toBe("9");
+    // The viewer keeps the PDF on this device, in its own time.
+    await waitFor(async () => expect(await hasCopy(BOARD_MANUAL)).toBe(true));
   }, 20000);
 
   it("says so when the PDF isn't on this device, and downloads nothing to draw it", async () => {
