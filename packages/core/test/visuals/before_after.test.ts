@@ -63,7 +63,7 @@ describe("before and after", () => {
     expect(await why({ what: "before_after", at: CLEANED }, await pcData({ points: dust.filter((p) => (p.t < t) === !!p.game) }))).toMatch(/used differently before and after/);
   });
 
-  it.each([["2026-11-18T12:00:00Z", /hasn't happened yet/], ["2026-10-01T12:00:00Z", /more than 30 days ago/], ["last week", /doesn't know when that was/]])("can't compare around %s", async (when, says) => {
+  it.each([["2026-11-18T12:00:00Z", /hasn't happened yet/], ["2026-10-01T12:00:00Z", /more than 30 days ago/], ["last week", /couldn't tell which time was meant/]])("can't compare around %s", async (when, says) => {
     expect(await why({ what: "before_after", at: when }, await pcData({ points: dust }))).toMatch(says);
   });
 });

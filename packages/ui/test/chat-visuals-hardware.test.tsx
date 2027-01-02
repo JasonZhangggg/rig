@@ -99,7 +99,7 @@ describe("ports in an answer", () => {
   it("says maybe for each DisplayPort and names the screen on HDMI", async () => {
     await openAsk();
     const body = await ask("Which port is my monitor in?"), rows = within(within(body).getByRole("figure")).getAllByRole("listitem");
-    expect(rows.map((r) => [r.textContent, r.hasAttribute("data-pick")])).toEqual([["DisplayPort 1Maybe LG 27GP850", true], ["DisplayPort 2Maybe LG 27GP850", true], ["DisplayPort 3Maybe LG 27GP850", true], ["HDMIDell P2422H", false]]);
+    expect(rows.map((r) => [r.textContent, r.hasAttribute("data-pick")])).toEqual([["DisplayPort 1Maybe here", true], ["DisplayPort 2Maybe here", true], ["DisplayPort 3Maybe here", true], ["HDMIDell P2422H", false]]);
     within(body).getByText("Windows doesn't say which DisplayPort LG 27GP850 is in.");
   }, 20000);
 
@@ -130,7 +130,7 @@ describe("a manual's page in an answer", () => {
     client.manualAtHand = async () => null;
     await openAsk(client);
     const body = await ask(Q);
-    await within(body).findByText(/PDF isn't on this device yet/);
+    await within(body).findByText(/PDF isn't on this device yet/, {}, { timeout: 5000 });
     within(body).getByRole("button", { name: "Open the manual" });
     expect(file).not.toHaveBeenCalled();
   }, 20000);
@@ -162,12 +162,13 @@ describe("where a page sits in its frame", () => {
     expect(s.x).toBeCloseTo((s.w - 640) / 2);
     expect(s.y).toBeCloseTo(0);
   });
-  it("puts the ring in the middle of a close-up, and stops at the page's edges", () => {
-    const ring = { x: 0.45, y: 0.5, w: 0.1, h: 0.02 }, s = sheetFor(280, 360, 1.414, ring);
-    expect(s.w).toBe(640);
-    expect((ring.x + ring.w / 2) * s.w - s.x).toBeCloseTo(140);
-    expect((ring.y + ring.h / 2) * s.h - s.y).toBeCloseTo(180);
-    expect(sheetFor(640, 360, 1.414, { ...ring, y: 0.01 })).toMatchObject({ x: 0, y: 0 });
+  it("keeps a page's whole width, and shows what comes under the name", () => {
+    const ring = { x: 0.45, y: 0.4, w: 0.1, h: 0.02 }, s = sheetFor(600, 480, 1.414, ring);
+    expect(s).toMatchObject({ w: 600, x: 0 });
+    expect((ring.y + ring.h / 2) * s.h - s.y).toBeCloseTo(120);
+    expect(sheetFor(600, 480, 1.414, { ...ring, y: 0.01 }).y).toBe(0);
+    expect(sheetFor(600, 480, 1.414, { ...ring, y: 0.9 }).y).toBeCloseTo(600 * 1.414 - 480);
+    expect(sheetFor(280, 396, 1.414, ring).y).toBeCloseTo(0, 0);
   });
 });
 

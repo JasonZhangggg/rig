@@ -22,6 +22,9 @@ const VIEWS: { [K in Drawing]: ComponentType<{ v: Extract<Visual, { kind: K }> }
   lines: Lines, pairs: Pairs, bars: Bars, columns: Columns, events: Events, space: Space, board: Board, pins: Pins, ports: Ports, page: Page, table: Table,
 };
 
+/** The drawings that hold no words of their own. The rest are lists and tables a screen reader reads as they are. */
+const DRAWN: ReadonlySet<Drawing> = new Set<Drawing>(["lines", "columns", "board", "pins"]);
+
 export const VisualCard = memo(function VisualCard({ visual: v }: { visual: Visual }) {
   const inUnit = useTempText(), unit = useTempUnit();
   const View = VIEWS[v.kind] as ComponentType<{ v: Visual }>;
@@ -37,7 +40,7 @@ export const VisualCard = memo(function VisualCard({ visual: v }: { visual: Visu
       </figcaption>
       <View v={v} />
       {v.note && <p className="viz-note">{inUnit(v.note)}</p>}
-      <p className="sr-only">{visualText(v, { now: Date.now(), unit })}</p>
+      {DRAWN.has(v.kind) && <p className="sr-only">{visualText(v, { now: Date.now(), unit })}</p>}
     </figure>
   );
 });

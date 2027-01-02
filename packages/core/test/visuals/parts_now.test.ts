@@ -19,7 +19,7 @@ describe("every part right now", () => {
     expect(v.sub).toBe("Tue, Nov 17, 9:00 PM");
     expect(v.note).toBeUndefined();
     expect(says).toContain("Drive: 45°C of about 80°C");
-    expect(says).toContain("Closest to its limit: Processor, 7° under. None is running hot.");
+    expect(says).toContain("Furthest along to its limit: Processor, 7° under. None is running hot.");
   });
 
   it("says a part is running hot near its limit, before it's there", async () => {

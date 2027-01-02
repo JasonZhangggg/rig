@@ -26,7 +26,7 @@ describe("play by day", () => {
     expect(values(v)).toEqual([null, null, 0, 3.5, null, 2, 0]);
     expect(v.lead).toBe(3);
     expect(says).toContain("Sun, Nov 15: no readings");
-    expect(says).toContain("In all: 5.5 hours. By game: League of Legends 5.5 hours.");
+    expect(says).toContain("By game: League of Legends 5.5 hours.");
   });
 
   it("counts the person's own days, not the server's", async () => {
@@ -54,12 +54,20 @@ describe("crashes by day", () => {
   const update = (t: string) => event(t, { kind: "change", level: "info", source: "Microsoft-Windows-WindowsUpdateClient", id: 19 });
   const log = (...events: object[]) => pcData({ events: events as VisualData["events"] });
 
-  it("counts a blue screen and its shutdown once, leaves apps out, and knows nothing before the log begins", async () => {
-    const { v, says } = await shown({ what: "days", of: "crashes", from: ago(6) }, await log(blue("2026-11-16T10:00"), cut("2026-11-16T10:01"), cut("2026-11-16T18:00"), app("2026-11-15T12:00"), update("2026-11-13T12:00")));
-    expect(values(v)).toEqual([null, null, null, 0, 0, 2, 0]);
-    expect(v.title).toBe("Blue screens and sudden shutdowns");
-    expect(says).toContain("Mon, Nov 16: twice");
-    expect(says).toContain("In all: 2, of them blue screens: 1. Apart from these, Windows logged once that an app crashed");
+  it("lists a few by when and what each was: a blue screen and its shutdown once, and no apps", async () => {
+    const built = await buildVisual({ what: "days", of: "crashes", from: ago(6) }, await log(blue("2026-11-16T10:00"), cut("2026-11-16T10:01"), cut("2026-11-16T18:00"), app("2026-11-15T12:00"), update("2026-11-13T12:00")));
+    if ("none" in built || built.visual.kind !== "events") throw new Error("no list");
+    const { visual: v, says } = built;
+    expect(v.rows.map((r) => [r.title, r.lead])).toEqual([["Windows crashed (blue screen)", undefined], [expect.stringMatching(/shut|power/i), true]]);
+    expect(v.note).toBe("Windows' log only goes back to Fri, Nov 13.");
+    expect(says).toContain("In all: 2 in the last 7 days, of them blue screens: 1. Apart from these, Windows logged once that an app crashed");
+  });
+
+  it("counts many by the day, and knows nothing of the days before the log begins", async () => {
+    const many = Array.from({ length: 9 }, (_, i) => blue(`2026-11-16T${String(8 + i).padStart(2, "0")}:30`));
+    const { v } = await shown({ what: "days", of: "crashes", from: ago(6) }, await log(...many, update("2026-11-13T12:00")));
+    expect(values(v)).toEqual([null, null, null, 0, 0, 9, 0]);
+    expect(v.sum).toBe(9);
   });
 
   it("doesn't count one the person explained", async () => {

@@ -47,7 +47,7 @@ async function build(input: VisualInput, d: VisualData): Promise<Built> {
       const gone = missing.includes(i), name = gone ? "" : p.names![i] ?? "";
       return { n: pinNumber(item, i), name: name ? plain(name) : null, ...(gone ? { gone: true as const } : {}), ...(lit && wireOf(name) === lit ? { lit: true as const } : {}) };
     }),
-    note: [typical, "Seen from above, with the ports on the back to the left. Pin 1 is square."].filter(Boolean).join(" "),
+    note: [typical, "Seen from above, with the ports on the back to the left. The square pin is pin 1."].filter(Boolean).join(" "),
     open: appLink({ kind: "part", part: "motherboard", tab: "slots" }),
   };
   const led = p.names.some((n) => /LED/.test(n)) ? ["A button's plug goes on either way round. On a light's plug, + is usually the coloured wire, and it only lights the right way round."] : [];
@@ -57,7 +57,6 @@ async function build(input: VisualInput, d: VisualData): Promise<Built> {
 export const headerPinMap: VisualKind = {
   what: "pins",
   answers: "Which pin is which on a small header? How do I plug in the power button, the reset button or the case's lights? For only where a header is, use board.",
-  fields: ["place"],
   takes: "place: the wire to plug in (power button, reset button, power light, drive light, speaker), marked among the others, or a header (JFP1, front audio header, CPU_FAN) for all its pins. Default the front panel header.",
   build,
 };

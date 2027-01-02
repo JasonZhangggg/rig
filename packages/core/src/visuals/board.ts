@@ -106,7 +106,6 @@ const isPlan = (v: string): v is PlanKind => Object.hasOwn(ADDS, v);
 export const boardSpot: VisualKind = {
   what: "board",
   answers: "Where is a slot, plug or header on the motherboard? Which slot does new memory, an SSD or a graphics card go in? For what each pin of a small header does, use pins. For the ports on the outside of the PC, use ports.",
-  fields: ["place", "add"],
   takes: "place: what to mark, as printed (M2_2, CPU_FAN) or in plain words (second ram slot, front panel header, usb-c front header). add: memory, storage or graphics instead, for the slot a part that isn't in yet goes in. For sticks or drives already in, use place (memory slots).",
   async build(input: VisualInput, d: VisualData) {
     const add = textOf(input.add), place = textOf(input.place), board = await boardOf(d);

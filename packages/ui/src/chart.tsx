@@ -181,10 +181,10 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
       for (let t = first.getTime(), i = 0; t <= t1; t += day, i++) if (i % every === 0) ticks.push({ t, label: dateText(new Date(t), every === 1 ? { weekday: "short" } : { month: "short", day: "numeric" }) });
     }
     // With no room for every label side by side, as in the panel beside a page, every second or third one stays.
-    if (ticks.length > 2) {
-      const apart = x(ticks[1].t) - x(ticks[0].t), needed = Math.max(...ticks.map((k) => k.label.length)) * 8 + 8, keep = Math.ceil(needed / apart);
-      if (keep > 1) ticks.splice(0, ticks.length, ...ticks.filter((_, i) => i % keep === 0));
-    }
+    const ends = (k: { t: number; label: string }) => { const long = k.label.length * 7, left = x(k.t) - (k.t === t0 ? 0 : k.t === t1 ? long : long / 2); return [left, left + long]; };
+    const fits = (ks: typeof ticks) => ks.every((k, i) => !i || ends(k)[0] - ends(ks[i - 1])[1] >= 8);
+    const keep = [1, 2, 3, 4, 6, 12].find((n) => fits(ticks.filter((_, i) => i % n === 0))) ?? ticks.length;
+    if (keep > 1) ticks.splice(0, ticks.length, ...ticks.filter((_, i) => i % keep === 0));
     // A short stretch with few readings may hold no round times, so its start and end are labelled instead.
     if (ticks.length < 2) ticks.splice(0, ticks.length, { t: t0, label: clock(t0, span < 10 * 60_000) }, { t: t1, label: clock(t1, span < 10 * 60_000) });
     const path = (k: HistoryKey) => {

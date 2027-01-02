@@ -37,13 +37,14 @@ describe("what happened before a crash", () => {
   it("goes back three days when nothing came right before it, and says so", async () => {
     const { v } = await shown({ incident: "i1" }, { events: newest(msi("2026-11-15T12:00", "New driver"), blue("2026-11-17T18:00")) });
     expect(titles(v)).toEqual(["Installed New driver", "Windows crashed (blue screen)"]);
-    expect(v.note).toBe("Nothing that matters was logged in the 2 hours before it, so this goes back 3 days.");
+    expect(v.span).toEqual({ from: v.rows[0].t, to: v.rows[1].t });
+    expect(v.note).toBe("Nothing stands out in the 2 hours before it.");
   });
 
   it("says when nothing came before it at all", async () => {
     const { v } = await shown({ incident: "i1" }, { events: [blue("2026-11-17T18:00")] });
     expect(titles(v)).toEqual(["Windows crashed (blue screen)"]);
-    expect(v.note).toBe("Nothing else that matters was logged in the 3 days before it.");
+    expect(v.note).toBe("Nothing else stands out in the 3 days before it.");
   });
 
   it("leads with the trouble nearest a moment", async () => {

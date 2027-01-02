@@ -55,7 +55,7 @@ describe("the demo's answers about where things go", () => {
     ["How do I plug in the power button?", "pins", "It goes on pins 6 and 8"],
     ["Is my screen plugged into the graphics card or the motherboard?", "ports", "in one of the DisplayPorts on the graphics card"],
     ["Which port should I use for 144 Hz?", "ports", "Use DisplayPort."],
-    ["Show me the page in my manual about the front panel", "page", "It's page 9 of your motherboard manual"],
+    ["Show me the page in my manual about the front panel", "page", "It's on page 9 of your motherboard manual"],
   ])("%s", async (q, kind, says) => {
     const { text, visuals } = await ask(q);
     expect(visuals.map((v) => v.kind)).toEqual([kind]);

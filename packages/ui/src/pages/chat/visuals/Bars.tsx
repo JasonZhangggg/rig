@@ -15,7 +15,7 @@ export function Bars({ v }: { v: BarsVisual }) {
         <li key={i} className={r.look ? "is-look" : r.lead ? "is-lead" : undefined}>
           <span className="viz-name">
             {r.name}
-            {(r.usual != null || r.says) && <small>{[r.usual != null && `mostly ${figure(r.usual, v.unit, unit)}`, r.says].filter(Boolean).join(", ")}</small>}
+            {(r.usual != null || r.says) && <small>{[r.usual != null && `${figure(r.usual, v.unit, unit)} typical`, r.says].filter(Boolean).join(", ")}</small>}
           </span>
           <span className="bar"><i style={share(r.v, r.of ?? top)} /></span>
           <span className="viz-val"><b className="num">{figure(r.v, v.unit, unit)}</b>{own && r.of != null && <small>of {r.guess && "about "}{figure(r.of, v.unit, unit)}</small>}</span>

@@ -30,25 +30,35 @@ export const readingName = (k: HistoryKey, laptop: boolean): string =>
 /** The background log's days that overlap a stretch. */
 const daysOver = (d: VisualData, s: Span) => d.recordings.filter((r) => r.id.startsWith("bg-d-") && r.startedAt != null && r.startedAt < s.to && (r.finishedAt ?? r.endsAt ?? 0) > s.from);
 
+/** The readings of a stretch, oldest first. */
+export interface Stretch {
+  points: ReadPoint[];
+  /** The ten-minute windows wholly inside it. What a reading mostly was comes from these, as on the Games and Logs pages, so two stretches are always measured alike. */
+  windows: readonly HistoryPoint[];
+  /** The longest usual time between readings in any part of it. Drawn finer than this, a part read less often falls into loose points. */
+  step: number;
+}
+
 /**
- * The readings of a stretch, oldest first. A ten-minute point holds the highest of its window, read every second or so;
- * the day's log is closer in time but reads less often. So the log gives the shape and each window's highest stays on
- * it, and a peak here is the same figure the Games and Logs pages show.
+ * A ten-minute window holds the highest of its time, read every second or so; the day's log is closer in time but reads
+ * less often. So the log gives the shape and each window's highest stays on it, and a peak here is the same figure the
+ * Games and Logs pages show.
  */
-export async function readStretch(d: VisualData, span: Span, history: readonly HistoryPoint[]): Promise<ReadPoint[]> {
-  const coarse = history.filter((p) => p.t + HISTORY_WINDOW_MS > span.from && p.t < span.to);
+export async function readStretch(d: VisualData, span: Span, history: readonly HistoryPoint[]): Promise<Stretch> {
+  const windows = history.filter((p) => p.t >= span.from && p.t + HISTORY_WINDOW_MS <= span.to);
   const logs = await Promise.all(daysOver(d, span).map((r) => d.recording(r.id).catch(() => null)));
   const drive = mainDriveSensor(d.view);
-  const fine = logs.flatMap((l) => {
+  const fine = logs.map((l) => {
     const at = drive ? l?.sensors?.findIndex((s) => s.id === drive) ?? -1 : -1;
     return (l?.samples ?? []).filter((s) => s.t >= span.from && s.t < span.to).map((s) => fromSample(s, at));
-  }).sort((a, b) => a.t - b.t);
-  if (fine.length <= coarse.length) return coarse.map(fromHistory);
-  const out = fine.map((p) => ({ ...p }));
-  for (const w of coarse) {
+  });
+  const out = fine.flat().sort((a, b) => a.t - b.t);
+  if (out.length <= windows.length) return { points: windows.map(fromHistory), windows, step: HISTORY_WINDOW_MS };
+  let step = Math.max(...fine.filter((l) => l.length > 1).map(stepOf));
+  for (const w of windows) {
     const inside = out.filter((p) => p.t >= w.t && p.t < w.t + HISTORY_WINDOW_MS);
     // A window the log has nothing in stays a point of its own.
-    if (!inside.length) { out.push(fromHistory(w)); continue; }
+    if (!inside.length) { out.push(fromHistory(w)); step = Math.max(step, HISTORY_WINDOW_MS); continue; }
     for (const k of PEAKS) {
       const high = w[k];
       if (high == null) continue;
@@ -57,7 +67,7 @@ export async function readStretch(d: VisualData, span: Span, history: readonly H
     }
     for (const k of MEANS) if (inside.every((p) => p[k] == null)) for (const p of inside) p[k] = w[k];
   }
-  return out.sort((a, b) => a.t - b.t);
+  return { points: out.sort((a, b) => a.t - b.t), windows, step };
 }
 const PEAKS = ["cpu", "gpu", "fan", "drive", "board"] as const;
 const MEANS = ["cpuLoad", "gpuLoad", "mem"] as const;
@@ -68,9 +78,9 @@ const fromSample = (s: RecordingSample, drive: number): ReadPoint =>
 const nums = (ps: readonly ReadPoint[], k: HistoryKey) => ps.flatMap((p) => (p[k] == null ? [] : [p[k]]));
 
 /** A line's own figures. */
-export function lineOf(points: readonly ReadPoint[], k: HistoryKey, name: string, lead: boolean): VisualLine {
-  const v = nums(points, k);
-  return { name, ...(lead ? { lead: true as const } : {}), high: v.length ? Math.round(v.reduce((a, b) => Math.max(a, b))) : null, usual: median(v) };
+export function lineOf({ points, windows }: Stretch, k: HistoryKey, name: string, lead: boolean): VisualLine {
+  const v = nums(points, k), usual = median(nums(windows, k)) ?? median(v);
+  return { name, ...(lead ? { lead: true as const } : {}), high: v.length ? Math.round(v.reduce((a, b) => Math.max(a, b))) : null, usual: usual == null ? null : Math.round(usual) };
 }
 
 /** Where a line was highest. */
@@ -80,16 +90,16 @@ export function peakOf(points: readonly ReadPoint[], k: HistoryKey): { t: number
   return top;
 }
 
-/** At most VISUAL_POINTS points, each keeping its slice's highest values, so no peak is lost. */
-export function thin(points: readonly ReadPoint[], keys: readonly HistoryKey[]): LinesVisual["points"] {
-  const size = Math.max(1, Math.ceil(points.length / VISUAL_POINTS));
-  const out: LinesVisual["points"] = [];
-  for (let i = 0; i < points.length; i += size) {
-    const slice = points.slice(i, i + size), lead = keys[keys.length - 1];
+/** Points evenly apart, at most VISUAL_POINTS of them, each keeping its slice's highest values, so no peak is lost. */
+export function thin({ points, step }: Stretch, keys: readonly HistoryKey[]): LinesVisual["points"] {
+  if (!points.length) return [];
+  const start = points[0].t, size = Math.max(step, (points[points.length - 1].t - start + 1) / VISUAL_POINTS), lead = keys[keys.length - 1];
+  const slices = new Map<number, ReadPoint[]>();
+  for (const p of points) { const i = Math.floor((p.t - start) / size); slices.set(i, [...(slices.get(i) ?? []), p]); }
+  return [...slices.values()].map((slice) => {
     const at = slice.reduce((a, p) => ((p[lead] ?? -Infinity) > (a[lead] ?? -Infinity) ? p : a));
-    out.push([at.t, ...keys.map((k) => { const v = nums(slice, k); return v.length ? Math.round(v.reduce((a, b) => Math.max(a, b))) : null; })]);
-  }
-  return out;
+    return [at.t, ...keys.map((k) => { const v = nums(slice, k); return v.length ? Math.round(v.reduce((a, b) => Math.max(a, b))) : null; })];
+  });
 }
 
 /** A break this long in the readings is said, since the chart leaves it empty. */
@@ -108,8 +118,8 @@ const stepOf = (points: readonly { t: number }[]) => median(points.slice(1).map(
  * Two stretches over each other, each counted from its own start, in steps both have readings for. A step holds the
  * highest reading in it; one a stretch skipped, inside a run of readings, is drawn straight through.
  */
-export function overlay(a: readonly ReadPoint[], b: readonly ReadPoint[], k: HistoryKey): LinesVisual["points"] {
-  const end = Math.max(a.at(-1)?.t ?? 0, b.at(-1)?.t ?? 0), step = Math.max(stepOf(a), stepOf(b), end / VISUAL_POINTS);
+export function overlay(a: Stretch, b: Stretch, k: HistoryKey): LinesVisual["points"] {
+  const end = Math.max(a.points.at(-1)?.t ?? 0, b.points.at(-1)?.t ?? 0), step = Math.max(a.step, b.step, end / VISUAL_POINTS);
   const on = (ps: readonly ReadPoint[]) => {
     const out: (number | null)[] = Array.from({ length: Math.floor(end / step) + 1 }, () => null);
     for (const p of ps) { const v = p[k], i = Math.floor(p.t / step); if (v != null) out[i] = Math.max(out[i] ?? -Infinity, Math.round(v)); }
@@ -121,6 +131,6 @@ export function overlay(a: readonly ReadPoint[], b: readonly ReadPoint[], k: His
     });
     return out;
   };
-  const x = on(a), y = on(b);
+  const x = on(a.points), y = on(b.points);
   return x.map((v, i) => [Math.round(i * step), v, y[i]]);
 }

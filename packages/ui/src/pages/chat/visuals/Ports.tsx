@@ -16,10 +16,12 @@ const SHAPES: Record<string, string> = {
 const SAID: Record<PortsVisual["ports"][number]["state"], string> = { used: "In use", free: "Free", maybe: "Maybe in use", unknown: "" };
 
 export function Ports({ v }: { v: PortsVisual }) {
+  // One screen that could be in any of several ports is named once, in the note, rather than in each of them.
+  const maybe = v.ports.filter((p) => p.state === "maybe" && p.holds), same = maybe.length > 1 && maybe.every((p) => p.holds === maybe[0].holds);
   return (
     <ul className="viz-ports">
       {v.ports.map((p, i) => {
-        const says = p.holds ? (p.state === "maybe" ? `Maybe ${p.holds}` : p.holds) : SAID[p.state];
+        const says = p.holds ? (p.state === "maybe" ? (same ? "Maybe here" : `Maybe ${p.holds}`) : p.holds) : SAID[p.state];
         return (
           <li key={i} data-state={p.state} data-pick={p.pick}>
             <svg viewBox="0 0 26 14" aria-hidden="true"><path d={SHAPES[p.kind] ?? SHAPES.usb} /></svg>

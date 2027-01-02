@@ -4,19 +4,22 @@
 import { appLink } from "../appLink";
 import { cleanBoots } from "../boot";
 import { asPlayed } from "../history";
-import { incidents } from "../incidents";
+import { incidentKinds, incidents } from "../incidents";
 import { gameRuns, highest, median, sumPlay, tempSubject } from "../insights";
 import { HISTORY_WINDOW_MS } from "../model";
 import { oneEach } from "../oneEach";
+import { eventTitle } from "../recordings";
 import { alike } from "./alike";
 import { none, textOf, timeOf, type Built, type VisualData, type VisualInput, type VisualKind } from "./data";
 import { lastDays } from "./localDays";
 import { readingName } from "./readings";
-import type { ColumnsVisual } from "./types";
+import type { ColumnsVisual, EventsVisual } from "./types";
 import { day, figure, visualText } from "./words";
 
 const HOUR = 36e5, DAY = 24 * HOUR;
 const LENGTHS = [7, 14, 30];
+/** As many crashes as read as a list. */
+const LISTED = 8;
 /** A day's play runs to 6 AM, as on Home and the Games page, so a late night stays with the day it started in. */
 const PLAY_OPENS = 6;
 const tenth = (h: number) => Math.round(h * 10) / 10;
@@ -36,9 +39,9 @@ async function play(n: number, d: VisualData): Promise<Built> {
   const k = known(cols);
   if (!k) return none(`Rig has no readings from the last ${n} days: neither it nor its background recorder was running.`);
   if (!cols.some((c) => c.v)) return none(`Rig didn't see a game running in the last ${n} days.${ofDays(k, n)}`);
-  const visual: ColumnsVisual = { kind: "columns", title: "Hours played each day", span: { from: mids[0], to: cols[cols.length - 1].t }, unit: "hours", each: "day", cols, lead: tallest(cols), open: appLink({ kind: "page", page: "games" }) };
+  const visual: ColumnsVisual = { kind: "columns", title: "Hours played each day", span: { from: mids[0], to: cols[cols.length - 1].t }, unit: "hours", each: "day", cols, lead: tallest(cols), sum: tenth(cols.reduce((h, c) => h + (c.v ?? 0), 0)), open: appLink({ kind: "page", page: "games" }) };
   const by = during(opens[0], d.now);
-  return { visual, says: `${visualText(visual, d)}\nIn all: ${figure(tenth(by.reduce((h, g) => h + g.hours, 0)), "hours")}. By game: ${by.slice(0, 5).map((g) => `${g.name} ${figure(tenth(g.hours), "hours")}`).join(", ")}.` };
+  return { visual, says: `${visualText(visual, d)}\nBy game: ${by.slice(0, 5).map((g) => `${g.name} ${figure(tenth(g.hours), "hours")}`).join(", ")}.` };
 }
 
 function crashes(n: number, d: VisualData): Built {
@@ -53,9 +56,15 @@ function crashes(n: number, d: VisualData): Built {
   });
   const apps = found.filter((i) => i.kind === "appCrash").length, also = apps ? `Apart from these, Windows logged ${figure(apps, "times")} that an app crashed or stopped responding.` : undefined;
   if (!stops.length) return none(`Windows logged no blue screens or sudden shutdowns ${oldest > days[0] ? `since ${day(oldest, d)}, as far back as its log goes` : `in the last ${n} days`}.`, also);
-  const visual: ColumnsVisual = { kind: "columns", title: "Blue screens and sudden shutdowns", span: { from: days[0], to: d.now }, unit: "times", each: "day", cols, lead: tallest(cols), open: appLink({ kind: "page", page: "events" }) };
-  const blue = stops.filter((i) => i.kind === "blueScreen").length;
-  return { visual, says: `${visualText(visual, d)}\nIn all: ${stops.length}, of them blue screens: ${blue}.${also ? ` ${also}` : ""}` };
+  const blue = stops.filter((i) => i.kind === "blueScreen").length, open = appLink({ kind: "page", page: "events" }), title = "Blue screens and sudden shutdowns";
+  const since = oldest > days[0] ? `Windows' log only goes back to ${day(oldest, d)}.` : undefined;
+  // A handful reads best as what they are: when each one was, and which kind. Columns are for seeing many at once.
+  const visual: EventsVisual | ColumnsVisual = stops.length <= LISTED ? {
+    kind: "events", title, span: { from: days[0], to: d.now },
+    rows: [...stops].sort((a, b) => a.start - b.start).map((i, n) => ({ t: i.start, title: eventTitle(i.events.find(incidentKinds.find((k) => k.kind === i.kind)!.is)!), ...(n === stops.length - 1 ? { lead: true as const } : {}) })),
+    ...(since ? { note: since } : {}), open,
+  } : { kind: "columns", title, span: { from: days[0], to: d.now }, unit: "times", each: "day", cols, lead: tallest(cols), sum: stops.length, open };
+  return { visual, says: `${visualText(visual, d)}\nIn all: ${stops.length} in the last ${n} days, of them blue screens: ${blue}.${also ? ` ${also}` : ""}` };
 }
 
 async function heat(n: number, input: VisualInput, d: VisualData): Promise<Built> {
@@ -76,7 +85,7 @@ async function heat(n: number, input: VisualInput, d: VisualData): Promise<Built
 
 function starts(n: number, d: VisualData): Built {
   const boots = d.facts?.boots, from = lastDays(n, d.now, d.timeZone)[0];
-  if (!boots) return none("Rig can't see how long Windows takes to start on this PC.");
+  if (!boots) return none(d.facts ? "Rig can't see how long Windows takes to start on this PC." : "How long Windows takes to start can only be read in the Rig app on that PC.");
   const list = cleanBoots(boots).filter((b) => b.t >= from && b.t <= d.now).slice(0, 30).reverse();
   if (list.length < 2) return none(`Windows timed ${list.length ? "only one start" : "no starts"} on this PC in the last ${n} days, so there's nothing to compare. It doesn't time every one.`, n < 30 ? "Ask from 30 days ago for more." : undefined);
   // Time to the desktop when every start has it, else the whole start, so the columns are alike.
@@ -99,7 +108,6 @@ const COUNTS: Record<string, { days: number; build: (n: number, input: VisualInp
 export const days: VisualKind = {
   what: "days",
   answers: "How much did I play this week? How often has it crashed this month? Is it getting hotter lately? Is it starting slower? (Day by day. For readings within a day, use readings; for before and after one change, use before_after.)",
-  fields: ["of", "from", "part"],
   takes: "of: play, crashes, heat or starts. from: about how far back, drawn as the last 7, 14 or 30 days; leave out for what fits. Rig can't look back further here, so say so when they ask about longer ago. part: cpu or gpu, for heat.",
   build(input, d) {
     const of = textOf(input.of), from = timeOf(input.from);

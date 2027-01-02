@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildVisual, VISUAL_FIELDS, VISUAL_KINDS, VISUAL_POINTS, visualText, type LinesVisual, type VisualData, type VisualInput } from "../../src";
+import { buildVisual, VISUAL_FIELDS, VISUAL_POINTS, visualText, type LinesVisual, type VisualData, type VisualInput } from "../../src";
 import { at, dayLog, MIN, NOW, pcData, windows } from "./pc";
 
 const league = (gpu: number, cpu = 60) => ({ busy: true, game: "League of Legends", gpu, cpu });
@@ -67,7 +67,7 @@ describe("a game's readings", () => {
 
   it("says the recorder wasn't on for a game it never saw, and which ones it did", async () => {
     const said = await why({ what: "game_session", game: "valorant" }, await pcData({ points: month }));
-    expect(said).toContain("Rig didn't see valorant running in the last 30 days. Rig only has readings from 2 of those days");
+    expect(said).toContain("Rig didn't see valorant running in the last 30 days. It only has readings from 2 of those days");
     expect(said).toContain("Counter-Strike 2");
   });
 
@@ -80,7 +80,58 @@ describe("a game's readings", () => {
   });
 });
 
+describe("figures that stay true however closely a stretch was logged", () => {
+  /** Nine to midnight at 80, logged every four minutes as a finished day is, then two hours at 62, logged every 30 seconds. */
+  const late = [...windows("2026-11-16T21:00", "2026-11-17T00:00", league(80)), ...windows("2026-11-17T00:00", "2026-11-17T02:00", league(62))];
+  const logs = [dayLog("2026-11-16T21:00", "2026-11-16T23:56", 4 * MIN, () => ({ gpu: 80 })), dayLog("2026-11-17T00:00", "2026-11-17T02:00", MIN / 2, () => ({ gpu: 62 }))];
+
+  it("draws a night past midnight in one piece, and says what most of the whole of it was", async () => {
+    const { v } = await shown({ what: "game_session", game: "league" }, await pcData({ points: late, logs }));
+    expect(v.lines.at(-1)).toMatchObject({ high: 80, usual: 80 });
+    const gaps = v.points.slice(1).map((p, i) => p[0] - v.points[i][0]);
+    expect(Math.max(...gaps)).toBeLessThan(3 * ((v.points.at(-1)![0] - v.points[0][0]) / v.points.length));
+  });
+
+  it("measures a sitting with a log and one without alike", async () => {
+    const same = (i: number) => league(i % 2 ? 80 : 78), points = [...windows("2026-11-08T19:00", "2026-11-08T21:00", same), ...windows("2026-11-17T17:00", "2026-11-17T19:00", same)];
+    const { v } = await shown({ what: "game_session", game: "league", against: "earlier" }, await pcData({ points, logs: [dayLog("2026-11-17T17:00", "2026-11-17T19:00", MIN, () => ({ gpu: 70 }))] }));
+    expect(v.lines[0].usual).toBe(v.lines[1].usual);
+  });
+
+  it("leaves out a peak from before the stretch", async () => {
+    const points = [...windows("2026-11-17T15:00", "2026-11-17T15:10", { gpu: 85 }), ...windows("2026-11-17T15:10", "2026-11-17T17:00", { gpu: 60 })];
+    const { v } = await shown({ what: "readings", from: "2026-11-17T15:05:00Z", to: "2026-11-17T17:00:00Z" }, await pcData({ points, logs: [dayLog("2026-11-17T15:00", "2026-11-17T17:00", 2 * MIN, () => ({ gpu: 58 }))] }));
+    expect(v.peak?.v).toBe(60);
+  });
+
+  it("says a game only just started has too little to draw, with what there is", async () => {
+    expect(await why({ what: "game_session", game: "league" }, await pcData({ points: windows("2026-11-17T20:50", "2026-11-17T21:00", league(70)) }))).toMatch(/only just started League of Legends.*at 70°C at most/);
+  });
+});
+
+describe("finding the game meant", () => {
+  const both = [...windows("2026-11-16T19:00", "2026-11-16T21:00", { busy: true, game: "原神", gpu: 66, cpu: 50 }), ...windows("2026-11-17T17:00", "2026-11-17T19:00", { busy: true, game: "Hades", gpu: 60, cpu: 50 })];
+  it("knows a name in any script, and never takes it for another", async () => {
+    const d = await pcData({ points: both });
+    expect((await shown({ what: "game_session", game: "原神" }, d)).v.title).toBe("原神");
+    expect(await why({ what: "game_session", game: "valorant" }, d)).toMatch(/didn't see valorant/);
+    expect(await why({ what: "game_session", game: "hades 2" }, d)).toMatch(/didn't see hades 2[^]*Hades, last played/);
+  });
+});
+
 describe("readings over a stretch", () => {
+  it("won't draw another day for a time it can't read", async () => {
+    for (const from of ["2026-11-10", "2026-11-10T00:00:00", "last Tuesday"]) expect(await why({ what: "readings", from }, await pcData({ points: month }))).toMatch(/couldn't tell which time was meant/);
+  });
+
+  it("marks a blue screen over the app crashes that came after it", async () => {
+    const e = (iso: string, over: object) => ({ t: at(iso), kind: "crash", level: "error", message: "", ...over });
+    const events = [...["18:50", "18:30", "18:10"].map((t) => e(`2026-11-17T${t}`, { id: 1000, source: "Application Error", log: "Application", message: "Faulting application name: Discord.exe, version: 1" })), e("2026-11-17T17:20", { id: 1001, source: "Microsoft-Windows-WER-SystemErrorReporting", log: "System" })] as unknown as VisualData["events"];
+    const { v } = await shown({ what: "readings", from: "2026-11-17T17:00:00Z", to: "2026-11-17T19:00:00Z" }, await pcData({ points: month, events }));
+    expect(v.marks?.[0].label).toBe("Windows crashed (blue screen)");
+    expect(v.note).toBe("1 more problem was logged in this time.");
+  });
+
   it("marks a crash on the line and says when nothing was recorded", async () => {
     const points = [...windows("2026-11-17T12:00", "2026-11-17T14:00", { gpu: 60 }), ...windows("2026-11-17T16:00", "2026-11-17T18:00", { gpu: 66 })];
     const events = [{ t: at("2026-11-17T17:00"), kind: "crash", id: 1001, source: "BugCheck", log: "System", level: "critical", message: "The computer has rebooted from a bugcheck." }] as unknown as VisualData["events"];
@@ -112,7 +163,6 @@ describe("readings over a stretch", () => {
 describe("what Claude can ask for", () => {
   it("has no field that could hold a figure, a title or a caption", () => {
     expect(Object.entries(VISUAL_FIELDS).filter(([, f]) => f.type !== "string").map(([k]) => k)).toEqual(["page"]);
-    for (const k of VISUAL_KINDS) for (const f of k.fields) expect(Object.keys(VISUAL_FIELDS)).toContain(f);
   });
 
   it("ignores figures slipped into a call", async () => {

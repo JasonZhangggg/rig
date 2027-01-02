@@ -54,6 +54,8 @@
 .viz-pairs .bar-row b { color: var(--text-2); font-weight: 400; text-align: right; white-space: nowrap; }
 .viz-pairs .is-now b { color: var(--text); font-weight: 600; }
 .viz-pairs .is-now .bar i { background: var(--hi); }
+.viz-pairs .viz-limit > div { grid-column: 2; }
+.viz-pairs .viz-limit .bar-row span { grid-column: 2; justify-self: end; font-size: 12px; }
 
 .viz-cols { font-size: 13px; }
 .viz-cols-lead { margin: 0 0 6px; color: var(--text-3); white-space: nowrap; }
@@ -61,17 +63,18 @@
 .viz-cols-lead b { color: var(--text); font-weight: 600; }
 .viz-plot { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 120px; border-bottom: 1px solid var(--line); }
 .viz-plot > span { display: flex; align-items: flex-end; justify-content: center; min-height: 0; }
-.viz-plot > span > i { width: 66%; max-width: 32px; height: max(2px, var(--w)); border-radius: 3px 3px 0 0; background: var(--data-quiet); }
+.viz-plot > span > i { width: 66%; max-width: 32px; height: var(--w); border-radius: 3px 3px 0 0; background: var(--data-quiet); }
 .viz-plot > .is-lead > i { background: var(--hi); }
-.viz-plot > .is-unknown > i { height: 100%; border-radius: 0; background: var(--s-dim); }
+.viz-plot > .is-unknown > i { height: 6px; border-radius: 0; background: var(--s-dim); }
 .viz-unknown { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--text-3); font-size: 12px; }
-.viz-unknown i { flex: none; width: 10px; height: 14px; background: var(--s-dim); }
+.viz-unknown i { flex: none; width: 12px; height: 6px; background: var(--s-dim); }
 
 @container viz (max-width: 420px) {
   .viz-bars > li, .viz-bars.has-limits > li { grid-template-columns: minmax(0, 1fr) auto; }
   .viz-bars .bar { grid-area: 2 / 1 / auto / -1; }
   .viz-limit > span { grid-column: 1 / -1; }
   .viz-pairs > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .viz-pairs .viz-limit > div { grid-column: 1; }
 }
 
 /* Lists (Events, Space, Table). Events are the app's timeline rows, closer together and without rules: the line between
@@ -120,9 +123,11 @@
 
 /* The board (Board.tsx): My PC's own drawing of it, everything stepped back but the spot, its line and its name. The
    names keep the height of the drawing, so each stands level with the end of its line. */
-.viz-board { display: grid; grid-template-columns: minmax(0, 270px) 170px; justify-content: center; gap: 14px; }
-.viz-board[data-side="left"] { grid-template-columns: 170px minmax(0, 270px); }
-.viz-board[data-side="left"] .viz-board-names { order: -1; text-align: right; }
+.viz-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 270px) minmax(0, 1fr); gap: 14px; }
+.viz-board .bp-plan { grid-area: 1 / 2; }
+.viz-board-names { grid-area: 1 / 3; }
+.viz-board[data-side="left"] .viz-board-names { grid-area: 1 / 1; text-align: right; }
+.viz-board[data-side="left"] .viz-board-names b { right: 4px; }
 .viz-board .bp-plan { position: static; display: block; width: 100%; height: auto; margin: 0; }
 .viz-board .bp-plan .it { cursor: default; }
 .viz-board .bp-plan text { display: none; }
@@ -171,13 +176,13 @@
 .viz-page-sheet { position: absolute; }
 .viz-page canvas { display: block; background: var(--paper); }
 .viz-page[data-state="opening"] canvas { visibility: hidden; }
-.viz-page-ring { position: absolute; box-sizing: content-box; margin: -6px; padding: 4px; border: 2px solid var(--accent-on-paper); border-radius: 6px; }
+.viz-page-ring { position: absolute; box-sizing: content-box; margin: -6px -10px; padding: 4px 8px; border: 2px solid var(--accent-on-paper); border-radius: 6px; }
 .viz-page-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); font-size: 13px; }
 .viz-page-none { margin: 0; color: var(--text-2); }
 
 @container viz (max-width: 420px) {
-  .viz-board { grid-template-columns: minmax(0, 1fr) 84px; }
-  .viz-board[data-side="left"] { grid-template-columns: 84px minmax(0, 1fr); }
+  .viz-board { grid-template-columns: 0 minmax(0, 1fr) 84px; column-gap: 7px; }
+  .viz-board[data-side="left"] { grid-template-columns: 84px minmax(0, 1fr) 0; }
   .viz-board-names b { font-size: 13px; }
   .viz-pins { font-size: 12px; line-height: 16px; }
   .viz-ports { grid-template-columns: minmax(0, 1fr); gap: 10px; }

@@ -31,7 +31,7 @@ export const hardwareAsks: readonly VisualAsk[] = [
     says: (v, d) => {
       if (v.kind !== "page") return "";
       const label = d.manuals.find((m) => m.id === v.manualId)?.diagrams.find((x) => x.page === v.page)?.kind;
-      return `It's page ${v.page} of your motherboard manual${label ? `, ${diagramLabels[label].toLowerCase()}` : ""}. Press it to open the manual there.`;
+      return `It's on page ${v.page} of your motherboard manual${label ? `, under ${diagramLabels[label].toLowerCase()}` : ""}.`;
     },
   },
   {
