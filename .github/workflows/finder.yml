@@ -1,0 +1,26 @@
+# Scratch: pictures of the connector list, before and after. Never merged.
+name: Connector list, pictured
+on: { push: { branches: [claude/board-finder-shots], paths: ["finder/go", ".github/workflows/finder.yml"] } }
+permissions: { contents: write }
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { include: [ { name: before, ref: main }, { name: after, ref: claude/board-finder } ] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tool }
+      - uses: actions/checkout@v4
+        with: { path: app, ref: "${{ matrix.ref }}" }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: app/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd app && pnpm install --frozen-lockfile && cp -r ../tool/finder/src apps/web/finder && cp ../tool/finder/shoot.mjs .
+      - run: cd app && node shoot.mjs ../out ${{ matrix.name }}
+      - if: always()
+        run: |
+          cd tool; mkdir -p finder/out; cp -r ../out/. finder/out/; git config user.name Claude && git config user.email noreply@anthropic.com
+          git add finder/out && git commit -qm "pictures: ${{ matrix.name }}" && for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep 4; done
