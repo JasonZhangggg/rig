@@ -71,7 +71,7 @@ async function arrowOf(page, loc, arrow, scale) {
 }
 
 const result = { name, browser: browser.version(), card: {}, pages: {}, typed: [] };
-const openChat = async (c, title) => { const p = await open(c, "#chat"); if (!(await p.locator(".step-card").count())) await p.getByText(title).first().click({ timeout: 5000 }); await wait(1200); return p; };
+const openChat = async (c, title) => { const p = await open(c, "#chat"); await p.locator(".chat-past").first().click({ timeout: 8000 }); await p.getByText(title).first().click({ timeout: 5000 }); await p.locator(".step-card").first().waitFor({ timeout: 8000 }); await wait(1200); return p; };
 for (const scale of [1, 1.25, 1.5]) for (const dark of [false, true]) {
   const k = `${scale * 100}-${dark ? "dark" : "light"}`, c = await ctx({ scale, dark }), r = (result.card[k] = {});
   try {
@@ -87,7 +87,7 @@ for (const scale of [1, 1.25, 1.5]) for (const dark of [false, true]) {
     await card.screenshot({ path: path.join(out, `${name}-card-open-${k}.png`) });
     const fold = card.locator(".cc-fold > summary").first(); if (await fold.count()) r.script = await arrowOf(p, fold, "::before", scale);
     r.near = (await p.evaluate(measure)).rows.filter((x) => /cc-|proposal|step-card|btn/.test(x.sig));
-  } catch (e) { r.error = String(e).slice(0, 400); }
+  } catch (e) { r.error = String(e).slice(0, 400); for (const q of c.pages()) await q.screenshot({ path: path.join(out, `${name}-failed.png`) }); }
   await c.close();
   const c2 = await ctx({ scale, dark, pc: "comet" });
   try { const p = await open(c2, "#chat"); const s = p.locator(".starter").first(); if (await s.count()) { r.starter = await arrowOf(p, s, "::after", scale); if (r.starter.arrow) { const b = await p.locator(".starters").first().boundingBox(); await p.screenshot({ clip: whole(b, 8), path: path.join(out, `${name}-starters-${k}.png`) }); } } else r.starter = "none"; } catch (e) { r.starterError = String(e).slice(0, 300); }
@@ -103,7 +103,7 @@ for (const scale of [1, 1.25, 1.5]) for (const dark of [false, true]) {
   await c3.close();
 }
 // Every page, at 100%, with its tabs pressed.
-{
+if (process.env.PAGES) {
   const typed = new Set(), found = new Map(), c = await ctx({});
   const note = (at, m) => { m.typed.forEach((t) => typed.add(`${t}`)); for (const x of m.rows) { const g = found.get(x.sig) ?? { n: 0, worst: 0, offs: new Set() }; g.n++; g.offs.add(x.off); if (Math.abs(x.off) >= Math.abs(g.worst)) Object.assign(g, { worst: x.off, cap: x.cap, text: x.text, at, one: x.one }); found.set(x.sig, g); } };
   const todo = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "running", "manuals", "safety", "devices", "sleep", "apps", "test", "web", "settings", ...["os", "cpu", "gpu", "ram", "board", "ssd", "hdd", "cooler", "psu", "case", "fans", "monitor", "network", "sound"].map((x) => `pc/${x}`)], done = new Set();

@@ -8,7 +8,7 @@ jobs:
     defaults: { run: { shell: bash } }
     strategy:
       fail-fast: false
-      matrix: { include: [ { name: main, ref: main }, { name: fixed, ref: claude/centered-arrows }, { name: build, ref: claude/every-click } ] }
+      matrix: { include: [ { name: main, ref: main }, { name: fixed, ref: claude/centered-arrows }, { name: build, ref: claude/every-click }, { name: buildfixed, ref: claude/centered-arrows-build } ] }
     steps:
       - uses: actions/checkout@v4
         with: { path: tool }
