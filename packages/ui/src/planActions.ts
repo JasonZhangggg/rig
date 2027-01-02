@@ -133,7 +133,7 @@ export function planActions(d: PlanDeps) {
     const h = helperStep(i.step);
     if (typeof h === "string" || !client.previewStep) return;
     const preview = await client.previewStep(pcId, h, !!p.tainted);
-    put(id, (q) => ({ ...q, items: at(q.items, k, () => ({ preview, outcome: null })) }));
+    set(id, (q) => ({ ...q, items: at(q.items, k, () => ({ preview, outcome: null })) }));
   }
 
   /** Runs one step; true when it went through. */

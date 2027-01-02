@@ -30,6 +30,10 @@ export interface ChangeCardsProps {
   onCommandStep: (index: number, act: CommandAct) => Promise<void> | void;
   /** The person asked for steps to do a refused change themselves. */
   onSteps: (index: number) => void;
+  /** Leaves out the step that's next, so the ones after it can run. */
+  onSkip?: (index: number) => void;
+  /** Undoes every command step the card made, newest first. */
+  onUndoAll?: () => Promise<void> | void;
 }
 
 /** The cards for one proposal: Rig's own fixes as rows, and each command or native step as its own card for its tier. Each card is keyed by its preview, so a fresh read starts it over. Steps run in order. */
