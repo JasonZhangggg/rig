@@ -3,6 +3,7 @@
 
 import { buildVisual, type Visual, type VisualData, type VisualInput } from "../../visuals";
 import { playAsks } from "./play";
+import { recordAsks } from "./records";
 
 export interface VisualAsk {
   asks: RegExp;
@@ -13,7 +14,7 @@ export interface VisualAsk {
   says: (v: Visual, d: VisualData) => string;
 }
 
-const ASKS: readonly VisualAsk[] = [...playAsks];
+const ASKS: readonly VisualAsk[] = [...playAsks, ...recordAsks];
 
 /** The demo's drawn answer to a question, or null when it isn't one of these. Data that isn't there is said, never drawn. */
 export async function demoVisual(q: string, d: VisualData): Promise<{ doing: string; visual?: Visual; text: string } | null> {
