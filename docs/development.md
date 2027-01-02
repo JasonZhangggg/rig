@@ -63,7 +63,7 @@ Each line says where it came from:
 Start-Process -Wait -Verb RunAs apps\desktop\src-tauri\binaries\RigHelper-x86_64-pc-windows-msvc.exe -ArgumentList "--selftest", "$PWD\rig-selftest.json"
 ```
 
-Drop `-Verb RunAs` to see what it reads without admin rights.
+Drop `-Verb RunAs` to see what it reads without admin rights. Add `"--only", "commands"` for one part of the self-test (`reads`, `reverts`, `commands`, `screen` or `act`), or words from the name of a check to make only that one.
 
 **How the helper runs.** The app starts the helper with admin rights through the task the installer set up (`RigHelper-<SID>` in Task Scheduler, running `%ProgramFiles%\Rig\Helper\RigHelper.exe`), so there's no prompt. Without that task, or when its copy is another build than the one next to Rig.exe (as with `pnpm desktop`, unless the copy is the same build), it falls back to the Windows admin prompt; the log says which (`helper: started by Rig's task` or `helper: no task ... so Windows asks`). If the person says No, the helper runs without admin rights, and CPU temperatures and some fans are missing. The two talk over a private named pipe. Each call has 20 seconds. A call that runs out returns an error, and three in a row restart the helper. Calls go one at a time.
 
