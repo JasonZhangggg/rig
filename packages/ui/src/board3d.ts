@@ -30,7 +30,7 @@ function alongY(shape: THREE.Shape | THREE.Shape[], len: number, c = 0) {
   return g.translate(0, len / 2, 0);
 }
 function chamferExtrude(shape: THREE.Shape | THREE.Shape[], depth: number, c: number) {
-  const g = new THREE.ExtrudeGeometry(shape, { depth: depth - 2 * c, bevelEnabled: true, bevelSize: c, bevelThickness: c, bevelOffset: -c, bevelSegments: 1, curveSegments: 3 });
+  const g = new THREE.ExtrudeGeometry(shape, { depth: depth - 2 * c, bevelEnabled: true, bevelSize: c, bevelThickness: c, bevelOffset: -c, bevelSegments: 2, curveSegments: 3 });
   return g.translate(0, 0, c);
 }
 const screwGeo = (r: number) => new THREE.CylinderGeometry(r, r * 1.08, 0.012, 10).rotateX(Math.PI / 2);
@@ -223,6 +223,8 @@ function extras(board: BoardShape, tower: boolean): Extras {
     for (let i = 0; i < n; i++) { const q = take({ u: u + (down ? 0 : i * 7.2), v: v + (down ? i * 7.2 : 0), w: 6, h: 6 }, 0, 0.6); if (q) out.caps.push({ u: q.u + 3, v: q.v + 3, r: 2.8, h: 7.5 }); }
   };
   const last = dimms[dimms.length - 1], plug = at("atx24") ?? board.items.find((i) => i.kind === "power" && i.pins?.rows === 12);
+  // The memory's own power: two chokes past the last slot
+  if (last) for (const k of [0, 1]) { const q = take({ u: last.u + last.w + 11, v: last.v + 52 + k * 9.5, w: 7.6, h: 7.6 }, 0, 0.5); if (q) { out.chokes.push(q); const r = take({ u: q.u - 7, v: q.v + 1, w: 5, h: 5.6 }, 0, 0.3); if (r) out.stages.push(r); } }
   if (last) { capAt(last.u + last.w + 3, last.v + 12, 2, true); capAt(last.u + last.w + 3, last.v + last.h - 22, 3, true); }
   if (plug) capAt(plug.u - 10, plug.v + 6, 2, true);
   for (const s of [...pcie, ...out.slots].filter((p) => p.w > 50)) capAt(s.u + s.w + 11, s.v - 1, 3, false);
@@ -235,7 +237,6 @@ function extras(board: BoardShape, tower: boolean): Extras {
     row(sock.u + 4, sock.v - 8, 14, 2.3, false);
   }
   for (const s of [...pcie, ...out.slots]) row(s.u + 16, s.v - 3.4, Math.floor((s.w - 20) / 2), 2, false);
-  for (const d of dimms) row(d.u + d.w + 1.3, d.v + 20, 24, 4.2, true);
   if (chip) { row(chip.u - 4, chip.v + 6, Math.floor((chip.h - 8) / 2.4), 2.4, true); row(chip.u + 4, chip.v - 4, Math.floor((chip.w - 8) / 2.4), 2.4, false); }
   for (const c of out.chips) { row(c.u, c.v - 3.6, Math.floor(c.w / 2), 2, false); row(c.u + c.w + 2.8, c.v, Math.floor(c.h / 2), 2, true); }
   if (out.audio) for (const k of [0, 1, 2]) row(24 + k * 4, av + 8, 6, 2.2, true);
@@ -315,7 +316,7 @@ function pcbTexture(board: BoardShape, ppm: number, x: Extras, tower: boolean) {
     const smd = (u: number, v: number, turned: boolean, kind: number) => {
       if (!clear(u, v, 0.9)) return;
       const w = 1.5, h = 0.8, [bw, bh] = turned ? [h, w] : [w, h];
-      g.fillStyle = "#8f9296"; g.fillRect(P(u - bw / 2), P(v - bh / 2), P(bw), P(bh));
+      g.fillStyle = "#73767b"; g.fillRect(P(u - bw / 2), P(v - bh / 2), P(bw), P(bh));
       g.fillStyle = kind ? "#17181a" : "#5c5245";
       g.fillRect(P(u - bw / 2 + (turned ? 0 : 0.35)), P(v - bh / 2 + (turned ? 0.35 : 0)), P(turned ? bw : bw - 0.7), P(turned ? bh - 0.7 : bh));
     };
@@ -648,7 +649,8 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
       }
       case "pcie": {
         const b = new Batch(), long = W > 0.5;
-        slotPieces(b, W, H, plastic(), M(TONE.latch, { rough: 0.5 }), it.id === board.items.find((i) => i.kind === "pcie")?.id && long ? satin(M("#a4a8ae", { metal: true, rough: 0.6, roughMap: brushed([4, 1]) })) : undefined);
+        // A manual's drawing often outlines a slot wider than it is.
+        slotPieces(b, W, Math.min(H, 0.085), plastic(), M(TONE.latch, { rough: 0.5 }), it.id === board.items.find((i) => i.kind === "pcie")?.id && long ? satin(M("#a4a8ae", { metal: true, rough: 0.6, roughMap: brushed([4, 1]) })) : undefined);
         b.build(g);
         node.top = 0.135;
         break;

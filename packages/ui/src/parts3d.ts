@@ -806,19 +806,19 @@ interface GpuDesign {
 
 const gpuDesigns: Record<string, GpuDesign> = {
   tuf: {
-    shroud: ["#383b41", false, 0.6], trim: ["#6b7078", false, 0.5], rim: ["#7d828a", false, 0.5], back: ["#33363b", false, 0.6], bracket: ["#4a4d52", false, 0.5],
+    shroud: ["#2c2e33", false, 0.55], trim: ["#5a5f67", false, 0.5], rim: ["#6a6f77", false, 0.5], back: ["#2f3136", false, 0.55], bracket: ["#4a4d52", false, 0.5],
     fins: "#959ba2", depth: 0.3, wall: 0.46, rise: [0.34, 0.8], rimW: 0.03,
     fan: { blades: 11, blade: "#1a1b1e", ring: true, hub: "#1a1b1e", sticker: { text: "TUF", bg: "#1a1b1e", color: "#c8ccd2" }, sweep: -0.5, fill: 0.86 },
     edge: "TUF GAMING", edgeColor: "#e4e6ea", edgeLit: 0.5, backText: "TUF GAMING", flow: true,
   },
   strix: {
-    shroud: ["#2b2c31", false, 0.6], trim: ["#9a9ea5", true, 0.5], rim: ["#4a4d53", false, 0.5], back: ["#232428", false, 0.6], bracket: ["#26272b", false, 0.5],
+    shroud: ["#232428", false, 0.55], trim: ["#9a9ea5", true, 0.5], rim: ["#4a4d53", false, 0.5], back: ["#232428", false, 0.6], bracket: ["#26272b", false, 0.5],
     fins: "#959ba2", depth: 0.3, wall: 0.48, rise: [0.36, 0.78], rimW: 0.032,
     fan: { blades: 11, blade: "#121315", ring: true, hub: "#121315", sticker: { text: "ROG", bg: "#121315", color: "#e04a4a" }, sweep: -0.55, fill: 0.86 },
     edge: "ROG STRIX", edgeColor: "#f2f2f2", edgeLight: "rgb", backText: "REPUBLIC OF GAMERS", flow: true,
   },
   ventus: {
-    shroud: ["#33353a", false, 0.68], trim: ["#7d8187", false, 0.5], rim: ["#2b2c30", false, 0.6], back: ["#2a2b2f", false, 0.6], bracket: ["#b9bcc0", true, 0.5],
+    shroud: ["#292b2f", false, 0.6], trim: ["#6d7177", false, 0.5], rim: ["#34363b", false, 0.55], back: ["#2a2b2f", false, 0.6], bracket: ["#b9bcc0", true, 0.5],
     fins: "#959ba2", depth: 0.33, wall: 0.44, rise: [0.3, 0.84], rimW: 0.022,
     fan: { blades: 9, blade: "#18191b", pairs: true, hub: "#18191b", sticker: { text: "MSI", bg: "#18191b", color: "#d0d2d6" }, sweep: -0.6, fill: 0.78 },
     edge: "VENTUS", edgeColor: "#a4a7ac", backText: "MSI", flow: false,
@@ -877,8 +877,8 @@ function setUV(g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => 
 
 /** Extrude options for a plate `depth` thick whose edges are chamfered by `b` inside its outline, so a plate never grows past
  *  the outline it's drawn from. */
-const chamfered = (depth: number, b: number, curve: number): THREE.ExtrudeGeometryOptions =>
-  ({ depth: depth - 2 * b, bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: 1, curveSegments: curve });
+const chamfered = (depth: number, b: number, curve: number, round = 1): THREE.ExtrudeGeometryOptions =>
+  ({ depth: depth - 2 * b, bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: round, curveSegments: curve });
 
 /** A plate drawn in X and Z (see xz) filling y0 to y0 + depth: lies on a card's face. */
 function faceSlab(shape: THREE.Shape, y0: number, depth: number, bevel: number, curve = 6) {
@@ -895,9 +895,9 @@ function edgeSlab(pts: [number, number][], z0: number, depth: number, bevel: num
   return g;
 }
 /** A plate drawn in Y and Z filling x0 to x0 + depth: stands across the card, like its end or its bracket. */
-function endSlab(shape: THREE.Shape, x0: number, depth: number, bevel: number) {
+function endSlab(shape: THREE.Shape, x0: number, depth: number, bevel: number, round = 1) {
   const b = Math.min(bevel, depth / 2.2);
-  const g = new THREE.ExtrudeGeometry(shape, chamfered(depth, b, 4));
+  const g = new THREE.ExtrudeGeometry(shape, chamfered(depth, b, 4, round));
   g.applyMatrix4(new THREE.Matrix4().set(0, 0, 1, x0 + b, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1));
   return g;
 }
@@ -1040,8 +1040,8 @@ function shroudTex(look: string, L: number, Hc: number, centers: number[], hr: n
 }
 
 /** The backplate's paint: a faint grain and the maker's name. Its panels and vents are shaped, not painted. */
-function backplateTex(d: GpuDesign, look: string, L: number, Hc: number) {
-  const W = 768, H = Math.round((W * Hc) / L);
+function backplateTex(d: GpuDesign, look: string, L: number, Hc: number, at: { x: number; z: number; w: number }) {
+  const W = 1024, H = Math.round((W * Hc) / L);
   return canvasTex(`gpu-back-${look}-${L}-${Hc}`, W, H, (g) => {
     const X = (x: number) => (x / L) * W, Z = (z: number) => (z / Hc) * H;
     g.fillStyle = PAINT_BASE; g.fillRect(0, 0, W, H);
@@ -1049,10 +1049,10 @@ function backplateTex(d: GpuDesign, look: string, L: number, Hc: number) {
     for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.035})`; g.fillRect(0, r() * H, W, 1); }
     if (d.backText) {
       g.fillStyle = look === "strix" ? "rgba(230,232,236,0.75)" : "rgba(235,237,240,0.62)";
-      const size = H * (d.backText.length > 10 ? 0.075 : 0.14);
+      const size = Math.min(H * 0.14, ((X(at.w) / d.backText.length) * 1.45));
       g.font = `${look === "tuf" || look === "strix" ? "italic " : ""}800 ${size}px Arial, Helvetica, sans-serif`;
-      g.textBaseline = "middle";
-      g.fillText(d.backText, X(0.16), Z(Hc * 0.8));
+      g.textBaseline = "middle"; g.textAlign = "center";
+      g.fillText(d.backText, X(at.x), Z(at.z), X(at.w));
     }
   });
 }
@@ -1113,7 +1113,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   const spacing = centers.length > 1 ? centers[1] - centers[0] : 9;
   const rimW = Math.max(0.012, Math.min(d.rimW, spacing / 2 - 0.004 - hr, Hc / 2 - 0.03 - hr));
 
-  const bp = 0.025;
+  const bp = 0.025, finTop = -bp - 0.03, finBottom = -T + (fe ? 0.16 : 0.165);
   // Past here the card has no board, and its backplate is cut open so the air can pass.
   const ventFrom = d.flow ? 0.67 : 0.82;
   // The paint is light grey on white, so the shroud's own color tints it and a flat (toon) finish shows the same color.
@@ -1131,12 +1131,23 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     plate.holes.push(circle(hr, x2, -fanZ, 40));
     P.add(trimMat, faceUV(faceSlab(plate, -0.034, 0.028, 0.008)));
     P.add(rimMat, fanRim(hr, rimW, 0.08, 0.035).rotateX(Math.PI).translate(x2, 0, fanZ));
+    // The black field of fins round it, as on the card's face
+    const field = xz([[x2 - hr - 0.22, 0.06], [L - 0.05, 0.06], [L - 0.05, Hc - 0.06], [x2 - hr - 0.06, Hc - 0.06]]);
+    field.holes.push(circle(hr + rimW + 0.004, x2, -fanZ, 40));
+    P.add(shroudMat, setUV(faceSlab(field, -0.012, 0.0135, 0.003), () => [0.002, 0.002]));
+    const fins = kit.M(d.fins, { rough: 0.6 });
+    for (let x = x2 - hr - 0.2; x < L; x += 0.03) for (const [za, zb] of [[0.075, Hc / 2], [Hc / 2, Hc - 0.075]]) {
+      // Each fin runs from the field's edge to the rim
+      const d2 = (hr + rimW + 0.02) ** 2 - (x - x2) ** 2, reach = d2 > 0 ? Math.sqrt(d2) : 0, lean2 = x2 - hr - 0.19 + ((za === 0.075 ? za : zb) / Hc) * 0.16;
+      const a = za === 0.075 ? za : Math.max(za, fanZ + reach), b = za === 0.075 ? Math.min(zb, fanZ - reach) : zb;
+      if (x < lean2 || x > L - 0.065 || b - a < 0.02) continue;
+      P.add(fins, boxAt(x - 0.007, x + 0.007, 0, 0.006, a, b));
+    }
     const f2 = makeFan(kit, fs, 0.13, d.fan);
     f2.rotation.x = -Math.PI / 2;
     f2.position.set(x2, -0.1, fanZ);
     card.add(f2);
   } else if (s.backplate) {
-    const backMat = paint(kit.M("#ffffff", { metal: d.back[1], rough: d.back[2], map: backplateTex(d, look, L, Hc) }), d.back[0]);
     const backUV = (g: THREE.BufferGeometry) => setUV(g, (x, _y, z) => [x / L, 1 - z / Hc]);
     // Every slanted line on it leans the same way, `k` in X for each unit across.
     const k = 0.42, gx = L * 0.3, gz = Hc * 0.48, zTop = Hc - 0.004, mid = Hc / 2;
@@ -1150,13 +1161,17 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     for (let i = 0; i < nv; i++) for (const z of [0.1 + half / 2, Hc - 0.1 - half / 2]) cut(bar(v0 + vp * (i + 0.2) + (mid - z) * k, v0 + vp * (i + 0.8) + (mid - z) * k, z - half / 2, z + half / 2));
     const under = fin([`#${new THREE.Color(d.back[0]).multiplyScalar(0.62).getHexString()}`, d.back[1], d.back[2]]);
     P.add(under, faceSlab(outline, -0.025, 0.015, 0.005));
-    // Its edge folds down over the board along the side that faces the glass
+    // Its edges fold down over the board, along the side that faces the glass and the one by the slot
     P.add(under, edgeSlab(cutRect(0.05, L - 0.04, -0.046, -0.014, 0.012), zTop - 0.016, 0.014, 0.004));
+    P.add(under, edgeSlab(cutRect(L * ventFrom + 0.02, L - 0.04, finTop - 0.02, -0.014, 0.01), 0.024, 0.014, 0.004));
+    const ze = Hc - 0.07, pa = gx + 0.33, pb = L * ventFrom - 0.05;
+    // The maker's name goes on the panel past the chip, on the side nearer the glass
+    const nameZ = (mid + 0.03 + ze) / 2, name = { x: (pa + pb - 0.2) / 2 + (nameZ - mid) * k, z: nameZ, w: pb - pa - 0.36 };
+    const backMat = paint(kit.M("#ffffff", { metal: d.back[1], rough: d.back[2], map: backplateTex(d, look, L, Hc, name) }), d.back[0]);
     // Panels pressed up out of it, slanted where they meet
     const press = (pts: [number, number][], mat = backMat) => P.add(mat, backUV(faceSlab(xz(pts), -0.013, 0.013, 0.006)));
-    const ze = Hc - 0.07, slantEnd = (xa: number, xb: number, za: number, zb: number): [number, number][] => [[xa, za], [xb + (za - mid) * k, za], [xb + (zb - mid) * k, zb], [xa, zb]];
+    const slantEnd = (xa: number, xb: number, za: number, zb: number): [number, number][] => [[xa, za], [xb + (za - mid) * k, za], [xb + (zb - mid) * k, zb], [xa, zb]];
     press(slantEnd(0.07, gx - 0.33, 0.07, ze));
-    const pa = gx + 0.33, pb = L * ventFrom - 0.05;
     press(bar(pa, pb - 0.2, 0.07, mid - 0.03)); press(bar(pa, pb - 0.2, mid + 0.03, ze));
     press(bar(pb - 0.165, pb - 0.125, 0.07, ze), fin(d.trim)); press(bar(pb - 0.09, pb, 0.07, ze));
     // The spring bracket over the chip: a steel cross held by four screws
@@ -1178,7 +1193,6 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   // The stack is one block painted with its fins, edge after edge (finStripes): drawn as thin plates, every fin would be
   // seen side on from the glass and catch the scene's edge light, so the stack read as a white wall. A block also stops
   // the eye, and the pointer, passing through the card between the fins.
-  const finTop = -bp - 0.03, finBottom = -T + (fe ? 0.16 : 0.165);
   const fz0 = 0.04, fz1 = Hc - (fe ? 0.04 : 0.07), pitchF = 0.021;
   const finMat = kit.M(d.fins, { metal: !fe, rough: 0.65, map: finStripes(), envI: 0.5 });
   const finUV = (g: THREE.BufferGeometry) => setUV(g, (x, y) => [x / pitchF, (y - finBottom) / (finTop - finBottom)]);
@@ -1189,10 +1203,11 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     // Along both edges the fins run on down past the front fan, so the gap between the frame rails shows fins, not the fan.
     for (const [z0, z1] of [[fz0, fz0 + 0.02], [fz1 - 0.02, fz1]]) P.add(finMat, finUV(boxAt(0.12, x2 - hr - 0.02, -T + 0.045, finBottom, z0, z1)));
   }
-  const plugX = gpuPlugAt(s), xA = L * d.rise[0], xB = L * d.rise[1];
+  // The notch the plugs stand in: as wide as the ones the card is known to have, or one
+  const plugX = gpuPlugAt(s), plugHalf = 0.05 + Math.max(1, s.ports?.power.length ?? 1) * 0.13, xA = L * d.rise[0], xB = L * d.rise[1];
   if (!fe) {
     // Two stacks with a gap the heatpipes cross, and a notch in the far one for the power plugs
-    const gapA = Math.min(plugX - 0.36, (xA + plugX) / 2 + 0.05), gapB = gapA + 0.06, n0 = plugX - 0.3, n1 = plugX + 0.3, low = Math.min(-0.165, finTop - 0.06);
+    const gapA = Math.min(plugX - plugHalf - 0.1, (xA + plugX) / 2), gapB = gapA + 0.06, n0 = plugX - plugHalf, n1 = plugX + plugHalf, low = Math.min(-0.165, finTop - 0.06);
     P.add(finMat, finUV(boxAt(0.12, gapA, finBottom, finTop, fz0, fz1)));
     P.add(finMat, finUV(boxAt(gapB, n0, finBottom, finTop, fz0, fz1)));
     P.add(finMat, finUV(boxAt(n1, L - 0.05, finBottom, finTop, fz0, fz1)));
@@ -1236,7 +1251,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   if (!fe) {
     const plain = (g: THREE.BufferGeometry) => setUV(g, () => [0.002, 0.002]), SL = 0.5;
     /** A piece along the card from xa to xb with the cross-section `pts` (y, z), its ends leaning. */
-    const along = (mat: THREE.Material, pts: [number, number][], xa: number, xb: number, from: number, to: number, c = 0.006) => P.add(mat, plain(lean(endSlab(yz(pts), xa, xb - xa, c), xa, xb, from, to, wallTop)));
+    const along = (mat: THREE.Material, pts: [number, number][], xa: number, xb: number, from: number, to: number, c = 0.009) => P.add(mat, plain(lean(endSlab(yz(pts), xa, xb - xa, c, 3), xa, xb, from, to, wallTop)));
     const back = face0 - 0.06, c1 = Math.min(0.06, T * 0.11);
     along(shroudMat, [[lo, back], [lo, face0 - c1], [lo + c1 * 0.85, face0], [wallTop - 0.016, face0], [wallTop, face0 - 0.03], [wallTop, back]], 0.02, L - 0.014, 0, 0);
     const upper: [number, number][] = [[wallTop - 0.03, back], [wallTop - 0.03, face0 - 0.014], [under - 0.03, face0 - 0.014], [under, face0 - 0.04], [under, back]];
@@ -1254,7 +1269,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     const end = yz([[lo + 0.03, 0.05], [lo + 0.03, face0 - c1], [lo + 0.03 + c1 * 0.6, face0 - 0.02], [under, face0 - 0.02], [under, face0 - 0.2], [wallTop - 0.03, face0 - 0.34], [wallTop - 0.03, 0.34], [under, 0.2], [under, 0.03], [lo + 0.06, 0.03]]);
     const vy0 = lo + 0.075, vy1 = wallTop - 0.07;
     if (vy1 - vy0 > 0.03) for (let z = 0.2; z < Hc - 0.24; z += 0.085) end.holes.push(new THREE.Path(yz([[vy0, z], [vy0, z + 0.05], [vy1, z + 0.05 + (vy1 - vy0) * SL], [vy1, z + (vy1 - vy0) * SL]]).getPoints().reverse()));
-    P.add(shroudMat, plain(endSlab(end, L - 0.036, 0.034, 0.008)));
+    P.add(shroudMat, plain(endSlab(end, L - 0.036, 0.034, 0.009, 3)));
     P.add(kit.M("#121314", { rough: 0.7 }), boxAt(L - 0.06, L - 0.045, lo + 0.05, wallTop - 0.05, 0.08, Hc - 0.12));
   } else {
     // Founders Edition: the metal frame's rails along both edges, both faces' bands, and its ends
@@ -1274,7 +1289,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   const plate = (pts: [number, number][], mat = trimMat) => P.add(mat, faceUV(faceSlab(xz(pts), trimY, trimD, 0.005, 2)));
   const screws: THREE.Vector3[] = [];
   const between = centers.slice(0, -1).map((c, i) => (c + centers[i + 1]) / 2);
-  const yBack = yF + 0.006, zt = Hc - 0.05, zb = fanZ + 0.12;
+  const yBack = yF + 0.006, zt = Hc - 0.066, zb = fanZ + 0.12;
   /** Armor between the fans: a wedge tapering down between the rims, folded along a slanted ridge into a light half and
    *  a dark half that fall away from the ridge at their own angles, so they take the light in different tones. The bottom
    *  ones are the top ones turned half round, as on the cards. */
@@ -1291,16 +1306,16 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   if (look === "tuf") {
     // A gunmetal frame round the face, armor wedges between the fans and in the corners, held by exposed screws
     const ix = Math.min(0.065, centers[0] - hr - rimW - 0.006);
-    const frame = xz([[0.03, 0.022], [L - 0.075, 0.022], [L - 0.022, 0.075], [L - 0.022, Hc - 0.045], [L - 0.045, Hc - 0.022], [0.055, Hc - 0.022], [0.03, Hc - 0.045]]);
-    frame.holes.push(new THREE.Path(xz(cutRect(ix, L - ix, 0.058, Hc - 0.058, 0.05)).getPoints()));
+    const frame = xz([[0.03, 0.022], [L - 0.075, 0.022], [L - 0.022, 0.075], [L - 0.022, Hc - 0.085], [L - 0.045, Hc - 0.062], [0.055, Hc - 0.062], [0.03, Hc - 0.085]]);
+    frame.holes.push(new THREE.Path(xz(cutRect(ix, L - ix, 0.058, Hc - 0.094, 0.05)).getPoints()));
     P.add(trimMat, faceUV(faceSlab(frame, trimY, trimD, 0.005, 2)));
     for (const m of between) {
-      plate([[m - 0.15, Hc - 0.06], [m + 0.15, Hc - 0.06], [m + 0.035, Hc - 0.3], [m - 0.035, Hc - 0.3]]);
+      plate([[m - 0.15, Hc - 0.096], [m + 0.15, Hc - 0.096], [m + 0.035, Hc - 0.3], [m - 0.035, Hc - 0.3]]);
       plate([[m - 0.035, 0.3], [m + 0.035, 0.3], [m + 0.15, 0.06], [m - 0.15, 0.06]]);
       screws.push(new THREE.Vector3(m, -T, Hc - 0.12), new THREE.Vector3(m, -T, 0.12));
     }
     for (const [x0, sx] of [[ix, 1], [L - ix, -1]] as const) {
-      plate(sx > 0 ? [[x0, Hc - 0.058], [x0 + 0.26, Hc - 0.058], [x0, Hc - 0.32]] : [[x0 - 0.26, Hc - 0.058], [x0, Hc - 0.058], [x0, Hc - 0.32]]);
+      plate(sx > 0 ? [[x0, Hc - 0.094], [x0 + 0.26, Hc - 0.094], [x0, Hc - 0.34]] : [[x0 - 0.26, Hc - 0.094], [x0, Hc - 0.094], [x0, Hc - 0.34]]);
       plate(sx > 0 ? [[x0, 0.32], [x0 + 0.26, 0.058], [x0, 0.058]] : [[x0, 0.32], [x0, 0.058], [x0 - 0.26, 0.058]]);
       screws.push(new THREE.Vector3(x0 + sx * 0.06, -T, Hc - 0.12), new THREE.Vector3(x0 + sx * 0.06, -T, 0.12));
     }
@@ -1318,9 +1333,9 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
       P.add(armor, faceUV(tiltedPlate(pts.map(f), f([xa, zr]), f([xb, zr]), f([xa, zt]), 0.006, 0.024, T, yBack)));
       P.add(rimMat, faceUV(faceSlab(xz(([[xa + 0.1, zr], [xb - 0.1, zr], [xb - 0.11, zr + 0.014], [xa + 0.11, zr + 0.014]] as [number, number][]).map(f)), trimY, 0.009, 0.003, 1)));
     }
-    plate([[0.035, Hc - 0.035], [0.3, Hc - 0.035], [0.1, Hc - 0.3], [0.035, Hc - 0.3]]);
+    plate([[0.035, zt], [0.3, zt], [0.1, Hc - 0.33], [0.035, Hc - 0.33]]);
     plate([[L - 0.035, 0.12], [L - 0.035, 0.3], [L - 0.1, 0.3], [L - 0.15, 0.035], [L - 0.12, 0.035]]);
-    plate([[L - 0.2, Hc - 0.035], [L - 0.035, Hc - 0.035], [L - 0.035, Hc - 0.16]], rimMat);
+    plate([[L - 0.22, zt], [L - 0.05, zt], [L - 0.05, Hc - 0.19]], rimMat);
     const lit = new THREE.Mesh(faceSlab(xz([[L - 0.13, 0.33], [L - 0.1, 0.33], [L - 0.04, Hc - 0.2], [L - 0.07, Hc - 0.2]]), -T + 0.001, 0.027, 0.002, 2), kit.M("#ffffff", { map: rgbStrip(), emissive: "#ffffff", ei: 1.1, emap: true }));
     card.add(lit);
   } else if (look === "ventus") {
@@ -1328,15 +1343,15 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     wedges(0.12, 0.2, 0.06, trimMat, fin(["#2a2b2f", false, 0.6]));
     const e = centers[centers.length - 1] + hr + rimW + 0.015;
     if (L - 0.03 - e > 0.04) {
-      const pts: [number, number][] = [[e + 0.03, 0.035], [L - 0.035, 0.035], [L - 0.035, Hc - 0.035], [e, Hc - 0.035]];
-      P.add(trimMat, faceUV(tiltedPlate(pts, [e + 0.03, 0.035], [e, Hc - 0.035], [L - 0.035, 0.035], 0.004, 0.02, T, yBack)));
+      const pts: [number, number][] = [[e + 0.03, 0.035], [L - 0.045, 0.035], [L - 0.045, zt], [e, zt]];
+      P.add(trimMat, faceUV(tiltedPlate(pts, [e + 0.03, 0.035], [e, zt], [L - 0.045, 0.035], 0.004, 0.02, T, yBack)));
     }
   } else if (!fe) {
     // Large panels cut along lines that just miss the rims: one in each corner and a folded pair between each two fans, all
     // high by the fans and falling away to the card's edges.
     const reach = (hr + rimW + 0.012) * Math.SQRT2, first = centers[0], last = centers[n - 1];
     for (const top of [true, false]) {
-      const ze = top ? Hc - 0.045 : 0.03, up = top ? 1 : -1, h = Math.abs(ze - fanZ), far = reach - h;
+      const ze = top ? zt : 0.03, up = top ? 1 : -1, h = Math.abs(ze - fanZ), far = reach - h;
       const side = (cx: number, xe: number, sx: number) => {
         const inner = (x: number): [number, number] => [x, fanZ + up * (reach - Math.abs(x - cx))], x0 = cx + sx * Math.max(far, 0.02);
         // One slope in two pieces: a lighter band along the fan, and the darker rest out to the edge.
@@ -1372,7 +1387,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   // ---------- power plug (12V-2x6) on the top edge. The card close-up draws its own, with its pins. ----------
   const socket = kit.M("#17181a", { rough: 0.6 });
   // The dark frame the plugs stand in
-  if (!fe) for (const sx of [-1, 1]) P.add(socket, boxAt(Math.min(plugX + sx * 0.3, plugX + sx * 0.285), Math.max(plugX + sx * 0.3, plugX + sx * 0.285), Math.min(-0.165, finTop - 0.06), -bp - 0.018, Hc - 0.2, Hc - 0.062));
+  if (!fe) for (const sx of [-1, 1]) P.add(socket, boxAt(plugX + sx * (plugHalf - 0.007) - 0.007, plugX + sx * (plugHalf - 0.007) + 0.007, Math.min(-0.165, finTop - 0.06), -bp - 0.018, Hc - 0.2, Hc - 0.062));
   if (o.power !== false) {
     const py1 = -bp - 0.02, w = 0.21, h = 0.09, plug = new THREE.Shape(cutRect(plugX - w / 2, plugX + w / 2, py1 - h, py1, 0.008).map(([x, y]) => new THREE.Vector2(x, y)));
     const hole = (x: number, y: number, a: number, b: number) => plug.holes.push(rectPath(x - a / 2, x + a / 2, y - b / 2, y + b / 2));
