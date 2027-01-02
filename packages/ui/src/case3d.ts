@@ -475,8 +475,8 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     if (look === "h5-flow") {
       // The shroud's glass side is perforated along its length
       const ring = rectRing(-D / 2 + 0.3, D / 2 - 0.3, floor + 0.07, shroud - 0.1, 0.03);
-      shell.add(sheet(kit, facing(flat(ring), "-x", x0 - 0.011), bodyColor));
-      panel(shell, "-x", x0 + 0.001, ring, [], 0.008, kit.M("#3c3d40", { rough: 0.9 }), { open: true });
+      shell.add(sheet(kit, facing(flat(ring), "-x", x0 - 0.0085), bodyColor));
+      panel(shell, "-x", x0 + 0.001, ring, [], 0.0055, kit.M("#3c3d40", { rough: 0.9 }), { open: true });
     }
     if (look === "north") {
       const slit = kit.M("#0c0c0d", { rough: 0.9 });
@@ -529,7 +529,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     const vent = upRect(-W / 2 + 0.2, W / 2 - 0.2, -D / 2 + 0.25, D / 2 - 0.62, 0.09);
     panel(top, "+y", H - t, upRect(-W / 2 + R, W / 2 - R, -D / 2, capZ1), [vent], t, body, { r: 0, holeR: 0.011, seg: 3 });
     top.add(sheet(kit, facing(flat(vent), "+y", H - 0.0135), bodyColor));
-    panel(top, "+y", H - 0.019, upRect(-W / 2 + 0.19, W / 2 - 0.19, -D / 2 + 0.24, D / 2 - 0.61, 0.09), [], 0.001, kit.M("#1a1b1c", { rough: 1 }), { open: true });
+    panel(top, "+y", H - 0.019, upRect(-W / 2 + 0.19, W / 2 - 0.19, -D / 2 + 0.24, D / 2 - 0.61, 0.09), [], 0.001, kit.M("#1a1b1c", { rough: 1 }));
   } else {
     panel(top, "+y", H - t, upRect(-W / 2, W / 2, -D / 2, capZ1, 0.02), [], t, body, { r: 0.0115, seg: 4 });
     const len = look === "o11-evo" ? D - 0.5 : D * 0.62, zc = look === "o11-evo" ? 0 : -D / 2 + 0.2 + len / 2;
