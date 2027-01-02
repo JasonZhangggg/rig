@@ -23,7 +23,10 @@ import { aimRig, bakeRoom, drawAsRig, lightRig, redrawOnRestore, setRig } from "
 import { IO_CLEARANCE, makeCase, makePsu, rearFanX } from "./case3d";
 import { cableRuns, makeCables } from "./cables3d";
 import { BOARD, LAPTOP, makeLaptopBody } from "./laptop3d";
-import { makeTable, type TableTones } from "./table3d";
+import { createFinish } from "./post3d";
+import { createBaker, floorPicture, GI, guess, soupOf, volumeOf, type Lamp, type LightVolume } from "./gi/volume";
+import type { FloorSpec, Grid, Sky } from "./gi/bake";
+import type { TableTones } from "./table3d";
 
 export interface SceneTheme {
   bg: string; floor: string; caseColor: string; trim: string; glass: string; glassOpacity: number;
@@ -68,6 +71,12 @@ export interface SceneTheme {
   interior?: number;
   /** How many times the white light inside a dark case is the light inside a pale one (1 if left out). */
   darkCaseFill?: number;
+  /** The light inside the case (gi/bake.ts): the room it stands in, and how bright the light strips behind the door's frame are. */
+  inside?: { sky: Sky; strip: number; gain: number };
+  /** The PC's own lights (the ring round the pump, the memory's top edge, the fans), all one color: how bright, and how much the fans' frosted blades carry. */
+  lamps?: { color: string; glow: number; blades: number };
+  /** How strong the fine shade where things meet is, and the bloom round what's brighter than white. */
+  finishing?: { shade: number; bloom: number };
   /** How dark the two shaded steps of the ink look are, 0 to 255 (white is unshaded). Near 255 the PC is a line drawing: flat fills, form carried by its outlines. */
   shade?: [number, number];
   /** The tabletop the PC stands on, in two flat tones. */
@@ -102,6 +111,8 @@ export interface PCScene {
    * Returns a function that stops it.
    */
   watch(f: (points: LabelPoint[]) => void): () => void;
+  /** Whether the light inside the case has been worked out (gi/), for scripted pictures. */
+  lit(): boolean;
   /** Triangles and draw calls in the last frame. */
   stats(): { triangles: number; calls: number };
   /** How evenly the view has moved and what that cost, since it was last asked; the first ask starts the record. */
@@ -237,6 +248,7 @@ export function createScene(
   // stats() counts a whole frame, not only the outline pass drawn last.
   renderer.info.autoReset = false;
   container.appendChild(renderer.domElement);
+  const finish = createFinish(renderer);
   const outlined = new OutlineEffect(renderer, { defaultThickness: 0.004, defaultKeepAlive: false });
 
   // Part labels: callouts beside the PC, each joined to its part by a line (sceneLabels.ts), laid out in px each frame.
@@ -263,20 +275,28 @@ export function createScene(
 
   // The studio's lights (room3d.ts): sky and ground, a soft key that casts the shadows, a rim and a cool fill.
   const rig = lightRig(scene);
-  // The case's darker corners (LOOK.ao*) belong to this view's PC alone, so they're set only while it draws: another
-  // view (a close-up of the card or the board) drawn with the same materials isn't darkened by this case.
-  const caseAo = { min: new THREE.Vector3(), max: new THREE.Vector3(), strength: 0, boxes: [new THREE.Box3(), new THREE.Box3()], parts: [] as THREE.Object3D[] };
+  // The light inside this PC's case (gi/) belongs to this view alone, so its materials read it only while it draws:
+  // another view (a close-up of the card or the board) drawn with the same kind of material is lit by its own studio.
+  const inside = { volume: null as LightVolume | null, box: new THREE.Box3(), lamps: [] as Lamp[] };
   scene.onBeforeRender = (_r, _s, cam) => {
     facePanels(cam.position);
-    LOOK.aoMin.value.copy(caseAo.min); LOOK.aoMax.value.copy(caseAo.max); LOOK.aoStrength.value = caseAo.strength;
-    // The card and the cooler shade what's close to them, and carry their shade along as the PC comes apart.
-    caseAo.boxes.forEach((b, i) => {
-      const o = caseAo.parts[i], here = !!o && shown(o), by = here ? _ao.copy(o.position).sub(o.userData.basePos) : _ao.set(0, -1000, 0);
-      LOOK.aoBoxMin.value[i].copy(b.min).add(by); LOOK.aoBoxMax.value[i].copy(b.max).add(by);
-    });
+    const v = inside.volume;
+    if (!v) return;
+    GI.giLight.value = v.light; GI.giLean.value = v.lean;
+    GI.giMin.value.fromArray(v.grid.min); GI.giMax.value.fromArray(v.grid.max); GI.giSize.value.fromArray(v.grid.n);
+    GI.giBoxMin.value.copy(inside.box.min); GI.giBoxMax.value.copy(inside.box.max);
+    // Parts that leave the case, or stand alone, go back into the open studio's light on the way.
+    GI.giAmount.value = (1 - easeInOut(state.explodeT)) * (fade.kept && fade.kept !== "case" ? 1 - fade.t : 1);
   };
-  const _ao = new THREE.Vector3();
-  scene.onAfterRender = () => { LOOK.aoStrength.value = 0; };
+  scene.onAfterRender = () => { GI.giAmount.value = 0; };
+  let lit = false;
+  const baker = createBaker((b, job, done) => {
+    inside.volume?.light.dispose(); inside.volume?.lean.dispose();
+    inside.volume = inside.box.isEmpty() ? null : volumeOf(b, job.grid);
+    setFloor(floorPicture(b.floor, job.floor));
+    lit = done;
+    invalidate();
+  });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -287,10 +307,6 @@ export function createScene(
   shadowFloor.receiveShadow = true;
   shadowFloor.visible = false;
   scene.add(shadowFloor);
-  // The tabletop the PC stands on: its top just under the shadows.
-  const table = makeTable("y");
-  scene.add(table.mesh);
-  const TABLE_T = 0.08;
   // Soft contact shadow under the PC, like a product photo
   const blobTex = (() => {
     const c = document.createElement("canvas");
@@ -318,27 +334,11 @@ export function createScene(
   // Under everything see-through, the case's far panels (facePanels) too.
   blob.renderOrder = -20;
   scene.add(blob);
-  // Close under it, the shadow of its own outline: dark right at the edges and gone a few centimetres out. A round blob is
-  // faintest exactly there, at the corners, and left the case floating over the table.
-  const CONTACT = { size: 256, pad: 40 }, CONTACT_K = 2.4;
-  const contactTex = (() => {
-    const c = document.createElement("canvas"), { size, pad } = CONTACT;
-    c.width = c.height = size;
-    const g = c.getContext("2d");
-    if (g) {
-      g.fillStyle = "#000"; g.fillRect(0, 0, size, size);
-      for (const [blur, tone] of [[pad * 0.45, "#8a8a8a"], [pad * 0.12, "#fff"]] as const) {
-        g.filter = `blur(${blur}px)`; g.fillStyle = tone; g.globalCompositeOperation = "lighten";
-        g.fillRect(pad, pad, size - 2 * pad, size - 2 * pad);
-      }
-    }
-    return new THREE.CanvasTexture(c);
-  })();
-  const contact = blob.clone();
-  contact.material = (blob.material as THREE.MeshBasicMaterial).clone();
-  (contact.material as THREE.MeshBasicMaterial).alphaMap = contactTex;
-  contact.position.y = 0.004;
-  scene.add(contact);
+  const setFloor = (tex: THREE.Texture) => {
+    const m = blob.material as THREE.MeshBasicMaterial;
+    if (m.alphaMap !== blobTex) m.alphaMap?.dispose();
+    m.alphaMap = tex;
+  };
 
   // Round soft dot used for halos
   const dotTex = (() => {
@@ -471,8 +471,8 @@ export function createScene(
       // Near-black parts keep their lift off black and the light along their edges (realMaterial draws with LOOK), or
       // memory and fans vanish on a dark page.
       m = realMaterial(color, o);
-      // Only the PC's own parts take the case's darker corners.
-      m.defines = { ...m.defines, RIG_CASE_AO: "" };
+      // Only the PC's own parts take the light inside the case.
+      m.defines = { ...m.defines, RIG_CASE_LIGHT: "" };
       m.userData.outlineParameters = { visible: false };
     } else {
       m = new THREE.MeshToonMaterial({ color, gradientMap: toonRamp, transparent: op < 1 || !!o.cutout, opacity: op, depthWrite: op >= 0.5 && !o.cutout, side: o.side ?? THREE.FrontSide });
@@ -651,18 +651,20 @@ export function createScene(
       panel(cs.front, [[0, 0, 1], D / 2]),
       panel(cs.glass, [[-1, 0, 0], W / 2]),
     ];
-    // The case's corners and the board's face hold back some light (LOOK.ao*): parts get darker toward their feet.
-    // The box starts between the panels' faces, never along one (AO_REACH).
-    caseAo.min.set(-W / 2 + 0.027, dual ? cs.floor + 0.005 : cs.shroud, -D / 2 + 0.02);
-    // Its far side is the tray's face, not the board's (7 mm nearer): stopped at the board, it left the tray and the strip of
-    // wall and floor beside it out, one flat grey with a bright line round it.
-    caseAo.max.set(cs.surf + 0.07, H - 0.02, D / 2 - 0.035);
+    // What takes the case's own light: everything between its panels' inner faces, never along one (AO_REACH), as far back
+    // as the tray's face.
+    inside.box.set(new THREE.Vector3(-W / 2 + 0.027, cs.floor + 0.005, -D / 2 + 0.02), new THREE.Vector3(cs.surf + 0.07, H - 0.02, D / 2 - 0.035));
+    // Light strips tucked behind the door's frame, along its top and down its front edge.
+    const strip = th.inside?.strip ?? 0;
+    inside.lamps = [
+      { at: [-W / 2 + 0.1, H - 0.12, 0], u: [0.05, 0, 0], v: [0, 0, D / 2 - 0.25], glow: strip },
+      { at: [-W / 2 + 0.1, H * 0.56, D / 2 - 0.1], u: [0.05, 0, 0], v: [0, H * 0.36, 0], glow: strip * 0.7 },
+    ];
     // A dark case's walls give back little of the light that gets in, so its parts are lit more from inside, and its
     // corners hold back less, or a black case's board, card and cooler sink into its walls.
     const caseBody = (b.case.look ?? "generic") === "generic" ? th.caseColor : b.case.color;
     const darkCase = new THREE.Color(caseBody).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
     if (darkCase) LOOK.blackLevel.value = th.darkCaseBlack ?? th.blackLevel ?? 0;
-    caseAo.strength = th.finish === "real" ? (darkCase ? 0.5 : 0.52) : 0;
 
     // Everything on the motherboard is placed in the board's own frame (parts3d.ts), turned to face the glass.
     const onBoard = () => {
@@ -786,20 +788,7 @@ export function createScene(
       add(gpu, "gpu", [-2.4, -0.6, 1.2]);
     }
 
-    // Light inside the case, beside the key that comes in through the glass: what bounces about in there. Low, so the walls
-    // keep their shade and never burn out; the parts get their shape from the key, not from this.
-    // A dark case's walls give back less of it, so its parts are lit a little more.
-    if (th.finish === "real") {
-      const lift = darkCase ? th.darkCaseFill ?? 1 : 1;
-      const bounce = new THREE.PointLight("#ffffff", 1.9 * lift, 9, 0.8);
-      // Just inside the glass: outside it, the pane would mirror it as a bright spot.
-      bounce.position.set(-W / 2 + 0.1, H * 0.58, 0.3);
-      root.add(bounce);
-      // And what comes up off the shroud to the board under the card, which the card hides from every other light.
-      const low = new THREE.PointLight("#ffffff", 0.5 * lift, 2.8, 1.4);
-      low.position.copy(under);
-      root.add(low);
-    } else if (th.interior) {
+    if (th.finish !== "real" && th.interior) {
       for (const [k, x, y, z, far] of [[1, -0.55, H * 0.7, 0.9, 6], [0.6, -0.5, 1.2, 1.4, 4]]) {
         const inner = new THREE.PointLight(accent, th.interior * k, far, 1.7);
         inner.position.set(x, y, z);
@@ -849,13 +838,6 @@ export function createScene(
     // The power supply's cables and the front panel's leads, from the case's grommets to the plugs they end in
     const slot1 = mid(at("pcie1") ?? PCIE1);
     add(makeCables(kit, cableRuns(b, cs, { tall: (id) => board.nodes.find((n) => n.item.id === id)?.top ?? 0.1, card: { y: cs.yTop + slot1.y + CARD_UP, z: -D / 2 + CARD_IN, up: CARD_Z } })), "cables", [0, 0, 0], { loose: true, noPick: true });
-
-    // What the card and what stands on the processor shade (LOOK.aoBox*). A radiator is shade enough under its own panel.
-    caseAo.parts = [gpu, cool].filter((o) => o != null);
-    root.updateMatrixWorld(true);
-    caseAo.boxes.forEach((b, i) => { const o = caseAo.parts[i]; if (o) b.setFromObject(o === cool ? parts.head : o).expandByScalar(-0.04); });
-    // The card's bracket reaches the back wall and shades nothing there.
-    caseAo.boxes[caseAo.parts.indexOf(gpu!)]?.min.setZ(-D / 2 + 0.25);
 
     // Labels
     if (gpu) addLabel("gpu", gpu, gpuAnchor);
@@ -975,7 +957,7 @@ export function createScene(
   }
 
   // ---------- build / theme ----------
-  const keep = new Set<THREE.Texture>([blobTex, contactTex, dotTex, toonRamp]);
+  const keep = new Set<THREE.Texture>([blobTex, dotTex, toonRamp]);
   /** Frees the GPU copies of a model's shapes, materials and its own textures. Shared painted textures stay for the next build. */
   function freeTree(obj: THREE.Object3D) {
     const textures = new Set<THREE.Texture>();
@@ -989,6 +971,54 @@ export function createScene(
       }
     });
     for (const t of textures) if (!keep.has(t) && t !== scene.environment && !isSharedTexture(t)) t.dispose();
+  }
+  /** Turns on what the parts mark as a light (userData.lamp). */
+  function lightLamps(l: NonNullable<SceneTheme["lamps"]>) {
+    const done = new Set<THREE.Material>();
+    root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!m?.userData?.lamp || done.has(m)) return;
+      done.add(m);
+      m.emissive.set(l.color);
+      m.emissiveIntensity = m.userData.lamp === "blades" ? l.blades : l.glow;
+      m.userData.baseEmissive = m.emissive.clone();
+      m.userData.baseEI = m.emissiveIntensity;
+    });
+  }
+  const hasLitBlades = (r: THREE.Object3D) => {
+    let lit = false;
+    r.traverse((o) => { lit ||= ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData?.lamp === "blades"; });
+    return lit;
+  };
+  /** The square of floor the shadow's picture covers. */
+  const floorSpec = (mid: THREE.Vector3, y: number): FloorSpec => ({ x0: mid.x - blob.scale.x / 2, z0: mid.z - blob.scale.y / 2, w: blob.scale.x, d: blob.scale.y, nx: 128, nz: 128, y });
+  /** Works the light out for the PC as it stands now, away from the page's own thread. */
+  function startBake(th: SceneTheme, floor: FloorSpec) {
+    const look = th.inside;
+    if (!look) return;
+    const b = inside.box, none = b.isEmpty(), cell = 0.16, pad = 0.03;
+    // The first sheet of points stands just outside the glass, so what's right behind it (the power supply's cover) never
+    // takes its light from the dark behind itself.
+    const at = (v: THREE.Vector3, by: number): [number, number, number] => [v.x + by, v.y + by, v.z + by];
+    const min = none ? [0, 0, 0] as Grid["min"] : [b.min.x - 0.04, b.min.y + pad, b.min.z + pad] as Grid["min"], max = none ? [1, 1, 1] as Grid["max"] : at(b.max, -pad);
+    const grid: Grid = { min, max, n: [0, 1, 2].map((a) => (none ? 2 : Math.max(2, Math.round((max[a] - min[a]) / cell) + 1))) as Grid["n"] };
+    GI.giGain.value = look.gain;
+    inside.volume?.light.dispose(); inside.volume?.lean.dispose();
+    inside.volume = none ? null : guess(grid, look.sky);
+    const turning = new Set(state.rotors.map((r) => r.rotor));
+    // A fan with lit blades lights the case as a glowing disc would, from both its sides.
+    const lamps = [...inside.lamps];
+    if (th.lamps?.blades) {
+      root.updateMatrixWorld(true);
+      const e = new THREE.Vector3(), size = new THREE.Box3();
+      for (const r of turning) {
+        if (!hasLitBlades(r)) continue;
+        const k = size.setFromObject(r).getSize(e).toArray().sort((a, b) => b - a)[0] * 0.36, m = r.matrixWorld.elements, c = new THREE.Color(th.lamps.color);
+        for (const s of [-1, 1]) lamps.push({ at: [0, 1, 2].map((i) => m[12 + i] + s * 0.13 * m[8 + i]) as Vec3, u: [0, 1, 2].map((i) => m[i] * k) as Vec3, v: [0, 1, 2].map((i) => m[4 + i] * k) as Vec3, glow: th.lamps.blades * 1.6, color: [c.r, c.g, c.b] });
+      }
+    }
+    const soup = soupOf(root, LOOK.blackLevel.value, (o) => turning.has(o) || !!o.userData.shade, lamps);
+    baker.start({ soup, sky: look.sky, grid, floor, rays: 0, bounces: 3 }, [20, 180]);
   }
   let framing: Framing | null = null;
   let stopSorting = () => {};
@@ -1015,11 +1045,14 @@ export function createScene(
     LOOK.edgeColor.value.set(th.rimColor ?? "#ffffff");
     LOOK.edgeStrength.value = th.edgeLight ?? 0;
     LOOK.blackLevel.value = th.blackLevel ?? 0;
-    caseAo.strength = 0;
-    caseAo.parts = [];
+    inside.box.makeEmpty(); inside.lamps = [];
+    baker.stop(); lit = false;
     renderer.toneMappingExposure = real ? th.exposure ?? 1 : 1;
+    finish.look.shade = real ? th.finishing?.shade ?? 0 : 0;
+    finish.look.bloom = real ? th.finishing?.bloom ?? 0 : 0;
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);
+    if (real && th.lamps) lightLamps(th.lamps);
     // Each part's pieces that never move on their own are joined into a few shapes, so a frame takes a few hundred
     // fewer draw calls.
     const pickable = new Set<THREE.Object3D>(state.pickables);
@@ -1043,20 +1076,13 @@ export function createScene(
     pedMat.color.set(th.pedestal ?? "#ffffff");
     rimMat.color.set(th.accent ?? state.pc!.accent);
     rimMat.opacity = th.pedestalRim ?? 0.8;
-    table.setTones(th.transparent && !ped ? th.table : undefined);
-    table.mesh.scale.set(size.x * 1.08 + 0.22, TABLE_T, size.z * 1.12 + 0.24);
-    table.mesh.position.set(mid.x, -TABLE_T / 2 - 0.001, mid.z);
     const sy = ped ? PED_TOP + 0.002 : 0.003;
-    blob.scale.set(size.x * 1.9 + 0.8, size.z * 1.45 + 0.8, 1);
+    // The floor's shadow reaches well past the PC on every side; until the bake is back a soft round one stands in.
+    const reach = Math.max(size.x, size.z, size.y * 0.6) * 0.9;
+    blob.scale.set(size.x + 2 * reach, size.z + 2 * reach, 1);
     blob.position.set(mid.x, sy, mid.z);
-    (blob.material as THREE.MeshBasicMaterial).opacity = th.shadow ?? 0.3;
     blob.visible = !!th.transparent;
-    // The painted outline is the footprint itself, whatever its size.
-    const share = 1 - (2 * CONTACT.pad) / CONTACT.size;
-    contact.scale.set(size.x / share, size.z / share, 1);
-    contact.position.set(mid.x, sy + 0.001, mid.z);
-    (contact.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, (th.shadow ?? 0.3) * CONTACT_K);
-    contact.visible = !!th.transparent;
+    setFloor(blobTex);
     // Only the PC's own parts get outlines; the stage, shadows and halos stay clean. A flat sheet (a printed label, a
     // vent, the board's print) gets none either: its outline is the same sheet turned away from the camera, a draw call
     // that shows nothing from the front and a dark patch from behind.
@@ -1076,6 +1102,7 @@ export function createScene(
     applyHighlights();
     applyExplode(true);
     applyOpen();
+    if (real) startBake(th, floorSpec(mid, sy));
     // What the camera fits to the stage: the PC's box and the turntable. The turntable's sides may run a little
     // past the box, under a page's text, so the PC itself can be bigger; its front edge always shows.
     // Only the parts' solid shapes count, not the glow around fans. The exploded view gets its own box, with every
@@ -1098,11 +1125,6 @@ export function createScene(
     for (const [pts, b] of [[fitPts, box3], [fitPtsApart, apart]] as const) {
       pts.length = 0;
       for (let i = 0; i < 8; i++) pts.push({ v: new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z), x: true, y: true });
-      // The tabletop's front edge stays in view under the PC; its sides may run off past the box.
-      if (table.mesh.visible) {
-        const tp = table.mesh.position, ts = table.mesh.scale;
-        for (let i = 0; i < 4; i++) pts.push({ v: new THREE.Vector3(tp.x + (i & 1 ? 0.5 : -0.5) * ts.x, -TABLE_T, tp.z + (i & 2 ? 0.5 : -0.5) * ts.z), x: true, y: true });
-      }
       if (ped) for (let i = 0; i < 24; i++) {
         const a = (i / 24) * Math.PI * 2;
         for (const [k, x, y] of [[1.02, false, true], [0.62, true, false]] as const) {
@@ -1417,14 +1439,12 @@ export function createScene(
     const standing = !fade.kept || fade.kept === "case" || fade.kept === "chassis" ? 1 : 1 - fade.t;
     const th = theme();
     pedestal.visible = !!th.pedestal && standing > 0;
-    blob.visible = contact.visible = !!th.transparent && standing > 0;
-    table.mesh.visible = !!th.table && !!th.transparent && !th.pedestal && standing > 0;
+    blob.visible = !!th.transparent && standing > 0;
     floor.visible = !th.transparent && standing > 0;
     pedMat.transparent = standing < 1;
     pedMat.opacity = standing;
     rimMat.opacity = (th.pedestalRim ?? 0.8) * standing;
     (blob.material as THREE.MeshBasicMaterial).opacity = (th.shadow ?? 0.3) * standing;
-    (contact.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, (th.shadow ?? 0.3) * CONTACT_K) * standing;
     (floor.material as THREE.MeshStandardMaterial).transparent = standing < 1;
     (floor.material as THREE.MeshStandardMaterial).opacity = standing;
   }
@@ -1647,6 +1667,7 @@ export function createScene(
     const [share, least] = LEVELS[quality], ratio = Math.min(fullRatio, Math.max(fullRatio * share, least));
     if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
     renderer.setSize(stageW, stageH, false);
+    finish.setSize(stageW, stageH, ratio, quality > 0);
   }
 
   let spin = false;
@@ -1725,8 +1746,7 @@ export function createScene(
   let log: MotionLog | null = null;
   /** The one place a frame is drawn. Only the ink look has outlines, and their pass walks the whole PC a second time. */
   function draw() {
-    if (theme().finish === "real") renderer.render(scene, camera);
-    else outlined.render(scene, camera);
+    finish.render(scene, camera, theme().finish === "real" ? undefined : () => outlined.render(scene, camera));
   }
   function tick(now: number) {
     raf = 0;
@@ -1838,6 +1858,7 @@ export function createScene(
   return {
     // Both passes of a frame, the parts and their outlines, and the shadows when they were cast.
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    lit: () => lit,
     holdQuality(level) { heldQuality = level; invalidate(); },
     motionStats() { log ??= new MotionLog(); return log.read(); },
     setPC(pc, t) {
@@ -1915,6 +1936,9 @@ export function createScene(
       stopDragWatch();
       controls.dispose();
       labels.dispose();
+      baker.stop();
+      inside.volume?.light.dispose(); inside.volume?.lean.dispose();
+      finish.dispose();
       freeTree(scene);
       for (const t of keep) t.dispose();
       scene.environment?.dispose();

@@ -300,6 +300,15 @@ async function main() {
   // &perf keeps a record of how evenly the view moves and what that costs: __scene.motionStats() in the console. &sway
   // turns the PC from side to side, as Home does.
   if (q.has("perf")) { Object.assign(w, { __scene: scene, __pc: pc }); scene.motionStats?.(); }
+  // &gi=key=value,...: tries other values of the light inside the case, such as strip=12,glow=4,gain=1.2.
+  const tune = Object.fromEntries((q.get("gi") ?? "").split(",").filter(Boolean).map((s) => s.split("=")).map(([k, v]) => [k, Number(v)]));
+  if (th.inside) { const { sky } = th.inside; th.inside = { strip: tune.strip ?? th.inside.strip, gain: tune.gain ?? th.inside.gain, sky: { top: tune.top ?? sky.top, side: tune.side ?? sky.side, floor: tune.floor ?? sky.floor, key: { ...sky.key, glow: tune.glow ?? sky.key.glow } } }; }
+  if (tune.lamp !== undefined || tune.blades !== undefined) th.lamps = { color: q.get("lamp") ?? th.lamps?.color ?? "#dfe9ff", glow: tune.lamp ?? th.lamps?.glow ?? 0, blades: tune.blades ?? th.lamps?.blades ?? 0 };
+  if (tune.bloom !== undefined && th.finishing) th.finishing = { ...th.finishing, bloom: tune.bloom };
+  if (q.has("bare")) document.head.appendChild(Object.assign(document.createElement("style"), { textContent: ".scene-labels{display:none}" }));
+  if (tune.exp) { th.exposure = tune.exp; if (th.pageLight) th.pageLight = { ...th.pageLight, exposure: tune.exp }; }
+  if (tune.black !== undefined) th.blackLevel = th.darkCaseBlack = tune.black;
+  Object.assign(w, { __lit: () => scene.lit() });
   scene.setPC(pc, { ...th, finish: q.has("ink") ? "ink" : "real" });
   if (q.has("exploded")) scene.setExploded(true);
   if (q.get("solo")) scene.select(q.get("solo"));

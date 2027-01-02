@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries, toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
+import { GI, giFragment, GI_PARS } from "./gi/volume";
 import type { CoolerShape, GpuShape, MemoryShape } from "@rig/core";
 
 export interface MatOpts {
@@ -54,19 +55,9 @@ export const MATTE = { env: 0.7, minRough: 0.4, metal: 0.8, metalEnv: 0.85, meta
 export const LOOK = {
   // The light theme's values (themes.ts) until a PC view sets its theme's.
   edgeColor: { value: new THREE.Color("#ffffff") }, edgeStrength: { value: 0.3 }, blackLevel: { value: 0.036 },
-  /**
-   * The inside of the case, in world units, and how much its corners hold back the room's light (0 none), set by the PC
-   * view while it draws. A real case
-   * is darker in its corners and close to the board than at the glass, and a part darker at its foot than at its top:
-   * this stands in for that occlusion, from where a point is, at the cost of a few sums per pixel. The board's face is
-   * at aoMax.x. aoMin and aoMax are the faces of the walls seen from inside; AO_REACH is how far past them it goes.
-   */
-  aoMin: { value: new THREE.Vector3() }, aoMax: { value: new THREE.Vector3() }, aoStrength: { value: 0 },
-  /** The big parts standing off the board, as boxes (two corners each): what lies close to one is in its shade. Empty: none. */
-  aoBoxMin: { value: [new THREE.Vector3(), new THREE.Vector3()] }, aoBoxMax: { value: [new THREE.Vector3(), new THREE.Vector3()] },
 };
 /**
- * How far into a wall the case's shading reaches, so the wall's inner face is always in it and its outer face never is:
+ * How far into a wall the case's own light (gi/volume.ts) reaches, so the wall's inner face is always in it and its outer face never is:
  * half the 2 mm steel. At the steel's own thickness the outside of the top and back lay right on its edge, where rounding
  * put one pixel in the shade and the next out of it.
  */
@@ -78,36 +69,11 @@ export const AO_REACH = 0.01;
  */
 export function lookShader(m: THREE.Material) {
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, LOOK);
+    Object.assign(sh.uniforms, LOOK, GI);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 edgeColor;\nuniform float edgeStrength;\nuniform float blackLevel;\nuniform vec3 aoMin;\nuniform vec3 aoMax;\nuniform float aoStrength;\nuniform vec3 aoBoxMin[2];\nuniform vec3 aoBoxMax[2];")
-      .replace("#include <aomap_fragment>", `#include <aomap_fragment>
-      #ifdef RIG_CASE_AO
-      if (aoStrength > 0.0) {
-        vec3 wp = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
-        vec3 lo = wp - aoMin, hi = aoMax - wp;
-        if (min(min(lo.x, lo.y), min(lo.z, min(hi.x, min(hi.y, hi.z)))) > -${AO_REACH}) {
-          // A wall hides the room from what faces it and half of it from what stands across it, but nothing from a
-          // face lying on it: so the floor darkens toward the corners, not all over, and a part toward its foot.
-          vec3 wn = (vec4(normal, 0.0) * viewMatrix).xyz;
-          float ao = (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.5, hi.x)) * 0.5 * (1.0 + wn.x))
-            * (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.9, lo.y)) * 0.5 * (1.0 - wn.y))
-            * (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.7, hi.y)) * 0.5 * (1.0 + wn.y))
-            * (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.8, lo.z)) * 0.5 * (1.0 - wn.z))
-            * (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.6, hi.z)) * 0.5 * (1.0 + wn.z));
-          for (int i = 0; i < 2; i++) {
-            // Toward the nearest point of the box: a face turned to it takes its whole shade, one square to the way there half,
-            // and one turned away none, so the part itself keeps its light.
-            vec3 off = clamp(wp, aoBoxMin[i], aoBoxMax[i]) - wp;
-            float d = length(off);
-            if (d > 0.0 && d < 0.6) ao *= 1.0 - aoStrength * 0.75 * (1.0 - smoothstep(0.0, 0.6, d)) * (0.5 + 0.5 * dot(wn, off / d));
-          }
-          reflectedLight.indirectDiffuse *= ao;
-          reflectedLight.indirectSpecular *= ao;
-          reflectedLight.directDiffuse *= mix(1.0, ao, 0.7);
-        }
-      }
-      #endif`)
+      .replace("#include <common>", "#include <common>\nuniform vec3 edgeColor;\nuniform float edgeStrength;\nuniform float blackLevel;")
+      .replace("#include <lights_physical_pars_fragment>", `#include <lights_physical_pars_fragment>\n#ifdef RIG_CASE_LIGHT\n${GI_PARS}\n#endif`)
+      .replace("#include <aomap_fragment>", `#include <aomap_fragment>\n#ifdef RIG_CASE_LIGHT\n${giFragment(AO_REACH)}\n#endif`)
       // White paint reflects nearly all the light, but not quite: near-white is eased down a little (to about 0.9), so a
       // white case's lit faces keep a trace of shading without going grey.
       .replace("#include <color_fragment>", "#include <color_fragment>\n#ifndef USE_MAP\ndiffuseColor.rgb = mix(vec3(blackLevel), vec3(1.0), diffuseColor.rgb);\ndiffuseColor.rgb = min(diffuseColor.rgb, 0.04 + 0.92 * diffuseColor.rgb);\n#endif")

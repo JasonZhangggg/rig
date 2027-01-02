@@ -65,7 +65,7 @@ export const STUDIO = { top: 0.4, horizon: 0.2, floor: 0.04, key: 4, strip: 3.2,
  * white without ever reaching it, so white panels keep their shading and black plastic keeps its shape. The eased part
  * goes by the brightest channel, so a colour stays the colour it is.
  */
-const TONE = `vec3 CustomToneMapping( vec3 color ) {
+export const TONE = `vec3 CustomToneMapping( vec3 color ) {
 	color *= toneMappingExposure;
 	float peak = max( color.r, max( color.g, color.b ) );
 	const float knee = 0.6, room = 1.0 - knee;
