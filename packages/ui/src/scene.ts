@@ -83,8 +83,8 @@ export interface SceneTheme {
   outside?: string;
   /** How much of it the case's top, its sides and its front get, and how bright the line along its rounded edges is. */
   faces?: [top: number, side: number, front: number, edge: number];
-  /** How far that light falls off from front to back, how much the case's outline darkens (a white case on a white page), and how bright the edges of the parts inside are. */
-  lines?: [sweep: number, outline: number, parts: number];
+  /** How far that light falls off from front to back, how much the case's outline darkens (a white case on a white page), and how bright the edges of the parts inside are, and how dark the shadow under the graphics card is. */
+  lines?: [sweep: number, outline: number, parts: number, shadow: number];
   /** How much the light outside the PC falls off from its top to its feet, 0 to 1. */
   fall?: number;
   /** On a dark page a shadow can't show, so the PC stands in a faint pool of light instead: how bright it is. */
@@ -293,13 +293,14 @@ export function createScene(
   const rig = lightRig(scene);
   // The light inside this PC's case (gi/) belongs to this view alone, so its materials read it only while it draws:
   // another view (a close-up of the card or the board) drawn with the same kind of material is lit by its own studio.
-  const inside = { volume: null as LightShown | null, box: new THREE.Box3(), lamps: [] as Lamp[], shelf: 0, gain: 1 };
+  const inside = { volume: null as LightShown | null, box: new THREE.Box3(), lamps: [] as Lamp[], shelf: 0, gain: 1, card: new THREE.Box3() };
   const v3 = new THREE.Vector3();
   scene.onBeforeRender = (_r, _s, cam) => {
     facePanels(cam.position);
     const v = inside.volume;
     if (!v || inside.box.isEmpty()) return;
     GI.giLight.value = v.light; GI.giLean.value = v.lean; GI.giGain.value = inside.gain;
+    GI.giCard.value[0].copy(inside.card.min); GI.giCard.value[1].copy(inside.card.max);
     GI.giMin.value.fromArray(v.grid.min); GI.giMax.value.fromArray(v.grid.max); GI.giSize.value.fromArray(v.grid.n);
     const row = (v.grid.max[1] - v.grid.min[1]) / (v.grid.n[1] - 1);
     if (inside.shelf) GI.giShelf.value.set(inside.shelf, v.grid.min[1] + Math.ceil((inside.shelf - v.grid.min[1]) / row + 0.6) * row); else GI.giShelf.value.setScalar(-1e3);
@@ -324,7 +325,7 @@ export function createScene(
     GI.giOut.value.set(theme().outside ?? "#ffffff").lerp(WHITE, alone);
     GI.giFallBy.value = by + (0.72 - by) * alone;
     GI.giFaces.value.set(...(theme().faces ?? [1, 1, 1, 0])).lerp(EVEN, alone);
-    GI.giLines.value.set(...(theme().lines ?? [0, 0, 0])).multiplyScalar(1 - alone);
+    GI.giLines.value.set(...(theme().lines ?? [0, 0, 0, 0])).multiplyScalar(1 - alone);
     under.visible = alone > 0.5 && !theme().pool && fade.kept !== "motherboard";
     if (alone < 0.5) { GI.giFall.value.set(0, 1 / Math.max(1, inside.box.max.y), 0, 0); overOf = ""; return; }
     const key = `${root.uuid} ${fade.kept}`;
@@ -343,7 +344,7 @@ export function createScene(
     }
     GI.giFall.value.set(toLight.x * k, toLight.y * k, toLight.z * k, -lo * k);
   }
-  scene.onAfterRender = () => { GI.giAmount.value = 0; GI.giFallBy.value = 0; GI.giOut.value.copy(WHITE); GI.giFaces.value.copy(EVEN); GI.giLines.value.set(0, 0, 0); };
+  scene.onAfterRender = () => { GI.giAmount.value = 0; GI.giFallBy.value = 0; GI.giOut.value.copy(WHITE); GI.giFaces.value.copy(EVEN); GI.giLines.value.set(0, 0, 0, 0); };
   let baked = false, lighting = false, exposure = 1;
   const baker = createBaker((b, done) => { inside.volume?.to(b); baked = done; lighting = true; invalidate(); });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));
@@ -1065,6 +1066,9 @@ export function createScene(
     const min = none ? [0, 0, 0] as Grid["min"] : [b.min.x - 0.04, b.min.y + pad, b.min.z + pad] as Grid["min"], max = none ? [1, 1, 1] as Grid["max"] : at(b.max, -pad);
     const grid: Grid = { min, max, n: [0, 1, 2].map((a) => (none ? 2 : Math.max(2, Math.round((max[a] - min[a]) / cell) + 1))) as Grid["n"] };
     inside.gain = look.gain;
+    inside.card.makeEmpty();
+    for (const e of state.entries) if (e.partId === "gpu") inside.card.expandByObject(e.obj);
+    if (inside.card.isEmpty()) inside.card.set(new THREE.Vector3(0, -1e3, 0), new THREE.Vector3(0, -1e3, 0));
     const turning = new Set(state.rotors.map((r) => r.rotor));
     // A fan with lit blades lights the case as a glowing disc would, from both its sides.
     const lamps = [...inside.lamps];
@@ -1078,7 +1082,7 @@ export function createScene(
       }
     }
     // At night a PC with few lit fans takes more from its light strips, so no case goes murky.
-    if (th.lamps && th.lamps.glow > 1) inside.gain *= Math.min(1.6, Math.max(1, 1 + (5 - (lamps.length - inside.lamps.length)) * 0.2));
+    if (th.pool) inside.gain *= Math.min(1.6, Math.max(1, 1 + (5 - (lamps.length - inside.lamps.length)) * 0.2));
     // So do the ring round the pump and the memory's top edges, by how bright they're drawn.
     if (th.lamps && th.lamps.glow > 1) {
       root.updateMatrixWorld(true);

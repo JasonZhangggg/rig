@@ -20,9 +20,11 @@ export const GI = {
   giOut: { value: new THREE.Color(1, 1, 1) },
   /** How much of it each way a case can face gets: up, toward the sides, toward the front and back; and the line of light along its rounded edges. */
   giFaces: { value: new THREE.Vector4(1, 1, 1, 0) },
-  /** How far that light falls off from the case's front to its back, how much its outline darkens, and the line of light along the edges of the parts inside. */
-  giLines: { value: new THREE.Vector3() },
+  /** How far that light falls off from the case's front to its back, how much its outline darkens, the line of light along the edges of the parts inside, and how dark the card's shadow is. */
+  giLines: { value: new THREE.Vector4() },
   /** The power supply's cover (y) and the lowest light worked out over it: what stands on it takes none from the dark underneath. */
+  /** The graphics card's box, low corner then high: the light worked out is too coarse to carry the shadow it throws under itself. */
+  giCard: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   giShelf: { value: new THREE.Vector2(-1e3, -1e3) },
 };
 const empty = (() => { const t = new THREE.Data3DTexture(new Uint16Array(4), 1, 1, 1); t.type = THREE.HalfFloatType; t.needsUpdate = true; return t; })();
@@ -95,7 +97,7 @@ export function guess(grid: Grid, sky: Sky, lamps: Lamp[], f: FloorSpec): Baked 
 
 /** The bake's floor is how much light each spot gets; what's drawn is the shadow, faded out before the picture's edge. */
 export function shadowOf(v: Float32Array, f: FloorSpec) {
-  return v.map((l, k) => { const s = Math.min(1, Math.max(0, 1 - l)) ** 1.35, { fade } = faded(k % f.nx, Math.floor(k / f.nx), f); return f.lit ? (1 - 0.55 * s) * fade ** 2.6 : s * fade; });
+  return v.map((l, k) => { const s = Math.min(1, Math.max(0, 1 - l)) ** 1.35, { fade } = faded(k % f.nx, Math.floor(k / f.nx), f); return f.lit ? (1 - 0.85 * s) * fade ** 2.6 : s * fade; });
 }
 
 const c = new THREE.Color(), v = new THREE.Vector3();
@@ -197,7 +199,7 @@ export const GI_PARS = `
 uniform highp sampler3D giLight;
 uniform highp sampler3D giLean;
 uniform vec3 giMin; uniform vec3 giMax; uniform vec3 giSize; uniform vec3 giBoxMin; uniform vec3 giBoxMax;
-uniform float giAmount; uniform float giGain; uniform vec3 giOut; uniform vec4 giFall; uniform float giFallBy; uniform vec4 giFaces; uniform vec3 giLines; uniform vec2 giShelf;
+uniform float giAmount; uniform float giGain; uniform vec3 giOut; uniform vec4 giFall; uniform float giFallBy; uniform vec4 giFaces; uniform vec4 giLines; uniform vec2 giShelf; uniform vec3 giCard[ 2 ];
 uniform vec3 giStripA[ 2 ]; uniform vec3 giStripB[ 2 ]; uniform vec3 giStripGlow[ 2 ];
 float giFacing( float m, vec3 lean, vec3 n ) {
 	float len = length( lean ), r = min( 0.95, len / max( m, 1e-5 ) );
@@ -230,6 +232,12 @@ export const giFragment = (reach: number) => `
 		float m = dot( L.rgb, vec3( 1.0 / 3.0 ) );
 		// A wall gets a little less than what faces up, and a ceiling less again, so the faces of a white box stay apart in tone.
 		vec3 flat_ = L.rgb * giFacing( m, lean, wn ) * material.diffuseColor * ( 0.68 + 0.34 * wn.y );
+		if ( wp.y < giCard[ 0 ].y ) {
+			// It spreads and fades the further the card is, and leans away from the glass, where the light comes in.
+			float under = giCard[ 0 ].y - wp.y, soft = 0.08 + 0.34 * under;
+			vec2 at_ = wp.xz - vec2( 0.16, - 0.06 ) * under, lo_ = smoothstep( giCard[ 0 ].xz - soft, giCard[ 0 ].xz + soft, at_ ), hi_ = smoothstep( giCard[ 1 ].xz - soft, giCard[ 1 ].xz + soft, at_ );
+			flat_ *= 1.0 - giLines.w * ( lo_.x - hi_.x ) * ( lo_.y - hi_.y ) / ( 1.0 + 0.5 * under );
+		}
 		vec3 wv = normalize( cameraPosition - wp ), rd = reflect( - wv, wn );
 		// What the room's reflection loses to the walls round it, and a soft highlight from where most of the light is.
 		float open = clamp( m * giFacing( m, lean, rd ) * 1.1, 0.0, 1.0 );
@@ -271,13 +279,13 @@ export const giFragment = (reach: number) => `
 		reflectedLight.directDiffuse *= 1.0 - k;
 		// Black parts in front of black parts: what tells them apart is the light their rounded edges catch. Only on a tight curve
 		// wide enough to draw, or a hose turns grey and a thin blade breaks into dots.
-		float turn = length( fwidth( nonPerturbedNormal ) ), tight = smoothstep( 22.0, 40.0, turn / max( length( fwidth( wp ) ), 1e-5 ) ) * ( 1.0 - smoothstep( 0.4, 0.9, turn ) );
+		float turn = length( fwidth( nonPerturbedNormal ) ), tight = smoothstep( 22.0, 40.0, turn / max( length( fwidth( wp ) ), 1e-5 ) ) * ( 1.0 - smoothstep( 0.3, 0.7, turn ) );
 		reflectedLight.directDiffuse += giLines.z * k * tight * saturate( 0.1 + 0.9 * wn.y - 0.5 * wn.x ) * ( 0.25 + 0.75 * L.rgb );
 		#ifndef USE_MAP
 		// A broad soft light up in front of the glass: a gradient down each black face, so a cooler, a card and a stick of memory have
 		// a shape against the board, which is printed (USE_MAP) and keeps its matte black.
 		float black = 1.0 - smoothstep( 0.05, 0.25, dot( diffuseColor.rgb, vec3( 0.3333 ) ) ), front = saturate( dot( wn, vec3( - 0.78, 0.5, 0.37 ) ) );
-		reflectedLight.directDiffuse += giLines.z * 0.12 * k * black * front * ( 0.15 + 0.85 * smoothstep( - 0.1, 0.16, rd.y ) ) * ( 0.3 + 0.7 * min( L.rgb, vec3( 1.5 ) ) );
+		reflectedLight.directDiffuse += giLines.z * 0.05 * k * black * front * ( 0.15 + 0.85 * smoothstep( - 0.1, 0.16, rd.y ) ) * ( 0.3 + 0.7 * min( L.rgb, vec3( 1.5 ) ) );
 		#endif
 		reflectedLight.indirectSpecular *= mix( 1.0, open, k );
 		reflectedLight.directSpecular = mix( reflectedLight.directSpecular, hot, k );
@@ -288,6 +296,8 @@ export const giFragment = (reach: number) => `
 			vec3 wn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), q = clamp( ( wp - giBoxMin ) / ( giBoxMax - giBoxMin ), 0.0, 1.0 ), sq = wn * wn;
 			float side_ = giFaces.y * ( 0.84 + 0.2 * q.y + 0.1 * q.z ) * mix( 1.0, 0.28 + 1.5 * q.z * q.z, giLines.x ), front_ = giFaces.z * ( 1.14 - 0.34 * q.x ) * ( 0.88 + 0.16 * q.y ) * ( wn.z < 0.0 ? 1.25 : mix( 1.0, 1.4 - q.x, giLines.x ) );
 			float up_ = wn.y > 0.0 ? giFaces.x * ( 1.08 - 0.34 * q.x ) : 0.7;
+			// A top bevel too thin to draw breaks its light into dashes: it takes the side's tone instead.
+			up_ = mix( up_, min( up_, side_ ), smoothstep( 0.2, 0.5, length( fwidth( nonPerturbedNormal ) ) ) );
 			fall *= ( sq.x * side_ + sq.y * up_ + sq.z * front_ ) * ( 1.0 - giLines.y * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.5 ) );
 			float bevel = smoothstep( 0.03, 0.2, 1.0 - max( abs( wn.x ), max( abs( wn.y ), abs( wn.z ) ) ) ) * saturate( 0.25 + wn.y + 0.35 * abs( wn.z ) ) * ( 1.0 - smoothstep( 0.3, 0.7, length( fwidth( nonPerturbedNormal ) ) ) );
 			reflectedLight.directDiffuse += giFaces.w * bevel * BRDF_Lambert( vec3( 0.1 + 0.9 * dot( diffuseColor.rgb, vec3( 0.3333 ) ) ) );

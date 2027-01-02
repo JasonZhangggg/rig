@@ -86,6 +86,8 @@ export function lookShader(m: THREE.Material) {
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n#if defined( STANDARD ) && ! defined( RIG_GLOSS )\nmaterial.specularColor *= mix(0.5, 1.0, metalnessFactor);\n#endif")
       // A curve too tight for the screen turns its one bright line into a row of dots: there the shine is spread out instead.
       .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n#ifdef STANDARD\n{ float bend = length(fwidth(normal)); reflectedLight.directSpecular /= 1.0 + 5.0 * bend; reflectedLight.indirectSpecular /= 1.0 + 1.5 * bend; }\n#endif")
+      // A light is white where it's brightest and shows its color only toward its edges.
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef RIG_LAMP\n{ float hot = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(hot), 0.85 * smoothstep(0.9, 1.9, hot)); }\n#endif")
       .replace("#include <opaque_fragment>", `{
         float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float facing = saturate(dot(normal, normalize(vViewPosition)));
@@ -169,7 +171,7 @@ function glassShader(m: THREE.MeshStandardMaterial, op: number) {
         vec3 on = at + back * 4.0 / max(0.2, dot(back, face));
         // One clean edge and a long fade: a second edge, or an even fill, reads as a stripe painted on.
         float s = mod(dot(on, side) + on.y * 0.7 - 2.2, 8.0);
-        float lit = smoothstep(0.0, 0.08 + fwidth(s), s) * pow(1.0 - smoothstep(0.08, 2.0, s), 1.5) * smoothstep(0.25, 1.05, at.y / gleamTop);
+        float lit = smoothstep(0.0, 0.08 + fwidth(s), s) * pow(1.0 - smoothstep(0.08, 1.7, s), 1.5) * smoothstep(0.25, 1.05, at.y / gleamTop);
         float graze = pow(1.0 - saturate(dot(-away, face)), 3.0);
         outgoingLight += gleam * lit * (1.0 + 4.0 * graze) * saturate(diffuseColor.a / glassBase);
       }
@@ -385,6 +387,7 @@ const FROST = "#bcbfc5";
 function lamp(kit: Kit, ei = 0.1) {
   const m = kit.M("#aeb1b7", { rough: 0.5, emissive: "#ffffff", ei });
   m.userData.lamp = true;
+  m.defines = { ...m.defines, RIG_LAMP: "" };
   return m;
 }
 export interface FanLook {

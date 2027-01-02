@@ -126,12 +126,12 @@ describe("the 3D PC's light", () => {
 
   it("lights only the fans, the pump and the memory, softly by day", async () => {
     await draw(LIQUID, (_s, parts) => {
-      // Frosted covers and blades (marked `lamp`) carry one pale color, never brighter than white paper. Nothing else glows.
+      // Frosted covers and blades (marked `lamp`) carry one pale color. Nothing else glows.
       const lit = parts.map(matOf).filter((m) => m.isMeshStandardMaterial && m.emissive.r + m.emissive.g + m.emissive.b > 0 && m.emissiveIntensity > 0);
       expect(lit.filter((m) => !m.userData.lamp)).toEqual([]);
       for (const m of lit) {
-        expect(m.emissive.getHexString()).toBe("c2d6ff");
-        expect(m.emissiveIntensity).toBeLessThanOrEqual(1);
+        expect(m.emissive.getHexString()).toBe("a9c6ff");
+        expect(m.emissiveIntensity).toBeLessThan(2.5);
       }
     });
   });
