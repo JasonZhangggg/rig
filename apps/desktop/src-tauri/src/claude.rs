@@ -10,12 +10,15 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::oneshot;
 
-/// `claude --version` and `claude auth status` answer at once; this covers a slow first start of a Node install.
+/// `claude --version` and `claude auth status` answer at once; this covers a busy PC and a Node install's first start.
 const INFO_TIMEOUT: Duration = Duration::from_secs(20);
+/// How long a run may say nothing at all. Claude Code writes its first line before it asks Claude anything, once it has
+/// started Rig's tools, so a longer silence is a start that hangs.
+const QUIET_LIMIT: Duration = Duration::from_secs(90);
 /// How much of a run's stderr comes back, from its end.
 const STDERR_TAIL: usize = 4096;
 
@@ -184,6 +187,12 @@ fn expand(s: &str, lookup: impl Fn(&str) -> Option<String>) -> String {
     out
 }
 
+/// Claude Desktop from the Microsoft Store can leave a claude.exe among Windows' app aliases, which opens that app. Claude
+/// Code is never installed there.
+fn opens_claude_desktop(p: &Path) -> bool {
+    p.to_string_lossy().replace('/', "\\").to_ascii_lowercase().contains(r"\microsoft\windowsapps\")
+}
+
 /// Where Claude Code's installers and the usual package managers put it.
 fn install_places() -> Vec<PathBuf> {
     let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
@@ -307,7 +316,7 @@ pub async fn choose(path: Option<String>) -> Result<(), String> {
     if !p.is_file() {
         return Err("There's no file there. Check the path and try again.".into());
     }
-    let out = output(&p, &["--version"]).await.map_err(|e| format!("That file didn't start. {e}"))?;
+    let out = output(&p, &["--version"], INFO_TIMEOUT).await.map_err(|e| format!("That file didn't start. {e}"))?;
     if parse_version(&out).is_none() || !out.contains("Claude Code") {
         return Err("That file didn't answer like Claude Code does. Pick the claude.exe that Claude Code installed.".into());
     }
@@ -327,7 +336,7 @@ fn find() -> Option<PathBuf> {
     let names: &[&str] = if cfg!(windows) { &["claude.exe", "claude.cmd"] } else { &["claude"] };
     let paths: Vec<OsString> = std::env::var_os("PATH").into_iter().chain(saved_paths()).collect();
     let places = install_places();
-    let found = search(&paths, names, &places, |p| p.is_file());
+    let found = search(&paths, names, &places, |p| p.is_file() && !opens_claude_desktop(p));
     match &found {
         Some(exe) => log::info!("claude: found {}", exe.display()),
         None => log::info!("claude: not found in {} PATH folders or {} install places", paths.iter().flat_map(std::env::split_paths).count(), places.len()),
@@ -344,23 +353,29 @@ fn command(exe: &Path) -> tokio::process::Command {
     c
 }
 
-async fn output(exe: &Path, args: &[&str]) -> Result<String, String> {
-    let out = tokio::time::timeout(INFO_TIMEOUT, command(exe).args(args).output())
-        .await
-        .map_err(|_| "Claude Code didn't answer in time.".to_string())?
+async fn output(exe: &Path, args: &[&str], limit: Duration) -> Result<String, String> {
+    let asked = Instant::now();
+    let child = command(exe).args(args).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
+    // After each update Windows scans the new claude.exe before it lets it start. The limit is for Claude Code's own time.
+    let spawned = asked.elapsed();
+    let out = tokio::time::timeout(limit, child.wait_with_output()).await;
+    log::info!("claude: {} took {} ms, {} of them for Windows to start it", args.join(" "), asked.elapsed().as_millis(), spawned.as_millis());
+    let out = out
+        .map_err(|_| format!("It didn't answer within {} seconds, which can happen while the PC is busy. Check again in a minute.", limit.as_secs()))?
         .map_err(|e| e.to_string())?;
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 pub async fn info() -> Result<Info, String> {
     let Some(exe) = find() else { return Ok(Info::default()) };
-    let version = output(&exe, &["--version"]).await.map_err(|e| {
-        log::warn!("claude: {} didn't start: {e}", exe.display());
-        format!("Claude Code is installed but didn't start. {e}")
-    })?;
+    ask_info(&exe, INFO_TIMEOUT).await.inspect_err(|e| log::warn!("claude: couldn't check {}: {e}", exe.display()))
+}
+
+async fn ask_info(exe: &Path, limit: Duration) -> Result<Info, String> {
+    let version = output(exe, &["--version"], limit).await?;
     // Signed out, `auth status` still prints its JSON (and exits 1).
-    let (logged_in, auth_method) = output(&exe, &["auth", "status", "--json"]).await.map(|o| parse_auth(&o)).unwrap_or_default();
-    let chosen = chosen().as_deref() == Some(exe.as_path());
+    let (logged_in, auth_method) = parse_auth(&output(exe, &["auth", "status", "--json"], limit).await?);
+    let chosen = chosen().as_deref() == Some(exe);
     Ok(Info { installed: true, version: parse_version(&version), logged_in, auth_method, path: Some(exe.display().to_string()), chosen })
 }
 
@@ -450,10 +465,15 @@ impl Drop for RunDir {
     }
 }
 
-/// Runs Claude Code headless, passing each line of its stream-json output to `on_line` as it comes.
+/// Runs Claude Code headless, passing each line of its stream-json output to `on_line` as it comes. An error means it
+/// never started, in words for the person.
 pub async fn run(runs: &Runs, id: String, req: RunRequest, on_line: impl Fn(String)) -> Result<Done, String> {
     req.check()?;
-    let exe = find().ok_or("Claude Code isn't installed.")?;
+    let exe = find().ok_or("Claude Code isn't installed on this PC. Install it, or pick another way for Rig's AI in Settings.")?;
+    run_exe(&exe, runs, id, req, QUIET_LIMIT, on_line).await
+}
+
+async fn run_exe(exe: &Path, runs: &Runs, id: String, req: RunRequest, quiet_limit: Duration, on_line: impl Fn(String)) -> Result<Done, String> {
     let dir = RunDir::new().map_err(|e| e.to_string())?;
     let system_file = dir.0.join("system.txt");
     std::fs::write(&system_file, &req.system).map_err(|e| e.to_string())?;
@@ -467,17 +487,17 @@ pub async fn run(runs: &Runs, id: String, req: RunRequest, on_line: impl Fn(Stri
         None => None,
     };
 
-    let started = std::time::Instant::now();
+    let started = Instant::now();
     // In the run's own empty folder, so Claude Code picks up no project's files or settings.
-    let mut child = command(&exe)
+    let mut child = command(exe)
         .args(run_args(&req, &system_file, mcp_file.as_deref()))
         .current_dir(&dir.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Claude Code didn't start. {e}"))?;
-    log::info!("claude: run {id} started");
+        .map_err(|e| format!("Windows couldn't start Claude Code. {e} Install Claude Code again, or point Rig at another claude.exe in Settings."))?;
+    log::info!("claude: run {id} started, after {} ms for Windows to start it", started.elapsed().as_millis());
 
     let mut stdin = child.stdin.take().expect("piped");
     let line = input_line(&req);
@@ -495,11 +515,16 @@ pub async fn run(runs: &Runs, id: String, req: RunRequest, on_line: impl Fn(Stri
     let (stop, mut stopped) = oneshot::channel();
     runs.0.lock().unwrap().insert(id.clone(), stop);
     let mut lines = BufReader::new(child.stdout.take().expect("piped")).lines();
-    let (mut cancelled, mut sent) = (false, 0);
+    let (mut cancelled, mut hung, mut sent) = (false, false, 0);
+    let quiet = tokio::time::sleep(quiet_limit);
+    tokio::pin!(quiet);
     loop {
         tokio::select! {
             l = lines.next_line() => match l {
                 Ok(Some(l)) => {
+                    if sent == 0 {
+                        log::info!("claude: run {id} wrote its first line after {} ms", started.elapsed().as_millis());
+                    }
                     sent += 1;
                     on_line(l);
                 }
@@ -510,9 +535,18 @@ pub async fn run(runs: &Runs, id: String, req: RunRequest, on_line: impl Fn(Stri
                 kill_tree(&mut child).await;
                 break;
             }
+            _ = &mut quiet, if sent == 0 => {
+                hung = true;
+                kill_tree(&mut child).await;
+                break;
+            }
         }
     }
     runs.0.lock().unwrap().remove(&id);
+    if hung {
+        log::warn!("claude: run {id} said nothing for {} ms, so Rig stopped it", started.elapsed().as_millis());
+        return Err("Claude Code started but said nothing for a minute and a half, so Rig stopped it. Try again. If it keeps happening, restart your PC, or open a terminal and run claude to see what it's waiting for.".into());
+    }
     let code = child.wait().await.map(|s| s.code().unwrap_or(-1)).unwrap_or(-1);
     let stderr = stderr.await.unwrap_or_default();
     let ms = started.elapsed().as_millis();

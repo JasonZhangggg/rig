@@ -40,8 +40,8 @@ export function blockOf(s: Pick<AiState, "mode" | "status">): AiBlock | null {
   if (s.mode === null) return { kind: "unpicked" };
   if (s.mode === "mcp") return { kind: "mcp" };
   const st = s.status[s.mode];
-  // Not checked yet: let it try. The AI says plainly if it can't.
-  return !st || st.state === "ready" ? null : { kind: "not-ready", status: st };
+  // Not checked yet, or the check couldn't tell: let it try. The AI says plainly if it can't.
+  return !st || st.state === "ready" || st.state === "error" ? null : { kind: "not-ready", status: st };
 }
 
 /** Whether a way can be chosen as it stands: MCP any time, Claude Code once it's ready, the API key once it checked out. */

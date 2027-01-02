@@ -164,7 +164,7 @@ describe("the AI picker", () => {
   it("sends the question when Rig couldn't check Claude Code, instead of holding it", async () => {
     const ai = createDemoAi(fast);
     await ai.host.setMode("claude-code");
-    ai.ai.status = async () => ({ mode: "claude-code", state: "error", message: "Rig couldn't check Claude Code on this PC: It didn't answer within 20 seconds." });
+    ai.ai.status = async () => ({ mode: "claude-code", state: "error", message: "Rig couldn't check Claude Code on this PC. It didn't answer within 20 seconds." });
     const client = new DemoClient();
     client.shelf.delay = 0;
     render(<RigApp client={client} host={{ ai }} />);

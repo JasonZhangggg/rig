@@ -88,7 +88,10 @@ export interface ClaudeCodeHost {
    * words when the file isn't Claude Code.
    */
   choosePath?(path: string | null): Promise<void>;
-  /** Runs Claude Code headless. Each line of its stream-json output is passed on as it comes. */
+  /**
+   * Runs Claude Code headless. Each line of its stream-json output is passed on as it comes. Throws, in plain words for
+   * the screen, when Claude Code isn't installed or never starts.
+   */
   run(req: ClaudeCodeRun, onLine: (line: string) => void, signal?: AbortSignal): Promise<{ code: number; stderr: string }>;
 }
 
