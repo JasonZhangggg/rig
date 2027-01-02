@@ -123,7 +123,14 @@ describe("the 3D PC's light", () => {
 
   it("draws no lights Rig doesn't know are there: no white line round each fan, the pump or the front", async () => {
     await draw(LIQUID, (_s, parts) => {
-      expect(parts.filter((p) => { const e = matOf(p).emissive; return e.r + e.g + e.b > 0; }).map((p) => p.userData.part)).toEqual([]);
+      // The frosted covers over what may be a light (marked `lamp`, for a view that lights its PC) keep to a trace of plain
+      // white: frosted plastic, not a light that's on. Nothing else glows.
+      const lit = parts.map(matOf).filter((m) => m.emissive.r + m.emissive.g + m.emissive.b > 0);
+      expect(lit.filter((m) => m.userData.lamp !== true)).toEqual([]);
+      for (const m of lit) {
+        expect(m.emissive.getHexString()).toBe("ffffff");
+        expect(m.emissiveIntensity).toBeLessThanOrEqual(0.12);
+      }
     });
   });
 

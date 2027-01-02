@@ -549,8 +549,8 @@ function cornerShape(fw: number, fh: number, size: number, arc: number, grow: nu
   s.moveTo(x, ay + e);
   s.lineTo(x, y - cr); s.quadraticCurveTo(x, y, x - cr, y);
   s.lineTo(ax + e, y); s.quadraticCurveTo(ax, y, ax, y - e);
-  s.lineTo(ax, onX);
-  s.absarc(0, 0, arc, Math.atan2(onX, ax), Math.atan2(ay, onY), true);
+  // A frame bigger than its blades leaves the whole square corner clear of the opening.
+  if (Math.hypot(ax, ay) < arc) { s.lineTo(ax, onX); s.absarc(0, 0, arc, Math.atan2(onX, ax), Math.atan2(ay, onY), true); } else s.lineTo(ax, ay);
   s.lineTo(x - e, ay); s.quadraticCurveTo(x, ay, x, ay + e);
   if (hole) s.holes.push(circle(hole, fw / 2 - size * 0.06, fh / 2 - size * 0.06, 14));
   return s;
@@ -1454,7 +1454,7 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
   g.add(pipes(paths, 0.03, pipeMat, false));
   // Each pipe's end: the collar punched round it, and the plated tube drawn in to a dome where it was sealed.
   const r = 0.03;
-  const capGeo = kept("tower-pipe-cap", () => turned([[r * 1.45, 0], [r * 1.42, 0.004], [r * 1.1, 0.006], [r, 0.008], [r, 0.036], [r * 0.97, 0.044], [r * 0.85, 0.053], [r * 0.62, 0.06], [r * 0.36, 0.0635], [r * 0.2, 0.067], [r * 0.1, 0.069], [0, 0.0695]], 20));
+  const capGeo = kept("tower-pipe-cap", () => turned([[r * 1.45, 0], [r * 1.42, 0.004], [r * 1.1, 0.006], [r, 0.008], [r, 0.026], [r * 0.96, 0.033], [r * 0.84, 0.04], [r * 0.62, 0.0455], [r * 0.3, 0.0485], [0, 0.0492]], 20));
   const caps: THREE.BufferGeometry[] = [];
   for (const p of paths) for (const end of [p[0], p[p.length - 1]]) caps.push(capGeo.clone().translate(end.x, end.y, zt - 0.001));
   const capMesh = new THREE.Mesh(joined(caps), pipeMat);
@@ -1486,13 +1486,12 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
     const fanZ = fx > 0 && sp.clear != null ? Math.max(sp.fanZ, sp.clear + (sp.fanW ?? sp.fanSize) / 2 + 0.01) : sp.fanZ;
     f.position.set(fx, 0, fanZ);
     unit.add(f);
-    // Each clip: a wire along the fan's side, its ends bent in over the frame's front to the corner holes, its middle bowed
-    // out to a finger loop.
+    // Each clip: a wire along the fan's side, its ends bent in over the frame's front to the corner holes.
     const wires: THREE.BufferGeometry[] = [];
     for (const s of [-1, 1]) {
       const front = fx + 0.136, x = fx + 0.02, zo = fanZ + s * (fanW / 2 + 0.012), zin = fanZ + s * (fanW / 2 - 0.07), h1 = fanH / 2 - 0.075;
-      const half = [new THREE.Vector3(front, h1, zin), new THREE.Vector3(front, h1 + 0.004, zo - s * 0.008), new THREE.Vector3(front - 0.02, h1, zo), new THREE.Vector3(x + 0.03, h1 - 0.03, zo), new THREE.Vector3(x, h1 - 0.1, zo), new THREE.Vector3(x, 0.09, zo), new THREE.Vector3(x + 0.012, 0.045, zo + s * 0.02)];
-      const path = [...half, ...half.map((p) => new THREE.Vector3(p.x, -p.y, p.z)).reverse()];
+      const half = [new THREE.Vector3(front, h1, zin), new THREE.Vector3(front, h1 + 0.004, zo - s * 0.008), new THREE.Vector3(front - 0.02, h1, zo), new THREE.Vector3(x + 0.03, h1 - 0.03, zo), new THREE.Vector3(x, h1 - 0.12, zo)];
+      const path = [...half, new THREE.Vector3(x - 0.01, 0, zo + s * 0.006), ...half.map((p) => new THREE.Vector3(p.x, -p.y, p.z)).reverse()];
       const w = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, "centripetal"), 52, 0.008, 6, false);
       w.deleteAttribute("uv");
       wires.push(w);
@@ -1928,7 +1927,7 @@ function plainSpreader(kit: Kit, m: MemoryShape, g: THREE.Group) {
   const dark = [...out([[y0, 0.055], [y1, 0.055], ...edge], gap, plate, 0.0035)];
   // Clips over the ends of the bar and its middle, a hair proud of the plates.
   for (const [a, b] of [[y0, y0 + 0.1], [y1 - 0.1, y1], [-0.06, 0.06]]) {
-    dark.push(block(-gap - plate - 0.0025, gap + plate + 0.0025, a, b, H - 0.05, H, 0.005).toNonIndexed());
+    dark.push(block(-gap - plate - 0.0025, gap + plate + 0.0025, a, b, H - 0.05, H, 0.005));
   }
   for (const d of dark) d.deleteAttribute("uv");
   add(dark, kit.M(m.color, { rough: 0.5 }));
