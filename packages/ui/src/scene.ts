@@ -171,6 +171,8 @@ const PCIE1 = { u: 42, v: 156, w: 89, h: 7 }, CARD_UP = 0.05;
  */
 const CARD_Z = 0.1, CARD_IN = 0.042;
 
+/** How much more light a part shown alone is given, on top of the theme's. */
+const ALONE = 0.3;
 /** How far the lowest drive's underside in the bay under the shroud stands over the case's floor. */
 const BAY_GAP = 0.022;
 
@@ -295,7 +297,7 @@ export function createScene(
     GI.giMin.value.fromArray(v.grid.min); GI.giMax.value.fromArray(v.grid.max); GI.giSize.value.fromArray(v.grid.n);
     // Taken apart, the parts float: hard shadows of one on another would say they touch.
     rig.key.shadow.bias = state.explodeT > 0 ? -1 : -0.0004;
-    GI.giFall.value.set(theme().fall ?? 0, inside.box.max.y);
+    fallOver();
     GI.giBoxMin.value.copy(inside.box.min); GI.giBoxMax.value.copy(inside.box.max);
     inside.lamps.forEach((l, i) => {
       const [a, b] = Math.hypot(...l.u) > Math.hypot(...l.v) ? [l.u, l.v] : [l.v, l.u], area = 4 * Math.hypot(...a) * Math.hypot(...b);
@@ -305,8 +307,25 @@ export function createScene(
     // Parts that leave the case, or stand alone, go back into the open studio's light on the way.
     GI.giAmount.value = (1 - easeInOut(state.explodeT)) * (fade.kept && fade.kept !== "case" ? 1 - fade.t : 1);
   };
-  scene.onAfterRender = () => { GI.giAmount.value = 0; };
-  let baked = false, lighting = false;
+  const over = new THREE.Box3(), one = new THREE.Box3(), toLight = new THREE.Vector3(-0.35, 0.75, -0.55).normalize();
+  let overOf = "";
+  /** Sets how the studio's light falls off: down the PC, and across a part shown alone, from its corner nearest the light. */
+  function fallOver() {
+    const alone = fade.kept && fade.kept !== "case" ? fade.t : 0, by = theme().fall ?? 0;
+    GI.giFallBy.value = by + (0.62 - by) * alone;
+    if (alone < 0.5) { GI.giFall.value.set(0, 1 / Math.max(1, inside.box.max.y), 0, 0); overOf = ""; return; }
+    const key = `${root.uuid} ${fade.kept}`;
+    if (overOf !== key) {
+      overOf = key; over.makeEmpty();
+      for (const e of state.entries) if (e.partId === fade.kept) over.union(one.setFromObject(e.obj));
+    }
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < 8; i++) { const d = v3.set(i & 1 ? over.max.x : over.min.x, i & 2 ? over.max.y : over.min.y, i & 4 ? over.max.z : over.min.z).dot(toLight); lo = Math.min(lo, d); hi = Math.max(hi, d); }
+    const k = 1 / Math.max(0.1, hi - lo);
+    GI.giFall.value.set(toLight.x * k, toLight.y * k, toLight.z * k, -lo * k);
+  }
+  scene.onAfterRender = () => { GI.giAmount.value = 0; GI.giFallBy.value = 0; };
+  let baked = false, lighting = false, exposure = 1;
   const baker = createBaker((b, done) => { inside.volume?.to(b); baked = done; lighting = true; invalidate(); });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
@@ -1078,10 +1097,10 @@ export function createScene(
     inside.box.makeEmpty(); inside.lamps = [];
     baker.stop(); baked = false;
     inside.volume?.dispose(); inside.volume = null;
-    renderer.toneMappingExposure = real ? th.exposure ?? 1 : 1;
+    exposure = th.exposure ?? 1;
     finish.look.shade = real ? th.finishing?.shade ?? 0 : 0;
     finish.look.bloom = real ? th.finishing?.bloom ?? 0 : 0;
-    finish.look.toe = real ? th.finishing?.toe ?? 0 : 0;
+
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);
     if (real && th.lamps) lightLamps(th.lamps);
@@ -1781,6 +1800,10 @@ export function createScene(
   let log: MotionLog | null = null;
   /** The one place a frame is drawn. Only the ink look has outlines, and their pass walks the whole PC a second time. */
   function draw() {
+    // A part shown alone has no white case round it to light it from every side: it's exposed for itself, as a photo of it would be.
+    const real = theme().finish === "real", alone = real && fade.kept && fade.kept !== "case" ? easeInOut(fade.t) : 0;
+    renderer.toneMappingExposure = real ? exposure * (1 + ALONE * alone) : 1;
+    finish.look.toe = real ? (theme().finishing?.toe ?? 0) * (1 - 0.6 * alone) : 0;
     finish.render(scene, camera, theme().finish === "real" ? undefined : () => outlined.render(scene, camera));
   }
   function tick(now: number) {
@@ -1798,6 +1821,8 @@ export function createScene(
       clear = clearBoxes(); clearStale = false; clearedAt = now;
       if ((clear && JSON.stringify(clear)) !== was) relabel = true;
     }
+    // (Counted from before the step: the last one has to be drawn too, and with motion off it's the only one.)
+    const relit = lighting;
     lighting = !!inside.volume?.step(still ? 1 : dt);
     const target = state.exploded ? 1 : 0;
     const exploding = state.explodeT !== target;
@@ -1862,7 +1887,7 @@ export function createScene(
     if (changing) shadowsStale = true;
     const ms = performance.now();
     if (moved || changing || shift) { settleUntil = ms + SETTLE_MS; lookAgain(); }
-    if (lighting) settleUntil = ms + SETTLE_MS;
+    if (relit || lighting) settleUntil = ms + SETTLE_MS;
     const settling = ms < settleUntil;
     drewLast = settling || controls.moving || (pace > 0 && (fans || pulsing || hold.v > 0));
     let drawn = ms, done = ms;

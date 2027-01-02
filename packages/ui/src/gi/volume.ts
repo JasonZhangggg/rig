@@ -14,8 +14,8 @@ export const GI = {
   giStripA: { value: [new THREE.Vector3(), new THREE.Vector3()] }, giStripB: { value: [new THREE.Vector3(), new THREE.Vector3()] }, giStripGlow: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   /** 0 is lit by the open studio, 1 by the case's own light. */
   giAmount: { value: 0 }, giGain: { value: 1 },
-  /** How much the studio's light falls off from the PC's top to its feet, and how tall it is. */
-  giFall: { value: new THREE.Vector2(0, 1) },
+  /** The studio's light falls off over what stands in it: from 1 to 0 along this (a direction and an offset), by `giFallBy`. */
+  giFall: { value: new THREE.Vector4(0, 1, 0, 0) }, giFallBy: { value: 0 },
 };
 const empty = (() => { const t = new THREE.Data3DTexture(new Uint16Array(4), 1, 1, 1); t.type = THREE.HalfFloatType; t.needsUpdate = true; return t; })();
 GI.giLight.value = GI.giLean.value = empty;
@@ -75,11 +75,11 @@ const faded = (i: number, j: number, f: FloorSpec) => { const a = Math.hypot((i 
 export function guess(grid: Grid, sky: Sky, lamps: Lamp[], f: FloorSpec): Baked {
   // The lamps' light, spread over the walls it falls on: bright at the top, where most of them are.
   const [W, H, D] = [0, 1, 2].map((a) => grid.max[a] - grid.min[a]), walls = 2 * (W * H + W * D + H * D);
-  const sent = lamps.reduce((a, l) => a + (4 * Math.hypot(...l.u) * Math.hypot(...l.v) * (l.glow[0] + l.glow[1] + l.glow[2])) / 3, 0) / walls;
+  const sent = [0, 1, 2].map((k) => lamps.reduce((a, l) => a + 4 * Math.hypot(...l.u) * Math.hypot(...l.v) * l.glow[k], 0) / walls);
   const [nx, ny, nz] = grid.n, light = new Float32Array(nx * ny * nz * 4), lean = new Float32Array(light.length), floor = new Float32Array(f.nx * f.nz);
   for (let i = 0; i < nx * ny * nz; i++) {
-    const x = (i % nx) / (nx - 1), y = (Math.floor(i / nx) % ny) / (ny - 1), v = sky.side * (0.85 - 0.4 * x) * (0.7 + 0.3 * y) + sent * (0.15 + 0.5 * y);
-    light.set([v, v, v, 0.4], i * 4); lean.set([-0.4 * v, 0.2 * v, 0.05 * v, 0], i * 4);
+    const x = (i % nx) / (nx - 1), y = (Math.floor(i / nx) % ny) / (ny - 1), v = sky.side * (0.85 - 0.4 * x) * (0.7 + 0.3 * y), rgb = sent.map((q) => v + q * (0.06 + 0.24 * y)), m = (rgb[0] + rgb[1] + rgb[2]) / 3;
+    light.set([...rgb, 0.4], i * 4); lean.set([-0.4 * m, 0.2 * m, 0.05 * m, 0], i * 4);
   }
   for (let j = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++) { const { a, fade } = faded(i, j, f); const s = 0.5 * Math.exp(-7 * a * a); floor[j * f.nx + i] = (f.lit ? 1 - s * 2 : s) * fade; }
   return { light, lean, floor };
@@ -189,7 +189,7 @@ export const GI_PARS = `
 uniform highp sampler3D giLight;
 uniform highp sampler3D giLean;
 uniform vec3 giMin; uniform vec3 giMax; uniform vec3 giSize; uniform vec3 giBoxMin; uniform vec3 giBoxMax;
-uniform float giAmount; uniform float giGain; uniform vec2 giFall;
+uniform float giAmount; uniform float giGain; uniform vec4 giFall; uniform float giFallBy;
 uniform vec3 giStripA[ 2 ]; uniform vec3 giStripB[ 2 ]; uniform vec3 giStripGlow[ 2 ];
 float giFacing( float m, vec3 lean, vec3 n ) {
 	float len = length( lean ), r = min( 0.95, len / max( m, 1e-5 ) );
@@ -199,10 +199,10 @@ float giFacing( float m, vec3 lean, vec3 n ) {
 }`;
 /** In place of the studio's light, inside the case: see bake.ts. `reach` is how far into a wall it goes. */
 export const giFragment = (reach: number) => `
-if ( giAmount > 0.0 ) {
+{
 	vec3 wp = cameraPosition + ( vec4( - vViewPosition, 0.0 ) * viewMatrix ).xyz;
 	vec3 lo = wp - giBoxMin, hi = giBoxMax - wp;
-	if ( min( min( lo.x, min( lo.y, lo.z ) ), min( hi.x, min( hi.y, hi.z ) ) ) > - ${reach.toFixed(4)} ) {
+	if ( giAmount > 0.0 && min( min( lo.x, min( lo.y, lo.z ) ), min( hi.x, min( hi.y, hi.z ) ) ) > - ${reach.toFixed(4)} ) {
 		vec3 wn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
 		// What looks out through an opening (the power supply's back, the front fans) is lit from out there.
 		float out_ = max( max( smoothstep( 0.3, 0.8, - wn.z ) * ( 1.0 - smoothstep( 0.1, 0.3, lo.z ) ), smoothstep( 0.3, 0.8, wn.z ) * ( 1.0 - smoothstep( 0.15, 0.35, hi.z ) ) ), smoothstep( 0.3, 0.8, wn.y ) * ( 1.0 - smoothstep( 0.05, 0.2, hi.y ) ) );
@@ -253,8 +253,8 @@ if ( giAmount > 0.0 ) {
 		reflectedLight.directDiffuse *= 1.0 - k;
 		reflectedLight.indirectSpecular *= mix( 1.0, open, k );
 		reflectedLight.directSpecular = mix( reflectedLight.directSpecular, hot, k );
-	} else if ( giFall.x > 0.0 ) {
-		float fall = 1.0 + giFall.x * ( 2.0 * smoothstep( - 0.1, 1.05, wp.y / giFall.y ) - 1.3 );
-		reflectedLight.directDiffuse *= fall; reflectedLight.indirectDiffuse *= fall;
+	} else if ( giFallBy > 0.0 ) {
+		float fall = 1.0 + giFallBy * ( 2.0 * smoothstep( - 0.1, 1.05, dot( wp, giFall.xyz ) + giFall.w ) - 1.3 );
+		reflectedLight.directDiffuse *= fall; reflectedLight.indirectDiffuse *= fall; reflectedLight.indirectSpecular *= mix( 1.0, fall, 0.6 );
 	}
 }`;

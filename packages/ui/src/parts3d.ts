@@ -1968,7 +1968,7 @@ function plainSpreader(kit: Kit, m: MemoryShape, g: THREE.Group) {
     dark.push(block(-gap - plate - 0.0025, gap + plate + 0.0025, a, b, H - 0.05, H, 0.005));
   }
   for (const d of dark) d.deleteAttribute("uv");
-  add(dark, kit.M(m.color, { rough: 0.5 }));
+  add(dark, kit.M(new THREE.Color(m.color).lerp(new THREE.Color("#a9adb4"), 0.12), { rough: 0.5 }));
   const face = gap + plate - 0.002, zA = 0.085, zB = dip - 0.022, lean = (zB - zA) * 0.55, rise = 0.0095;
   const panels: THREE.BufferGeometry[] = [];
   // Cut by slanting grooves into a long panel and two short ones.
@@ -1977,7 +1977,7 @@ function plainSpreader(kit: Kit, m: MemoryShape, g: THREE.Group) {
     const a = cuts[i] + (i ? 0.011 : 0), b = cuts[i + 1] - (i < 2 ? 0.011 : 0);
     panels.push(...out([[a + (i ? 0 : 0.02), zA], [b - (i < 2 ? 0 : 0.02), zA], [b + (i < 2 ? lean : 0), zA + (i < 2 ? zB - zA : 0.02)], ...(i < 2 ? [] : [[b, zB] as [number, number]]), [a + (i ? lean : 0), zB], ...(i ? [] : [[a, zA + 0.02] as [number, number]])], face, rise, 0.0035));
   }
-  add(panels, kit.M(new THREE.Color(m.color).lerp(new THREE.Color("#a9adb4"), 0.3), { rough: 0.42 }));
+  add(panels, kit.M(new THREE.Color(m.color).lerp(new THREE.Color("#a9adb4"), 0.42), { rough: 0.3 }));
   const bar = new THREE.Mesh(block(-0.019, 0.019, y0 + 0.06, y1 - 0.06, H - 0.1, H - 0.004, 0.008, 3), lamp(kit));
   g.add(bar);
 }
@@ -2013,7 +2013,7 @@ export function makeRam(kit: Kit, m: MemoryShape) {
     return [[-L / 2, 0.05], [L / 2, 0.05], [L / 2, top - 0.01], [-L / 2, top - 0.01]];
   };
   const shape = (p: [number, number][]) => new THREE.Shape(p.map(([y, z]) => new THREE.Vector2(y, z)));
-  const color = look === "dominator" ? "#2b2d31" : m.color;
+  const color = new THREE.Color(look === "dominator" ? "#2b2d31" : m.color).lerp(new THREE.Color("#a9adb4"), 0.1);
   const spreader = kit.M(color, { rough: 0.5, roughMap: brushed([1, 4]) });
   // Each plate is thinner than the old flat slab by what its raised panels add, so the stick keeps its outer size.
   const gap = 0.008, plate = 0.023, c = 0.008;
