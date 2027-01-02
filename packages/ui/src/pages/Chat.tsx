@@ -23,6 +23,7 @@ import { AttachmentChips } from "./chat/AttachmentChips";
 import { AdminReadCard } from "./chat/AdminReadCard";
 import { CheckBack, CheckBackCards, WatchCard } from "./chat/WatchCard";
 import { PlanCard } from "./chat/PlanCard";
+import { ReportLine } from "./chat/ReportLine";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
 import { AiWith } from "../ai/AiNeeded";
@@ -56,7 +57,7 @@ function AskRig({ panel, read }: { panel: boolean; read: boolean }) {
   const arrived = useArrivals(data.chat);
   const board = useBoardLinks();
   const [past, setPast] = useState(false);
-  const chatId = data.chat.find((m) => m.from === "you")?.id;
+  const chatId = data.chat.find((m) => m.from === "you" && !m.report)?.id;
   const watchIds = data.chat.flatMap((m) => (m.watch ? [m.watch.id] : [])).join(" ");
   const shownWatches = useMemo(() => new Set(watchIds.split(" ").filter(Boolean)), [watchIds]);
   // Leaving a chat Rig is still answering in keeps what it was allowed there: it isn't done.
@@ -200,7 +201,7 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean, area: RefObje
   const stick = useRef(true);
   const seen = useRef(0);
   const room = useRef<[HTMLElement, number] | null>(null);
-  // The question last brought up under the bar: each question is brought up once, so going back down stays down.
+  // The question, or a card's result sent back, last brought up under the bar: each question is brought up once, so going back down stays down.
   const pinned = useRef<HTMLElement | null>(null);
   // Set while the view glides down after the button: the scrolls on the way aren't the person scrolling.
   const gliding = useRef(0);
@@ -210,7 +211,7 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean, area: RefObje
   const [unread, setUnread] = useState(false);
   const scroller = () => area?.current ?? document.scrollingElement ?? document.documentElement;
   const below = () => { const el = scroller(); return el.scrollHeight - el.scrollTop - el.clientHeight; };
-  const lastQuestion = () => [...(area?.current ?? document).querySelectorAll<HTMLElement>(".thread .msg.you")].pop();
+  const lastQuestion = () => [...(area?.current ?? document).querySelectorAll<HTMLElement>(".thread .msg.you, .thread .report-line")].pop();
   useEffect(() => {
     const on = () => {
       const b = below();
@@ -225,10 +226,13 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean, area: RefObje
   }, [area]); // eslint-disable-line react-hooks/exhaustive-deps
   const last = chat[chat.length - 1];
   useLayoutEffect(() => {
-    if (chat.length > seen.current) stick.current = true;
+    const el = scroller();
+    // A card's result goes back by itself: the view follows it only from a card at the foot of the chat, and someone
+    // reading or pressing further up stays there.
+    const result = seen.current > 0 && last?.pending && !!chat[chat.length - 2]?.report;
+    if (chat.length > seen.current) stick.current = !result || (lastQuestion()?.getBoundingClientRect().top ?? 0) < el.clientHeight + AWAY_PX;
     seen.current = chat.length;
     if (!chat.length) return;
-    const el = scroller();
     const grew = el.scrollHeight > tall.current;
     tall.current = el.scrollHeight;
     // Rig went on writing while the person reads further up: the button says there's more below. An answer growing
@@ -280,6 +284,7 @@ const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: 
   const inUnit = useTempText();
   const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
+  if (m.report) return <ReportLine text={m.text} fresh={fresh} />;
   if (m.from === "you") {
     const about = cleanAskContext(m.context).filter((c) => c.label);
     const files = cleanAttachments(m.attachments);
@@ -358,16 +363,16 @@ function copyText(text: string, steps?: string[], links?: MakerLink[]): string {
 function AnswerStatus({ chat, answering }: { chat: ChatMessage[]; answering: boolean }) {
   const [said, setSaid] = useState("");
   const was = useRef(answering);
-  const last = chat[chat.length - 1];
+  const last = chat[chat.length - 1], sent = chat[chat.length - 2];
   useEffect(() => {
     if (was.current === answering) return;
     was.current = answering;
-    if (answering) { setSaid("Rig is answering."); return; }
+    if (answering) { setSaid(sent?.report ? `${sent.text}. Rig is answering.` : "Rig is answering."); return; }
     if (!last || last.from !== "rig") { setSaid(""); return; }
     setSaid(last.error ? "Rig couldn't answer. Try again is under the message."
       : last.proposal || last.script || last.restart ? "Rig answered and suggests a change. Review it before anything changes."
       : "Rig answered.");
-  }, [answering, last]);
+  }, [answering, last, sent]);
   return <p className="sr-only" role="status">{said}</p>;
 }
 

@@ -5,8 +5,8 @@ import { aiStore, type AiLink } from "./ai/store";
 import { goBack, keptTab, replaceHash, startNav } from "./nav";
 import { openDetail } from "./components/DetailSheet";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { APP_OPENED, planActions, type PlanAct } from "./planActions";
-import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, isExtra, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
+import { APP_OPENED, planActions, planCanUndo, type PlanAct } from "./planActions";
+import { AiUnavailable, alertRules, cardReport, type CardReport, reportLine, stepStand, formatTemp, machineWord, checkStep, helperStep, isExtra, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "running", "manuals", "safety", "devices", "sleep", "apps", "test", "web", "signin", "settings"];
 
@@ -136,6 +136,20 @@ export interface AskFrom { route: Route; sub: string | null; selected: string | 
 
 /** What's typed and attached in a chat's message box, kept while the person looks at something else. */
 export interface Draft { q: string; files: Attachment[] }
+
+/** How a question goes out. */
+interface SendOpts {
+  /** Messages it takes the place of: a failed question and its answer, or everything after a question asked again. */
+  drop?: string[];
+  /** Starts a new chat for it. */
+  fresh?: boolean;
+  about?: AskContext[];
+  attached?: Attachment[];
+  /** Without opening Ask, for one that waited its turn. */
+  quiet?: boolean;
+  /** What a change card came to, sent in the person's place. */
+  report?: CardReport;
+}
 
 /** A question typed while Rig was answering: it goes out once that answer is done, in the chat it was typed in. */
 export interface NextQuestion { q: string; about?: AskContext[]; attachments?: Attachment[]; /** `chatKey` of that chat. */ chat: string; /** The person stopped the answer it waited for, so it goes back to the box, never out by itself. */ held?: boolean }
@@ -371,6 +385,10 @@ export interface Ctx {
   declineProposal: (proposalId: string) => void;
   /** The one way a card reads, applies or undoes a command step. Rig's own fixes go through `review`. */
   commandStep: (proposalId: string, index: number, act: "read" | "apply" | "undo" | "forceUndo") => Promise<void>;
+  /** Leaves out the command step that's next, so the ones after it can run. */
+  skipStep: (proposalId: string, index: number) => void;
+  /** Undoes every command step the card made, newest first, up to the first that can't be put back. */
+  undoCard: (proposalId: string) => Promise<void>;
   /** The person approved a script Rig proposed. Runs as admin only after Windows' own prompt. Never called by the chat. */
   approveScript: (messageId: string) => Promise<void>;
   /** The one way a plan card reads, applies, checks, goes on after the restart or undoes its steps. Each change step still goes the way it would alone. */
@@ -730,7 +748,13 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   /** Counts the times Rig was told to stop everything, so Auto makes no step that was still to come. */
   const stops = useRef(0);
   /** Sends a question; set with the actions. */
-  const sendNow = useRef<((q: string, drop?: string[], fresh?: boolean, about?: AskContext[], attached?: Attachment[], quiet?: boolean) => void) | null>(null);
+  const sendNow = useRef<((q: string, opts?: SendOpts) => void) | null>(null);
+  /** The messages of the chat on screen whose card something was just done on: its result goes to Rig's AI once every step has settled. A chat only opened has none, so an old card is never told of. */
+  const toTell = useRef(new Set<string>());
+  /** The messages whose card's result went out already, each once, even when the chat is cut back above it. */
+  const told = useRef(new Set<string>());
+  /** Counts the presses of Stop: what settles after one isn't told. */
+  const halts = useRef(0);
   /** What a held question was about, so it still goes with it once it's sent. */
   const heldAbout = useRef<{ q: string; about: AskContext[] } | null>(null);
   // A question held while Rig's AI couldn't answer goes out by itself once a way is set and ready, so it's never left
@@ -797,11 +821,21 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   }, [data.answered, data.chat, data.chatId, ui.route, ui.askPanel]);
   // The question typed meanwhile goes out once the answer is done. After one that failed it goes back to the message box
   // (Composer.tsx), since it would only fail too, and after one the person stopped, since Stop means Rig does nothing more.
+  // With no question waiting, what a card just came to goes to Rig's AI. Behind a question it needs no turn of its own:
+  // every question takes along how the cards stand.
   useEffect(() => {
     const { next, answering, chat } = data;
-    if (!next || next.held || answering || next.chat !== chatKey(data) || chat[chat.length - 1]?.error) return;
-    setData((d) => (d.next === next ? { ...d, next: null } : d));
-    sendNow.current?.(next.q, [], false, next.about, next.attachments, true);
+    const cards = toTell.current;
+    for (const id of cards) if (!chat.some((m) => m.id === id)) cards.delete(id);
+    if (answering) return;
+    const due = [...cards].flatMap((id) => cardReport(chat, id) ?? []);
+    const asks = !!next && !next.held && next.chat === chatKey(data) && !chat[chat.length - 1]?.error;
+    const going = asks ? due : due.slice(0, 1);
+    for (const r of going) { cards.delete(r.messageId); told.current.add(r.messageId); }
+    if (asks) {
+      setData((d) => (d.next === next ? { ...d, next: null } : d));
+      sendNow.current?.(next.q, { about: next.about, attached: next.attachments, quiet: true });
+    } else if (going.length) sendNow.current?.(reportLine(going[0].end), { report: going[0], quiet: true });
   }, [data.next, data.answering, data.chat, data.chatId]);
 
   // The actions read the newest screen state and data through these, so they stay the same functions from one reading to the next.
@@ -821,9 +855,17 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     type Home = { pc: string | null; id: string | null };
     const chatOf = (d: Pick<Data, "chat" | "chatId">) => d.chatId ?? d.chat[0]?.id ?? null;
     const homeNow = (): Home => ({ pc: dataNow.current.chatFor, id: chatOf(dataNow.current) });
+    const onScreen = (home: Home) => dataNow.current.chatFor === home.pc && chatOf(dataNow.current) === home.id;
+    /** Taken as a card's action starts: marks the card to be told of when it ends, unless the person left its chat or pressed Stop meanwhile. */
+    const settling = (home: Home) => {
+      const began = halts.current;
+      return (messageId: string | undefined) => {
+        if (messageId && halts.current === began && onScreen(home) && !told.current.has(messageId)) toTell.current.add(messageId);
+      };
+    };
     const patchChat = (home: Home, f: (m: ChatMessage) => ChatMessage) => {
       const d = dataNow.current;
-      if (d.chatFor === home.pc && chatOf(d) === home.id) {
+      if (onScreen(home)) {
         setData((d) => (d.chatFor === home.pc && chatOf(d) === home.id ? { ...d, chat: d.chat.map(f) } : d));
         return;
       }
@@ -873,6 +915,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       const now = () => proposalOf(arrived.id)?.p ?? arrived;
       const who = { by: arrived.by, tainted: !!arrived.tainted };
       const began = stops.current;
+      const settles = settling(home);
       for (const [index, asked] of arrived.steps.entries()) {
         if (asked.kind === "fix") return;
         const step = helperStep(asked);
@@ -882,13 +925,15 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         let made = false;
         await once(`command:${arrived.id}:${index}`, async () => {
           const at = <T,>(list: (T | null | undefined)[] | undefined, v: T | null) => arrived.steps.map((_, i) => (i === index ? v : list?.[i] ?? null));
-          const free = () => stops.current === began && now().status !== "declined" && !now().outcomes?.[index];
+          const free = () => stops.current === began && now().status !== "declined" && !now().skipped?.includes(index) && !now().outcomes?.[index];
           if (!free()) return;
           try {
             const preview = await client.previewStep!(pcId, step, who.tainted);
+            settles(messageId);
             patchProposal(arrived.id, (q) => ({ previews: at(q.previews, preview), outcomes: at(q.outcomes, null) }), home);
             if (preview.outcome !== "ready" || preview.verdict.tier !== card.tier || !(await gate.changeRuns(preview.verdict, who)) || !free()) return;
             const apply = await client.applyStep!(pcId, preview.nonce, { title: stepHeadline(asked, preview.verdict.commands, arrived.looks, machineWord(pcOf().kind)), why: arrived.why, by: "rig", from: { proposalId: arrived.id, messageId } });
+            settles(messageId);
             patchProposal(arrived.id, (q) => ({ outcomes: at(q.outcomes, { apply, auto: true }) }), home);
             const changes = await client.changes(pcId);
             setData((d) => withChanges(d, changes));
@@ -901,10 +946,12 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }
     });
 
-    /** Sends a question, `quiet` without opening Ask for one that waited its turn, first taking `drop` (a failed question and its answer) out of the chat, or starting a fresh chat. */
-    const send = (q: string, drop: string[] = [], fresh = false, about?: AskContext[], attached?: Attachment[], quiet = false) => {
+    /** Sends a question, or with `report` what a card came to. */
+    const send = (q: string, { drop = [], fresh = false, about, attached, quiet = false, report }: SendOpts = {}) => {
       const files = cleanAttachments(attached);
       if ((!q.trim() && !files.length) || dataNow.current.answering) return;
+      // The card says how it went by itself, so a result Rig's AI can't take now is only left unsent.
+      if (report && host.ai && aiStore(host.ai).askBlock()) return;
       const held = heldAbout.current;
       heldAbout.current = null;
       const context = cleanAskContext(about ?? (held?.q === q.trim() ? held.about : undefined));
@@ -930,7 +977,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }
       ai?.dropHeld();
       const began = (chatBegan.current = Date.now());
-      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), at: began, ...(context.length ? { context } : {}), ...(files.length ? { attachments: files } : {}) };
+      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), at: began, ...(context.length ? { context } : {}), ...(files.length ? { attachments: files } : {}), ...(report ? { report } : {}) };
       const reply: ChatMessage = { id: uid(), from: "rig", text: "", at: began, pending: true };
       // An answer that failed or was stopped before its first word said nothing to go on from. One that broke off part way did.
       const history = [...dataNow.current.chat.filter((m) => !((m.error || m.stopped) && !m.text.trim()) && !drop.includes(m.id)), mine];
@@ -957,7 +1004,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true, ...(e.firmwareStep ? { firmwareStep: e.firmwareStep } : {}) } : {}), ...(e.systemRestore ? { systemRestore: true } : {}), ...(e.links?.length ? { links: e.links } : {}), ...(e.shareReport ? { shareReport: true } : {}) }));
         else if (e.type === "proposal") {
           edit((m) => ({ ...m, proposal: e.proposal }));
-          if (!ab.signal.aborted) void autoApply(e.proposal, reply.id);
+          // Another try after a card's result came back is the person's to press, in Auto too.
+          if (!ab.signal.aborted && !report) void autoApply(e.proposal, reply.id);
         }
         else if (e.type === "plan") edit((m) => ({ ...m, plan: e.plan }));
         else if (e.type === "recording") edit((m) => ({ ...m, recording: e.request }));
@@ -982,11 +1030,11 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           // An answer that took a while says it's done, for a person who went elsewhere meanwhile.
           const said = home?.chat.find((m) => m.id === reply.id);
           if (home && said && worked > TELL_AFTER_MS) host.tell?.({
-            title: failed ? "Rig couldn't finish its answer" : "Rig answered your question",
+            title: failed ? "Rig couldn't finish its answer" : report ? "Rig answered about your change" : "Rig answered your question",
             body: failed ? "Open Ask to try again." : said.proposal || said.plan ? "It suggests a change for you to look over." : chatTitle(home.chat),
           });
         });
-      if (onAsk) requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
+      if (onAsk && !report) requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
     };
 
     /** The conversation to go on answering in when the person leaves it for another: this one, or the one left before. */
@@ -1006,11 +1054,18 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       go: (r) => { if (r === "pc" && uiNow.current.route === "pc") return; if (!(r === "settings" && location.hash.startsWith("#settings/"))) location.hash = r; },
       pickPC: (id) => set({ pcId: id, selected: null }),
 
-      ask: (q, opts) => send(q, [], opts?.fresh, opts?.about, opts?.attachments),
+      ask: (q, opts) => {
+        const { answering, next } = dataNow.current, u = uiNow.current;
+        // A card's own button, pressed while Rig answers in the chat it's in: the question waits its turn, as one typed would.
+        if (answering && !opts?.fresh && !next && (u.route === "chat" || u.askPanel)) { ctx.askNext(q, opts); return; }
+        send(q, { fresh: opts?.fresh, about: opts?.about, attached: opts?.attachments });
+      },
 
       stopAll: () => { stops.current++; client.computer?.stop(); ctx.stopAnswer(); },
 
       stopAnswer: () => {
+        halts.current++;
+        toTell.current.clear();
         if (!dataNow.current.answering) return;
         chatAbort.current?.abort();
         chatAbort.current = null;
@@ -1023,14 +1078,14 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const at = chat.findIndex((m) => m.id === messageId);
         const question = chat.slice(0, at).reverse().find((m) => m.from === "you");
         if (at < 0 || !question) return;
-        send(question.text, [question.id, messageId], false, question.context, question.attachments);
+        send(question.text, { drop: [question.id, messageId], about: question.context, attached: question.attachments, report: question.report });
       },
 
       resend: (messageId, text) => {
         const chat = dataNow.current.chat;
         const at = chat.findIndex((m) => m.id === messageId);
-        if (at < 0 || chat[at].from !== "you") return;
-        send(text, chat.slice(at).map((m) => m.id), false, chat[at].context, chat[at].attachments);
+        if (at < 0 || chat[at].from !== "you" || chat[at].report) return;
+        send(text, { drop: chat.slice(at).map((m) => m.id), about: chat[at].context, attached: chat[at].attachments });
       },
 
       askNext: (q, opts) => setData((d) => (d.answering ? { ...d, next: { q: q.trim(), about: opts?.about, attachments: opts?.attachments, chat: chatKey(d) } } : d)),
@@ -1094,10 +1149,12 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (!r || r.busy) return;
         set({ review: { ...r, busy: true, error: undefined } });
         const home = homeNow();
+        const settles = settling(home);
         try {
           const from = r.proposalId ? { proposalId: r.proposalId, messageId: proposalOf(r.proposalId)?.messageId } : undefined;
           const change = await client.apply(pcId, r.steps, { title: r.title, why: r.why, by: r.by, from });
           setData((d) => ({ ...d, changes: [change, ...d.changes.filter((c) => c.id !== change.id)], changed: d.changed + 1 }));
+          settles(from?.messageId);
           if (r.proposalId) patchProposal(r.proposalId, { status: "applied", changeId: change.id }, home);
           // The change is made: every sheet it came through closes, and the toast says so where the person started, with Undo.
           set({ review: null, startupApps: false });
@@ -1158,19 +1215,24 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const home = homeNow();
         const patch = (f: (q: Proposal) => Partial<Proposal>) => patchProposal(proposalId, f, home);
         const keep = (o: StepOutcome) => patch((q) => ({ outcomes: at(q.outcomes, o) }));
+        const settles = settling(home);
+        if ((act === "undo" || act === "forceUndo") && found?.messageId) toTell.current.delete(found.messageId);
         const asked = p.steps[index];
         if (!asked || asked.kind === "fix") return;
         const step = helperStep(asked);
         if (typeof step === "string") return;
+        if ((act === "read" || act === "apply") && p.skipped?.includes(index)) return;
         try {
           if (act === "read" && p.status !== "declined" && (!was || was.apply.outcome === "expired" || was.apply.outcome === "refused" || was.apply.outcome === "declined")) {
             const fresh = await client.previewStep(pcId, step, !!p.tainted);
+            settles(found?.messageId);
             patch((q) => ({ previews: at(q.previews, fresh), outcomes: at(q.outcomes, null) }));
             return;
           }
           if (act === "apply" && preview?.outcome === "ready" && (!was || was.apply.outcome === "declined") && p.status !== "declined" && !waitingOn(p, index)) {
             if (stale(preview.expiresAt)) { patch((q) => ({ previews: at(q.previews, null) })); return; }
             const apply = await client.applyStep(pcId, preview.nonce, { title: stepHeadline(asked, preview.verdict.commands, p.looks, machineWord(pcOf().kind)), why: p.why, by: "rig", from: { proposalId, messageId: found?.messageId } });
+            settles(found?.messageId);
             keep({ apply });
           } else if (act === "undo" && was?.apply.outcome === "applied" && was.undo?.outcome !== "undone") {
             keep({ ...was, undo: await client.undoStep(pcId, was.apply.undo.id) });
@@ -1220,11 +1282,16 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
 
       plan: (messageId, a) => once(`plan:${messageId}:${a.kind}`, async () => {
         const home = homeNow();
-        const onScreen = () => dataNow.current.chatFor === home.pc && chatOf(dataNow.current) === home.id;
+        const settles = settling(home);
+        const undoes = a.kind === "undo" || a.kind === "undoAll";
+        if (undoes) toTell.current.delete(messageId);
         await planActions({
           client, pcId,
-          planOf: (id) => (onScreen() ? dataNow.current.chat.find((x) => x.id === id)?.plan : undefined),
-          patch: (id, f) => patchChat(home, (x) => (x.id === id && x.plan ? { ...x, plan: f(x.plan) } : x)),
+          planOf: (id) => (onScreen(home) ? dataNow.current.chat.find((x) => x.id === id)?.plan : undefined),
+          patch: (id, f) => {
+            if (!undoes) settles(id);
+            patchChat(home, (x) => (x.id === id && x.plan ? { ...x, plan: f(x.plan) } : x));
+          },
           toast, fail,
           refreshChanges: async () => { const changes = await client.changes(pcId).catch(() => null); if (changes) setData((d) => withChanges(d, changes)); },
           pcName: () => pcOf().name, pcKind: () => pcOf().kind,
@@ -1232,11 +1299,47 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }),
 
       declineProposal: (proposalId) => {
-        const p = proposalOf(proposalId)?.p;
-        const made = p ? appliedCount(p) : 0;
-        patchProposal(proposalId, { status: "declined" });
+        const found = proposalOf(proposalId), home = homeNow();
+        const made = found ? appliedCount(found.p) : 0;
+        settling(home)(found?.messageId);
+        patchProposal(proposalId, { status: "declined" }, home);
         toast(!made ? "Okay, nothing was changed." : `Okay. ${made === 1 ? "The step you applied stays" : `The ${made} steps you applied stay`}; the rest won't run. Undo them in Changes.`);
       },
+
+      skipStep: (proposalId, index) => {
+        const found = proposalOf(proposalId), home = homeNow();
+        const p = found?.p;
+        if (!p?.steps[index] || p.steps[index].kind === "fix" || p.status === "declined" || inFlight.current.has(`command:${proposalId}:${index}`)) return;
+        if (stepStand(p, index) !== "open" || waitingOn(p, index)) return;
+        settling(home)(found?.messageId);
+        patchProposal(proposalId, (q) => ({ skipped: [...(q.skipped ?? []).filter((i) => i !== index), index] }), home);
+      },
+
+      undoCard: (proposalId) => once(`undo:${proposalId}`, async () => {
+        const found = proposalOf(proposalId);
+        if (!found) return;
+        if (!client.caps.applyChanges || !client.undoStep) { toast(`Undo works from the Rig app on ${pcOf().name}.`); return; }
+        const { p, messageId } = found, home = homeNow();
+        if (messageId) toTell.current.delete(messageId);
+        const replies: UndoReply[] = [];
+        try {
+          for (let i = p.steps.length - 1; i >= 0; i--) {
+            const o = p.outcomes?.[i];
+            if (o?.apply.outcome !== "applied" || o.undo?.outcome === "undone" || !planCanUndo({ kind: "change", step: p.steps[i], tier: p.tier, rows: [] })) continue;
+            const undo = await client.undoStep(pcId, o.apply.undo.id);
+            patchProposal(proposalId, (q) => ({ outcomes: p.steps.map((_, k) => (k === i ? { ...o, undo } : q.outcomes?.[k] ?? null)) }), home);
+            replies.push(undo);
+            if (undo.outcome !== "undone") break;
+          }
+          if (!replies.length) return;
+          const changes = await client.changes(pcId);
+          setData((d) => withChanges(d, changes));
+          const last = replies[replies.length - 1];
+          toast(replies.length > 1 && last.outcome !== "undone" ? "Rig stopped undoing at a step it couldn't put back. The steps after it are back as they were." : [...new Set(replies.map(undoneLine))].join(" "));
+        } catch (e) {
+          fail(`Couldn't undo that. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
+        }
+      }),
 
       approveScript: (messageId) => once(`script:${messageId}`, async () => {
         const m = dataNow.current.chat.find((x) => x.id === messageId);
