@@ -1,0 +1,9 @@
+shot 05-before-after phone
+shot 03-yesterday phone
+shot 01-league phone
+shot 09-crashes-month phone
+shot 07-hottest-game phone
+shot 11-before-crash phone
+shot 15-monitor-port phone
+shot 13-m2-slot phone
+shot 17-drives phone
