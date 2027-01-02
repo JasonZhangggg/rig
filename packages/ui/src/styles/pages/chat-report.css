@@ -3,5 +3,5 @@
 .report-line svg { flex: none; }
 /* The view follows the answer until this line is this far down the window, so the card it's about stays in sight over it
    (Chat.tsx reads this margin). */
-.thread .report-line { scroll-margin-top: 50vh; }
+.thread .report-line { scroll-margin-top: calc(50vh / var(--z)); }
 .report-line.is-new { animation: card-swap 160ms var(--ease-out) backwards; }
