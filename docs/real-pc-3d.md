@@ -13,6 +13,13 @@ The PC view's "real" finish builds each part from its record plus a `look` that 
 
 Everything is drawn from code and canvas textures; no model files or maker artwork.
 
+## How the PC view is lit and how it moves
+
+- **Light inside the case (`gi/`):** once per build, a worker follows rays from a grid of points inside the case to work out how much light reaches each spot and from where (`bake.ts`), and the view reads that grid as a small 3D texture (`volume.ts`). Turning the PC costs nothing extra. A plain guess stands in until the answer is back, and each answer eases in. The last four PCs' answers are kept, so changing pages needs no second wait.
+- **The finish (`post3d.ts`):** fine shade where things meet, a faint glow round lights in the dark theme, and the tone curve. On a screen with one pixel to a CSS pixel it draws twice as finely and evens it out, so thin lines hold together as the PC turns.
+- **Motion:** `pace3d.ts` steps by the screen's own frame times, `orbit3d.ts` puts the model where the pointer is on the next frame, `rays3d.ts` finds the part under the pointer without testing every triangle, and `quality3d.ts` drops the finer drawing and the finish when a PC can't keep up.
+- **To look at it:** `/proto/?build=plain` draws the PC most people get, with parts Rig can't name. `&from=turn,tilt,nearer` sets the angle, `&bare` hides the labels, `&gi=strip=12,glow=4` tries other light, and `&perf` keeps a record of how evenly it moves (`__scene.motionStats()`).
+
 ## Recommendation
 
 Build each part in code from a small record of its real size and features, and find the record from what Windows reports plus one tap from the person for what it can't see. Don't ship maker CAD files or a library of hand-made models.
