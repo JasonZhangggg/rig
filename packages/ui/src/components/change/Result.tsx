@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { checkStep, DOWNLOAD_WORDS, recipeChangeWords, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type RecipeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
 import { ChangeList, nativeOf } from "./native";
+import { Arrow } from "../Arrow";
 import { KeepBar, keepAsking } from "./Keep";
 import { useState } from "react";
 import { Claim, ClaudeSays, Fact, Printed, ReadCompare, Scripts, TouchList, Untied } from "./parts";
@@ -48,7 +49,7 @@ function AppliedResult({ reply, pcName, tidy, undone }: { reply: Applied; pcName
 export function TechFold({ open, label = "Technical details", children }: { open?: boolean; label?: string; children: ReactNode }) {
   return (
     <details className="cc-tech" open={open}>
-      <summary>{label}</summary>
+      <summary><Arrow />{label}</summary>
       <div className="cc-tech-body">{children}</div>
     </details>
   );

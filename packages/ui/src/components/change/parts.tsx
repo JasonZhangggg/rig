@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { useAppNames } from "../../reads";
 import { readShown, type FoundCommand, type Touch } from "@rig/core";
+import { Arrow } from "../Arrow";
 import { clip, commandSays, lines, saidText, touchKind, touchName, touchShort, touchWhere, value } from "./words";
 
 /** A labelled block on a change card. The label says whose words or reading it is. */
@@ -211,7 +212,7 @@ export function ScriptFold({ label, text, open }: { label: string; text: string;
   const id = useId();
   return (
     <details className="cc-fold" open={open}>
-      <summary><span id={id}>{label}</span> <span className="faint">({lines(text)})</span></summary>
+      <summary><Arrow /><span id={id}>{label}</span> <span className="faint">({lines(text)})</span></summary>
       <Pre className="cc-script" text={text} labelledBy={id} />
     </details>
   );
