@@ -58,6 +58,11 @@ async fn main() {
             let r = claude::run(&runs, format!("r{i}"), req, |l| { let mut f = first.lock().unwrap(); if f.is_none() { *f = Some(t.elapsed().as_millis()); println!("   first line: {}", l.chars().take(120).collect::<String>()); } println!("   line at {} ms: {}", t.elapsed().as_millis(), l.chars().take(160).collect::<String>()); }).await;
             println!("run {i}: first {:?} ms, end {} ms {r:?}", first.lock().unwrap(), t.elapsed().as_millis());
         },
+        "raw" => {
+            let runs = claude::Runs::default();
+            let req: claude::RunRequest = serde_json::from_value(serde_json::json!({"prompt":"hi","system":"s","builtIn":[]})).unwrap();
+            let r = claude::run(&runs, "raw".into(), req, |l| if l.contains("\"result\"") { println!("RAW {l}") }).await; println!("{r:?}");
+        }
         #[cfg(windows)] "purge" => win::purge(),
         #[cfg(windows)] "alias" => win::alias(&a[1], &a[2]),
         "stat" => { let p = std::path::Path::new(&a[1]); println!("is_file {} metadata {:?}", p.is_file(), std::fs::metadata(p).map(|m| m.len())); }

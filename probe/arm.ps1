@@ -8,6 +8,25 @@ $exe = "$bin\claude.exe"; Copy-Item $real $exe
 function Reads { $d = Get-CimInstance Win32_PerfRawData_PerfDisk_PhysicalDisk -Filter "Name='_Total'"; [pscustomobject]@{ bytes = [double]$d.DiskReadBytesPersec; ops = [double]$d.DiskReadsPersec } }
 function Cost($name, $block) { $a = Reads; & $block; $b = Reads; "$name read {0:n1} MB in {1} reads" -f (($b.bytes - $a.bytes) / 1MB), ($b.ops - $a.ops) }
 Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors | Format-List
+if ($arm -eq "stuckcheck") {
+  # The check hangs, as on the PC in the report; Claude Code itself is fine.
+  $d = "$env:RUNNER_TEMP\stuck"; New-Item -ItemType Directory -Force $d | Out-Null
+  Set-Content "$d\claude.cmd" "@if `"%1`"==`"-p`" goto run`r`n@if `"%1`"==`"--version`" ping -n 300 127.0.0.1 >nul`r`n:run`r`n@`"$exe`" %*"
+  $env:PATH = "$d;$env:PATH"; & $probe info 1; & $probe run 1; exit 0
+}
+if ($arm -eq "signedout") { $env:PATH = "$bin;$env:PATH"; & $probe raw; exit 0 }
+if ($arm -eq "hang") {
+  $d = "$env:RUNNER_TEMP\stuck"; New-Item -ItemType Directory -Force $d | Out-Null
+  Set-Content "$d\claude.cmd" "@ping -n 300 127.0.0.1 >nul"
+  $env:PATH = "$d;$env:PATH"; & $probe run 1; "left running: $(@(Get-Process ping -ErrorAction SilentlyContinue).Count)"; exit 0
+}
+if ($arm -eq "scan") {
+  (Get-MpPreference).ExclusionPath | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
+  Set-MpPreference -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -DisableBehaviorMonitoring $false
+  Start-Sleep 15
+  foreach ($i in 1..2) { $c = "$bin\s$i\claude.exe"; New-Item -ItemType Directory -Force (Split-Path $c) | Out-Null; Copy-Item $real $c; $old = $env:PATH; $env:PATH = "$bin\s$i;$old"; if ($i -eq 1) { & $probe info 1 } else { & $probe run 1 }; $env:PATH = $old }
+  exit 0
+}
 if ($arm -like "busy*") {
   (Get-MpPreference).ExclusionPath | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
   Set-MpPreference -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -DisableBehaviorMonitoring $false
