@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { canvasTex, rng, type Kit } from "./parts3d";
+import { circleRing, facing, press, rectRing, roundPoly, type Way } from "./press3d";
 
 // ---------- shape tools ----------
 /**
@@ -175,14 +176,12 @@ export function makeM2Drive(kit: Kit, len = 0.8, wid = 0.22) {
 function sataLabel() {
   return canvasTex("sata-label", 640, 448, (g, w, h) => {
     g.fillStyle = "#1b1c1f"; g.fillRect(0, 0, w, h);
-    const r = rng(17);
-    for (let i = 0; i < 600; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.035})`; g.fillRect(r() * w, r() * h, 2, 2); }
-    // A pale band across, as on most drives' lids, and lines of small print: no words, since Rig would be making them up
-    const band = g.createLinearGradient(0, h * 0.18, 0, h * 0.46);
-    band.addColorStop(0, "#7f8388"); band.addColorStop(0.5, "#a7abb0"); band.addColorStop(1, "#6d7176");
-    g.fillStyle = band; g.fillRect(w * 0.08, h * 0.18, w * 0.84, h * 0.28);
-    g.fillStyle = "rgba(210,212,215,0.35)";
-    for (let k = 0; k < 4; k++) g.fillRect(w * 0.1, h * (0.7 + k * 0.05), w * (0.5 - k * 0.07), 6);
+    // A pale panel across one end cut on a slant, and lines of small print: no words, since Rig would be making them up
+    g.fillStyle = "#8b8f95"; g.beginPath(); g.moveTo(0, 0); g.lineTo(w * 0.5, 0); g.lineTo(w * 0.34, h); g.lineTo(0, h); g.fill();
+    g.fillStyle = "#4a4d53"; g.beginPath(); g.moveTo(w * 0.53, 0); g.lineTo(w * 0.57, 0); g.lineTo(w * 0.41, h); g.lineTo(w * 0.37, h); g.fill();
+    g.fillStyle = "rgba(22,23,26,0.75)"; g.fillRect(w * 0.06, h * 0.12, w * 0.24, 20);
+    g.fillStyle = "rgba(210,212,215,0.45)";
+    for (let k = 0; k < 4; k++) g.fillRect(w * 0.62, h * (0.68 + k * 0.06), w * (0.3 - k * 0.05), 7);
   });
 }
 
@@ -210,11 +209,11 @@ export function makeSataDrive(kit: Kit, w = 0.7, h = 0.07, d = 1.0) {
   const s = new THREE.Shape();
   s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(x1, y1); s.lineTo(x0 + 0.05 + notchW, y1); s.lineTo(x0 + 0.05 + notchW, y1 - notchD);
   s.lineTo(x0 + 0.05, y1 - notchD); s.lineTo(x0 + 0.05, y1); s.lineTo(x0, y1); s.closePath();
-  const shell = new THREE.Mesh(chamferSlab(s, h, Math.min(0.012, h * 0.2)), kit.M("#26272b", { rough: 0.45 }));
+  const shell = new THREE.Mesh(press(s.getPoints(), [], h, { r: Math.min(0.014, h * 0.25), backR: 0.006, seg: 3 }), kit.M("#26272b", { rough: 0.45 }));
   shell.castShadow = shell.receiveShadow = true;
   lie.add(shell);
   // The label reads along the drive's length
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(d - 0.1, w - 0.05), kit.M("#ffffff", { map: sataLabel(), rough: 0.5 }));
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(d - 0.13, w - 0.08), kit.M("#ffffff", { map: sataLabel(), rough: 0.5 }));
   top.rotation.z = -Math.PI / 2;
   top.position.set(0, -0.02, h + 0.0006);
   top.receiveShadow = true;
@@ -238,7 +237,7 @@ export function makeSataDrive(kit: Kit, w = 0.7, h = 0.07, d = 1.0) {
 function hddLabel() {
   return canvasTex("hdd-label", 512, 512, (g, w, h) => {
     g.fillStyle = "#e4e5e6"; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#3f7d4e"; g.fillRect(0, 0, w, h * 0.13);
+    g.fillStyle = "#3a3d42"; g.fillRect(0, 0, w, h * 0.13);
     // Lines of small print and a barcode, no words: the drawing is the same for every hard drive.
     g.fillStyle = "rgba(40,42,46,0.75)";
     [0.5, 0.34, 0.42, 0.28].forEach((n, k) => g.fillRect(w * 0.08, h * (0.22 + k * 0.08), w * n, k ? 9 : 18));
@@ -256,8 +255,17 @@ export function makeHardDrive(kit: Kit, w = 1.02, h = 0.26, d = 1.47) {
   const g = new THREE.Group(), lie = new THREE.Group();
   const parts = new Batch(), lidT = Math.min(0.016, h * 0.1), top = h - 0.006;
   const cast = kit.M("#1f2023", { rough: 0.7 }), lid = kit.M("#a4a7ac", { metal: true, rough: 0.6 });
-  parts.add(chamferSlab(cutRect(w, d, 0.02), h - lidT, 0.008), cast);
-  parts.add(chamferSlab(cutRect(w - 0.05, d - 0.16, 0.07, 0, -0.045), lidT, 0.005).translate(0, 0, top - lidT), lid);
+  // The cast body: a foot round the circuit board and the deeper tub over it, a groove between them
+  const foot = h * 0.24, hx = w / 2, hy = d / 2;
+  parts.add(press(rectRing(-hx, hx, -hy, hy, 0.03, 4), [], foot, { r: 0.008, backR: 0.008, seg: 2 }), cast);
+  parts.add(press(rectRing(-hx + 0.012, hx - 0.012, -hy + 0.012, hy - 0.012, 0.03, 4), [], 0.02).translate(0, 0, foot - 0.004), kit.M("#101113", { rough: 0.9 }));
+  parts.add(press(rectRing(-hx, hx, -hy, hy, 0.035, 4), [], h - lidT - foot - 0.012, { r: 0.014, backR: 0.008, seg: 3 }).translate(0, 0, foot + 0.012), cast);
+  parts.add(press(roundPoly(([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => [x * (hx - 0.025), y * (hy - 0.08) - 0.045] as [number, number]), 0.07, 5), [], lidT, { r: 0.006, seg: 2 }).translate(0, 0, top - lidT), lid);
+  // Its mounting holes, three along each side
+  for (const s of ["+x", "-x"] as Way[]) for (const y of [-hy + 0.2, 0.02, hy - 0.28]) {
+    parts.add(facing(press(circleRing(0, 0, 0.03, 16), [circleRing(0, 0, 0.018, 12)], 0.004, { r: 0.002, seg: 1, open: true }), s, s === "+x" ? hx - 0.001 : -hx + 0.001).applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI / 2)).translate(0, y, h * 0.55), cast);
+    parts.add(facing(press(circleRing(0, 0, 0.019, 12), [], 0.0015, { open: true }), s, s === "+x" ? hx - 0.0005 : -hx + 0.0005).applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI / 2)).translate(0, y, h * 0.55), kit.M("#08080a", { rough: 1 }));
+  }
   parts.add(new THREE.CylinderGeometry(0.13, 0.14, 0.008, 32).rotateX(Math.PI / 2).translate(0, -d * 0.16, top + 0.002), lid);
   for (const sx of [-1, 1]) for (const y of [-d / 2 + 0.09, -0.05, d / 2 - 0.18]) parts.add(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 6).rotateX(Math.PI / 2).translate(sx * (w / 2 - 0.055), y, top + 0.002), lid);
   // The plug in the end wall, in black plastic a step in from it

@@ -107,11 +107,12 @@ describe("what the 3D PC costs to draw", () => {
   // Measured December 2026, after a pass that took Home from 322 draw calls and 208,000 triangles a frame (shadows cast
   // again on every frame of the sway) to 191 and 115,000. Coolers went from 28,000 to 60,000 in January 2027: fans with closed
   // aerofoil blades, pads and struts, and real fittings, which show large on the cooler's own page. Draw calls fell.
+  // Cables (18,000), the case's round edges (17,000 more) and the power supply's fan and guard (9,000) came in too.
   const views = [
-    ["the desktop whole, as on Home and My PC", atlas, undefined, { calls: 200, triangles: 130_000 }],
+    ["the desktop whole, as on Home and My PC", atlas, undefined, { calls: 260, triangles: 240_000 }],
     ["the desktop's processor and cooler alone", atlas, "cpu", { calls: 40, triangles: 60_000 }],
     ["the desktop's processor and air cooler alone", atlasAir, "cpu", { calls: 40, triangles: 60_000 }],
-    ["the desktop whole, air-cooled", atlasAir, undefined, { calls: 200, triangles: 145_000 }],
+    ["the desktop whole, air-cooled", atlasAir, undefined, { calls: 260, triangles: 240_000 }],
     ["the desktop's graphics card alone", atlas, "gpu", { calls: 28, triangles: 21_500 }],
     ["the laptop whole", pebble, undefined, { calls: 50, triangles: 25_500 }],
   ] as const;

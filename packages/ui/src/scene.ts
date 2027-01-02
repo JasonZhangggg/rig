@@ -16,11 +16,12 @@ import { QualityGovernor, type Quality } from "./quality3d";
 import { blocked, firstHit, sortWhenIdle } from "./rays3d";
 import { MotionLog, type MotionStats } from "./motionLog";
 import { mergeStatic, setBack } from "./merge3d";
-import { fanHitArea, fanSpeed, gpuBracket, gpuSlots, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, opensBy, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
+import { fanHitArea, fanSpeed, gpuBracket, gpuPlugAt, gpuSlots, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, opensBy, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { makeHardDrive, makeM2Drive, makeSataDrive } from "./drives3d";
 import { aimRig, bakeRoom, drawAsRig, lightRig, redrawOnRestore, setRig } from "./room3d";
 import { IO_CLEARANCE, makeCase, makePsu, rearFanX } from "./case3d";
+import { cableRuns, makeCables } from "./cables3d";
 import { BOARD, LAPTOP, makeLaptopBody } from "./laptop3d";
 import { makeTable, type TableTones } from "./table3d";
 
@@ -111,7 +112,8 @@ export interface PCScene {
 }
 
 type Vec3 = [number, number, number];
-interface Entry { obj: THREE.Object3D; partId: string; fadeWhenExploded?: boolean }
+/** loose: joins two parts that move apart, so it fades out as they start to. */
+interface Entry { obj: THREE.Object3D; partId: string; fadeWhenExploded?: boolean; loose?: boolean }
 interface Label { anchor: THREE.Object3D; hidden: boolean }
 /** Shapes with no depth, which need no outline. */
 const FLAT = new Set(["PlaneGeometry", "CircleGeometry", "RingGeometry", "ShapeGeometry"]);
@@ -144,9 +146,14 @@ interface Framing { target: THREE.Vector3; cam: THREE.Vector3; camExploded: THRE
 
 /** Where the first long slot is on a board that doesn't say, in mm, and how far over its middle a card's backplate lies. */
 const PCIE1 = { u: 42, v: 156, w: 89, h: 7 }, CARD_UP = 0.05;
+/**
+ * The card's edge rests on top of its slot, which stands 11 mm off the board, so it clears the heatsinks under it. Its
+ * bracket stands just inside the back, clear of the steel, and shows through its openings.
+ */
+const CARD_Z = 0.1, CARD_IN = 0.042;
 
-/** The lowest drive's underside in the bay under the shroud: just over the case's floor, its rounded edges included. */
-const BAY_FLOOR = 0.092;
+/** How far the lowest drive's underside in the bay under the shroud stands over the case's floor. */
+const BAY_GAP = 0.022;
 
 export { IO_CLEARANCE, rearFanX };
 
@@ -436,6 +443,9 @@ export function createScene(
   const fade = { kept: null as string | null, t: 0 };
   /** How much of an entry shows: all of the part that stays, less of the others as they fade. */
   const shownOf = (partId: string) => (!fade.kept || partId === fade.kept ? 1 : 1 - fade.t);
+  /** What's left of an entry that joins two parts, gone by the time they're a quarter of the way out. */
+  const LOOSE_GONE = 0.12;
+  const joinedOf = (e: Entry) => (e.loose ? Math.max(0, 1 - easeInOut(state.explodeT) / LOOSE_GONE) : 1);
   /** The part shown alone opens up once the rest of the PC has faded, so you can see inside it, and shuts again before
    *  the rest comes back. openT is how far (0 shut, 1 open). */
   let openT = 0, openId: string | null = null;
@@ -568,10 +578,10 @@ export function createScene(
   }
 
   // Register an object as (part of) a clickable part with an explode offset.
-  function add(obj: THREE.Object3D, partId: string, offset: Vec3 = [0, 0, 0], opts: { fade?: boolean; noPick?: boolean } = {}) {
+  function add(obj: THREE.Object3D, partId: string, offset: Vec3 = [0, 0, 0], opts: { fade?: boolean; noPick?: boolean; loose?: boolean } = {}) {
     obj.userData.basePos = obj.position.clone();
     obj.userData.offset = new THREE.Vector3(...offset);
-    state.entries.push({ obj, partId, fadeWhenExploded: opts.fade });
+    state.entries.push({ obj, partId, fadeWhenExploded: opts.fade || opts.loose, loose: opts.loose });
     obj.traverse((o) => {
       if (o instanceof THREE.Mesh && !o.userData.shade) {
         o.userData.part = partId;
@@ -623,9 +633,10 @@ export function createScene(
     spinPart = "fans";
     const at = (id: string) => b.board.items.find((i) => i.id === id);
     const mid = (i: { u: number; v: number; w: number; h: number }) => new THREE.Vector3(mm(i.u + i.w / 2), -mm(i.v + i.h / 2), 0);
-    const rearIo = b.board.items.find((i) => i.kind === "io");
+    const rearIo = b.board.items.find((i) => i.kind === "io"), plug24 = at("atx24");
     const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame }, {
       slots: b.gpu ? gpuSlots(b.gpu) : 0, bracketTo: b.gpu && mid(at("pcie1") ?? PCIE1).y + CARD_UP + gpuBracket(b.gpu).y0, io: rearIo && { v: mm(rearIo.v), h: mm(rearIo.h) },
+      boardW: mm(b.board.w), atx: plug24 && -mid(plug24).y, card: b.gpu && { z: -D / 2 + CARD_IN + gpuPlugAt(b.gpu), out: CARD_Z + mm(b.gpu.height) },
     });
     add(cs.shell, "case");
     add(cs.top, "case", [0, 1.2, 0]);
@@ -642,7 +653,7 @@ export function createScene(
     ];
     // The case's corners and the board's face hold back some light (LOOK.ao*): parts get darker toward their feet.
     // The box starts between the panels' faces, never along one (AO_REACH).
-    caseAo.min.set(-W / 2 + 0.027, dual ? 0.075 : cs.shroud, -D / 2 + 0.02);
+    caseAo.min.set(-W / 2 + 0.027, dual ? cs.floor + 0.005 : cs.shroud, -D / 2 + 0.02);
     // Its far side is the tray's face, not the board's (7 mm nearer): stopped at the board, it left the tray and the strip of
     // wall and floor beside it out, one flat grey with a bright line round it.
     caseAo.max.set(cs.surf + 0.07, H - 0.02, D / 2 - 0.035);
@@ -693,17 +704,17 @@ export function createScene(
       const dims = (d: DrivePlace) => (d.at.kind === "bay" && d.at.size === "3.5" ? { w: 1.02, h: 0.26, d: 1.47 } : { w: 0.7, h: 0.07, d: 1.0 });
       // The drives stack up under the shroud, or side by side across the narrow chamber behind the tray, standing on
       // their long edge; a full bay squeezes them a little rather than poke through the case.
-      const space = dual ? W / 2 - 0.06 - (cs.surf + 0.12) : cs.shroud - 0.04 - BAY_FLOOR;
+      const space = dual ? W / 2 - 0.06 - (cs.surf + 0.12) : cs.shroud - 0.04 - (cs.floor + BAY_GAP);
       const fit = Math.min(1, space / bays.reduce((n, d) => n + dims(d).h + 0.05, 0));
       let at = 0;
       for (const d of bays) {
         const s = dims(d), h = s.h * fit;
         const drive = d.at.kind === "bay" && d.at.size === "3.5" ? makeHardDrive(kit, s.w, h, s.d) : makeSataDrive(kit, s.w, h, s.d);
-        if (dual) { drive.rotation.z = Math.PI / 2; drive.position.set(at + h / 2, s.w / 2 + 0.08, 0); }
-        else drive.position.set(0, BAY_FLOOR + at + h / 2, 0);
+        if (dual) { drive.rotation.z = Math.PI / 2; drive.position.set(at + h / 2, cs.floor + s.w / 2 + 0.01, 0); }
+        else drive.position.set(0, cs.floor + BAY_GAP + at + h / 2, 0);
         bay.add(drive);
         drawnDrive(pc, d.drive, drive);
-        if (d.main) { ssdAnchor = bay; ssdLabel = dual ? [at + h / 2, s.w + 0.1, 0] : [0, BAY_FLOOR + at + h, 0]; }
+        if (d.main) { ssdAnchor = bay; ssdLabel = dual ? [at + h / 2, cs.floor + s.w + 0.03, 0] : [0, cs.floor + BAY_GAP + at + h, 0]; }
         at += h + 0.05 * fit;
       }
       if (dual) bay.position.set(cs.surf + 0.12, 0, D / 2 - 0.95);
@@ -757,10 +768,8 @@ export function createScene(
       spinPart = "gpu";
       const slot = mid(at("pcie1") ?? PCIE1);
       const card = makeGpu(kit, b.gpu);
-      // The card's edge rests on top of its slot, which stands 11 mm off the board, so it clears the heatsinks under it.
-      const cardZ = 0.1;
-      // Its bracket stands just inside the back, clear of the steel, and shows through its openings.
-      card.position.set(-D / 2 + 0.042 - cs.zBack, slot.y + CARD_UP, cardZ);
+      const cardZ = CARD_Z;
+      card.position.set(-D / 2 + CARD_IN - cs.zBack, slot.y + CARD_UP, cardZ);
       gpu = onBoard();
       gpu.add(card);
       const L = mm(b.gpu.length), T = mm(b.gpu.thick), Hc = mm(b.gpu.height);
@@ -800,7 +809,7 @@ export function createScene(
 
     // Power supply: under the shroud, or behind the board tray in a dual-chamber case
     const psu = makePsu(kit, cs.psu.w, cs.psu.h, 1.6);
-    psu.position.set(cs.psu.x, cs.psu.y, -D / 2 + (dual ? 1.0 : 0.9));
+    psu.position.set(cs.psu.x, cs.psu.y, -D / 2 + (dual ? 1.0 : 0.83));
     add(psu, "psu", [-2.6, -0.1, 0.4]);
 
     // Case fans where this case has them
@@ -817,7 +826,7 @@ export function createScene(
     const fanX = (-W / 2 + cs.surf) / 2;
     // A radiator's own fans take the place of the case's fans where it's mounted.
     if (mount?.where !== "front") row(b.case.fans.front, (i, f) => f.position.set(-0.04, H - 0.32 - cf / 2 - i * (cf + 0.06), D / 2 - 0.17));
-    if (dual) row(b.case.fans.bottom, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, 0.24, D / 2 - 0.3 - cf / 2 - i * (cf + 0.06)); });
+    if (dual) row(b.case.fans.bottom, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, cs.floor + 0.17, D / 2 - 0.3 - cf / 2 - i * (cf + 0.06)); });
     else row(b.case.fans.bottom, (_i, f) => { f.rotation.x = Math.PI / 2 + 0.45; f.position.set(fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65); });
     const sideY = sideFanHeights(b.case.fans.side, cf, H);
     row(b.case.fans.side, (i, f) => { f.rotation.y = Math.PI / 2; f.position.set(cs.surf - 0.17, sideY[i], D / 2 - 0.3 - cf / 2); });
@@ -836,6 +845,10 @@ export function createScene(
         rearFan = rear;
       }
     }
+
+    // The power supply's cables and the front panel's leads, from the case's grommets to the plugs they end in
+    const slot1 = mid(at("pcie1") ?? PCIE1);
+    add(makeCables(kit, cableRuns(b, cs, { tall: (id) => board.nodes.find((n) => n.item.id === id)?.top ?? 0.1, card: { y: cs.yTop + slot1.y + CARD_UP, z: -D / 2 + CARD_IN, up: CARD_Z } })), "cables", [0, 0, 0], { loose: true, noPick: true });
 
     // What the card and what stands on the processor shade (LOOK.aoBox*). A radiator is shade enough under its own panel.
     caseAo.parts = [gpu, cool].filter((o) => o != null);
@@ -856,7 +869,7 @@ export function createScene(
     const fansLabel: [THREE.Object3D, Vec3] = mount?.where !== "front" && b.case.fans.front ? [fans, [-0.04, H * 0.78, D / 2 - 0.1]]
       : rearFan ? [rearFan, [0, 0, 0]]
       : mount?.where !== "top" && b.case.fans.top ? [fans, [fanX, H - 0.17, D / 2 - 0.4 - cf / 2]]
-      : b.case.fans.bottom ? [fans, dual ? [fanX, 0.24, D / 2 - 0.3 - cf / 2] : [fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65]]
+      : b.case.fans.bottom ? [fans, dual ? [fanX, cs.floor + 0.17, D / 2 - 0.3 - cf / 2] : [fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65]]
       : [fans, [-0.04, H * 0.78, D / 2 - 0.1]];
     addLabel("fans", ...fansLabel);
 
@@ -1376,7 +1389,7 @@ export function createScene(
         let op = m.userData.baseOpacity;
         if (state.heat && (e.partId === "case" || e.partId === "chassis")) op = Math.min(op, 0.18);
         // A material the staying part shares with another keeps its look, so the part itself never fades.
-        const k = keptMats.has(m) ? 1 : shownOf(e.partId);
+        const k = keptMats.has(m) ? 1 : shownOf(e.partId) * joinedOf(e);
         m.opacity = op * k;
         // Mesh and vents blend their holes in (realMaterial), so they stay see-through at full opacity too.
         m.transparent = op < 1 || k < 1 || !!m.userData.cutout || !!m.userData.blend;
@@ -1392,7 +1405,13 @@ export function createScene(
     for (const e of state.entries) {
       const { basePos, offset } = e.obj.userData;
       e.obj.position.copy(basePos).addScaledVector(offset, t);
-      e.obj.visible = shownOf(e.partId) > 0 && !(e.fadeWhenExploded && t >= 0.98);
+      const joined = joinedOf(e);
+      e.obj.visible = shownOf(e.partId) > 0 && joined > 0 && !(e.fadeWhenExploded && t >= 0.98);
+      if (e.loose && e.obj.visible) e.obj.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.material.opacity = o.material.userData.baseOpacity * shownOf(e.partId) * joined;
+        o.material.transparent = o.material.opacity < 1;
+      });
     }
     // A part shown alone floats free of the turntable, which fades with the rest; the case or laptop body still stands on it.
     const standing = !fade.kept || fade.kept === "case" || fade.kept === "chassis" ? 1 : 1 - fade.t;
