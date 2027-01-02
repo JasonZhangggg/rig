@@ -1,0 +1,1568 @@
+{
+ "name": "buildfixed",
+ "browser": "159.0.4402.55",
+ "card": {
+  "100-light": {
+   "theme": "light rgb(245, 245, 247) true",
+   "cards": 2,
+   "details": {
+    "arrow": {
+     "top": 336,
+     "bottom": 344,
+     "left": 392,
+     "right": 396,
+     "mid": 340,
+     "mass": 340.01093333333336
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.56,
+    "fromRow": 0.31,
+    "gap": 8.5
+   },
+   "boxes": {
+    "card": {
+     "x": 372.5,
+     "y": 199.4375,
+     "width": 760,
+     "height": 200.25
+    },
+    "column": {
+     "x": 372.5,
+     "y": 15,
+     "width": 760,
+     "height": 774.375
+    },
+    "h3": {
+     "x": 390.5,
+     "y": 213.4375,
+     "width": 136.59375,
+     "height": 20.25
+    },
+    "tags": {
+     "x": 390.5,
+     "y": 288.6875,
+     "width": 724,
+     "height": 20
+    },
+    "foot": {
+     "x": 390.5,
+     "y": 359.6875,
+     "width": 724,
+     "height": 28
+    },
+    "last": {
+     "x": 957.203125,
+     "y": 359.6875,
+     "width": 157.296875,
+     "height": 28
+    },
+    "first": {
+     "x": 877.6875,
+     "y": 359.6875,
+     "width": 73.515625,
+     "height": 28
+    }
+   },
+   "detailsOpen": {
+    "arrow": {
+     "top": 338,
+     "bottom": 342,
+     "left": 390,
+     "right": 398,
+     "mid": 340,
+     "mass": 339.85769428718476
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.56,
+    "fromRow": 0.31,
+    "gap": 6.5
+   },
+   "script": {
+    "arrow": {
+     "top": 621,
+     "bottom": 629,
+     "left": 392,
+     "right": 396,
+     "mid": 625,
+     "mass": 625.0109333333334
+    },
+    "text": {
+     "cap": 625.21875,
+     "x": 626.21875,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 625.46875,
+    "belowCap": -0.22,
+    "fromRow": -0.47,
+    "gap": 8.5
+   },
+   "near": [
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Past chats"
+    },
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "New chat"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Change script"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Read script"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "div.mode-pick > button.mode-pick-btn > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Ask every time"
+    }
+   ],
+   "starter": {
+    "arrow": {
+     "top": 346,
+     "bottom": 354,
+     "left": 1116,
+     "right": 1120,
+     "mid": 350,
+     "mass": 350.01010101010104
+    },
+    "text": {
+     "cap": 340.1875,
+     "x": 341.1875,
+     "left": 382.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 350.1875,
+    "belowCap": 9.81,
+    "fromRow": -0.19,
+    "gap": -737.5
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72,
+      "bottom": 78,
+      "left": 120,
+      "right": 124,
+      "mid": 75,
+      "mass": 75.05902383654937
+     },
+     "text": {
+      "cap": 73.75,
+      "x": 74.75,
+      "left": 132.234375,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 74,
+     "belowCap": 1.25,
+     "fromRow": 1,
+     "gap": 8.23
+    },
+    "path": {
+     "arrow": {
+      "top": 104,
+      "bottom": 110,
+      "left": 124,
+      "right": 128,
+      "mid": 107,
+      "mass": 107.11735189381677
+     },
+     "text": {
+      "cap": 106,
+      "x": 107,
+      "left": 134.96875,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 106,
+     "belowCap": 1,
+     "fromRow": 1,
+     "gap": 6.97
+    },
+    "step1": {
+     "down": -0.5,
+     "right": 1
+    },
+    "step2": {
+     "down": 2,
+     "right": 0.34
+    },
+    "step3": {
+     "down": 0,
+     "right": -0.33
+    },
+    "plus": {
+     "arrow": {
+      "top": 425,
+      "bottom": 434,
+      "left": 1205,
+      "right": 1215,
+      "mid": 429.5,
+      "mass": 429.5679721333082
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.44,
+     "fromRow": -0.81,
+     "gap": -636.02
+    }
+   }
+  },
+  "100-dark": {
+   "theme": "dark rgb(0, 0, 0) true",
+   "cards": 2,
+   "details": {
+    "arrow": {
+     "top": 336,
+     "bottom": 344,
+     "left": 392,
+     "right": 396,
+     "mid": 340,
+     "mass": 340.0076359193647
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.56,
+    "fromRow": 0.31,
+    "gap": 8.5
+   },
+   "boxes": {
+    "card": {
+     "x": 372.5,
+     "y": 199.4375,
+     "width": 760,
+     "height": 200.25
+    },
+    "column": {
+     "x": 372.5,
+     "y": 15,
+     "width": 760,
+     "height": 774.375
+    },
+    "h3": {
+     "x": 390.5,
+     "y": 213.4375,
+     "width": 136.59375,
+     "height": 20.25
+    },
+    "tags": {
+     "x": 390.5,
+     "y": 288.6875,
+     "width": 724,
+     "height": 20
+    },
+    "foot": {
+     "x": 390.5,
+     "y": 359.6875,
+     "width": 724,
+     "height": 28
+    },
+    "last": {
+     "x": 957.203125,
+     "y": 359.6875,
+     "width": 157.296875,
+     "height": 28
+    },
+    "first": {
+     "x": 877.6875,
+     "y": 359.6875,
+     "width": 73.515625,
+     "height": 28
+    }
+   },
+   "detailsOpen": {
+    "arrow": {
+     "top": 338,
+     "bottom": 342,
+     "left": 390,
+     "right": 398,
+     "mid": 340,
+     "mass": 339.8588235294118
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.56,
+    "fromRow": 0.31,
+    "gap": 6.5
+   },
+   "script": {
+    "arrow": {
+     "top": 621,
+     "bottom": 629,
+     "left": 392,
+     "right": 396,
+     "mid": 625,
+     "mass": 625.0076359193647
+    },
+    "text": {
+     "cap": 625.21875,
+     "x": 626.21875,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 625.46875,
+    "belowCap": -0.22,
+    "fromRow": -0.47,
+    "gap": 8.5
+   },
+   "near": [
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Past chats"
+    },
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "New chat"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Change script"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Read script"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "div.mode-pick > button.mode-pick-btn > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Ask every time"
+    }
+   ],
+   "starter": {
+    "arrow": {
+     "top": 346,
+     "bottom": 354,
+     "left": 1116,
+     "right": 1120,
+     "mid": 350,
+     "mass": 350.00777722027095
+    },
+    "text": {
+     "cap": 340.1875,
+     "x": 341.1875,
+     "left": 382.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 350.1875,
+    "belowCap": 9.81,
+    "fromRow": -0.19,
+    "gap": -737.5
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72,
+      "bottom": 78,
+      "left": 120,
+      "right": 125,
+      "mid": 75,
+      "mass": 75.00138504155125
+     },
+     "text": {
+      "cap": 73.75,
+      "x": 74.75,
+      "left": 132.234375,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 74,
+     "belowCap": 1.25,
+     "fromRow": 1,
+     "gap": 7.23
+    },
+    "path": {
+     "arrow": {
+      "top": 104,
+      "bottom": 111,
+      "left": 123,
+      "right": 128,
+      "mid": 107.5,
+      "mass": 107.20088544548976
+     },
+     "text": {
+      "cap": 106,
+      "x": 107,
+      "left": 134.96875,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 106,
+     "belowCap": 1.5,
+     "fromRow": 1.5,
+     "gap": 6.97
+    },
+    "step1": {
+     "down": 0.5,
+     "right": 0
+    },
+    "step2": {
+     "down": 0.5,
+     "right": -0.16
+    },
+    "step3": {
+     "down": 0,
+     "right": -0.33
+    },
+    "plus": {
+     "arrow": {
+      "top": 425,
+      "bottom": 434,
+      "left": 1205,
+      "right": 1215,
+      "mid": 429.5,
+      "mass": 429.5679721333082
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.44,
+     "fromRow": -0.81,
+     "gap": -636.02
+    }
+   }
+  },
+  "125-light": {
+   "theme": "light rgb(245, 245, 247) true",
+   "cards": 2,
+   "details": {
+    "arrow": {
+     "top": 336,
+     "bottom": 344,
+     "left": 392,
+     "right": 396,
+     "mid": 340,
+     "mass": 340.2030344827586
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.56,
+    "fromRow": 0.31,
+    "gap": 8.5
+   },
+   "boxes": {
+    "card": {
+     "x": 372.5,
+     "y": 199.4375,
+     "width": 760,
+     "height": 200.25
+    },
+    "column": {
+     "x": 372.5,
+     "y": 15,
+     "width": 760,
+     "height": 774.375
+    },
+    "h3": {
+     "x": 390.5,
+     "y": 213.4375,
+     "width": 136.59375,
+     "height": 20.25
+    },
+    "tags": {
+     "x": 390.5,
+     "y": 288.6875,
+     "width": 724,
+     "height": 20
+    },
+    "foot": {
+     "x": 390.5,
+     "y": 359.6875,
+     "width": 724,
+     "height": 28
+    },
+    "last": {
+     "x": 957.203125,
+     "y": 359.6875,
+     "width": 157.296875,
+     "height": 28
+    },
+    "first": {
+     "x": 877.6875,
+     "y": 359.6875,
+     "width": 73.515625,
+     "height": 28
+    }
+   },
+   "detailsOpen": {
+    "arrow": {
+     "top": 337.6,
+     "bottom": 342.4,
+     "left": 390.4,
+     "right": 397.6,
+     "mid": 340,
+     "mass": 340.0672523477734
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.56,
+    "fromRow": 0.31,
+    "gap": 6.9
+   },
+   "script": {
+    "arrow": {
+     "top": 621.6,
+     "bottom": 628.8,
+     "left": 392,
+     "right": 396,
+     "mid": 625.2,
+     "mass": 625.2011019283747
+    },
+    "text": {
+     "cap": 625.21875,
+     "x": 626.21875,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 625.46875,
+    "belowCap": -0.02,
+    "fromRow": -0.27,
+    "gap": 8.5
+   },
+   "near": [
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Past chats"
+    },
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "New chat"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Change script"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Read script"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "div.mode-pick > button.mode-pick-btn > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Ask every time"
+    }
+   ],
+   "starter": {
+    "arrow": {
+     "top": 346.4,
+     "bottom": 353.6,
+     "left": 1116,
+     "right": 1120,
+     "mid": 350,
+     "mass": 350.0011606819006
+    },
+    "text": {
+     "cap": 340.1875,
+     "x": 341.1875,
+     "left": 382.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 350.1875,
+    "belowCap": 9.81,
+    "fromRow": -0.19,
+    "gap": -737.5
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72,
+      "bottom": 78.4,
+      "left": 120,
+      "right": 124,
+      "mid": 75.2,
+      "mass": 75.11128627731995
+     },
+     "text": {
+      "cap": 73.75,
+      "x": 74.75,
+      "left": 132.234375,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 74,
+     "belowCap": 1.45,
+     "fromRow": 1.2,
+     "gap": 8.23
+    },
+    "path": {
+     "arrow": {
+      "top": 104,
+      "bottom": 110.4,
+      "left": 124,
+      "right": 128,
+      "mid": 107.2,
+      "mass": 107.22587064676617
+     },
+     "text": {
+      "cap": 106,
+      "x": 107,
+      "left": 134.96875,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 106,
+     "belowCap": 1.2,
+     "fromRow": 1.2,
+     "gap": 6.97
+    },
+    "step1": {
+     "down": 0,
+     "right": 0
+    },
+    "step2": {
+     "down": 0.4,
+     "right": -0.26
+    },
+    "step3": {
+     "down": 0.4,
+     "right": -0.13
+    },
+    "plus": {
+     "arrow": {
+      "top": 424.8,
+      "bottom": 434.4,
+      "left": 1204.8,
+      "right": 1214.4,
+      "mid": 429.6,
+      "mass": 429.7282667320422
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.54,
+     "fromRow": -0.71,
+     "gap": -635.42
+    }
+   }
+  },
+  "125-dark": {
+   "theme": "dark rgb(0, 0, 0) true",
+   "cards": 2,
+   "details": {
+    "arrow": {
+     "top": 336,
+     "bottom": 344,
+     "left": 392,
+     "right": 396,
+     "mid": 340,
+     "mass": 340.2011797090051
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.56,
+    "fromRow": 0.31,
+    "gap": 8.5
+   },
+   "boxes": {
+    "card": {
+     "x": 372.5,
+     "y": 199.4375,
+     "width": 760,
+     "height": 200.25
+    },
+    "column": {
+     "x": 372.5,
+     "y": 15,
+     "width": 760,
+     "height": 774.375
+    },
+    "h3": {
+     "x": 390.5,
+     "y": 213.4375,
+     "width": 136.59375,
+     "height": 20.25
+    },
+    "tags": {
+     "x": 390.5,
+     "y": 288.6875,
+     "width": 724,
+     "height": 20
+    },
+    "foot": {
+     "x": 390.5,
+     "y": 359.6875,
+     "width": 724,
+     "height": 28
+    },
+    "last": {
+     "x": 957.203125,
+     "y": 359.6875,
+     "width": 157.296875,
+     "height": 28
+    },
+    "first": {
+     "x": 877.6875,
+     "y": 359.6875,
+     "width": 73.515625,
+     "height": 28
+    }
+   },
+   "detailsOpen": {
+    "arrow": {
+     "top": 337.6,
+     "bottom": 342.4,
+     "left": 390.4,
+     "right": 397.6,
+     "mid": 340,
+     "mass": 340.0676114759765
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.56,
+    "fromRow": 0.31,
+    "gap": 6.9
+   },
+   "script": {
+    "arrow": {
+     "top": 621.6,
+     "bottom": 628.8,
+     "left": 392,
+     "right": 396,
+     "mid": 625.2,
+     "mass": 625.2025117739404
+    },
+    "text": {
+     "cap": 625.21875,
+     "x": 626.21875,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 625.46875,
+    "belowCap": -0.02,
+    "fromRow": -0.27,
+    "gap": 8.5
+   },
+   "near": [
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Past chats"
+    },
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "New chat"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Change script"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Read script"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "div.mode-pick > button.mode-pick-btn > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Ask every time"
+    }
+   ],
+   "starter": {
+    "arrow": {
+     "top": 346.4,
+     "bottom": 353.6,
+     "left": 1116,
+     "right": 1120,
+     "mid": 350,
+     "mass": 350.0020705273374
+    },
+    "text": {
+     "cap": 340.1875,
+     "x": 341.1875,
+     "left": 382.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 350.1875,
+    "belowCap": 9.81,
+    "fromRow": -0.19,
+    "gap": -737.5
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72,
+      "bottom": 78.4,
+      "left": 120,
+      "right": 124,
+      "mid": 75.2,
+      "mass": 75.12820512820512
+     },
+     "text": {
+      "cap": 73.75,
+      "x": 74.75,
+      "left": 132.234375,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 74,
+     "belowCap": 1.45,
+     "fromRow": 1.2,
+     "gap": 8.23
+    },
+    "path": {
+     "arrow": {
+      "top": 104,
+      "bottom": 110.4,
+      "left": 124,
+      "right": 128,
+      "mid": 107.2,
+      "mass": 107.23022154894906
+     },
+     "text": {
+      "cap": 106,
+      "x": 107,
+      "left": 134.96875,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 106,
+     "belowCap": 1.2,
+     "fromRow": 1.2,
+     "gap": 6.97
+    },
+    "step1": {
+     "down": 0,
+     "right": 0
+    },
+    "step2": {
+     "down": 0.4,
+     "right": -0.26
+    },
+    "step3": {
+     "down": 0.4,
+     "right": -0.13
+    },
+    "plus": {
+     "arrow": {
+      "top": 424.8,
+      "bottom": 434.4,
+      "left": 1204.8,
+      "right": 1214.4,
+      "mid": 429.6,
+      "mass": 429.7282667320422
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.54,
+     "fromRow": -0.71,
+     "gap": -635.42
+    }
+   }
+  },
+  "150-light": {
+   "theme": "light rgb(245, 245, 247) true",
+   "cards": 2,
+   "details": {
+    "arrow": {
+     "top": 336,
+     "bottom": 343.3333333333333,
+     "left": 392,
+     "right": 396.6666666666667,
+     "mid": 339.6666666666667,
+     "mass": 339.6774262051391
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.23,
+    "fromRow": -0.02,
+    "gap": 7.83
+   },
+   "boxes": {
+    "card": {
+     "x": 372.5,
+     "y": 199.4375,
+     "width": 760,
+     "height": 200.25
+    },
+    "column": {
+     "x": 372.5,
+     "y": 15,
+     "width": 760,
+     "height": 774.375
+    },
+    "h3": {
+     "x": 390.5,
+     "y": 213.4375,
+     "width": 136.59375,
+     "height": 20.25
+    },
+    "tags": {
+     "x": 390.5,
+     "y": 288.6875,
+     "width": 724,
+     "height": 20
+    },
+    "foot": {
+     "x": 390.5,
+     "y": 359.6875,
+     "width": 724,
+     "height": 28
+    },
+    "last": {
+     "x": 957.203125,
+     "y": 359.6875,
+     "width": 157.296875,
+     "height": 28
+    },
+    "first": {
+     "x": 877.6875,
+     "y": 359.6875,
+     "width": 73.515625,
+     "height": 28
+    }
+   },
+   "detailsOpen": {
+    "arrow": {
+     "top": 337.3333333333333,
+     "bottom": 342,
+     "left": 390,
+     "right": 398,
+     "mid": 339.6666666666667,
+     "mass": 339.4991652754591
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.23,
+    "fromRow": -0.02,
+    "gap": 6.5
+   },
+   "script": {
+    "arrow": {
+     "top": 620.6666666666666,
+     "bottom": 628.6666666666666,
+     "left": 391.3333333333333,
+     "right": 396,
+     "mid": 624.6666666666666,
+     "mass": 624.6777125279642
+    },
+    "text": {
+     "cap": 625.21875,
+     "x": 626.21875,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 625.46875,
+    "belowCap": -0.55,
+    "fromRow": -0.8,
+    "gap": 8.5
+   },
+   "near": [
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Past chats"
+    },
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "New chat"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Change script"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Read script"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "div.mode-pick > button.mode-pick-btn > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Ask every time"
+    }
+   ],
+   "starter": {
+    "arrow": {
+     "top": 346,
+     "bottom": 354,
+     "left": 1115.3333333333335,
+     "right": 1120,
+     "mid": 350,
+     "mass": 350.0100787169867
+    },
+    "text": {
+     "cap": 340.1875,
+     "x": 341.1875,
+     "left": 382.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 350.1875,
+    "belowCap": 9.81,
+    "fromRow": -0.19,
+    "gap": -737.5
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72,
+      "bottom": 78,
+      "left": 120,
+      "right": 124,
+      "mid": 75,
+      "mass": 75.10729991204926
+     },
+     "text": {
+      "cap": 73.75,
+      "x": 74.75,
+      "left": 132.234375,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 74,
+     "belowCap": 1.25,
+     "fromRow": 1,
+     "gap": 8.23
+    },
+    "path": {
+     "arrow": {
+      "top": 104,
+      "bottom": 110.66666666666667,
+      "left": 124,
+      "right": 128,
+      "mid": 107.33333333333333,
+      "mass": 107.24633632308974
+     },
+     "text": {
+      "cap": 106,
+      "x": 107,
+      "left": 134.96875,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 106,
+     "belowCap": 1.33,
+     "fromRow": 1.33,
+     "gap": 6.97
+    },
+    "step1": {
+     "down": 0.67,
+     "right": 0
+    },
+    "step2": {
+     "down": 0.67,
+     "right": 0.01
+    },
+    "step3": {
+     "down": 0.67,
+     "right": 0.01
+    },
+    "plus": {
+     "arrow": {
+      "top": 424.6666666666667,
+      "bottom": 434.6666666666667,
+      "left": 1205.3333333333335,
+      "right": 1214.6666666666665,
+      "mid": 429.6666666666667,
+      "mass": 429.8353342749529
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.6,
+     "fromRow": -0.65,
+     "gap": -635.68
+    }
+   }
+  },
+  "150-dark": {
+   "theme": "dark rgb(0, 0, 0) true",
+   "cards": 2,
+   "details": {
+    "arrow": {
+     "top": 336,
+     "bottom": 343.3333333333333,
+     "left": 392,
+     "right": 396.6666666666667,
+     "mid": 339.6666666666667,
+     "mass": 339.67730753728335
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.23,
+    "fromRow": -0.02,
+    "gap": 7.83
+   },
+   "boxes": {
+    "card": {
+     "x": 372.5,
+     "y": 199.4375,
+     "width": 760,
+     "height": 200.25
+    },
+    "column": {
+     "x": 372.5,
+     "y": 15,
+     "width": 760,
+     "height": 774.375
+    },
+    "h3": {
+     "x": 390.5,
+     "y": 213.4375,
+     "width": 136.59375,
+     "height": 20.25
+    },
+    "tags": {
+     "x": 390.5,
+     "y": 288.6875,
+     "width": 724,
+     "height": 20
+    },
+    "foot": {
+     "x": 390.5,
+     "y": 359.6875,
+     "width": 724,
+     "height": 28
+    },
+    "last": {
+     "x": 957.203125,
+     "y": 359.6875,
+     "width": 157.296875,
+     "height": 28
+    },
+    "first": {
+     "x": 877.6875,
+     "y": 359.6875,
+     "width": 73.515625,
+     "height": 28
+    }
+   },
+   "detailsOpen": {
+    "arrow": {
+     "top": 337.3333333333333,
+     "bottom": 342,
+     "left": 390,
+     "right": 398,
+     "mid": 339.6666666666667,
+     "mass": 339.50118990956685
+    },
+    "text": {
+     "cap": 339.4375,
+     "x": 340.4375,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 339.6875,
+    "belowCap": 0.23,
+    "fromRow": -0.02,
+    "gap": 6.5
+   },
+   "script": {
+    "arrow": {
+     "top": 620.6666666666666,
+     "bottom": 628.6666666666666,
+     "left": 391.3333333333333,
+     "right": 396,
+     "mid": 624.6666666666666,
+     "mass": 624.678853046595
+    },
+    "text": {
+     "cap": 625.21875,
+     "x": 626.21875,
+     "left": 404.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 625.46875,
+    "belowCap": -0.55,
+    "fromRow": -0.8,
+    "gap": 8.5
+   },
+   "near": [
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Past chats"
+    },
+    {
+     "sig": "div.chat-acts > button.btn.ghost > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "New chat"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Change script"
+    },
+    {
+     "sig": "details.cc-fold > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Read script"
+    },
+    {
+     "sig": "details.cc-tech > summary > svg.row-arrow",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Details"
+    },
+    {
+     "sig": "div.mode-pick > button.mode-pick-btn > svg",
+     "off": 0,
+     "cap": 0.25,
+     "one": true,
+     "text": "Ask every time"
+    }
+   ],
+   "starter": {
+    "arrow": {
+     "top": 346,
+     "bottom": 354,
+     "left": 1115.3333333333335,
+     "right": 1120,
+     "mid": 350,
+     "mass": 350.01208776770466
+    },
+    "text": {
+     "cap": 340.1875,
+     "x": 341.1875,
+     "left": 382.5,
+     "font": "\"IBM Plex Sans Variable\", syst",
+     "size": "13px"
+    },
+    "row": 350.1875,
+    "belowCap": 9.81,
+    "fromRow": -0.19,
+    "gap": -737.5
+   },
+   "typed": {
+    "crumb": {
+     "arrow": {
+      "top": 72,
+      "bottom": 78,
+      "left": 120,
+      "right": 124,
+      "mid": 75,
+      "mass": 75.0648658581404
+     },
+     "text": {
+      "cap": 73.75,
+      "x": 74.75,
+      "left": 132.234375,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 74,
+     "belowCap": 1.25,
+     "fromRow": 1,
+     "gap": 8.23
+    },
+    "path": {
+     "arrow": {
+      "top": 104,
+      "bottom": 110.66666666666667,
+      "left": 123.33333333333333,
+      "right": 128,
+      "mid": 107.33333333333333,
+      "mass": 107.26213986203166
+     },
+     "text": {
+      "cap": 106,
+      "x": 107,
+      "left": 134.96875,
+      "font": "\"IBM Plex Sans Variable\", syst",
+      "size": "15px"
+     },
+     "row": 106,
+     "belowCap": 1.33,
+     "fromRow": 1.33,
+     "gap": 6.97
+    },
+    "step1": {
+     "down": 0.67,
+     "right": 0
+    },
+    "step2": {
+     "down": 0.67,
+     "right": 0.01
+    },
+    "step3": {
+     "down": 0.67,
+     "right": 0.01
+    },
+    "plus": {
+     "arrow": {
+      "top": 424.6666666666667,
+      "bottom": 434.6666666666667,
+      "left": 1205.3333333333335,
+      "right": 1214.6666666666665,
+      "mid": 429.6666666666667,
+      "mass": 429.8353342749529
+     },
+     "text": {
+      "cap": 429.0625,
+      "x": 430.5625,
+      "left": 578.984375,
+      "font": "\"Inter Tight Variable\", \"Inter",
+      "size": "19px"
+     },
+     "row": 430.3125,
+     "belowCap": 0.6,
+     "fromRow": -0.65,
+     "gap": -635.68
+    }
+   }
+  }
+ },
+ "pages": {},
+ "typed": []
+}
