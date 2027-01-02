@@ -500,7 +500,8 @@ function turned(profile: [number, number][], seg: number) {
   const g = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), seg);
   g.rotateX(Math.PI / 2);
   g.deleteAttribute("uv");
-  return g;
+  // Curves shade as curves, and where the profile turns a corner its faces stay flat right up to it.
+  return toCreasedNormals(g, 0.7);
 }
 
 /** Joins shapes into one (all made alike, with or without texture coordinates). */
@@ -528,11 +529,11 @@ function kept(key: string, make: () => THREE.BufferGeometry) {
 }
 
 /** A flat outline made `depth` thick along Z from z0, every edge rounded by `b` without growing the outline. */
-function slabZ(s: THREE.Shape, z0: number, depth: number, b: number, curve = 6, steps = 2) {
+function slabZ(s: THREE.Shape, z0: number, depth: number, b: number, curve = 10, steps = 2) {
   const g = new THREE.ExtrudeGeometry(s, { depth: depth - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: steps, curveSegments: curve });
   g.translate(0, 0, z0 + b);
-  // Round corners and edges shade as one curve; the flat faces stay flat.
-  return toCreasedNormals(g, 0.75);
+  // Round corners shade as one curve. The bevel stays its own facets: smoothed into a face, it drags a fan of shading over it.
+  return toCreasedNormals(g, 0.25);
 }
 
 /** Where the walls of a fan's frame stand, from the blades' circle out. */
@@ -578,10 +579,12 @@ function fanFrameGeometry(fw: number, fh: number, thick: number, size: number, h
   list.push([turned([[duct, zf - flare], [duct, flare - zf]], 64), frame]);
   const shell = duct + size * 0.011;
   list.push([turned([[shell, lip - zf - 0.002], [shell, zf - lip + 0.002]], 64), frame]);
+  // Each lip closes onto it, or a slit round the opening shows the far side's flare as a bright dot.
+  for (const [a, b2, z] of [[shell - 0.001, mouth + b * 2, zf - lip], [mouth + b * 2, shell - 0.001, lip - zf]]) list.push([turned([[a, z], [b2, z]], 64), frame]);
   if (!look.rgb) for (const g of mouths(size, thick)) list.push([g, frame]);
-  for (const g of atCorners((w, h) => slabZ(cornerShape(w, h, size, shell - 0.002, -size * 0.006), lip - zf - 0.004, thick - 2 * lip + 0.008, 0.002, 8, 1), fw, fh)) list.push([g, frame]);
+  for (const g of atCorners((w, h) => slabZ(cornerShape(w, h, size, shell - 0.002, -size * 0.006), lip - zf - 0.004, thick - 2 * lip + 0.008, 0.002, 10, 1), fw, fh)) list.push([g, frame]);
   if (look.pads) {
-    const pads = atCorners((w, h) => slabZ(cornerShape(w, h, size, mouth + size * 0.016, size * 0.002, size * 0.02), zf - lip - 0.004, lip + 0.01, size * 0.004, 8, 2), fw, fh);
+    const pads = atCorners((w, h) => slabZ(cornerShape(w, h, size, mouth + size * 0.016, size * 0.002, size * 0.02), zf - lip - 0.004, lip + 0.01, size * 0.004, 10, 2), fw, fh);
     for (const p of pads) list.push([p.clone().rotateX(Math.PI), look.pads], [p, look.pads]);
   }
   // The motor's cup, its back a shallow dome inside a rim.
@@ -832,8 +835,8 @@ function edgeSlab(pts: [number, number][], z0: number, depth: number, bevel: num
   const b = Math.min(bevel, depth / 2.2);
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), chamfered(depth, b, 4));
   g.translate(0, 0, z0 + b);
-  // Round corners and edges shade as one curve; the flat faces stay flat.
-  return toCreasedNormals(g, 0.75);
+  // Round corners shade as one curve. The bevel stays its own facets: smoothed into a face, it drags a fan of shading over it.
+  return toCreasedNormals(g, 0.25);
 }
 /** A plate drawn in Y and Z filling x0 to x0 + depth: stands across the card, like its end or its bracket. */
 function endSlab(shape: THREE.Shape, x0: number, depth: number, bevel: number) {
@@ -1421,11 +1424,11 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
   for (const tx of sp.towers) {
     const tops: THREE.BufferGeometry[] = [];
     if (sp.cover) {
-      tops.push(slabZ(roundRect(sp.tw + 0.012, sp.fw + 0.012, 0.045), sp.z1 + 0.007, 0.022, 0.006, 8, 3));
-      tops.push(slabZ(roundRect(sp.tw - 0.075, sp.fw - 0.075, 0.03), sp.z1 + 0.025, 0.008, 0.003, 8, 2));
+      tops.push(slabZ(roundRect(sp.tw + 0.012, sp.fw + 0.012, 0.045), sp.z1 + 0.007, 0.022, 0.006, 10, 3));
+      tops.push(slabZ(roundRect(sp.tw - 0.075, sp.fw - 0.075, 0.03), sp.z1 + 0.025, 0.008, 0.003, 10, 2));
     } else {
       tops.push(slabZ(finShape(sp.tw - 0.004, sp.fw - 0.004, sp.saw), sp.z1 + 0.007, 0.01, 0.002, 1, 1));
-      tops.push(slabZ(roundRect(sp.tw - 0.085, sp.fw - 0.07, 0.025), sp.z1 + 0.014, 0.007, 0.0025, 6, 2));
+      tops.push(slabZ(roundRect(sp.tw - 0.085, sp.fw - 0.07, 0.025), sp.z1 + 0.014, 0.007, 0.0025, 10, 2));
     }
     for (const t of tops) setUV(t, (x, y) => [x / sp.tw + 0.5, y / sp.fw + 0.5]);
     const top = new THREE.Mesh(joined(tops), coverMat);
@@ -1520,26 +1523,28 @@ function collarGeo(len: number, r: number) {
  * A swivel elbow: its foot on a block at `at`, facing `out`, a ball the two halves turn on, and the arm the hose comes off,
  * along `dir`. Gives where the hose starts.
  */
-function elbow(at: THREE.Vector3, out: THREE.Vector3, dir: THREE.Vector3, into: THREE.BufferGeometry[]): HoseEnd {
+function elbow(at: THREE.Vector3, out: THREE.Vector3, dir: THREE.Vector3, into: THREE.BufferGeometry[], long = 0.075): HoseEnd {
   const r = HOSE_R * 1.06, foot = 0.05, ball = at.clone().addScaledVector(out, foot + r * 0.35);
   into.push(aimed(collarGeo(foot, r * 1.14), at, out));
   const s = new THREE.SphereGeometry(r * 1.02, 24, 14); s.deleteAttribute("uv");
   into.push(s.translate(ball.x, ball.y, ball.z));
   const arm = ball.clone().addScaledVector(dir, r * 0.5);
-  into.push(aimed(collarGeo(0.075, r), arm, dir));
-  return { at: arm.addScaledVector(dir, 0.075), dir };
+  into.push(aimed(collarGeo(long, r), arm, dir));
+  return { at: arm.addScaledVector(dir, long), dir };
 }
 /** How far up a hose leans as it leaves the pump toward the front, to pass over the memory beside the socket. */
-const overMemory = (from: number, clear = 0.4) => Math.min(1.1, Math.max(0.3, Math.atan2(clear + HOSE_R * 1.6 - from, 0.2)));
+const overMemory = (from: number, clear = 0.4) => Math.min(1.2, Math.max(0.35, Math.atan2(clear + HOSE_R * 1.7 - from, 0.17)));
+/** And how long its elbow's arm is: longer under memory taller than the pump. */
+const armOver = (clear = 0.4) => 0.075 + Math.max(0, clear - 0.42) * 0.72;
 
 /** Arctic Liquid Freezer III pump head, in the board frame on the socket. */
 function lf3Pump(kit: Kit, clear?: number) {
   const g = new THREE.Group();
   const list: [THREE.BufferGeometry, THREE.ColorRepresentation][] = [
-    [slabZ(roundRect(0.82, 0.74, 0.09, 0.04, 0), 0.05, 0.37, 0.022, 8, 3), "#1f2023"],
-    [slabZ(roundRect(0.79, 0.71, 0.08, 0.04, 0), 0.41, 0.022, 0.004, 8, 1), "#101113"],
+    [slabZ(roundRect(0.82, 0.74, 0.09, 0.04, 0), 0.05, 0.37, 0.022, 10, 3), "#1f2023"],
+    [slabZ(roundRect(0.79, 0.71, 0.08, 0.04, 0), 0.41, 0.022, 0.004, 10, 1), "#101113"],
     // The cover stands clear of the body on a shadow gap, its edge rolled over.
-    [slabZ(roundRect(0.8, 0.72, 0.085, 0.04, 0), 0.427, 0.045, 0.014, 8, 3), "#2a2b2f"],
+    [slabZ(roundRect(0.8, 0.72, 0.085, 0.04, 0), 0.427, 0.045, 0.014, 10, 3), "#2a2b2f"],
   ];
   // The small fan for the board's power parts blows through a row of slots.
   for (let i = 0; i < 9; i++) list.push([slabZ(roundRect(0.034, 0.12, 0.017, 0.04 + (i - 4) * 0.055, -0.2), 0.4705, 0.003, 0.0008, 4, 1), "#0c0d0e"]);
@@ -1570,7 +1575,7 @@ function pumpBlock(kit: Kit, c: CoolerShape, clear?: number) {
   const list: [THREE.BufferGeometry, THREE.ColorRepresentation][] = [];
   // The bracket: a ring round the housing's foot with an arm out to each of the socket's corners.
   const arms = roundRect(0.94, 0.13, 0.065);
-  for (const a of [Math.PI / 4, -Math.PI / 4]) list.push([slabZ(arms, 0.075, 0.032, 0.007, 8, 2).rotateZ(a), "#2b2c30"]);
+  for (const a of [Math.PI / 4, -Math.PI / 4]) list.push([slabZ(arms, 0.075, 0.032, 0.007, 10, 2).rotateZ(a), "#2b2c30"]);
   list.push([turned([[0, 0.05], [0.33, 0.05], [0.345, 0.058], [0.345, 0.112], [0.335, 0.122], [0.315, 0.122]], 64), "#2b2c30"]);
   // The housing, then the gap, then the cap.
   const r = 0.325, z1 = 0.47, e = 0.03;
@@ -1589,8 +1594,8 @@ function pumpBlock(kit: Kit, c: CoolerShape, clear?: number) {
   // The elbows come off a block that grows out of the cap's side.
   const fits: THREE.BufferGeometry[] = [], tilt = overMemory(0.36, clear);
   const dir = new THREE.Vector3(Math.cos(tilt), 0.16, Math.sin(tilt)).normalize();
-  list.push([slabZ(roundRect(0.16, 0.36, 0.05, 0.275, 0), 0.262, 0.15, 0.014, 6, 3), soft]);
-  const hoses = [0.095, -0.095].map((dy) => elbow(new THREE.Vector3(0.35, dy, 0.337), new THREE.Vector3(1, 0, 0), dir, fits));
+  list.push([slabZ(roundRect(0.16, 0.36, 0.05, 0.275, 0), 0.262, 0.15, 0.014, 10, 3), soft]);
+  const hoses = [0.095, -0.095].map((dy) => elbow(new THREE.Vector3(0.35, dy, 0.337), new THREE.Vector3(1, 0, 0), dir, fits, armOver(clear)));
   for (const f of fits) list.push([f, "#1a1b1d"]);
   const body = new THREE.Mesh(tintedTogether(list), tintMat(kit, { rough: 0.45 }));
   body.castShadow = true; body.receiveShadow = true;
@@ -1695,7 +1700,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   const { n, fan, len, wid, th } = radiatorSize(c);
   const arctic = c.look === "lf3";
   const paint = `#${new THREE.Color(c.color).getHexString()}`, tankTone = `#${new THREE.Color(c.color).lerp(new THREE.Color("#9da1a8"), 0.06).getHexString()}`;
-  const coreLen = len - 0.4, y0 = 0.016, y1 = th - 0.016, half = wid / 2;
+  const coreLen = len - 0.4, y0 = 0.007, y1 = th - 0.016, half = wid / 2;
   // The core: tubes and folded fins, painted rather than built, seen from above, from below and through the sides' openings.
   const core = new THREE.BoxGeometry(coreLen + 0.02, y1 - y0 - 0.012, wid - 0.05).toNonIndexed();
   const nor = core.attributes.normal;
@@ -1718,7 +1723,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
     wall.holes.push(new THREE.Path(hole.getPoints(6).reverse()));
   }
   for (const s of [-1, 1]) {
-    const w = slabZ(wall, 0, 0.014, 0.0045, 6, 1).translate(0, y0, half - 0.02);
+    const w = slabZ(wall, 0, 0.014, 0.0045, 10, 1).translate(0, y0, half - 0.02);
     list.push([s > 0 ? w : w.rotateY(Math.PI), paint]);
     for (const [a, b] of [[y0 - 0.004, y0 + 0.032], [y1 - 0.032, y1 + 0.004]]) {
       list.push([block(-coreLen / 2, coreLen / 2, a, b, s > 0 ? half - 0.016 : -half - 0.006, s > 0 ? half + 0.006 : -half + 0.016, 0.009), paint]);
@@ -1836,7 +1841,7 @@ function wraith(kit: Kit, h: number, amd: boolean) {
   // The shroud: a turned wall with a rolled lip at the top
   const shroud = turn([[0.54, h * 0.51], [0.545, h * 0.53], [0.545, h * 0.9], [0.54, h * 0.93], [0.5, h * 0.935], [0.49, h * 0.92]], 48, kit.M("#141416", { rough: 0.45, side: THREE.DoubleSide }));
   g.add(opensBy(shroud, 0, 0, h * 0.75));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.025, 10, 96), kit.M("#ffffff", { map: rgbStrip(), emissive: "#ffffff", ei: 1.5, emap: true }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.025, 10, 96), lamp(kit));
   ring.position.z = h * 0.93;
   g.add(opensBy(ring, 0, 0, h * 0.75));
   const f = makeFan(kit, 0.98, 0.2, { blades: 7, blade: "#2a2b2e", bladeOp: 0.85, hub: "#141416", sticker: amd ? { text: "AMD", bg: "#141416", color: "#e8e8e8" } : undefined, sweep: -0.7, fill: 0.85 });
@@ -2054,8 +2059,8 @@ export function makeRam(kit: Kit, m: MemoryShape) {
     }
   }
   if (lit) {
-    // Light bar along the top: a frosted diffuser lit in rainbow, set between the plates (Dominator) or on top (Vengeance RGB)
-    const lightMat = kit.M("#ffffff", { map: rgbStrip(), emissive: "#ffffff", ei: look === "dominator" ? 0.9 : 1.3, emap: true, rough: 0.4 });
+    // The frosted cover over the lights along the top, between the plates (Dominator) or on top of them (Vengeance RGB)
+    const lightMat = lamp(kit);
     if (look === "dominator") g.add(span(-gap - 0.0005, gap + 0.0005, -L / 2 + 0.05, L / 2 - 0.05, top, H - 0.004, lightMat, 0.003));
     else g.add(span(-0.03, 0.03, -L / 2 + 0.02, L / 2 - 0.02, top, H, lightMat, 0.012));
   }
