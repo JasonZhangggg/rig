@@ -24,7 +24,7 @@ export interface PolicyShorthand {
 export type ManagedBy = "domain" | "entra" | "mdm";
 
 /** What the chat is told when it proposes a policy for a PC a work or school manages. */
-export const MANAGED_WORDS = "a work or school manages this PC, so Rig won't change its policies. Propose a setting in the person's own account instead if one does the same, or tell them to ask whoever manages it.";
+export const POLICY_HELD = "a work or school manages this PC, so Rig won't change its policies. Propose a setting in the person's own account instead if one does the same, or tell them to ask whoever manages it.";
 
 /** Whether a change writes a policy, which Rig leaves alone on a PC a work or school manages. */
 export const writesPolicy = (cmd: Command): boolean => cmd.touches.some((t) => t.kind === "registry" && /^(HKLM|HKCU)\\Software\\(WOW6432Node\\)?Policies(\\|$)/i.test(t.key));

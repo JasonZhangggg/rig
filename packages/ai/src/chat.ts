@@ -23,7 +23,7 @@ import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   appLink, describeProbes, describeRecording, eventTitle, isActive, limitsOf, manualLink, stretchWords, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
   adviceForAsk, logOf, tuningOf, weekLogs, type CardVolts, type HistoryPoint, appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, RECYCLE_MAX, canonicalRecipe, recipeMisfit, memoryGbOf, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, outsideKinds, readOutside, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type OutsideKind, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
-  MANAGED_WORDS, writesPolicy,
+  POLICY_HELD, writesPolicy,
   RECIPE_SETS, restorePointsForModel, factsForAsk, groupForAsk, sheetParts,
   taskCommand, TASKS_TO_TURN_OFF, STORE_APPS,
   recipeOf, optaneFirmwareStep, optaneOptionLabel, optaneSteps, type OptaneView,
@@ -1512,7 +1512,7 @@ export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = f
       }
       // The helper refuses it there too; known here, it never goes on a card.
       const cmd = step.kind === "recipe" ? recipeCommand(step) : step.kind === "command" ? step.cmd : null;
-      if (ctx.facts?.managed && cmd && typeof cmd !== "string" && writesPolicy(cmd)) return `Step ${i + 1}: ${MANAGED_WORDS}`;
+      if (ctx.facts?.managed && cmd && typeof cmd !== "string" && writesPolicy(cmd)) return `Step ${i + 1}: ${POLICY_HELD}`;
       const v = checkStep(step, { tainted, looks });
       if (step.kind === "command" && given[0] === "command") shapes.push(commandShape(step.cmd, v));
       if (v.status === "refused") return `Step ${i + 1} was refused: ${v.refused} Don't ask for it another way. If the person can do it themselves, give the steps with show_steps.`;
