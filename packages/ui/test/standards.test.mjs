@@ -25,6 +25,16 @@ const pill = (v = "") => /var\(--r-pill\)|^9{3,}px/.test(v);
 const filled = (v) => v !== undefined && !/^(transparent|none)$/.test(v);
 
 describe("the shared look", () => {
+  // The arrow beside Details was a typed "›", which a font draws below the middle of its line, so it sat 2.5px lower than
+  // the word. Arrows that open or lead somewhere are drawn (components/Arrow.tsx). Between the names of a path it's text.
+  it("draws the arrow beside words instead of typing it", () => {
+    const typed = [];
+    for (const [file, root] of sheets) root.walkDecls("content", (d) => {
+      if (/["'][‹›«»▸▾▶▼▲]["']/.test(d.value) && !d.parent.selectors.every((s) => s.endsWith("li + li::before"))) typed.push(`${file}: ${d.parent.selector}`);
+    });
+    expect(typed).toEqual([]);
+  });
+
   // Buttons were capsules beside Home's rounded-rectangle tiles and fields, so the two read as different apps. Every
   // button, the primary included, is a rounded rectangle at every corner setting.
   it("draws every button, the message box and your messages as rounded rectangles, never pills", async () => {

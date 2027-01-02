@@ -87,7 +87,7 @@
 .chat-page.is-leaving :is(.chat-hello, .chat-start) { opacity: 0; transition: opacity 120ms var(--ease-out); }
 .starter:disabled { opacity: .55; cursor: default; }
 .starter b { font-weight: 500; }
-.starter::after { content: "›"; margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: var(--fs-mid); line-height: 1.2; }
+.starter > .row-arrow { margin-left: auto; }
 
 /* ---------- Thread ---------- */
 .thread { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 28px 0 24px; }
