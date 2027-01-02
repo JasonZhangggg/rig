@@ -1,9 +1,0 @@
-shot 04-no-data dark
-shot 06-before-after-memory dark
-shot 02-compare dark
-shot 12-drive dark
-shot 10-temps-now dark
-shot 08-play-week dark
-shot 18-screens dark
-shot 14-power-button dark
-shot 16-manual dark
