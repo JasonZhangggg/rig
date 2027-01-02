@@ -6,7 +6,7 @@ import type { Command, Touch } from "./change";
 import { RECIPES, registryCommand, registryWord, serviceCommand, type Recipe, type RegistryType } from "./shorthand";
 import { withoutOldGuard } from "./shorthands/policy";
 
-interface Known { title: string; words: Record<string, string>; /** The recipe's own reading of a value, like one bit of it. */ read?: (v: string) => string | undefined }
+interface Known { title: string; /** The kind of value Windows keeps it as: any other kind isn't this setting. */ type: RegistryType; words: Record<string, string>; /** The recipe's own reading of a value, like one bit of it. */ read?: (v: string) => string | undefined }
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
@@ -14,8 +14,8 @@ const ON_OFF = { "0": "Off", "1": "On" };
 
 /** Values no recipe sets, that Ask is often asked about. */
 const MORE: { key: string; name: string; known: Known }[] = [
-  { key: "HKCU\\System\\GameConfigStore", name: "GameDVR_Enabled", known: { title: "Game recording", words: ON_OFF } },
-  { key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", name: "AppCaptureEnabled", known: { title: "Game Bar capture", words: ON_OFF } },
+  { key: "HKCU\\System\\GameConfigStore", name: "GameDVR_Enabled", known: { title: "Game recording", type: "dword", words: ON_OFF } },
+  { key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", name: "AppCaptureEnabled", known: { title: "Game Bar capture", type: "dword", words: ON_OFF } },
 ];
 
 const keyOf = (r: Recipe) => [
@@ -31,7 +31,7 @@ function known(t: Touch): Known | null {
     const at = keyOf(r), hit = at.find(({ v, key }) => same(key, t.key) && same(v.name, t.value!));
     // One of several values a recipe sets together isn't the whole setting, so it keeps its own name.
     if (!hit || (at.length > 1 && !hit.v.main) || r.service) continue;
-    return { title: r.title, words: hit.v.names ?? {}, read: (v) => { const w = registryWord(hit.v, v); return w === undefined ? undefined : r.labels?.[w] ?? cap(w); } };
+    return { title: r.title, type: hit.v.type, words: hit.v.names ?? {}, read: (v) => { const w = registryWord(hit.v, v); return w === undefined ? undefined : r.labels?.[w] ?? cap(w); } };
   }
   return null;
 }
@@ -73,6 +73,8 @@ export function writtenValues(cmd: Command): { touch: Touch; to: string }[] | nu
     const type = TYPES[m[4]];
     const made = registryCommand({ key: `${m[1]}\\${unquote(m[2])}`, name, type, value: text ? unquote(m[5].slice(1, -1)) : type === "qword" ? m[5] : Number(m[5]) });
     if (typeof made === "string") return null;
+    const k = known(made.touches[0]);
+    if (k && k.type !== type) return null;
     again.push(...made.run.split("\n"));
     out.push({ touch: made.touches[0], to: text ? unquote(m[5].slice(1, -1)) : m[5] });
   }

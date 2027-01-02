@@ -3,14 +3,14 @@
 // undo and the risk. What runs is open before Apply can be pressed. Once it ran, the card says first whether it worked.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, currentCommand, DOWNLOAD_WORDS, errorReason, helperStep, outsideReason, rulesVersion, settingValue, stepStand, taintedReason, type HelperStep, type Proposal, type RecipeStep, type Refused, type Step, type StepOutcome, type StepStand, type Verdict, writesPolicy, writtenValues } from "@rig/core";
+import { checkStep, currentCommand, DOWNLOAD_WORDS, helperStep, outsideReason, rulesVersion, settingValue, stepStand, taintedReason, type Command, type FoundCommand, type HelperStep, type Proposal, type RecipeStep, type Refused, type Step, type StepOutcome, type StepStand, type Verdict, writesPolicy } from "@rig/core";
 import { Arrow } from "../Arrow";
 import { DownloadDone, keptBy } from "./DownloadDone";
 import { DownloadProgress, isDownload } from "./DownloadProgress";
 import { ElsewhereFoot, lookOf, OutsideText, touchRow, useBusy, useStale, type Look, type Ready } from "./look";
 import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, stepCanUndo } from "./native";
 import { Claim, CommandList, Fact, Pre, Printed, Scripts, TouchList, ValueRows, type ValueRow } from "./parts";
-import { AlsoChanged, AppliedRead, ownPairs, readLabelOf, TechFold, UndoBar, Undone } from "./Result";
+import { AlsoChanged, AppliedRead, ownPairs, readLabelOf, TechFold, UndoBar, Undone, whyStopped } from "./Result";
 import { Settle, showAboveDock } from "./Settle";
 import type { StepCardProps } from "./StepCard";
 import { declinedLine, limitLine, redWords, saidOnce, saidText, sentinelWords, snapshotted, touchName, touchWhere, undoPlan } from "./words";
@@ -104,6 +104,9 @@ function Does({ look }: { look: Look }) {
   return <Row label={look.own ? "What it does" : "Claude says"}>{said ?? <span className="faint">Claude didn't say what this does.</span>}{look.when && ` ${look.when}`}</Row>;
 }
 
+/** How many values a card lists before the rest wait below. */
+const SHOWN = 4;
+
 const STAGES = ["Review", "Apply", "Rig checks it"] as const;
 /** Where this step is on its way, and what the next press does. */
 function Stages({ at, children }: { at: 0 | 1; children: ReactNode }) {
@@ -130,6 +133,9 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
   const foot = useRef<HTMLDivElement>(null);
   const review = useRef<HTMLButtonElement>(null);
   const back = useRef(false);
+  // Back gives way to Not now in the same spot, which wakes a moment later, so a double press can't turn the change down.
+  const [backed, setBacked] = useState(false);
+  useEffect(() => { if (!backed) return; const timer = setTimeout(() => setBacked(false), 500); return () => clearTimeout(timer); }, [backed]);
   const id = useId();
   useEffect(() => {
     setArmed(false);
@@ -152,7 +158,7 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
   // Rig reads what a setting is now; what it becomes is only known from the script, so the card says where to look.
   const unknown = ready && cmd?.touches.some((x, i) => x.kind !== "other" && rows[i]?.before !== undefined && rows[i].after === undefined);
   // Where Rig can't work out from the script what it writes, what it changes is only what the AI says.
-  const listed = !!cmd && rows.length > 0 && !look.own && !writtenValues(cmd);
+  const listed = !!cmd && rows.length > 0 && !look.own && !look.proven;
   const words = look.red.words ?? redWords(look.red.kind, p.word);
   const reasons = red ? saidOnce(look.red.reasons, look.red.kind, look.title, look.does, { ...look.red.instead, [taintedReason]: outsideReason(p.outside) ?? taintedReason }) : [];
   const tick = red ? look.confirm(ready) : null;
@@ -173,7 +179,7 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
       <dl className="cs-facts">
         <Does look={look} />
         <Row label="Changes">
-          {rows.length ? <ValueRows rows={rows} label="What it changes" /> : look.plainWhat ? look.what(ready) : "Nothing is listed."}
+          {rows.length ? <ValueRows rows={rows} label="What it changes" max={SHOWN} /> : look.plainWhat ? look.what(ready) : "Nothing is listed."}
           {(listed || unknown) && <span className="faint">{[listed && "Claude listed this.", unknown && "The new value is in the change script below."].filter(Boolean).join(" ")}</span>}
         </Row>
         {look.checked && ready && <Row label="Rig checked">{look.checked(ready)}</Row>}
@@ -185,7 +191,7 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
       <TechFold label={t.helper!.kind === "command" ? "What runs" : "Details"} open={live || red || undefined}>
         {cmd ? <Scripts cmd={cmd} open={live || red} read={false} /> : look.folds()}
         <MoreFold open={red || t.helper!.kind !== "command"} bare={t.helper!.kind !== "command"}>
-          {(cmd ? cmd.touches.some(touchWhere) : rows.length > 0) && <Fact label={look.whatLabel}>{look.what(ready)}</Fact>}
+          {(cmd ? rows.length > SHOWN || cmd.touches.some(touchWhere) : rows.length > 0) && <Fact label={look.whatLabel}>{look.what(ready)}</Fact>}
           {look.facts(ready)}
           {cmd && <Fact label="How Rig reads it" id={`${id}-read`}><Pre text={cmd.read} labelledBy={`${id}-read`} /></Fact>}
         </MoreFold>
@@ -211,9 +217,9 @@ function Asking({ p, t, reviewing, onReview, onBack }: { p: ChatStepProps; t: To
                   : `Next you see ${seen}. Nothing changes yet.`}
             </Stages>
             <div className="cs-acts">
-              {live && !red ? <button className="btn ghost sm" type="button" disabled={busy} onClick={() => { back.current = true; onBack(); }}>Back</button>
-                : p.onSkip ? <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onSkip}>Skip</button>
-                  : <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>}
+              {live && !red ? <button key="back" className="btn ghost sm" type="button" disabled={busy} onClick={() => { back.current = true; setBacked(true); onBack(); }}>Back</button>
+                : p.onSkip ? <button key="no" className="btn ghost sm" type="button" disabled={busy || backed} onClick={p.onSkip}>Skip</button>
+                  : <button key="no" className="btn ghost sm" type="button" disabled={busy || backed} onClick={p.onDecline}>Not now</button>}
               {live ? <button className={red ? "btn danger sm" : "btn primary sm"} type="button" disabled={!ok || busy} aria-describedby={red && !ok ? `${id}-word` : undefined} onClick={go}>{making ? look.act?.[1] ?? "Applying…" : apply}</button>
                 : <button ref={review} className="btn primary sm" type="button" disabled={busy} onClick={() => run(onReview)}>{busy ? "Reading…" : t.again ? "Review again" : "Review"}</button>}
             </div>
@@ -256,7 +262,7 @@ function Ran({ p, t }: { p: ChatStepProps; t: Told }) {
     <>
       {found ? found.node : gone || a.result.stopped ? null : (
         <div className="cs-result" role="status">
-          {!p.nth && !restarting && <p className="cs-worked"><Tick />{later ? "It's set, and applies at the next restart." : rows.length ? "It worked. Rig checked it afterwards." : native?.part.done || native?.part.nothing ? "It ran." : "It ran, and nothing reads differently."}</p>}
+          {!p.nth && !restarting && <p className="cs-worked"><Tick />{later ? "It's set, and applies at the next restart." : rows.length ? "It worked. Rig checked it afterwards." : native?.part.done || native?.part.nothing ? "It ran." : a.result.before !== a.result.after ? "It worked. Details shows what changed." : "It ran, and nothing reads differently."}</p>}
           <ValueRows rows={rows} label="What changed" max={8} />
         </div>
       )}
@@ -278,6 +284,9 @@ function Ran({ p, t }: { p: ChatStepProps; t: Told }) {
   );
 }
 
+/** Rig kept a copy of everything the command could change, so a rollback put all of it back. */
+const putsAllBack = (cmd: Command, runs: FoundCommand[]) => { const plan = undoPlan(cmd, runs); return plan.kind === "saved" && !plan.untied.length; };
+
 /** It didn't work, or Rig stopped it: what state that leaves things in, and the real reason. */
 function Failed({ p, t }: { p: ChatStepProps; t: Told }) {
   const a = t.outcome!.apply;
@@ -287,11 +296,8 @@ function Failed({ p, t }: { p: ChatStepProps; t: Told }) {
   const command = t.helper!.kind === "command";
   const touches = a.result.touches, saved = touches.filter((x) => snapshotted(x.touch)), left = a.left ?? [];
   const lost = [...touches.filter((x) => !snapshotted(x.touch)).map((x) => <Claim key={touchName(x.touch)} text={touchName(x.touch)} max={96} />), ...a.result.alsoChanged, ...left];
-  const why = errorReason(a.result.output || (a.error ?? ""));
-  const printed = a.result.output.trim();
-  // That it stopped with an error says nothing the error itself doesn't; anything else, like taking too long, is the reason.
-  const said = a.error && !/^The change stopped with an error/.test(a.error) ? a.error : "";
-  const whole = !lost.length && (t.helper!.kind !== "command" || !undoPlan(t.helper!.cmd, t.look!.runs).untied.length);
+  const { why, said, printed } = whyStopped(a);
+  const whole = !lost.length && (t.helper!.kind !== "command" || putsAllBack(t.helper!.cmd, t.look!.runs));
   return (
     <>
       <p className="cs-failed" role="status">{a.sentinels.length ? "Rig stopped this, and put back what it had saved." : whole ? "This didn't work, and Rig put everything back how it was." : "This didn't work. Rig put back what it had saved."}</p>
@@ -324,7 +330,7 @@ function No({ p, t }: { p: ChatStepProps; t: Told }) {
   const theirs = step.kind !== "native" && !!t.helper && t.helper.kind === "command" && writesPolicy(t.helper.cmd) && p.preview?.outcome === "refused";
   return (
     <>
-      <p className="cc-refused">{no.refused}{no.why === "never" && " Rig never makes this change, whoever asks."}</p>
+      <p className="cc-refused" role="status">{no.refused}{no.why === "never" && " Rig never makes this change, whoever asks."}</p>
       {does?.text && <dl className="cs-facts"><Row label={does.own ? "What it does" : "Claude says"}>{does.text}</Row></dl>}
       {step.kind === "command" && <TechFold label="What it would have run"><Scripts cmd={step.cmd} /><CommandList commands={no.commands} /></TechFold>}
       {(!theirs || p.onSkip) && <div className="cs-foot">
@@ -399,7 +405,7 @@ const standing = (o?: StepOutcome | null) => `${o?.apply.outcome ?? ""}${o?.undo
 /** One step alone: a card with its name, where it stands and its body. */
 export function ChatCard(p: ChatStepProps) {
   const t = useTold(p);
-  const box = useKeepFocus(standing(p.outcome));
+  const box = useKeepFocus(`${standing(p.outcome)}${t.refused ? "no" : ""}`);
   return (
     <section ref={box} className="proposal step-card cs-card cs-scope" aria-label={t.title} tabIndex={-1}>
       <div className="cs-head"><h3>{t.title}</h3><StatusWord s={t.status} /></div>
@@ -475,11 +481,11 @@ export function ChatTrack({ proposal: p, stepProps, at, canApply, onDecline, onU
     : ran ? `${count(ran, n)} worked. Rig checked ${ran === 1 ? "it" : "them"} afterwards.` : undone ? null : `Nothing changed.`;
   return (
     <section ref={box} className="proposal step-card cs-card cs-scope" aria-label={p.title} tabIndex={-1}>
-      <div className="cs-head"><h3>{p.title}</h3>{open >= 0 ? <span className="cs-place">{status.text}</span> : <StatusWord s={status} />}</div>
+      <div className="cs-head"><div><span className="cs-kicker">Claude {open >= 0 ? "suggests" : "suggested"} {n} changes</span><h3>{p.title}</h3></div>{open >= 0 ? <span className="cs-place">{status.text}</span> : <StatusWord s={status} />}</div>
       {sum && <p className="cs-sum" role="status">{sum}</p>}
       <ol className="cs-track" aria-label="Steps" ref={list}>
         {at.map((i, k) => (
-          <TrackStep key={i} stand={stands[k]} now={k === open} p={{ ...propsOf(i), nth: k + 1, more: stands.slice(k + 1).includes("open"), undoBelow: !!onUndoAll && canUndo(i) }} />
+          <TrackStep key={i} stand={stands[k]} now={k === open} p={{ ...propsOf(i), nth: k + 1, onSkip: stands[k] === "open" ? stepProps(i).onSkip : undefined, more: stands.slice(k + 1).includes("open"), undoBelow: stands[k] === "done" && !!onUndoAll && canUndo(i) }} />
         ))}
       </ol>
       {canApply && stands.filter((s) => s === "open").length > 1 && open >= 0 && (

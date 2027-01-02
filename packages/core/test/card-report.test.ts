@@ -78,10 +78,23 @@ describe("a card that didn't", () => {
     expect(r.text).not.toContain("run.ps1");
   });
 
-  it("allows no other card after a refusal, before or as it ran", () => {
-    for (const p of [{ previews: [refused] }, { outcomes: [{ apply: refused }] }]) {
-      expect(report(p)).toMatchObject({ end: "refused", last: true, text: expect.stringContaining("nothing ran. Rig's reason: That weakens protection.") });
-    }
+  it("allows no other card after a refusal", () => {
+    expect(report({ previews: [refused] })).toMatchObject({ end: "refused", last: true, text: expect.stringContaining("nothing ran. Rig's reason: That weakens protection.") });
+  });
+
+  it("is a failure when a step was stopped part way, with no other card, and nothing after it counts as next", () => {
+    const o = dvrOff.apply as Extract<ApplyReply, { outcome: "applied" }>;
+    const stopped: StepOutcome = { apply: { ...o, result: { ...o.result, stopped: true, after: "You pressed Stop." } } };
+    const r = report({ steps: [step(DVR), step(POLICY)], outcomes: [stopped, null] });
+    expect(r).toMatchObject({ end: "failed", last: true, outside: true });
+    expect(r!.text).toContain("it stopped part way, and Rig didn't finish it: \"You pressed Stop.\"");
+    expect(r!.text).not.toMatch(/: it ran/);
+  });
+
+  it("says a step was held by the day's limit, not that the person skipped it", () => {
+    const r = report({ steps: [step(DVR), step(POLICY)], outcomes: [dvrOff, { apply: { outcome: "limit", until: new Date().toISOString() } }], skipped: [1] });
+    expect(r).toMatchObject({ last: true, text: expect.stringContaining("reached its daily number of changes") });
+    expect(r!.text).not.toContain("skipped");
   });
 
   it("allows no other card after a change Rig never lets through", () => {
@@ -95,6 +108,7 @@ describe("when nothing goes back", () => {
     ["a card still waiting", {}],
     ["one step done and one waiting", { steps: [step(DVR), step(POLICY)], outcomes: [dvrOff, null] }],
     ["a later step refused while an earlier one waits", { steps: [step(DVR), step(POLICY)], previews: [null, refused] }],
+    ["one refused as it was about to run, which they can look at again", { outcomes: [{ apply: refused }] }],
     ["a card they undid", { outcomes: [undone(dvrOff)] }],
     ["every step skipped", { skipped: [0] }],
     ["no at Windows' prompt", { outcomes: [{ apply: { outcome: "declined" } }] }],

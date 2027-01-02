@@ -26,7 +26,7 @@ describe("what a command writes", () => {
     expect(writtenValues(built(registryCommand(dvr)))).toEqual([{ touch: DVR, to: "0" }]);
     expect(writtenValues(built(registryCommand({ ...dvr, does: SAYS })))).toEqual([{ touch: DVR, to: "0" }]);
     expect(writtenValues(built(policyCommand({ ...policy, does: SAYS })))).toMatchObject([{ touch: { value: "AllowGameDVR" }, to: "0" }]);
-    expect(writtenValues(built(registryCommand({ ...dvr, type: "string", value: "it's" })))).toMatchObject([{ to: "it's" }]);
+    expect(writtenValues(built(registryCommand({ ...dvr, name: "Other", type: "string", value: "it's" })))).toMatchObject([{ to: "it's" }]);
   });
   it("isn't once the script holds anything else", () => {
     const c = built(registryCommand(dvr));
@@ -34,6 +34,10 @@ describe("what a command writes", () => {
     expect(writtenValues({ ...c, run: c.run.replace("-Value 0", "-Value (Get-Date)") })).toBeNull();
     expect(writtenValues({ ...c, run: "Get-Date" })).toBeNull();
   });
+});
+
+it("doesn't call it the setting it knows when it writes another kind of value there", () => {
+  expect(writtenValues(built(registryCommand({ ...dvr, type: "string", value: "0" })))).toBeNull();
 });
 
 describe("a step's own sentence", () => {

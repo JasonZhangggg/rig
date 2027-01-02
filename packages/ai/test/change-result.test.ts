@@ -97,6 +97,12 @@ describe("another card", () => {
     return { ...made.ctx, ...extra };
   };
 
+  it("leaves the person's apps alone in any answer to a result, so Auto can't act in one unasked", async () => {
+    const ctx = await context([...asked, back()]);
+    for (const [name, input] of [["app_do", { window: "w", treeId: "t", node: "n", verb: "toggle" }], ["app_input", { window: "w", member: "left_click" }]] as const)
+      expect(await runTool(name, input, ctx, session(), () => {}, new Date())).toMatchObject({ isError: true, content: expect.stringContaining("nothing is clicked or typed in their apps") });
+  });
+
   it("is held back whichever tool would offer it, while looking still works", async () => {
     const ctx = await context([...asked, back({ last: true })]);
     const events: ChatEvent[] = [];

@@ -47,10 +47,11 @@ type Card = Pick<Proposal, "steps" | "status"> & { changeId?: string; skipped?: 
 export function stepStand(p: Card, i: number): StepStand {
   if (p.steps[i].kind === "fix") return p.status === "applied" ? "done" : p.status === "declined" ? "skipped" : p.changeId ? "undone" : "open";
   const o = p.outcomes?.[i], a = o?.apply;
-  if (a?.outcome === "applied") return o!.undo?.outcome === "undone" ? "undone" : "done";
+  if (a?.outcome === "applied") return o!.undo?.outcome === "undone" ? "undone" : a.result.stopped ? "failed" : "done";
   if (a?.outcome === "rolledBack") return a.error?.includes(DOWNLOAD_WORDS.cancelled) ? "skipped" : "failed";
   if (p.status === "declined" || p.skipped?.includes(i)) return "skipped";
-  if (a?.outcome === "refused" || p.previews?.[i]?.outcome === "refused") return "refused";
+  // One refused as it was about to run can be looked at again, so the card still waits for the person.
+  if (p.previews?.[i]?.outcome === "refused" && a?.outcome !== "refused") return "refused";
   return "open";
 }
 
@@ -73,6 +74,8 @@ function outcomeSaid(step: Step, o: StepOutcome | null | undefined, refused?: st
   if (a.outcome === "limit") return { line: "not run: this PC reached its daily number of changes", blocked: true };
   if (a.outcome === "applied") {
     if (o.undo?.outcome === "undone") return { line: "it ran, and the person undid it" };
+    // The person's Stop, or something in the app's way: what it says can hold the app's own words.
+    if (a.result.stopped) return { line: `it stopped part way, and Rig didn't finish it: ${quoted(a.result.after)}`, blocked: true, outside: true };
     const rows = step.kind === "native" ? (nativeRows(step.op, a.result.before, a.result.after) ?? []).map(([n, b, c]) => `${n}: ${quoted(b)} before, ${quoted(c)} now`)
       : a.result.touches.map((t) => { const n = settingName(t.touch); return `${n ? `${n} (${touchWords(t.touch)})` : touchWords(t.touch)}: ${quoted(settingValue(t.touch, t.before))} before, ${quoted(settingValue(t.touch, t.after))} now`; });
     const moved = a.result.touches.some((t) => t.before !== t.after) || a.result.before !== a.result.after;
@@ -104,7 +107,7 @@ function proposalReport(p: Proposal): (Omit<CardReport, "messageId" | "last"> & 
   if (stop < 0 ? stands.includes("open") || !stands.includes("done") : stands.slice(0, stop).includes("open")) return null;
   const end: CardEnd = stop < 0 ? "done" : (stands[stop] as "failed" | "refused");
   const said = p.steps.map((s, i): Said => {
-    if (stands[i] === "skipped") return { line: "the person skipped it" };
+    if (stands[i] === "skipped" && p.outcomes?.[i]?.apply.outcome !== "limit") return { line: "the person skipped it" };
     if (s.kind === "fix") return { line: stands[i] === "done" ? "it was applied, and Rig checked it" : stands[i] === "undone" ? "it was applied, and the person undid it" : "not run" };
     const pv = p.previews?.[i];
     return outcomeSaid(s, p.outcomes?.[i], pv?.outcome === "refused" && !p.outcomes?.[i] ? pv.verdict.refused : undefined);

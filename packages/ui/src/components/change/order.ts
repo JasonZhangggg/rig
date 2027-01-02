@@ -5,7 +5,7 @@ type Steps = Pick<Proposal, "steps" | "status" | "skipped"> & { outcomes?: (Step
 const done = (p: Steps, j: number) => {
   if (p.steps[j].kind === "fix") return p.status === "applied";
   const o = p.outcomes?.[j];
-  return o?.apply.outcome === "applied" && o.undo?.outcome !== "undone";
+  return o?.apply.outcome === "applied" && !o.apply.result.stopped && o.undo?.outcome !== "undone";
 };
 
 /** Steps run in order. The earlier step this one waits for, or null when it can run; a step the person skipped isn't waited for. `failed` means that step ran and was put back, so this one won't run. */

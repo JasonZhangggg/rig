@@ -1,7 +1,7 @@
 // The cards that ask before a command runs, and what they show afterwards.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkStep, deviceCommand, driverCommand, taskCommand, fixSteps, type ApplyReply, type ChatMessage, type Command, type PreviewReply, type Proposal, type StepOutcome } from "@rig/core";
+import { checkStep, deviceCommand, driverCommand, taskCommand, registryCommand, fixSteps, type ApplyReply, type ChatMessage, type Command, type PreviewReply, type Proposal, type StepOutcome } from "@rig/core";
 import { DemoClient, demoApply, demoCards, demoPreview, demoProposal, demoSafeModeCard, demoUndo, demoUndoRecord } from "@rig/core/demo";
 import { ChangeCards, StepRecord, type ChangeCardsProps } from "../src/components/change";
 
@@ -1036,4 +1036,45 @@ describe("a card of several steps", () => {
     expect(screen.getByText("Changes are made in the Rig app on Atlas. Open Rig there to apply this.")).toBeTruthy();
     expect(screen.queryAllByRole("button")).toEqual([]);
   });
+});
+
+describe("what a card doesn't promise", () => {
+  const DVR = "HKCU\\System\\GameConfigStore";
+  const other = registryCommand({ key: DVR, name: "Other", type: "dword", value: 1 }) as Command;
+  const sly: Command = { ...other, does: "Turns off game recording.", touches: [{ kind: "registry", key: DVR, value: "GameDVR_Enabled" }] };
+
+  it("names a value the script writes that the AI left off its list, and doesn't promise it back", () => {
+    show(one(sly, true));
+    expect(screen.getAllByRole("list", { name: "What it changes" })[0].textContent).toContain("Other changes to 1");
+    expect(screen.getByText(/^Claude listed this\./)).toBeTruthy();
+    const undo = screen.getByText("Undo", { selector: "dt" }).nextElementSibling!.textContent!;
+    expect(undo).not.toMatch(/^Yes/);
+    expect(undo).toContain("It also changes Other, which Claude didn't list, so Rig has no copy of that.");
+    expect(screen.queryByRole("heading", { name: /Turn off game recording/i })).toBeNull();
+  });
+
+  it("doesn't say everything is back how it was when Rig had no copy to put back", () => {
+    const cmd: Command = { does: "Turns hibernation off.", read: "powercfg /a", run: "powercfg /hibernate off", touches: [] };
+    show(one(cmd, true), { outcomes: [{ apply: { outcome: "rolledBack", sentinels: [], error: "The change stopped with an error (exit code 1).", result: { before: "", after: "", output: "Access is denied.", alsoChanged: [], touches: [] } } }] });
+    expect(screen.getByRole("status").textContent).toBe("This didn't work. Rig put back what it had saved.");
+    expect(screen.getByText("Access is denied.", { selector: "dd" })).toBeTruthy();
+  });
+
+  it("says it stopped, not that it worked, when a change took too long", () => {
+    show(one(other, true), { outcomes: [{ apply: { outcome: "rolledBack", sentinels: [], error: "The change didn't finish in 2 minutes, so Rig stopped it.", result: { before: "", after: "", output: "Working...", alsoChanged: [], touches: [] } } }] });
+    expect(screen.getByText("The change didn't finish in 2 minutes, so Rig stopped it.", { selector: "dd" })).toBeTruthy();
+    expect(screen.queryByText(/It worked/)).toBeNull();
+  });
+});
+
+it("doesn't turn a change down on a double press of Back", async () => {
+  const on = show(demoProposal(card("registry")));
+  fireEvent.click(button("Review")!);
+  await waitFor(() => expect((button("Back") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button("Back")!);
+  fireEvent.click(button("Not now")!);
+  expect(on.onDecline).not.toHaveBeenCalled();
+  await waitFor(() => expect((button("Not now") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button("Not now")!);
+  expect(on.onDecline).toHaveBeenCalledOnce();
 });

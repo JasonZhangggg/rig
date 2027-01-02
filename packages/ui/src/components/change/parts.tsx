@@ -167,7 +167,7 @@ export function ValueRows({ rows, label, max = 4 }: { rows: ValueRow[]; label: s
             {r.before !== undefined && r.after !== undefined
               ? <><span className="vr-was" title={r.before}>{clip(r.before, 60)}</span><span className="vr-arrow" aria-hidden="true"> → </span><span className="sr-only"> changes to </span><b title={r.after}>{clip(r.after, 60)}</b></>
               : r.after !== undefined ? <>changes to <b title={r.after}>{clip(r.after, 60)}</b></>
-              : r.before !== undefined && <>now <b title={r.before}>{clip(r.before, 60)}</b></>}
+              : r.before !== undefined && <>now <span title={r.before}>{clip(r.before, 60)}</span></>}
           </li>
         );
       })}

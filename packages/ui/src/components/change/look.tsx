@@ -5,8 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { askTitle, outsideNotice, recipeCaution, recipeDoes, recipeOf, recipeSetting, settingName, settingValue, takesEffectWords, writtenValues, type Command, type FoundCommand, type HelperStep, type OutsideKind, type PreviewReply, type RecipeStep, type ScreenLook, type Tier, type Touch, type Verdict } from "@rig/core";
 import { nativeDoes, nativeOf, NativeWhat } from "./native";
 import { stale } from "./order";
-import { ClaudeSays, CommandList, Fact, NativeSays, Printed, RecipeSays, RigSays, Scripts, TouchGlance, Untied, type ValueRow } from "./parts";
-import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, touchKind, touchName, touchShort, undoPlan, type RedKind } from "./words";
+import { Claim, ClaudeSays, CommandList, Fact, NativeSays, Printed, RecipeSays, RigSays, Scripts, TouchGlance, Untied, type ValueRow } from "./parts";
+import { clip, headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, touchKind, touchName, touchShort, undoPlan, type RedKind } from "./words";
 import { useHoldSheet } from "../sheetHold";
 
 export type Ready = Extract<PreviewReply, { outcome: "ready" }>;
@@ -52,6 +52,8 @@ export interface Look {
   act?: [string, string];
   /** Windows asks for permission before it runs. */
   admin: boolean;
+  /** What a command changes is worked out from its script, not only listed by the AI. */
+  proven?: boolean;
   /** When the change is seen, for one of Rig's recipes. */
   when?: string;
   /** What the change costs, for a recipe that has a cost. */
@@ -95,7 +97,7 @@ function commandAsk(cmd: Command, commands: FoundCommand[], word: string): strin
   if (one?.touch.kind === "service") return STARTS[one.to](one.touch.name);
   const name = one && settingName(one.touch);
   if (!one || more.length) return askTitle(headline(cmd, commands, word)).replace(/^Change a registry value$/, "Change one setting");
-  return (name && askFor(name, settingValue(one.touch, one.to))) ?? `Change ${name ? inside(name) : "one setting"}`;
+  return (name && askFor(name, settingValue(one.touch, one.to))) ?? (name ? `Change ${inside(name)}` : one.touch.kind === "registry" && one.touch.value ? `Change the ${clip(one.touch.value, 40)} setting` : "Change one setting");
 }
 
 /** How a card names a touch: the setting's plain name where Rig has one, and its own name as code where it doesn't. */
@@ -112,6 +114,10 @@ function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string,
   const kind = verdict?.status === "allowed" ? redKind(cmd, verdict) : "none";
   const words = redWords(kind, word);
   const own = recipe && recipeOf(recipe.id);
+  const writes = writtenValues(cmd);
+  // Rig keeps a copy only of what's listed. A value the script writes that isn't on the list is named, and not promised back.
+  const unlisted = (writes ?? []).filter((w) => !cmd.touches.some((t) => key(t) === key(w.touch))).map((w) => ({ ...touchRow(w.touch), after: settingValue(w.touch, w.to) }));
+  const noCopy = unlisted.length > 0 && <span className="cc-untied"> It also changes {unlisted.map((r, i) => <span key={i}>{i > 0 && ", "}{r.code ? <Claim text={r.code} max={32} /> : r.name}</span>)}, which Claude didn't list, so Rig has no copy of that.</span>;
   return {
     title: own ? own.title : rigBuilt ? rigBuilt.title : headline(cmd, commands, word), does: cmd.does, runs, own: !!own || !!rigBuilt, admin,
     ask: own ? askFor(own.title, { on: "On", off: "Off" }[String(Object.values(recipe!.params)[0])]) ?? own.title : rigBuilt ? rigBuilt.title : commandAsk(cmd, commands, word),
@@ -121,12 +127,14 @@ function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string,
       const kept = cmd.touches.filter((t) => t.kind !== "other");
       const setting = recipe && kept.length === 1 ? recipeSetting(recipe, read.get(key(kept[0]))) : null;
       if (setting) return [{ name: setting.name, before: setting.now, after: setting.after }];
-      const to = new Map(writtenValues(cmd)?.map((w) => [key(w.touch), w.to]));
-      return cmd.touches.map((t) => {
+      const to = new Map(writes?.map((w) => [key(w.touch), w.to]));
+      const listed = cmd.touches.map((t) => {
         const k = key(t), was = read.get(k);
         return { ...touchRow(t), before: was === undefined ? undefined : settingValue(t, was), after: to.has(k) ? settingValue(t, to.get(k)!) : undefined };
       });
+      return [...listed, ...unlisted];
     },
+    proven: !!writes && !unlisted.length,
     when: own ? takesEffectWords(own) : undefined, caution: recipe ? recipeCaution(recipe) : undefined,
     says: own ? <RecipeSays does={cmd.does} when={takesEffectWords(own)} caution={recipeCaution(recipe)} /> : rigBuilt ? <RigSays text={cmd.does} /> : <ClaudeSays text={cmd.does} />,
     whatLabel: own || rigBuilt ? "It changes" : "Claude says it changes",
@@ -142,10 +150,10 @@ function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string,
     ),
     folds: (open) => <Scripts cmd={cmd} open={open} />,
     // The line that makes a registry key only when it's missing is part of setting the value, not a change of its own.
-    amber: { risk: riskLine(writtenValues(cmd) ? runs.filter((c) => c.name.toLowerCase() !== "new-item") : runs, admin), undo: own?.script ? `Yes. Undo turns ${own.title.toLowerCase()} back ${recipe!.params.state === "on" ? "off" : "on"}, the way Windows does it.` : <>{plan.line}<Untied names={plan.untied} /></>, noUndo: plan.kind === "none", saved: plan.kind === "saved" && !plan.untied.length },
+    amber: { risk: riskLine(writes ? runs.filter((c) => c.name.toLowerCase() !== "new-item") : runs, admin), undo: own?.script ? `Yes. Undo turns ${own.title.toLowerCase()} back ${recipe!.params.state === "on" ? "off" : "on"}, the way Windows does it.` : <>{plan.line}<Untied names={plan.untied} />{noCopy}</>, noUndo: plan.kind === "none", saved: plan.kind === "saved" && !plan.untied.length && !unlisted.length },
     red: {
       kind, reasons: verdict?.status === "allowed" ? redReasons(verdict) : [], risk: `High. Read it slowly.${admin ? " Needs admin, so Windows asks first." : ""}`,
-      undo: <>{redBack(kind, plan, word)}{kind !== "none" && <Untied names={plan.untied} />}</>, noUndo: words.word === "permanent",
+      undo: <>{redBack(kind, plan, word)}{kind !== "none" && <Untied names={plan.untied} />}{noCopy}</>, noUndo: words.word === "permanent",
     },
     exact: `These scripts are exactly what runs on ${pcName}.`,
     confirm: () => null,

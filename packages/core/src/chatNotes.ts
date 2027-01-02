@@ -4,6 +4,7 @@
 // What a program printed or an error said is left out, since those can carry words from outside this PC: the card has them.
 
 import type { ChatMessage, Proposal, StepOutcome } from "./client";
+import { stepStand } from "./cardReport";
 import { stepsTitle } from "./change";
 import { itemState, type ItemState, type Plan } from "./plan";
 
@@ -24,6 +25,7 @@ function outcomeWords(o: StepOutcome | null | undefined): string {
     case "applied":
       if (o.undo?.outcome === "undone") return o.undo.left.length ? "applied, then undone in part" : "applied, then undone";
       if (o.undo?.outcome === "failed") return "applied, and the undo failed";
+      if (a.result.stopped) return "stopped part way";
       return o.auto ? "applied by itself, as Auto lets it" : "applied";
     case "declined": return "the person said no at Windows' permission prompt, so nothing ran";
     case "rolledBack": return "failed and was put back; the card says why";
@@ -35,9 +37,10 @@ function outcomeWords(o: StepOutcome | null | undefined): string {
 
 function proposalLine(p: Proposal): string {
   const card = `Change card ${quoted(p.title)}`;
-  if (p.status === "declined") return `${card}: the person chose Not now.`;
+  const ran = p.steps.some((_, i) => ["done", "undone", "failed"].includes(stepStand(p, i)));
+  if (p.status === "declined" && !ran) return `${card}: the person chose Not now.`;
   const fixes = p.steps.some((s) => s.kind === "fix");
-  const parts = p.steps.flatMap((s, i) => (s.kind === "fix" ? [] : [{ title: stepsTitle([s]), says: outcomeWords(p.outcomes?.[i]) }]));
+  const parts = p.steps.flatMap((s, i) => (s.kind === "fix" ? [] : [{ title: stepsTitle([s]), says: stepStand(p, i) === "skipped" ? "the person skipped it" : outcomeWords(p.outcomes?.[i]) }]));
   const fixWords = p.status === "applied" ? "applied" : p.changeId ? "applied, then undone" : "not applied yet";
   if (!parts.length) return `${card}: ${fixWords}.`;
   if (parts.length === 1 && !fixes) return `${card}: ${parts[0].says}.`;

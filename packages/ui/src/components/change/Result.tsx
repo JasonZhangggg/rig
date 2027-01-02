@@ -69,9 +69,16 @@ function NativeApplied({ step, reply, looks, undone }: { step: NativeStep; reply
   );
 }
 
+/** Why a change that was put back didn't go through: what stopped it in Rig's words, where that says more than that it failed, and the error it printed. */
+export function whyStopped(reply: RolledBack) {
+  const said = reply.error && !/^The change stopped with an error/.test(reply.error) ? reply.error : "";
+  return { said, why: errorReason(reply.result.output || (reply.error ?? "")), printed: reply.result.output.trim() };
+}
+
 function RolledBackResult({ reply, native, word }: { reply: RolledBack; native: boolean; word: string }) {
   // The person's own Cancel isn't something that went wrong, and there was nothing to put back.
   if (reply.error?.includes(DOWNLOAD_WORDS.cancelled)) return <div className="cc-first" role="status"><b>{DOWNLOAD_WORDS.cancelled}</b><p>Ask Rig again when you want it.</p></div>;
+  const { why, said } = whyStopped(reply);
   const touches = reply.result.touches;
   const saved = touches.filter((t) => snapshotted(t.touch));
   const left = reply.left ?? [];
@@ -86,7 +93,7 @@ function RolledBackResult({ reply, native, word }: { reply: RolledBack; native: 
           {reply.sentinels.map((s) => (
             <li key={s.sentinel}>{native ? "It" : "The command"} changed {sentinelWords(s.sentinel, word)}, which Rig never lets {native ? "a change touch" : "a command change"}. It went from “{s.before}” to “{s.after}”.</li>
           ))}
-          {reply.error && <li>{errorReason(reply.result.output).words || reply.error}</li>}
+          {reply.error && <li>{said || why.words || reply.error}</li>}
         </ul>
       </Fact>
       {saved.length > 0 && <Fact label="Rig put back"><TouchList label="Rig put back" nowWord="to" rows={saved.map((t) => ({ touch: t.touch, now: t.before }))} /></Fact>}
