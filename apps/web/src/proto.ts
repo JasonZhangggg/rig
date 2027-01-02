@@ -2,7 +2,7 @@
 // (&read=msi|asrock for a layout read from a manual, &mb=<maker>|<model> for a board Rig only knows by name).
 // &hot=gpu makes one part read hot.
 import "@rig/ui/styles.css";
-import { coolers, gpus, layoutFromReading, resolveBuild, type BuildInput, type LayoutReading, type PC } from "@rig/core";
+import { coolers, gpus, layoutFromReading, resolveBuild, type BuildInput, type CoolerShape, type LayoutReading, type PC } from "@rig/core";
 import msiRead from "../../../packages/core/test/fixtures/layout-msi-pro-b650-a.json";
 import asrockRead from "../../../packages/core/test/fixtures/layout-asrock-b650m-pro-rs.json";
 import { DemoClient } from "@rig/core/demo";
@@ -125,7 +125,7 @@ function measure(r: import("@rig/ui/proto3d").THREE.WebGLRenderer, sc: import("@
 }
 
 /** One part alone: /proto/?part=gpu:asus-tuf-4070s-oc, cooler:noctua-nh-d15, ram:CMT64GX5M4B6000C30, fan:120, psu, board.
- *  &view=top|side|fans|front. */
+ *  &view=top|side|fans|front. cooler:aio, cooler:air and cooler:tower are the ones Rig draws for a cooler it can't name. */
 async function showcase(spec: string) {
   const { THREE: T } = await import("@rig/ui/proto3d");
   const { makeFan, makePsu, makeBoard } = await import("@rig/ui/proto3d");
@@ -138,7 +138,11 @@ async function showcase(spec: string) {
   const g = new THREE.Group();
   let title = "";
   if (kind === "gpu") { const s = gpus[id] ?? Object.values(gpus)[0]; const card = makeGpu(kit, { ...s, source: "picked" }); g.add(card); title = s.model; }
-  else if (kind === "cooler") { const c = coolers[id] ?? coolers["noctua-nh-d15"]; const p = makeCooler(kit, { ...c, source: "picked" }, plainFan("#1b1c1e")); g.add(p.head); if (p.radiator) { p.radiator.position.set(0, 1.4, 0); g.add(p.radiator); } title = c.model; }
+  else if (kind === "cooler") { const plain: Record<string, CoolerShape> = {
+      aio: resolveBuild({ cooler: { liquid: true } }).cooler, air: resolveBuild({ picks: { cooler: "air" } }).cooler,
+      tower: { model: "Single tower", source: "generic", kind: "tower", height: 155, fanMm: 120, color: "#2c2d30" },
+    };
+    const c = plain[id] ?? coolers[id] ?? coolers["noctua-nh-d15"]; const p = makeCooler(kit, { ...c, source: "picked" }, plainFan("#1b1c1e")); g.add(p.head); if (p.radiator) { p.radiator.position.set(0, 1.4, 0); g.add(p.radiator); } title = c.model; }
   else if (kind === "ram") {
     // A kit of two stood on their edges, lengthwise to the camera and staggered, as memory is shown on its own: the board
     // frame's X (thickness) faces the camera, its Y (length) runs across, its Z (up from the slot) stands up.

@@ -7,7 +7,7 @@
 // The tower and the board view both use this frame, so a part sits the same way in both.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries, toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import type { CoolerShape, GpuShape, MemoryShape } from "@rig/core";
 
 export interface MatOpts {
@@ -393,8 +393,17 @@ function pipes(paths: THREE.Vector3[][], r: number, mat: THREE.Material, roundEn
 }
 
 // ---------- fans ----------
-/** Frosted plastic over a light that's off. */
-const BAND = "#5d6066";
+/** Frosted plastic, as fan blades are moulded in. */
+const FROST = "#bcbfc5";
+/**
+ * A frosted cover over a light. Rig doesn't know whether the light is on, so by itself it barely glows: `lamp` marks it for
+ * a view that lights its PC to turn up.
+ */
+function lamp(kit: Kit, ei = 0.1) {
+  const m = kit.M("#aeb1b7", { rough: 0.5, emissive: "#ffffff", ei });
+  m.userData.lamp = true;
+  return m;
+}
 export interface FanLook {
   blades: number; blade: string; bladeOp?: number;
   /** Square frame color; missing for a frameless graphics card fan that sits in its shroud. */
@@ -404,9 +413,9 @@ export interface FanLook {
   ring?: boolean;
   /** Blade tips joined in pairs (MSI TORX). */
   pairs?: boolean;
-  /** Rubber corner pads (Noctua). */
+  /** Rubber corner pads. */
   pads?: string;
-  /** A lit ring around the frame (RGB fans). */
+  /** Frosted rings round the opening, front and back, with a light behind them (RGB fans). */
   rgb?: string;
   /** How far blades sweep (radians) and how much of the circle they fill (0 to 1). */
   sweep?: number; fill?: number;
@@ -414,101 +423,79 @@ export interface FanLook {
   w?: number; h?: number;
 }
 
+/** Gives every corner of a shape one color, so pieces of different plastics can be one mesh in one white material. */
+function tinted(g: THREE.BufferGeometry, color: THREE.ColorRepresentation) {
+  const c = new THREE.Color(color), n = g.attributes.position.count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(col, i * 3);
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return g;
+}
+/** The white material that tinted shapes are drawn in. */
+function tintMat(kit: Kit, o: MatOpts) {
+  const m = kit.M("#ffffff", o);
+  m.vertexColors = true;
+  return m;
+}
 /**
- * Blades as one mesh: each a pitched, swept, cupped surface with a thickness edge along its leading and trailing edges
- * and round its tip. The face is drawn from both sides, so the edge strips alone give the blade its body: from any side
- * it reads as a moulded blade a couple of millimetres thick, and the cup and the edges catch the light.
- * Texture coordinates run across the blade (u, 0 at the leading edge) and out along it (v, 0 at the root), for
- * bladeShade.
+ * Blades as one closed shape: each a swept aerofoil, thickest near its leading edge, steeper at the root than at the tip,
+ * cupped, its tip corners rounded. The faces share their normals round the leading edge, so a highlight rolls over it.
  */
 function bladesGeometry(n: number, r0: number, r1: number, depth: number, sweep: number, fill: number, roundTip: boolean, thick: number) {
-  // Rows from root to tip, closer together toward the tip, where the edge curves most and the tip rounds off.
-  const NR = 10, NC = 6;
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  const at = (b: number, i: number, j: number) => {
-    const base = (b / n) * Math.PI * 2;
-    const f = 1 - (1 - i / NR) ** 1.6, r = r0 + (r1 - r0) * f;
-    // A broad tip, its corners rounded off, as a moulded blade's are.
-    const round = roundTip && f > 0.86 ? Math.sqrt(Math.max(0.3, 1 - ((f - 0.86) / 0.14) ** 2)) : 1;
-    // Wide at the root, where the blades overlap seen face on as a real rotor's do, and narrowing a little to the tip.
-    const width = ((Math.PI * 2) / n) * fill * (1.12 - 0.16 * f) * round;
-    const mid = base + sweep * f * f;
-    const t = j / NC - 0.5, a = mid + width * t;
-    // Steeper at the root, flatter at the tip, cupped, and the trailing edge curls a little more than the leading edge.
-    const z = -t * depth * (1 - 0.42 * f) + depth * 0.34 * (0.25 - t * t) - depth * 0.06 * Math.max(0, t) * f;
-    return [r * Math.cos(a), r * Math.sin(a), z];
+  const NR = 9, NC = 8;
+  const pos: number[] = [], idx: number[] = [];
+  const place = (b: number, i: number, j: number, face: 1 | -1) => {
+    const f = i / NR, t = (1 - Math.cos((j / NC) * Math.PI)) / 2 - 0.5;
+    // The tip's corners fall back from the circle, more at the trailing edge, as a moulded blade's are cut.
+    const corner = roundTip ? f ** 5 * (0.16 * Math.abs(2 * t) ** 4 + 0.05 * Math.max(0, t)) : 0;
+    const r = r0 + (r1 - r0) * (f - corner);
+    const width = ((Math.PI * 2) / n) * fill * (1.1 - 0.12 * f);
+    const a = (b / n) * Math.PI * 2 + sweep * f ** 1.7 + width * t;
+    const x = t + 0.5;
+    const body = thick * (1 - 0.35 * f) * (2.2 * Math.sqrt(x) - 1.1 * x - 1.8 * x * x + 0.7 * x ** 3 + 0.12);
+    const z = -t * depth * (1 - 0.34 * f) + depth * 0.42 * (0.25 - t * t) + (face * body) / 2;
+    return [r * Math.cos(a), r * Math.sin(a), z] as const;
   };
-  const fAt = (i: number) => 1 - (1 - i / NR) ** 1.6;
   for (let b = 0; b < n; b++) {
-    const start = pos.length / 3;
-    for (let i = 0; i <= NR; i++) for (let j = 0; j <= NC; j++) { pos.push(...at(b, i, j)); uv.push(j / NC, fAt(i)); }
-    for (let i = 0; i < NR; i++) for (let j = 0; j < NC; j++) {
-      const a = start + i * (NC + 1) + j, c = a + NC + 1;
+    const s = pos.length / 3, row = 2 * NC + 1;
+    // Round the section: back along the far face from the trailing edge to the leading one, then along the near face.
+    for (let i = 0; i <= NR; i++) {
+      for (let j = NC; j > 0; j--) pos.push(...place(b, i, j, -1));
+      for (let j = 0; j <= NC; j++) pos.push(...place(b, i, j, 1));
+    }
+    for (let i = 0; i < NR; i++) for (let j = 0; j < row - 1; j++) {
+      const a = s + i * row + j, c = a + row;
       idx.push(a, c, a + 1, c, c + 1, a + 1);
     }
-    // Edge strips: their own corners, so the edge is crisp against the face.
-    const strip = (pts: number[][], u: (k: number) => number, v: (k: number) => number) => {
-      const s = pos.length / 3;
-      pts.forEach(([x, y, z], k) => { pos.push(x, y, z, x, y, z - thick); uv.push(u(k), v(k), u(k), v(k)); });
-      for (let k = 0; k < pts.length - 1; k++) { const p = s + k * 2; idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
-    };
-    const lead: number[][] = [], trail: number[][] = [], tip: number[][] = [];
-    for (let i = 0; i <= NR; i++) { lead.push(at(b, i, 0)); trail.push(at(b, i, NC)); }
-    for (let j = 0; j <= NC; j++) tip.push(at(b, NR, j));
-    strip(lead, () => 0, fAt); strip(trail, () => 1, fAt); strip(tip, (k) => k / NC, () => 1);
+    // The trailing edge and the tip keep corners of their own, so they stay crisp.
+    const te = pos.length / 3;
+    for (let i = 0; i <= NR; i++) pos.push(...place(b, i, NC, 1), ...place(b, i, NC, -1));
+    for (let i = 0; i < NR; i++) { const p = te + i * 2; idx.push(p, p + 2, p + 1, p + 2, p + 3, p + 1); }
+    const tip = pos.length / 3;
+    for (let j = 0; j <= NC; j++) pos.push(...place(b, NR, j, 1), ...place(b, NR, j, -1));
+    for (let j = 0; j < NC; j++) { const p = tip + j * 2; idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
-}
-
-/**
- * How light falls across a moulded blade, painted once: a soft bright band along the leading edge, then the face
- * darkening toward the trailing edge as it twists away, a little lighter out toward the tip, where the blade lies flatter.
- * A real blade shows its twist this way in a product shot; the dark plastic alone takes too little light to show it.
- * Light blades get a gentler fall-off, or they would turn grey. Drawn times the blade's color (bladeTone).
- */
-function bladeShade(light: boolean) {
-  return pixelTex(`fan-blade-shade-${light ? "light" : "dark"}`, 64, 64, (x, y) => {
-    const u = (x + 0.5) / 64, v = 1 - (y + 0.5) / 64;
-    const edge = Math.exp(-(((u - 0.05) / 0.07) ** 2));
-    const fall = 1 - Math.min(1, Math.max(0, (u - 0.04) / 0.96)) ** 0.8;
-    const lo = light ? 0.84 : 0.5;
-    const tone = lo + (1 - lo) * (0.62 * fall + 0.12 * v) + (1 - lo) * 0.3 * edge;
-    return Math.round(255 * Math.min(1, tone));
-  });
-}
-/** The color a blade is drawn in under bladeShade: lighter than the plastic, so the band along the edge can be lighter
- *  than the plain blade and the face behind it darker, and the whole averages to about the plastic's own tone. */
-function bladeTone(color: string) {
-  const c = new THREE.Color(color), lum = Math.max(1e-4, 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b);
-  const light = lum > 0.3, lead = Math.min(1, lum + (light ? 0.04 : 0.075));
-  const k = lead / lum;
-  return { color: new THREE.Color(Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k)), light };
 }
 
 /** A hub sticker: a printed disc with a fine ring and the maker's name. */
 function sticker(kit: Kit, r: number, s: NonNullable<FanLook["sticker"]>) {
   const tex = canvasTex(`sticker-${s.text}-${s.bg}-${s.color}`, 256, 256, (g) => {
     g.fillStyle = s.bg; g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill();
-    // A soft sheen across the paper, so the flat disc doesn't read as a hole.
-    const sheen = g.createLinearGradient(0, 0, 256, 256);
-    sheen.addColorStop(0, "rgba(255,255,255,0.08)"); sheen.addColorStop(0.5, "rgba(255,255,255,0)"); sheen.addColorStop(1, "rgba(0,0,0,0.12)");
-    g.fillStyle = sheen; g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill();
     g.strokeStyle = s.color; g.globalAlpha = 0.35; g.lineWidth = 4; g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.stroke();
     g.globalAlpha = 1; g.fillStyle = s.color; g.textAlign = "center"; g.textBaseline = "middle";
     const size = Math.min(70, 300 / Math.max(3, s.text.length) * 1.35);
     g.font = `800 ${size}px Arial, Helvetica, sans-serif`;
     g.fillText(s.text, 128, 130);
   });
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), kit.M("#ffffff", { map: tex, rough: 0.45 }));
-  return m;
+  return new THREE.Mesh(new THREE.CircleGeometry(r, 32), kit.M("#ffffff", { map: tex, rough: 0.45 }));
 }
 
-/** A turned shape about Z from a profile of (radius, z) points, without texture coordinates. */
+/** A turned shape about Z from a profile of (radius, z) points, without texture coordinates. Its outside faces right of the
+ *  way the profile runs, seen with the axis upward. */
 function turned(profile: [number, number][], seg: number) {
   const g = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), seg);
   g.rotateX(Math.PI / 2);
@@ -523,6 +510,10 @@ function joined(geos: THREE.BufferGeometry[]) {
   for (const g of [...geos, ...flat]) if (g !== out) g.dispose();
   return out;
 }
+/** Shapes in their own colors, joined into one for tintMat. */
+function tintedTogether(list: [THREE.BufferGeometry, THREE.ColorRepresentation][]) {
+  return joined(list.map(([g, c]) => { g.deleteAttribute("uv"); return tinted(g, c); }));
+}
 
 /**
  * Shapes built once and shared by every part that draws them alike: a PC has many fans of one size, and the frame and
@@ -536,106 +527,116 @@ function kept(key: string, make: () => THREE.BufferGeometry) {
   return g;
 }
 
-/** A wall standing from z0 to z1 along an outline: facing out for a counterclockwise outline, in for a clockwise one. */
-function wallStrip(outline: THREE.Vector2[], z0: number, z1: number) {
-  const pts = outline[0].distanceTo(outline[outline.length - 1]) < 1e-6 ? outline.slice(0, -1) : outline;
-  const n = pts.length, pos: number[] = [], idx: number[] = [];
-  for (const p of pts) pos.push(p.x, p.y, z0, p.x, p.y, z1);
-  for (let i = 0; i < n; i++) {
-    const a = i * 2, b = ((i + 1) % n) * 2;
-    idx.push(a, b, b + 1, a, b + 1, a + 1);
+/** A flat outline made `depth` thick along Z from z0, every edge rounded by `b` without growing the outline. */
+function slabZ(s: THREE.Shape, z0: number, depth: number, b: number, curve = 6, steps = 2) {
+  const g = new THREE.ExtrudeGeometry(s, { depth: depth - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: steps, curveSegments: curve });
+  g.translate(0, 0, z0 + b);
+  // Round corners and edges shade as one curve; the flat faces stay flat.
+  return toCreasedNormals(g, 0.75);
+}
+
+/** Where the walls of a fan's frame stand, from the blades' circle out. */
+const fanRadii = (size: number) => ({ tip: size * 0.444, duct: size * 0.456, mouth: size * 0.482 });
+
+/**
+ * One corner of a fan frame, for the corner at +X +Y: bounded by the frame's outline and by an arc just clear of the
+ * opening. The pads and the posts between the lips are cut to it.
+ */
+function cornerShape(fw: number, fh: number, size: number, arc: number, grow: number, hole = 0) {
+  const x = fw / 2 + grow, y = fh / 2 + grow, reach = size * 0.165, cr = size * 0.07, e = size * 0.01;
+  const s = new THREE.Shape(), ax = x - reach, ay = y - reach;
+  const onY = Math.sqrt(Math.max(0, arc * arc - ay * ay)), onX = Math.sqrt(Math.max(0, arc * arc - ax * ax));
+  s.moveTo(x, ay + e);
+  s.lineTo(x, y - cr); s.quadraticCurveTo(x, y, x - cr, y);
+  s.lineTo(ax + e, y); s.quadraticCurveTo(ax, y, ax, y - e);
+  s.lineTo(ax, onX);
+  s.absarc(0, 0, arc, Math.atan2(onX, ax), Math.atan2(ay, onY), true);
+  s.lineTo(x - e, ay); s.quadraticCurveTo(x, ay, x, ay + e);
+  if (hole) s.holes.push(circle(hole, fw / 2 - size * 0.06, fh / 2 - size * 0.06, 14));
+  return s;
+}
+/** The +X +Y corner's piece at all four corners: turned, not mirrored, so each still faces out. */
+function atCorners(make: (w: number, h: number) => THREE.BufferGeometry, fw: number, fh: number) {
+  return [0, 1, 2, 3].map((k) => make(k % 2 ? fh : fw, k % 2 ? fw : fh).rotateZ((k * Math.PI) / 2));
+}
+
+/**
+ * A fan's frame as one mesh, `thick` deep and centered on z = 0, moulded as a real one is: a thin lip at the front and the
+ * back with a round opening, the duct between them, solid posts in the corners, rubber pads over the corners, and behind
+ * the blades the motor on its swept struts. From the side, as the fans under a radiator are seen, the duct's curve shows
+ * between the posts.
+ */
+function fanFrameGeometry(fw: number, fh: number, thick: number, size: number, hubR: number, look: FanLook) {
+  const { duct, mouth } = fanRadii(size), frame = look.frame!, zf = thick / 2;
+  const lip = thick * 0.17, b = Math.min(size * 0.007, lip * 0.3), flare = thick * 0.2;
+  const list: [THREE.BufferGeometry, THREE.ColorRepresentation][] = [];
+  const face = roundRect(fw, fh, size * 0.07);
+  face.holes.push(circle(mouth, 0, 0, 64));
+  const plate = slabZ(face, zf - lip, lip, b, 10, 2);
+  list.push([plate, frame], [plate.clone().translate(0, 0, lip - thick), frame]);
+  // The duct's inside, and its outside between the lips.
+  list.push([turned([[duct, zf - flare], [duct, flare - zf]], 64), frame]);
+  const shell = duct + size * 0.011;
+  list.push([turned([[shell, lip - zf - 0.002], [shell, zf - lip + 0.002]], 64), frame]);
+  if (!look.rgb) for (const g of mouths(size, thick)) list.push([g, frame]);
+  for (const g of atCorners((w, h) => slabZ(cornerShape(w, h, size, shell - 0.002, -size * 0.006), lip - zf - 0.004, thick - 2 * lip + 0.008, 0.002, 8, 1), fw, fh)) list.push([g, frame]);
+  if (look.pads) {
+    const pads = atCorners((w, h) => slabZ(cornerShape(w, h, size, mouth + size * 0.016, size * 0.002, size * 0.02), zf - lip - 0.004, lip + 0.01, size * 0.004, 8, 2), fw, fh);
+    for (const p of pads) list.push([p.clone().rotateX(Math.PI), look.pads], [p, look.pads]);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(new Array(n * 4).fill(0), 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
+  // The motor's cup, its back a shallow dome inside a rim.
+  const zb = -zf + 0.004, cup = hubR * 1.04;
+  list.push([turned([[0, zb + 0.004], [cup * 0.5, zb + 0.003], [cup * 0.8, zb + 0.006], [cup * 0.84, zb], [cup * 0.95, zb], [cup, zb + cup * 0.05], [cup, zb + thick * 0.24], [0, zb + thick * 0.24]], 40), frame]);
+  for (let i = 0; i < 4; i++) list.push([strutGeometry(i * (Math.PI / 2) + 0.35, cup * 0.96, duct + size * 0.004, size * (i === 3 ? 0.05 : 0.026), zb + 0.002, thick * 0.13), frame]);
+  return tintedTogether(list);
 }
-
-/**
- * How a fan frame's faces are toned, as vertex colors times the plastic's own color: a moulded frame shows a clear step
- * between its flat face and its sides, and its chamfers and the flared mouth round the blades catch the light as a soft
- * satin line. Dark plastic takes too little light to show that by itself, so the step is painted into the shape; light
- * plastic gets a gentler one, or its sides would go grey.
- */
-const FRAME_TONES = {
-  dark: { face: 1, edge: 1.9, side: 0.95, waist: 0.5, duct: 0.55 },
-  light: { face: 1, edge: 1.04, side: 0.97, waist: 0.82, duct: 0.8 },
-};
-type FrameTones = (typeof FRAME_TONES)["dark"];
-/** Colors a shape's vertices by which way they face: flat faces (along Z; those nearer the middle than `inner` face in
- *  between the lips), chamfers and flares, outside walls, inside walls. */
-function toneByFacing(g: THREE.BufferGeometry, t: FrameTones | number, inner = 0) {
-  const p = g.attributes.position, n = g.attributes.normal, col = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    let v: number;
-    if (typeof t === "number") v = t;
-    else {
-      const nz = Math.abs(n.getZ(i)), out = n.getX(i) * p.getX(i) + n.getY(i) * p.getY(i);
-      // Between face and wall the tone eases through the edge's, so a rounded chamfer reads as one soft highlight. A face
-      // turned in between the lips sits in the duct's shade.
-      const wall = out > 0 ? t.side : t.duct;
-      v = nz > 0.97 ? (Math.abs(p.getZ(i)) < inner ? t.waist : t.face) : nz < 0.15 ? wall : t.edge + (nz > 0.6 ? (t.face - t.edge) * ((nz - 0.6) / 0.37) ** 2 : (wall - t.edge) * ((0.6 - nz) / 0.45) ** 2);
-    }
-    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v;
+/** The opening's flare at the front and the back, from the lip's edge in to the duct. */
+function mouths(size: number, thick: number) {
+  const { duct, mouth } = fanRadii(size), zf = thick / 2, flare = thick * 0.2, w = mouth - duct;
+  const arc = [0, 1, 2, 3, 4, 5].map((k) => { const a = (k / 5) * (Math.PI / 2); return [mouth + 0.002 - (w + 0.002) * Math.sin(a), zf - 0.001 - flare * (1 - Math.cos(a))] as [number, number]; });
+  return [turned(arc, 64), turned(arc.map(([r, z]) => [r, -z] as [number, number]).reverse(), 64)];
+}
+/** One strut from the motor to the duct, leaning as it goes out, rounded along its edges. */
+function strutGeometry(a0: number, r0: number, r1: number, w: number, z0: number, depth: number) {
+  const N = 5, left: THREE.Vector2[] = [], right: THREE.Vector2[] = [];
+  for (let i = 0; i <= N; i++) {
+    const f = i / N, r = r0 + (r1 - r0) * f, a = a0 + 0.42 * f ** 1.4, half = ((w / 2) * (1.15 - 0.3 * f)) / r;
+    left.push(new THREE.Vector2(r * Math.cos(a - half), r * Math.sin(a - half)));
+    right.push(new THREE.Vector2(r * Math.cos(a + half), r * Math.sin(a + half)));
   }
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  return g;
+  return slabZ(new THREE.Shape([...left, ...right.reverse()]), z0, depth, Math.min(w, depth) * 0.22, 1, 1);
 }
 
-/**
- * A square fan frame as one shape, `thick` deep and centered on z = 0, moulded as a real one is: a lip at the front and
- * the back, each with a rounded chamfer round its outside and round its opening (a small bell mouth into the duct), and
- * between the lips the round duct itself, its wall close to the sides at their middle and falling away toward the
- * corners, where a post round each screw hole ties the lips together. Seen from the side, as the fans under a radiator
- * are, the duct's curve and the posts show between the lips, so it reads as a fan's frame and not as a block. Toned by
- * FRAME_TONES.
- */
-function fanFrameGeometry(fw: number, fh: number, R: number, thick: number, size: number, tones: FrameTones) {
-  const lip = Math.max(0.016, thick * 0.25), cr = size * 0.075, c = size * 0.058;
-  // A 120 mm frame's opening nearly meets its sides, so the chamfers are as broad as the strip of face between them allows.
-  const half = Math.min(fw, fh) / 2, b = Math.min(size * 0.017, lip * 0.3, (half - R + size * 0.005) / 2);
-  // A chamfer grows the outline by `b` halfway through, and shrinks a hole by as much: the opening is round R at the face
-  // (or as near as the side allows) and a chamfer's width narrower inside, still clear of the blade tips.
-  const open = Math.min(R + b, half - b - size * 0.003), ductR = open - b;
-  const s = roundRect(fw - 2 * b, fh - 2 * b, cr - b);
-  s.holes.push(circle(open, 0, 0, 48));
-  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) s.holes.push(circle(size * 0.021 + b, sx * (fw / 2 - c), sy * (fh / 2 - c), 10));
-  const front = new THREE.ExtrudeGeometry(s, { depth: lip - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 6 });
-  const back = front.clone();
-  front.translate(0, 0, thick / 2 - lip + b);
-  back.translate(0, 0, -thick / 2 + b);
-  // Between the lips only walls: the duct's inside and outside, and the posts. They reach into the lips past their
-  // chamfers, where the lips' holes are straight, so no seam opens at the joint.
-  const z0 = -thick / 2 + lip - 1.5 * b, z1 = thick / 2 - lip + 1.5 * b;
-  const duct = wallStrip(circle(ductR, 0, 0, 48).getPoints(), z0, z1);
-  const shell = wallStrip(circle(Math.min(ductR + size * 0.012, half - b - size * 0.004), 0, 0, 48).getPoints().reverse(), z0 + b, z1 - b);
-  // Each post fills its corner out to the outline, so nothing shows through the frame past the duct.
-  const pi = c + size * 0.042, pw = pi - b - size * 0.008;
-  const posts = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sy]) =>
-    wallStrip(roundRect(pw, pw, size * 0.0375, sx * (fw / 2 - pi + pw / 2), sy * (fh / 2 - pi + pw / 2)).getPoints(3), z0 + b, z1 - b));
-  // A narrow ledge inside the duct behind the blade tips, so the gap round the tips shows the fan's own dark inside
-  const ledge = new THREE.RingGeometry(R - size * 0.03, ductR + 0.001, 48, 1);
-  ledge.translate(0, 0, -thick / 2 + lip);
-  const parts = [front, back, duct, ...posts].map((g) => { g.deleteAttribute("uv"); return toneByFacing(g, tones, thick / 2 - lip * 0.5); });
-  for (const g of [ledge, shell]) g.deleteAttribute("uv");
-  // No picture goes on it, and without texture coordinates it joins the motor and struts behind it in one shape. The
-  // duct's outside is set back between the lips, in their shade, a step darker than their sides.
-  return joined([toneByFacing(ledge, tones.duct), toneByFacing(shell, tones.waist), ...parts]);
-}
+/** How a lit fan's blades take the light of the rings round them: most at the tips, nothing on the hub (v runs from the
+ *  axle to the tips). Used only by a view that turns the lamps up. */
+const bladeGlow = () => canvasTex("fan-blade-glow", 4, 64, (g, w, h) => {
+  const grad = g.createLinearGradient(0, h, 0, 0);
+  grad.addColorStop(0, "#1c1c1c"); grad.addColorStop(0.4, "#2a2a2a"); grad.addColorStop(0.7, "#8a8a8a"); grad.addColorStop(1, "#ffffff");
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+});
 
-/**
- * The plastic a fan frame is moulded in: near-black is lifted to a dark charcoal, as a product shot shows a black frame,
- * so its faces have something to catch the light with; satin, not matte. Its color comes from its shape (vertexColors).
- */
-function frameMaterial(kit: Kit, color: string) {
-  const c = new THREE.Color(color), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, floor = 0.04;
-  if (lum < 1e-4) c.setRGB(floor, floor, floor);
-  else if (lum < floor) c.multiplyScalar(floor / lum);
-  const m = kit.M(c, { rough: 0.22 });
-  m.vertexColors = true;
-  return { m, light: lum > 0.3 };
+/** A fan's hub and blades as one shape, each in its own plastic. */
+function rotorGeometry(look: FanLook, thick: number, size: number, hubR: number, tipR: number) {
+  const hub = look.hub ?? look.blade, sweep = look.sweep ?? -0.55;
+  const z0 = -thick * 0.25, z1 = thick * 0.4, e = Math.min(hubR * 0.2, thick * 0.14);
+  const edge: [number, number][] = [0, 1, 2, 3, 4].map((k) => { const a = (k / 4) * (Math.PI / 2); return [hubR - e + e * Math.cos(a), z1 - e + e * Math.sin(a)]; });
+  // A cap with a print stays flat under it; a plain one is a shallow dome with a fine groove round it.
+  const cap: [number, number][] = look.sticker ? [[hubR * 0.88, z1], [hubR * 0.87, z1 - 0.002], [0, z1 - 0.002]]
+    : [[hubR * 0.76, z1 + e * 0.1], [hubR * 0.745, z1 - 0.005], [hubR * 0.715, z1 - 0.005], [hubR * 0.7, z1 + e * 0.16], [hubR * 0.45, z1 + e * 0.34], [hubR * 0.2, z1 + e * 0.43], [0, z1 + e * 0.45]];
+  const list: [THREE.BufferGeometry, THREE.ColorRepresentation][] = [[turned([[0, z0], [hubR, z0], ...edge, ...cap], 48), hub]];
+  list.push([bladesGeometry(look.blades, hubR * 0.95, tipR, thick * 0.6, sweep, look.fill ?? 0.8, !look.ring && !look.pairs, size * 0.0135), look.blade]);
+  const t = size * 0.006;
+  const band = (half: number, from?: number, by?: number) => {
+    const g = new THREE.LatheGeometry([[tipR - t, half], [tipR - t, -half], [tipR + t / 2, -half], [tipR + t / 2, half], [tipR - t, half]].map(([r, z]) => new THREE.Vector2(r, z)), by ? 12 : 64, from === undefined ? 0 : from + Math.PI / 2, by ?? Math.PI * 2);
+    return g.toNonIndexed().rotateX(Math.PI / 2);
+  };
+  if (look.ring) { const g = band(thick * 0.15); g.computeVertexNormals(); list.push([g, look.blade]); }
+  // TORX: an arc ties each pair of blade tips together
+  if (look.pairs) for (let i = 0; i + 1 < look.blades; i += 2) {
+    const g = band(thick * 0.11, (i / look.blades) * Math.PI * 2 + sweep - 0.18, (Math.PI * 2) / look.blades + 0.36);
+    g.computeVertexNormals(); list.push([g, look.blade]);
+  }
+  return setUV(tintedTogether(list), (x, y) => [0.5, Math.hypot(x, y) / tipR]);
 }
 
 /**
@@ -644,102 +645,33 @@ function frameMaterial(kit: Kit, color: string) {
  */
 export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
   const g = new THREE.Group();
-  const R = size * 0.47, hubR = size * (look.frame ? 0.17 : 0.2);
+  const hubR = size * (look.frame ? 0.165 : 0.2), tipR = look.frame ? fanRadii(size).tip : size * 0.458;
   if (look.frame) {
-    const fw = look.w ?? size, fh = look.h ?? size, ft = Math.max(0.012, thick * 0.13);
-    const { m: frameMat, light } = frameMaterial(kit, look.frame);
-    const tones = FRAME_TONES[light ? "light" : "dark"];
-    const frame = new THREE.Mesh(kept(`fan-frame|${fw}|${fh}|${thick}|${size}|${light}`, () => fanFrameGeometry(fw, fh, R, thick, size, tones)), frameMat);
+    const fw = look.w ?? size, fh = look.h ?? size;
+    const key = [fw, fh, thick, size, look.frame, look.pads, !!look.rgb].join("|");
+    const frame = new THREE.Mesh(kept(`fan-frame|${key}`, () => fanFrameGeometry(fw, fh, thick, size, hubR, look)), tintMat(kit, { rough: 0.5 }));
     frame.castShadow = true; frame.receiveShadow = true;
     g.add(frame);
-    if (look.pads) {
-      // Rubber pads wrapped round each corner, front and back
-      const padMat = kit.M(look.pads, { rough: 0.9 });
-      const p = size * 0.12, pd = Math.max(0.02, thick * 0.24);
-      const padGeo = kept(`fan-pads|${fw}|${fh}|${thick}|${size}`, () => {
-        const pads: THREE.BufferGeometry[] = [];
-        for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (const sz of [-1, 1]) {
-          const pad = new RoundedBoxGeometry(p, p, pd, 2, Math.min(p, pd) * 0.4);
-          pad.translate(sx * (fw / 2 - p / 2 + 0.004), sy * (fh / 2 - p / 2 + 0.004), sz * (thick / 2 - pd / 2 + 0.004));
-          pads.push(pad);
-        }
-        return joined(pads);
-      });
-      g.add(new THREE.Mesh(padGeo, padMat));
-    }
-    // Motor housing at the back, with a turned rim, and the swept struts that hold it to the frame
-    const zb = -thick / 2, mh = ft * 1.6;
-    const backGeo = kept(`fan-back|${size}|${thick}|${hubR}|${ft}|${light}`, () => {
-      const parts: THREE.BufferGeometry[] = [turned([[0, zb], [hubR * 1.02, zb], [hubR * 1.04, zb + mh * 0.6], [hubR * 0.98, zb + mh], [hubR * 0.4, zb + mh], [0, zb + mh]], 28)];
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + Math.PI / 4, len = R - hubR + size * 0.01;
-        const st = new THREE.BoxGeometry(len, size * (i === 3 ? 0.05 : 0.03), ft);
-        st.deleteAttribute("uv");
-        st.rotateZ(a + 0.22);
-        st.translate(Math.cos(a) * (hubR + len / 2 - size * 0.005), Math.sin(a) * (hubR + len / 2 - size * 0.005), zb + ft / 2);
-        parts.push(st);
-      }
-      // The motor and struts sit back in the duct, a little darker than the frame's face.
-      return toneByFacing(joined(parts), tones.duct * 1.3);
-    });
-    const back = new THREE.Mesh(backGeo, frameMat);
-    back.castShadow = true; back.receiveShadow = true;
-    g.add(back);
-    if (look.rgb) {
-      // The frosted band a light ring is behind, unlit: Rig doesn't know whether it's on. Lit, it was a white line drawn
-      // round every fan.
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(R + size * 0.012, size * 0.01, 6, 64), kit.M(BAND, { rough: 0.8 }));
-      ring.position.z = thick / 2 - 0.002;
-      g.add(ring);
-    }
+    if (look.rgb) g.add(new THREE.Mesh(kept(`fan-rings|${size}|${thick}`, () => joined(mouths(size, thick))), lamp(kit)));
   }
   const rotor = new THREE.Group();
-  const tone = bladeTone(look.blade);
-  const bladeMat = kit.M(tone.color, { map: bladeShade(tone.light), rough: 0.5, op: look.bladeOp ?? 1, side: THREE.DoubleSide });
-  // A hub in the blades' color takes their material, at a tone on the shade map a little above the blades' average, so it
-  // is one shape with them when the part is joined up; both faces, like the blades.
-  const sameHub = (look.hub ?? look.blade) === look.blade && (look.bladeOp ?? 1) === 1;
-  const hubMat = sameHub ? bladeMat : kit.M(look.hub ?? look.blade, { rough: 0.35, side: THREE.DoubleSide });
-  // A turned hub: a slight taper, a rounded front edge and a shallow dish for the sticker
-  const z0 = -thick * 0.23, z1 = thick * 0.43, e = Math.min(hubR * 0.12, thick * 0.08);
-  const hub = new THREE.Mesh(kept(`fan-hub|${hubR}|${thick}|${sameHub}`, () => {
-    const h = turned([[0, z0], [hubR * 1.03, z0], [hubR, z1 - e], [hubR - e * 0.35, z1 - e * 0.25], [hubR - e, z1], [hubR * 0.9, z1], [hubR * 0.88, z1 - e * 0.3], [0, z1 - e * 0.3]], 32);
-    if (sameHub) h.setAttribute("uv", new THREE.Float32BufferAttribute(new Array(h.attributes.position.count * 2).fill(0).map((_, i) => (i % 2 ? 0.6 : 0.2)), 2));
-    return h;
-  }), hubMat);
-  rotor.add(hub);
+  const rotorMat = tintMat(kit, { rough: 0.42, op: look.bladeOp ?? 1 });
+  if (look.rgb && "emissiveMap" in rotorMat) { (rotorMat as THREE.MeshStandardMaterial).emissiveMap = bladeGlow(); rotorMat.userData.lamp = "blades"; }
+  const shape = [size, thick, hubR, tipR, look.blades, look.blade, look.hub, look.sweep, look.fill, look.ring, look.pairs, !!look.sticker].join("|");
+  rotor.add(new THREE.Mesh(kept(`fan-rotor|${shape}`, () => rotorGeometry(look, thick, size, hubR, tipR)), rotorMat));
   if (look.sticker) {
     const st = sticker(kit, hubR * 0.86, look.sticker);
-    st.position.z = z1 - e * 0.3 + 0.001;
+    st.position.z = thick * 0.4 - 0.001;
     rotor.add(st);
-  }
-  const tipR = R - size * 0.012;
-  const bladeArgs = [look.blades, hubR * 0.96, tipR, thick * 0.62, look.sweep ?? -0.55, look.fill ?? 0.8, !look.ring && !look.pairs, size * 0.012] as const;
-  const blades = new THREE.Mesh(kept(`fan-blades|${bladeArgs.join("|")}`, () => bladesGeometry(...bladeArgs)), bladeMat);
-  rotor.add(blades);
-  if (look.ring) {
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(tipR + 0.004, tipR + 0.004, thick * 0.3, 64, 1, true), kit.M(look.blade, { rough: 0.35, side: THREE.DoubleSide }));
-    ring.rotation.x = Math.PI / 2;
-    ring.position.z = -thick * 0.02;
-    rotor.add(ring);
-  }
-  if (look.pairs) {
-    // TORX: an arc ties each pair of blade tips together
-    for (let i = 0; i < look.blades; i += 2) {
-      const a0 = (i / look.blades) * Math.PI * 2 + (look.sweep ?? -0.55) - 0.25;
-      const arc = new THREE.Mesh(new THREE.CylinderGeometry(tipR + 0.003, tipR + 0.003, thick * 0.22, 24, 1, true, a0, (Math.PI * 2 / look.blades) * 1.9), kit.M(look.blade, { rough: 0.35, side: THREE.DoubleSide }));
-      arc.rotation.x = Math.PI / 2;
-      rotor.add(arc);
-    }
   }
   g.add(rotor);
   if (kit.spin) {
     rotor.userData.blades = look.blades;
     rotor.traverse((o) => { o.userData.noShadow = true; });
     kit.spin(rotor);
-    g.add(spinBlur(kit, look, hubR * 0.96, tipR, thick * 0.62 * 0.6));
+    g.add(spinBlur(kit, look, hubR * 0.96, look.frame ? fanRadii(size).duct : tipR, thick * 0.34));
   }
-  g.add(fanHitArea(R));
+  g.add(fanHitArea(tipR));
   return g;
 }
 
@@ -755,18 +687,19 @@ export function fanSpeed(rpm: number, blades: number) {
 }
 
 /**
- * A still, see-through disc just behind the blades, in their color: what the eye sees of a spinning fan. The view draws
- * at 20 frames a second, and between two frames the blades turn further than the gaps between them are wide, so without
- * it whatever is behind the fan (a cooler's fins, a case wall) shows through in a new place every frame and flashes. It
- * also casts the blades' shadow, which stays put, as the turning blades cast none: the view keeps its shadows while fans
- * turn and casts them again only when something moves, so a blade's shadow would sit still and jump.
+ * A still, see-through disc behind the blades, whichever side they're seen from: what the eye sees of a spinning fan.
+ * Between two frames the blades turn further than the gaps between them are wide, so without it whatever is behind the fan
+ * (a cooler's fins, a case wall) shows through in a new place every frame and flashes. A step darker than the blades, as
+ * the gaps are, so they stand out from it. It also casts the blades' shadow, which stays put, as the turning blades cast
+ * none: the view keeps its shadows while fans turn and casts them again only when something moves, so a blade's shadow
+ * would sit still and jump.
  */
 function spinBlur(kit: Kit, look: FanLook, r0: number, r1: number, z: number) {
-  const m = kit.M(look.blade, { op: 0.72 * (look.bladeOp ?? 1), side: THREE.DoubleSide });
+  const tone = new THREE.Color(look.blade).lerp(new THREE.Color(look.frame ?? look.hub ?? look.blade), 0.6);
+  const m = kit.M(tone, { op: 0.6 * (look.bladeOp ?? 1) });
   m.userData.outlineParameters = { visible: false };
-  const disc = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 64), m);
-  disc.position.z = -z;
-  return disc;
+  const front = new THREE.RingGeometry(r0, r1, 64), back = front.clone().rotateY(Math.PI);
+  return new THREE.Mesh(joined([front.translate(0, 0, -z), back.translate(0, 0, z)]), m);
 }
 
 const hitMaterial = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
@@ -899,7 +832,8 @@ function edgeSlab(pts: [number, number][], z0: number, depth: number, bevel: num
   const b = Math.min(bevel, depth / 2.2);
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), chamfered(depth, b, 4));
   g.translate(0, 0, z0 + b);
-  return g;
+  // Round corners and edges shade as one curve; the flat faces stay flat.
+  return toCreasedNormals(g, 0.75);
 }
 /** A plate drawn in Y and Z filling x0 to x0 + depth: stands across the card, like its end or its bracket. */
 function endSlab(shape: THREE.Shape, x0: number, depth: number, bevel: number) {
@@ -1437,71 +1371,75 @@ interface TowerSpec {
   towers: number[]; tw: number; fw: number; z0: number; z1: number;
   fin: string; tip: string; saw: boolean; fan: FanLook; fanSize: number; fanW?: number; fanH?: number; fanAt: number[]; fanZ: number;
   pipesPerTower: number;
+  /** A plate over the top of each tower, in this color; missing: the stack ends in a fin like the rest. */
+  cover?: string;
   /** How far the memory beside the socket reaches up from the board: the fan over it slides up to clear it, as real dual-tower fans do. */
   clear?: number;
   /** Stamped into the top fin. */
   logo?: string;
 }
 
+/**
+ * One fin's outline. The sides the air goes in and out by are cut back in steps, deepest in the middle, so the stack's
+ * faces have a profile of their own; Noctua's are cut in fine teeth as well.
+ */
 function finShape(tw: number, fw: number, saw: boolean) {
-  const s = new THREE.Shape();
-  const teeth = 9, t = 0.016;
-  s.moveTo(-tw / 2, -fw / 2);
-  s.lineTo(tw / 2, -fw / 2);
-  // A straight edge needs no points along it: every fin is drawn, so points that add no shape cost the most here.
-  if (saw) for (let i = 1; i < teeth * 2; i++) s.lineTo(tw / 2 - (i % 2 ? t : 0), -fw / 2 + (fw * i) / (teeth * 2));
-  s.lineTo(tw / 2, fw / 2);
-  s.lineTo(-tw / 2, fw / 2);
-  if (saw) for (let i = 1; i < teeth * 2; i++) s.lineTo(-tw / 2 + (i % 2 ? t : 0), fw / 2 - (fw * i) / (teeth * 2));
+  const s = new THREE.Shape(), x = tw / 2, y = fw / 2, step = Math.min(0.022, tw * 0.05);
+  const side: [number, number][] = [[x, -y + 0.02], [x, -y + fw * 0.16], [x - step, -y + fw * 0.19], [x - step, -y + fw * 0.34], [x - 2 * step, -y + fw * 0.37], [x - 2 * step, -y + fw * 0.63], [x - step, -y + fw * 0.66], [x - step, -y + fw * 0.81], [x, -y + fw * 0.84], [x, y - 0.02]];
+  const teeth: [number, number][] = [];
+  if (saw) for (let i = 1; i < 18; i++) teeth.push([x - (i % 2 ? 0.016 : 0), -y + (fw * i) / 18]);
+  const edge = saw ? [[x, -y] as [number, number], ...teeth, [x, y] as [number, number]] : side;
+  for (const [a, b] of edge) { if (s.curves.length || s.currentPoint.lengthSq()) s.lineTo(a, b); else s.moveTo(a, b); }
+  if (!saw) s.lineTo(x - 0.02, y);
+  if (!saw) s.lineTo(-x + 0.02, y);
+  for (const [a, b] of edge) s.lineTo(-a, -b);
+  if (!saw) { s.lineTo(-x + 0.02, -y); s.lineTo(x - 0.02, -y); }
   return s;
 }
 
-/**
- * A tower's top fin, painted once and stretched over it: fine brushing across it, as the roughness map runs, and the stamped step a few
- * millimetres in from its edge, a soft dark line with a light one inside it, as the press leaves in sheet aluminium.
- */
-const topFinArt = () => canvasTex("tower-top-fin", 128, 256, (g, w, h) => {
-  const r = rng(11);
-  g.fillStyle = "#f6f6f6"; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 400; i++) {
-    const y = r() * h, v = Math.round(222 + r() * 33);
-    g.fillStyle = `rgba(${v},${v},${v},${0.2 + r() * 0.3})`;
-    g.fillRect(0, y, w, 0.5 + r() * 1);
-  }
-  const step = (inset: number, color: string, lw: number) => { g.strokeStyle = color; g.lineWidth = lw; g.beginPath(); g.roundRect(inset, inset * 0.5, w - 2 * inset, h - inset, 5); g.stroke(); };
-  step(10, "rgba(110,112,116,0.4)", 1.5);
-  step(11.5, "rgba(255,255,255,0.55)", 1.2);
-});
-
 function towerCooler(kit: Kit, sp: TowerSpec) {
   const g = new THREE.Group();
-  // Fins: thin plates parallel to the board, stacked away from it
-  const fin = new THREE.ExtrudeGeometry(finShape(sp.tw, sp.fw, sp.saw), { depth: 0.005, bevelEnabled: false });
+  // Fins: thin plates parallel to the board, stacked away from it, their ends folded over onto the next.
+  const fin = new THREE.ExtrudeGeometry(finShape(sp.tw, sp.fw, sp.saw), { depth: 0.007, bevelEnabled: false });
   const at: THREE.Vector3[] = [];
-  const pitch = 0.026;
+  const pitch = 0.027;
   for (const tx of sp.towers) for (let z = sp.z0; z <= sp.z1; z += pitch) at.push(new THREE.Vector3(tx, 0, z));
-  g.add(instanced(fin, kit.M(sp.fin, { metal: true, rough: 0.3 }), at));
-  // In the gaps between fins, the stack's shadowed inside: each fin's edge then stands out as a bright line against it.
-  const inside = kit.M("#2e3034", { rough: 0.72 });
-  for (const tx of sp.towers) g.add(span(tx - sp.tw / 2 + 0.035, tx + sp.tw / 2 - 0.035, -sp.fw / 2 + 0.035, sp.fw / 2 - 0.035, sp.z0, sp.z1, inside, 0));
-  // A slightly thicker top fin, cut like the rest and pressed from the same sheet: brushed across, with a stamped step round its
-  // edge, and the maker's name pressed into it
-  const topMat = kit.M(sp.fin, { metal: true, rough: 0.3, roughMap: brushed([1, 2]), map: topFinArt() });
-  const topGeo = new THREE.ExtrudeGeometry(finShape(sp.tw - 0.004, sp.fw - 0.004, sp.saw), { depth: 0.012, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 1 });
-  setUV(topGeo, (x, y) => [x / sp.tw + 0.5, y / sp.fw + 0.5]);
+  g.add(instanced(fin, kit.M(sp.fin, { metal: true, rough: 0.35 }), at));
+  // Between the fins, the stack's inside, where little light gets; and down each side the folded ends, which close it up.
+  const inside = kit.M("#4b4e53", { rough: 0.7 });
+  const folded = kit.M(new THREE.Color(sp.fin).multiplyScalar(0.82), { metal: true, rough: 0.5 });
   for (const tx of sp.towers) {
-    const top = new THREE.Mesh(topGeo, topMat);
-    top.position.set(tx, 0, sp.z1 + 0.007);
+    g.add(span(tx - sp.tw / 2 + 0.055, tx + sp.tw / 2 - 0.055, -sp.fw / 2 + 0.03, sp.fw / 2 - 0.03, sp.z0, sp.z1, inside, 0));
+    for (const s of [-1, 1]) g.add(span(tx - sp.tw * 0.3, tx + sp.tw * 0.3, s * (sp.fw / 2 - 0.016), s * (sp.fw / 2 - 0.004), sp.z0, sp.z1 + 0.006, folded, 0));
+  }
+  // The top: a plate with a rolled edge over the stack, or a thicker fin cut like the rest, its step pressed a few
+  // millimetres in from the edge and the maker's name into it.
+  const finish = { metal: true, rough: 0.38, roughMap: brushed([1, 2]) };
+  const topMat = kit.M(sp.fin, finish);
+  const coverMat = sp.cover ? kit.M(sp.cover, { rough: 0.5 }) : topMat;
+  const zt = sp.z1 + 0.007 + (sp.cover ? 0.026 : 0.014);
+  for (const tx of sp.towers) {
+    const tops: THREE.BufferGeometry[] = [];
+    if (sp.cover) {
+      tops.push(slabZ(roundRect(sp.tw + 0.012, sp.fw + 0.012, 0.045), sp.z1 + 0.007, 0.022, 0.006, 8, 3));
+      tops.push(slabZ(roundRect(sp.tw - 0.075, sp.fw - 0.075, 0.03), sp.z1 + 0.025, 0.008, 0.003, 8, 2));
+    } else {
+      tops.push(slabZ(finShape(sp.tw - 0.004, sp.fw - 0.004, sp.saw), sp.z1 + 0.007, 0.01, 0.002, 1, 1));
+      tops.push(slabZ(roundRect(sp.tw - 0.085, sp.fw - 0.07, 0.025), sp.z1 + 0.014, 0.007, 0.0025, 6, 2));
+    }
+    for (const t of tops) setUV(t, (x, y) => [x / sp.tw + 0.5, y / sp.fw + 0.5]);
+    const top = new THREE.Mesh(joined(tops), coverMat);
+    top.position.x = tx;
     top.castShadow = true; top.receiveShadow = true;
     g.add(top);
     if (sp.logo) {
       const name = decal(kit, sp.logo, Math.min(0.09, sp.tw * 0.18), { color: "#80848a", weight: 700, rough: 0.6 });
       name.rotation.z = Math.PI / 2;
-      name.position.set(tx, 0, sp.z1 + 0.0215);
+      name.position.set(tx, 0, zt + 0.0006);
       g.add(name);
     }
   }
-  // Heatpipes: through the base, bending up into each tower, ends showing above the top fin
+  // Heatpipes: through the base, bending up into each tower, ends showing above the top
   const n = sp.pipesPerTower, paths: THREE.Vector3[][] = [];
   const [ta, tb] = sp.towers.length > 1 ? sp.towers : [sp.towers[0] - 0.08, sp.towers[0] + 0.08];
   for (let i = 0; i < n; i++) {
@@ -1512,15 +1450,13 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
       new THREE.Vector3(tb - dx, yt, sp.z0 + 0.05), new THREE.Vector3(tb - dx, yt, sp.z1 + 0.03),
     ]);
   }
-  const pipeMat = kit.M(sp.tip, { metal: true, rough: 0.42 });
+  const pipeMat = kit.M(sp.tip, { metal: true, rough: 0.35 });
   g.add(pipes(paths, 0.03, pipeMat, false));
-  // Each pipe's end above the top fin: the fin's punched collar round it, the plated tube, and the crimped, domed cap
-  // that seals it, so it reads as a sealed tube and not a bead.
-  const r = 0.03, zt = sp.z1 + 0.021;
-  const capGeo = kept("tower-pipe-cap", () => turned([[0, 0], [r * 1.42, 0], [r * 1.38, 0.003], [r * 1.04, 0.004], [r, 0.006], [r, 0.022],
-    [r * 0.95, 0.027], [r * 0.78, 0.032], [r * 0.5, 0.0355], [r * 0.22, 0.0365], [r * 0.2, 0.039], [r * 0.1, 0.0405], [0, 0.0405]], 14));
+  // Each pipe's end: the collar punched round it, and the plated tube drawn in to a dome where it was sealed.
+  const r = 0.03;
+  const capGeo = kept("tower-pipe-cap", () => turned([[r * 1.45, 0], [r * 1.42, 0.004], [r * 1.1, 0.006], [r, 0.008], [r, 0.036], [r * 0.97, 0.044], [r * 0.85, 0.053], [r * 0.62, 0.06], [r * 0.36, 0.0635], [r * 0.2, 0.067], [r * 0.1, 0.069], [0, 0.0695]], 20));
   const caps: THREE.BufferGeometry[] = [];
-  for (const p of paths) for (const end of [p[0], p[p.length - 1]]) caps.push(capGeo.clone().translate(end.x, end.y, zt));
+  for (const p of paths) for (const end of [p[0], p[p.length - 1]]) caps.push(capGeo.clone().translate(end.x, end.y, zt - 0.001));
   const capMesh = new THREE.Mesh(joined(caps), pipeMat);
   capMesh.castShadow = true;
   g.add(capMesh);
@@ -1550,12 +1486,14 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
     const fanZ = fx > 0 && sp.clear != null ? Math.max(sp.fanZ, sp.clear + (sp.fanW ?? sp.fanSize) / 2 + 0.01) : sp.fanZ;
     f.position.set(fx, 0, fanZ);
     unit.add(f);
-    // Each clip: a wire along the fan's side, hooked into the frame's corner holes at both ends
+    // Each clip: a wire along the fan's side, its ends bent in over the frame's front to the corner holes, its middle bowed
+    // out to a finger loop.
     const wires: THREE.BufferGeometry[] = [];
     for (const s of [-1, 1]) {
-      const x = fx + 0.04, zo = fanZ + s * (fanW / 2 + 0.012), zin = fanZ + s * (fanW / 2 - 0.07), h1 = fanH / 2 - 0.07;
-      const path = [new THREE.Vector3(x, h1, zin), new THREE.Vector3(x, h1 + 0.02, zo), new THREE.Vector3(x, 0, zo + s * 0.006), new THREE.Vector3(x, -h1 - 0.02, zo), new THREE.Vector3(x, -h1, zin)];
-      const w = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, "centripetal"), 20, 0.006, 5, false);
+      const front = fx + 0.136, x = fx + 0.02, zo = fanZ + s * (fanW / 2 + 0.012), zin = fanZ + s * (fanW / 2 - 0.07), h1 = fanH / 2 - 0.075;
+      const half = [new THREE.Vector3(front, h1, zin), new THREE.Vector3(front, h1 + 0.004, zo - s * 0.008), new THREE.Vector3(front - 0.02, h1, zo), new THREE.Vector3(x + 0.03, h1 - 0.03, zo), new THREE.Vector3(x, h1 - 0.1, zo), new THREE.Vector3(x, 0.09, zo), new THREE.Vector3(x + 0.012, 0.045, zo + s * 0.02)];
+      const path = [...half, ...half.map((p) => new THREE.Vector3(p.x, -p.y, p.z)).reverse()];
+      const w = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, "centripetal"), 52, 0.008, 6, false);
       w.deleteAttribute("uv");
       wires.push(w);
     }
@@ -1565,101 +1503,110 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
   return g;
 }
 
-/** A knurled fitting standing on +Y from y0 to y1 at (x, z): a ribbed swivel and a smooth collar the hose's ferrule meets. */
-function fittingGeo(x: number, y0: number, y1: number, z: number, r: number) {
-  const k = new THREE.CylinderGeometry(r, r, (y1 - y0) * 0.7, 12);
-  k.translate(0, y0 + (y1 - y0) * 0.35, 0);
-  const c = new THREE.CylinderGeometry(r * 1.12, r * 1.12, (y1 - y0) * 0.3, 18);
-  c.translate(0, y0 + (y1 - y0) * 0.85, 0);
-  const out = joined([k, c]);
-  out.deleteAttribute("uv");
-  out.translate(x, 0, z);
-  return out;
+/** Where a hose leaves a fitting, and which way. */
+export interface HoseEnd { at: THREE.Vector3; dir: THREE.Vector3 }
+/** A liquid cooler's hose, sleeve and all: 11.5 mm across. */
+const HOSE_R = 0.0575;
+const Z = new THREE.Vector3(0, 0, 1);
+/** A shape made along +Z, stood on a point along a direction. */
+function aimed(g: THREE.BufferGeometry, at: THREE.Vector3, dir: THREE.Vector3) {
+  return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Z, dir)).translate(at.x, at.y, at.z);
 }
-
-/** A pump cap's face: smooth dark plastic with a soft sheen across it and a fine printed ring. No words: Rig rarely knows whose pump it is. */
-const capFace = () => canvasTex("pump-face", 256, 256, (g) => {
-  const grad = g.createLinearGradient(40, 20, 216, 236);
-  grad.addColorStop(0, "#45484e"); grad.addColorStop(0.55, "#313338"); grad.addColorStop(1, "#26282c");
-  g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "rgba(200,204,210,0.16)"; g.lineWidth = 2; g.beginPath(); g.arc(128, 128, 96, 0, Math.PI * 2); g.stroke();
-});
+/** A swivel fitting's collar along +Z: a turned body with two fine grooves, and the lip the hose's ferrule meets. */
+function collarGeo(len: number, r: number) {
+  const g = r * 0.93;
+  return turned([[0, 0], [r * 0.9, 0], [r, len * 0.1], [r, len * 0.34], [g, len * 0.37], [g, len * 0.43], [r, len * 0.46], [r, len * 0.62], [g, len * 0.65], [g, len * 0.71], [r, len * 0.74], [r, len * 0.92], [r * 0.9, len], [0, len]], 28);
+}
+/**
+ * A swivel elbow: its foot on a block at `at`, facing `out`, a ball the two halves turn on, and the arm the hose comes off,
+ * along `dir`. Gives where the hose starts.
+ */
+function elbow(at: THREE.Vector3, out: THREE.Vector3, dir: THREE.Vector3, into: THREE.BufferGeometry[]): HoseEnd {
+  const r = HOSE_R * 1.06, foot = 0.05, ball = at.clone().addScaledVector(out, foot + r * 0.35);
+  into.push(aimed(collarGeo(foot, r * 1.14), at, out));
+  const s = new THREE.SphereGeometry(r * 1.02, 24, 14); s.deleteAttribute("uv");
+  into.push(s.translate(ball.x, ball.y, ball.z));
+  const arm = ball.clone().addScaledVector(dir, r * 0.5);
+  into.push(aimed(collarGeo(0.075, r), arm, dir));
+  return { at: arm.addScaledVector(dir, 0.075), dir };
+}
+/** How far up a hose leans as it leaves the pump toward the front, to pass over the memory beside the socket. */
+const overMemory = (from: number, clear = 0.4) => Math.min(1.1, Math.max(0.3, Math.atan2(clear + HOSE_R * 1.6 - from, 0.2)));
 
 /** Arctic Liquid Freezer III pump head, in the board frame on the socket. */
-function lf3Pump(kit: Kit) {
+function lf3Pump(kit: Kit, clear?: number) {
   const g = new THREE.Group();
-  const body = kit.M("#1c1d20", { rough: 0.5 });
-  // Rounded body with a chamfered top edge, on its cold plate
-  const b = 0.02;
-  const bodyGeo = new THREE.ExtrudeGeometry(roundRect(0.82 - 2 * b, 0.74 - 2 * b, 0.08), { depth: 0.4 - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 1, curveSegments: 6 });
-  bodyGeo.translate(0.04, 0, 0.05 + b);
-  const bm = new THREE.Mesh(bodyGeo, body);
-  bm.castShadow = true; bm.receiveShadow = true;
-  g.add(bm);
+  const list: [THREE.BufferGeometry, THREE.ColorRepresentation][] = [
+    [slabZ(roundRect(0.82, 0.74, 0.09, 0.04, 0), 0.05, 0.37, 0.022, 8, 3), "#1f2023"],
+    [slabZ(roundRect(0.79, 0.71, 0.08, 0.04, 0), 0.41, 0.022, 0.004, 8, 1), "#101113"],
+    // The cover stands clear of the body on a shadow gap, its edge rolled over.
+    [slabZ(roundRect(0.8, 0.72, 0.085, 0.04, 0), 0.427, 0.045, 0.014, 8, 3), "#2a2b2f"],
+  ];
+  // The small fan for the board's power parts blows through a row of slots.
+  for (let i = 0; i < 9; i++) list.push([slabZ(roundRect(0.034, 0.12, 0.017, 0.04 + (i - 4) * 0.055, -0.2), 0.4705, 0.003, 0.0008, 4, 1), "#0c0d0e"]);
+  const fits: THREE.BufferGeometry[] = [], tilt = overMemory(0.33, clear);
+  const dir = new THREE.Vector3(Math.cos(tilt) * 0.5, Math.cos(tilt) * 0.86, Math.sin(tilt)).normalize();
+  const hoses = [-0.12, 0.12].map((dx) => elbow(new THREE.Vector3(0.24 + dx, 0.365, 0.3), new THREE.Vector3(0, 1, 0), dir, fits));
+  for (const f of fits) list.push([f, "#17181a"]);
+  const body = new THREE.Mesh(tintedTogether(list), tintMat(kit, { rough: 0.5 }));
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
   g.add(cbox(0.6, 0.56, 0.05, 0.008, kit.M("#b9bcc0", { metal: true, rough: 0.35 }), 0.04, 0, 0.03));
-  // Cover, set on the body with a bevel that catches the light, its vent for the small VRM fan, and the name
-  const cb = 0.012;
-  const coverGeo = new THREE.ExtrudeGeometry(roundRect(0.72 - 2 * cb, 0.62 - 2 * cb, 0.06), { depth: 0.03 - 2 * cb, bevelEnabled: true, bevelSize: cb, bevelThickness: cb, bevelSegments: 1, curveSegments: 6 });
-  coverGeo.translate(0.04, 0, 0.44 + cb);
-  g.add(new THREE.Mesh(coverGeo, kit.M("#26272b", { rough: 0.3 })));
-  const ventTex = canvasTex("lf3-vent", 256, 64, (c, _w, h) => {
-    c.fillStyle = "#08090a";
-    for (let i = 0; i < 9; i++) { c.beginPath(); c.roundRect(8 + i * 27.5, 8, 18, h - 16, 9); c.fill(); }
-  });
-  const vent = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.125), kit.M("#ffffff", { map: ventTex, cutout: true, rough: 0.8 }));
-  vent.position.set(0.04, -0.19, 0.4705);
-  g.add(vent);
   const name = decal(kit, "ARCTIC", 0.08, { color: "#d9dbde", weight: 700, spacing: 0.18 });
-  name.position.set(0.04, 0.1, 0.4705);
+  name.position.set(0.04, 0.1, 0.4735);
   g.add(name);
-  // Hose fittings, pointing up out of the top edge
-  const fit = new THREE.Mesh(joined([-0.12, 0.12].map((dx) => fittingGeo(0.3 + dx, 0.36, 0.48, 0.3, 0.052))), kit.M("#141518", { rough: 0.35 }));
-  fit.castShadow = true;
-  g.add(fit);
-  return { head: g, hoses: [-0.12, 0.12].map((dx) => new THREE.Vector3(0.3 + dx, 0.48, 0.3)) };
+  return { head: g, hoses };
 }
 
 /**
- * A liquid cooler's pump block, in the board frame on the socket: a round cap in black plastic with softly rounded
- * edges and a plain dark face, a thin frosted band let into the edge of the face, the black bracket's arms and
- * steel thumb screws round its foot, the edge of its copper plate under it, and two hose fittings on a block on the side
- * toward the top of the case.
+ * A liquid cooler's pump, in the board frame on the socket: a copper plate on the processor, a black bracket held down by
+ * four spring screws, a round housing on it, and a cap that stands clear of the housing on a fine shadow gap: satin sides,
+ * a rolled edge, a frosted ring and a dark glass face. No words: Rig rarely knows whose pump it is. Two swivel elbows come
+ * off the side toward the front of the case.
  */
-function pumpBlock(kit: Kit, c: CoolerShape) {
+function pumpBlock(kit: Kit, c: CoolerShape, clear?: number) {
   const g = new THREE.Group();
-  const body = kit.M(new THREE.Color(c.color).lerp(new THREE.Color("#9da1a8"), 0.09), { rough: 0.45 });
-  g.add(cbox(0.5, 0.5, 0.04, 0.006, kit.M("#b06f45", { metal: true, rough: 0.5 }), 0, 0, 0.03));
-  // Bracket arms across the corners, each held by a thumb screw
-  const bracket = kit.M("#232427", { rough: 0.6 });
-  for (const a of [Math.PI / 4, -Math.PI / 4]) {
-    const arm = cbox(0.86, 0.11, 0.03, 0.008, bracket, 0, 0, 0.095);
-    arm.rotation.z = a;
-    g.add(arm);
-  }
-  const screws: THREE.BufferGeometry[] = [];
-  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-    const s = turned([[0, 0.11], [0.036, 0.11], [0.036, 0.15], [0.03, 0.157], [0, 0.157]], 14);
-    s.translate(sx * 0.272, sy * 0.272, 0);
-    screws.push(s);
-  }
-  g.add(new THREE.Mesh(joined(screws), kit.M("#8f9298", { metal: true, rough: 0.55 })));
-  // The cap, one moulding: a flared foot, the straight side, and a rounded edge that rolls over onto the face's rim
-  const r = 0.3, e = 0.05, z1 = 0.46;
-  const roll: [number, number][] = [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => { const a = (k * Math.PI) / 2; return [r - e + e * Math.cos(a), z1 - e + e * Math.sin(a)]; });
-  g.add(turn([[0, 0.05], [0.312, 0.05], [0.312, 0.13], [r, 0.16], ...roll, [0.242, z1], [0.238, z1 - 0.006], [0, z1 - 0.006]], 56, body));
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.232, 48), kit.M("#ffffff", { map: capFace(), rough: 0.35 }));
-  face.position.z = z1 - 0.004;
-  g.add(face);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.236, 0.007, 6, 64), kit.M(BAND, { rough: 0.8 }));
-  ring.position.z = z1 - 0.004;
+  const black = new THREE.Color(c.color), soft = `#${black.clone().lerp(new THREE.Color("#9da1a8"), 0.07).getHexString()}`;
+  g.add(cbox(0.54, 0.54, 0.04, 0.006, kit.M("#b06f45", { metal: true, rough: 0.5 }), 0, 0, 0.03));
+  const list: [THREE.BufferGeometry, THREE.ColorRepresentation][] = [];
+  // The bracket: a ring round the housing's foot with an arm out to each of the socket's corners.
+  const arms = roundRect(0.94, 0.13, 0.065);
+  for (const a of [Math.PI / 4, -Math.PI / 4]) list.push([slabZ(arms, 0.075, 0.032, 0.007, 8, 2).rotateZ(a), "#2b2c30"]);
+  list.push([turned([[0, 0.05], [0.33, 0.05], [0.345, 0.058], [0.345, 0.112], [0.335, 0.122], [0.315, 0.122]], 64), "#2b2c30"]);
+  // The housing, then the gap, then the cap.
+  const r = 0.325, z1 = 0.47, e = 0.03;
+  const roll: [number, number][] = [0, 1, 2, 3, 4, 5].map((k) => { const a = (k / 5) * (Math.PI / 2); return [r - e + e * Math.cos(a), z1 - e + e * Math.sin(a)]; });
+  list.push([turned([[0.3, 0.115], [0.3, 0.118], [0.305, 0.124], [0.305, 0.222], [0.297, 0.23], [0.28, 0.23]], 64), `#${black.getHexString()}`]);
+  list.push([turned([[0.285, 0.225], [0.285, 0.246]], 48), "#0b0c0d"]);
+  list.push([turned([[0.28, 0.24], [r - 0.008, 0.24], [r, 0.248], ...roll, [0.281, z1], [0.277, z1 - 0.008]], 80), soft]);
+  // The ring and the glass sit in the cap's rim.
+  const ring = new THREE.Mesh(turned([[0.2785, z1 - 0.01], [0.2775, z1 - 0.003], [0.274, z1 - 0.0015], [0.264, z1 - 0.0015], [0.261, z1 - 0.004]], 80), lamp(kit));
   g.add(ring);
-  // Fittings on their block, pointing up toward the radiator
-  g.add(cbox(0.36, 0.12, 0.16, 0.02, body, 0, 0.29, 0.3));
-  const hoses: THREE.Vector3[] = [];
-  const fit = new THREE.Mesh(joined([-0.11, 0.11].map((dx) => fittingGeo(dx, 0.34, 0.38, 0.3, 0.048))), kit.M("#141518", { rough: 0.35 }));
-  fit.castShadow = true;
-  g.add(fit);
-  for (const dx of [-0.11, 0.11]) hoses.push(new THREE.Vector3(dx, 0.38, 0.3));
+  const glassMat = kit.M("#0d0e10", { rough: 0.1 });
+  // Smoother than anything else on the cooler, so it reads as glass: one soft reflection slides over it as the PC turns.
+  if ("roughness" in glassMat) (glassMat as THREE.MeshStandardMaterial).roughness = 0.16;
+  const glass = new THREE.Mesh(turned([[0.262, z1 - 0.004], [0.256, z1 + 0.001], [0.19, z1 + 0.004], [0.1, z1 + 0.006], [0, z1 + 0.007]], 64), glassMat);
+  g.add(glass);
+  // The elbows come off a block that grows out of the cap's side.
+  const fits: THREE.BufferGeometry[] = [], tilt = overMemory(0.36, clear);
+  const dir = new THREE.Vector3(Math.cos(tilt), 0.16, Math.sin(tilt)).normalize();
+  list.push([slabZ(roundRect(0.16, 0.36, 0.05, 0.275, 0), 0.262, 0.15, 0.014, 6, 3), soft]);
+  const hoses = [0.095, -0.095].map((dy) => elbow(new THREE.Vector3(0.35, dy, 0.337), new THREE.Vector3(1, 0, 0), dir, fits));
+  for (const f of fits) list.push([f, "#1a1b1d"]);
+  const body = new THREE.Mesh(tintedTogether(list), tintMat(kit, { rough: 0.45 }));
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  // A knurled nut pressing on a spring at the end of each arm.
+  const steel: THREE.BufferGeometry[] = [];
+  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const coil: [number, number][] = [];
+    for (let k = 0; k <= 16; k++) coil.push([0.026 + 0.004 * Math.cos(k * Math.PI), 0.105 + k * 0.0045]);
+    const s = joined([turned([[0, 0.1], ...coil, [0.02, 0.178]], 16), turned([[0.02, 0.175], [0.04, 0.175], [0.042, 0.179], [0.042, 0.212], [0.038, 0.218], [0.018, 0.218], [0.016, 0.21], [0, 0.21]], 24)]);
+    steel.push(s.translate(sx * 0.288, sy * 0.288, 0));
+  }
+  const screws = new THREE.Mesh(joined(steel), kit.M("#8f9298", { metal: true, rough: 0.55 }));
+  screws.castShadow = true;
+  g.add(screws);
   return { head: g, hoses };
 }
 
@@ -1711,35 +1658,34 @@ function withNormals(m: THREE.Material, tex: THREE.Texture, scale: number) {
 }
 
 /**
- * A radiator's fin field, one tile 8 mm square (one tube's pitch), repeated: a flat tube along the top of the tile,
- * rounded at its edges and lighter than the rest, and below it the folded fin, six folds across (about 1.3 mm apart, as a
- * real radiator's fins are). Each fold's top edge is a thin bright line, its face falls away into the dark gap beside it,
- * as fins seen from above do. The tile is painted at 32 pixels a millimetre and its smaller copies (mipmaps) average the
- * folds out, so up close the fins show one by one, further off they settle into a dark even tone between the tubes, and
- * nothing beats into moire; only the tubes stay as bands.
+ * A radiator's fin field, one tile 8 mm square (one tube's pitch), repeated: a flat tube along the top of the tile and below
+ * it the folded fin, six folds across (about 1.3 mm apart, as a real one's are), each fold's face cut with louvres. All of
+ * it is black paint on aluminium, so the tile's colors stay close together and the relief is in the normal map: its smaller
+ * copies (mipmaps) average out to an even satin face, where a tile of dark gaps and bright crests beat into moving bands.
  */
-const RAD_TILE = 256, RAD_TUBE = 56, RAD_FOLDS = 6, RAD_PITCH = 0.08;
+const RAD_TILE = 256, RAD_TUBE = 50, RAD_FOLDS = 6, RAD_PITCH = 0.08;
 function radFold(x: number, y: number) {
-  if (y < RAD_TUBE) { const t = ((y + 0.5) / RAD_TUBE) * 2 - 1; return { tube: Math.sqrt(Math.max(0, 1 - t ** 8)) * (1 - 0.25 * t * t), crest: 0, face: 0 }; }
-  const p = (((x + 0.5) * RAD_FOLDS) / RAD_TILE) % 1, d = (p - 0.5) / 0.06;
-  // Shadow under each tube's edge, where the fin meets it
-  const shade = Math.min(1, (y - RAD_TUBE) / 9, (RAD_TILE - y) / 7);
-  return { tube: 0, crest: Math.exp(-d * d) * shade, face: (p < 0.5 ? (p / 0.5) ** 2 : 0) * shade };
+  if (y < RAD_TUBE) { const t = ((y + 0.5) / RAD_TUBE) * 2 - 1; return { h: 0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - t ** 4)), tone: 46 }; }
+  const p = (((x + 0.5) * RAD_FOLDS) / RAD_TILE) % 1, ridge = 1 - Math.abs(p * 2 - 1);
+  const shade = Math.min(1, (y - RAD_TUBE) / 8, (RAD_TILE - y) / 8);
+  const louvre = 0.12 * Math.sin(((y - RAD_TUBE) / (RAD_TILE - RAD_TUBE)) * Math.PI * 16);
+  return { h: (ridge ** 0.8 * 0.5 + louvre * ridge) * shade, tone: 20 + 20 * ridge * shade };
 }
-const radColor = () => pixelTex("rad-fins-color", RAD_TILE, RAD_TILE, (x, y) => {
-  const f = radFold(x, y);
-  if (f.tube) return 26 + 52 * f.tube;
-  return 8 + 34 * f.face + 118 * f.crest;
-});
-const radNormal = () => normalTex("rad-fins", RAD_TILE, RAD_TILE, (x, y) => { const f = radFold(x, y); return f.tube ? 0.5 + 0.5 * f.tube : 0.25 * f.face + 0.35 * f.crest; }, 5);
-const repeated = (t: THREE.Texture, repeat: [number, number]) => {
+const radColor = () => pixelTex("rad-fins-color", RAD_TILE, RAD_TILE, (x, y) => { const v = radFold(x, y).tone; return [v, v * 1.01, v * 1.04]; });
+const radNormal = () => normalTex("rad-fins", RAD_TILE, RAD_TILE, (x, y) => radFold(x, y).h, 6);
+const tiled = (t: THREE.Texture) => {
   const r = t.clone();
   r.wrapS = r.wrapT = THREE.RepeatWrapping;
-  r.repeat.set(...repeat);
   r.anisotropy = 16;
   r.needsUpdate = true;
   return r;
 };
+
+/** A box with rounded edges between two corners, for joining. */
+function block(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, r: number, seg = 2) {
+  const g = new RoundedBoxGeometry(x1 - x0, y1 - y0, z1 - z0, seg, r);
+  return g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+}
 
 /**
  * A radiator with its fans, in the board frame, lying flat under the top panel: X along its length,
@@ -1749,146 +1695,133 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   const g = new THREE.Group();
   const { n, fan, len, wid, th } = radiatorSize(c);
   const arctic = c.look === "lf3";
-  // The core and its rails stop short of the end tanks' tops, so each tank stands proud of them as a block of its own.
-  const top = th - 0.028;
-  // The core: tubes and folded fins, painted rather than built, between the side rails
-  const coreLen = len - 0.4;
-  const rep: [number, number] = [Math.round(coreLen / RAD_PITCH), Math.round(wid / RAD_PITCH)];
-  const core = withNormals(kit.M("#ffffff", { map: repeated(radColor(), rep), rough: 0.55 }), repeated(radNormal(), rep), 0.3);
-  // Its ends run on into the tanks, past where the rails stop.
-  g.add(span(-coreLen / 2 - 0.01, coreLen / 2 + 0.01, 0.004, top - 0.004, -wid / 2, wid / 2, core, 0));
-  // Side rails, in painted steel a shade lighter than the tanks and satin, so their edges catch the light: a wall down
-  // each long side pressed with a channel along its middle, and a flange over the core, top and bottom, drilled for the
-  // fan screws.
-  const base = new THREE.Color(c.color);
-  const rail = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.11), { rough: 0.55 });
-  const channel = kit.M(base.clone().multiplyScalar(0.7), { rough: 0.55 });
-  const fl = 0.115, ft = 0.012, ch0 = top * 0.34, ch1 = top * 0.66;
+  const paint = `#${new THREE.Color(c.color).getHexString()}`, tankTone = `#${new THREE.Color(c.color).lerp(new THREE.Color("#9da1a8"), 0.06).getHexString()}`;
+  const coreLen = len - 0.4, y0 = 0.016, y1 = th - 0.016, half = wid / 2;
+  // The core: tubes and folded fins, painted rather than built, seen from above, from below and through the sides' openings.
+  const core = new THREE.BoxGeometry(coreLen + 0.02, y1 - y0 - 0.012, wid - 0.05).toNonIndexed();
+  const nor = core.attributes.normal;
+  const along = core.attributes.position.clone();
+  let i = 0;
+  setUV(core, (x, y, z) => { const side = Math.abs(nor.getZ(i)) > 0.5; i++; return [x / RAD_PITCH, (side ? y : z) / RAD_PITCH]; });
+  core.setAttribute("position", along).translate(0, (y0 + y1) / 2, 0);
+  const coreMesh = new THREE.Mesh(core, withNormals(kit.M("#ffffff", { map: tiled(radColor()), rough: 0.5 }), tiled(radNormal()), 0.8));
+  coreMesh.castShadow = true; coreMesh.receiveShadow = true;
+  g.add(coreMesh);
+
+  const list: [THREE.BufferGeometry, THREE.ColorRepresentation][] = [];
+  const at = (k: number) => (k - (n - 1) / 2) * (fan + 0.01);
+  // Each long side is a pressed steel channel: a flange over the core above and below, and between them a wall set back,
+  // with two long openings at each fan that show the fins.
+  const ch = y1 - y0, wall = new THREE.Shape([new THREE.Vector2(-coreLen / 2, 0), new THREE.Vector2(coreLen / 2, 0), new THREE.Vector2(coreLen / 2, ch), new THREE.Vector2(-coreLen / 2, ch)]);
+  const slot = fan * 0.43, tall = ch * 0.44;
+  for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
+    const hole = roundRect(slot, tall, tall / 2, at(k) + s * fan * 0.238, ch / 2);
+    wall.holes.push(new THREE.Path(hole.getPoints(6).reverse()));
+  }
   for (const s of [-1, 1]) {
-    const zo = s * (wid / 2 + ft / 2);
-    g.add(cbox(coreLen, ch0, ft, 0.0045, rail, 0, ch0 / 2, zo));
-    g.add(cbox(coreLen, top - ch1, ft, 0.0045, rail, 0, (top + ch1) / 2, zo));
-    g.add(span(-coreLen / 2, coreLen / 2, ch0 - 0.004, ch1 + 0.004, s * wid / 2, s * (wid / 2 + ft * 0.4), channel, 0));
-    for (const y of [ft / 2, top - ft / 2]) g.add(cbox(coreLen, ft, fl, 0.003, rail, 0, y, s * (wid / 2 + ft - fl / 2)));
-  }
-  if (arctic) {
-    // The model's name pressed into the channel on the side that faces out of the case
-    const label = decal(kit, "LIQUID FREEZER III", (ch1 - ch0) * 0.42, { color: "#a4a8ae", weight: 700, spacing: 0.22 });
-    label.position.set(coreLen * 0.18, (ch0 + ch1) / 2, wid / 2 + ft * 0.4 + 0.001);
-    g.add(label);
-  }
-  const hs = fan > 1.3 ? 1.25 : 1.05;
-  const holeAt: THREE.Vector3[] = [], holeRot: THREE.Euler[] = [];
-  for (let i = 0; i < n; i++) {
-    const cx = (i - (n - 1) / 2) * (fan + 0.01);
-    for (const dx of [-hs / 2, hs / 2]) for (const s of [-1, 1]) {
-      holeAt.push(new THREE.Vector3(cx + dx, top + 0.0008, s * hs / 2)); holeRot.push(new THREE.Euler(-Math.PI / 2, 0, 0));
-      holeAt.push(new THREE.Vector3(cx + dx, -0.0008, s * hs / 2)); holeRot.push(new THREE.Euler(Math.PI / 2, 0, 0));
+    const w = slabZ(wall, 0, 0.014, 0.0045, 6, 1).translate(0, y0, half - 0.02);
+    list.push([s > 0 ? w : w.rotateY(Math.PI), paint]);
+    for (const [a, b] of [[y0 - 0.004, y0 + 0.032], [y1 - 0.032, y1 + 0.004]]) {
+      list.push([block(-coreLen / 2, coreLen / 2, a, b, s > 0 ? half - 0.016 : -half - 0.006, s > 0 ? half + 0.006 : -half + 0.016, 0.009), paint]);
+    }
+    for (const [a, b] of [[y0 - 0.004, y0 + 0.008], [y1 - 0.008, y1 + 0.004]]) list.push([block(-coreLen / 2, coreLen / 2, a, b, s > 0 ? half - 0.11 : -half, s > 0 ? half : -half + 0.11, 0.004, 1), paint]);
+    // Screws through the wall, between the openings and at its ends.
+    for (let k = 0; k <= n; k++) {
+      const x = k === 0 ? -coreLen / 2 + 0.03 : k === n ? coreLen / 2 - 0.03 : (at(k) + at(k - 1)) / 2;
+      const d = screwHead(0.019);
+      if (s < 0) d.rotateY(Math.PI);
+      list.push([d.translate(x, (y0 + y1) / 2, s * (half - 0.006)), "#54575c"]);
     }
   }
-  // Each hole is a dark disc in a countersunk rim that catches a little light, so it reads on the dark rail; all of them
-  // one shape per look (not instanced: a cooler's instanced shapes are its fin stacks).
-  const placed = (make: () => THREE.BufferGeometry) => joined(holeAt.map((p, i) => {
-    const d = make();
-    d.applyMatrix4(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(holeRot[i]), new THREE.Vector3(1, 1, 1)));
-    return d;
-  }));
-  g.add(new THREE.Mesh(placed(() => new THREE.CircleGeometry(0.016, 10)), kit.M("#030304", { rough: 0.9 })));
-  g.add(new THREE.Mesh(placed(() => new THREE.RingGeometry(0.016, 0.024, 10, 1)), kit.M("#6a6d73", { rough: 0.35 })));
-  // End tanks: moulded blocks, wider and taller than the core, with broad chamfers all round that catch the light, and a
-  // dark seam where each one's cap meets it
-  const tw = wid + 0.04, seam = kit.M("#0b0c0d", { rough: 0.8 });
-  const tank = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.045), { rough: 0.6 });
-  for (const s of [-1, 1]) {
-    const xo = s * len / 2;
-    g.add(cbox(0.065, th, tw, 0.02, tank, xo - s * 0.0325, th / 2, 0));
-    g.add(cbox(0.13, th, tw, 0.016, tank, xo - s * 0.135, th / 2, 0));
-    g.add(span(xo - s * 0.063, xo - s * 0.072, 0.012, th - 0.012, -tw / 2 + 0.012, tw / 2 - 0.012, seam, 0));
+  // The fans' screw holes along both flanges.
+  const hs = fan > 1.3 ? 1.25 : 1.05;
+  for (let k = 0; k < n; k++) for (const dx of [-hs / 2, hs / 2]) for (const s of [-1, 1]) for (const up of [1, -1]) {
+    const ringG = new THREE.RingGeometry(0.015, 0.023, 14, 1), disc = new THREE.CircleGeometry(0.015, 14);
+    for (const [q, tone] of [[ringG, "#3a3c40"], [disc, "#08090a"]] as const) {
+      q.rotateX(up > 0 ? -Math.PI / 2 : Math.PI / 2).translate(at(k) + dx, up > 0 ? y1 + 0.005 : y0 - 0.005, (s * hs) / 2);
+      list.push([q.toNonIndexed(), tone]);
+    }
   }
+  // End tanks: a rounded moulding wider than the core, and the cap crimped over its end, with the gasket's seam between.
+  const tz = half + 0.016;
+  for (const s of [-1, 1]) {
+    const x = (a: number, b: number) => (s > 0 ? [len / 2 - b, len / 2 - a] : [-len / 2 + a, -len / 2 + b]) as [number, number];
+    list.push([block(...x(0.062, 0.205), 0, th, -tz, tz, 0.026, 3), tankTone]);
+    list.push([block(...x(0, 0.055), 0.004, th - 0.004, -tz + 0.004, tz - 0.004, 0.024, 3), tankTone]);
+    list.push([block(...x(0.03, 0.09), 0.012, th - 0.012, -tz + 0.012, tz - 0.012, 0.008, 1), "#0c0d0e"]);
+  }
+  // The hoses' fittings, on the tank's face beside the fans.
+  for (const end of radiatorHoseEnds(c)) {
+    const hex = new THREE.CylinderGeometry(HOSE_R * 1.3, HOSE_R * 1.3, 0.022, 6).rotateX(Math.PI / 2);
+    const foot = end.at.clone().addScaledVector(end.dir, -FITTING);
+    list.push([toCreasedNormals(aimed(hex, foot.clone().addScaledVector(end.dir, 0.006), end.dir), 0.5), "#2b2c30"]);
+    list.push([aimed(collarGeo(FITTING - 0.015, HOSE_R * 1.08), foot.addScaledVector(end.dir, 0.015), end.dir), "#1a1b1d"]);
+  }
+  const body = new THREE.Mesh(tintedTogether(list), tintMat(kit, { rough: 0.5 }));
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
   if (arctic) {
     const name = decal(kit, "ARCTIC", 0.08, { color: "#cfd2d6", weight: 700, spacing: 0.18 });
-    name.rotation.x = -Math.PI / 2;
+    name.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
     name.position.set(-len / 2 + 0.135, th + 0.001, 0);
-    name.rotation.z = Math.PI / 2;
     g.add(name);
   }
-  // G1/4 fittings on the end tank, where the hoses come in at -len/2: a hex nut, the body and a collar
-  const fitGeos: THREE.BufferGeometry[] = [];
-  for (const dz of [-0.19, 0.19]) {
-    const hex = new THREE.CylinderGeometry(0.062, 0.062, 0.018, 6); hex.translate(0, 0.009, 0);
-    const bodyG = new THREE.CylinderGeometry(0.045, 0.045, 0.014, 16); bodyG.translate(0, 0.025, 0);
-    const col = new THREE.CylinderGeometry(0.056, 0.056, 0.008, 16); col.translate(0, 0.036, 0);
-    const one = joined([hex, bodyG, col]);
-    one.deleteAttribute("uv");
-    one.rotateZ(Math.PI / 2);
-    one.translate(-len / 2, th * 0.55, dz);
-    fitGeos.push(one);
-  }
-  const fits = new THREE.Mesh(joined(fitGeos), kit.M("#18191c", { rough: 0.32 }));
-  fits.castShadow = true;
-  g.add(fits);
   const fanLook: FanLook = arctic
-    ? { blades: 5, blade: "#151618", frame: "#151618", hub: "#151618", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 }
-    : fallbackFan ?? { blades: 7, blade: "#18191b", frame: "#18191b", hub: "#18191b", sweep: -0.6, fill: 0.84 };
-  for (let i = 0; i < n; i++) {
+    ? { blades: 5, blade: "#1f2023", frame: "#1a1b1d", hub: "#1a1b1d", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 }
+    : fallbackFan ?? plainFan("#1d1e20");
+  for (let k = 0; k < n; k++) {
     const f = makeFan(kit, fan, 0.25, { ...fanLook, w: fan, h: fan });
     f.rotation.x = Math.PI / 2;
-    f.position.set((i - (n - 1) / 2) * (fan + 0.01), -0.125, 0);
+    f.position.set(at(k), -0.125, 0);
     g.add(f);
   }
   return g;
 }
-
-/** Where a radiator's hoses come in, in its own frame: the fittings on its end tank. */
-export function radiatorHoseEnds(c: Pick<CoolerShape, "radiator">) {
-  const { len, th } = radiatorSize(c);
-  return [-0.19, 0.19].map((dz) => new THREE.Vector3(-len / 2 - 0.04, th * 0.55, dz));
+/** A pan-head screw facing +Z, its cross cut dark by its depth. */
+function screwHead(r: number) {
+  return turned([[r, 0], [r, r * 0.25], [r * 0.8, r * 0.45], [r * 0.42, r * 0.55], [r * 0.3, r * 0.1], [0, r * 0.1]], 16);
 }
 
-/** A braided sleeve's weave as a soft color map, one diamond of the braid per tile: low in contrast, so far off it settles
- *  into an even matte black instead of glittering. */
-function braid() {
-  return canvasTex("braid", 64, 64, (g, w, h) => {
-    g.fillStyle = "#111214"; g.fillRect(0, 0, w, h);
-    g.lineCap = "round";
-    // Strands running both ways round the hose, each a soft round bundle lit along its middle
-    for (const dir of [1, -1]) for (let k = -2; k <= 2; k++) {
-      const o = k * 32;
-      for (const [lw, c] of [[11, "#191a1d"], [5, "#25272b"]] as const) {
-        g.strokeStyle = c; g.lineWidth = lw;
-        g.beginPath();
-        if (dir > 0) { g.moveTo(o, 0); g.lineTo(o + w, h); } else { g.moveTo(o + w, 0); g.lineTo(o, h); }
-        g.stroke();
-      }
-    }
-  }, { repeat: [1, 1] });
+/** How far a radiator's fittings stand off its tank. */
+const FITTING = 0.07;
+/** Where a radiator's hoses come in, in its own frame: fittings on the end tank at -X, pointing down past the fans. */
+export function radiatorHoseEnds(c: Pick<CoolerShape, "radiator">): HoseEnd[] {
+  const { len } = radiatorSize(c);
+  return [-0.1, 0.1].map((dz) => ({ at: new THREE.Vector3(-len / 2 + 0.1, -FITTING, dz), dir: new THREE.Vector3(0, -1, 0) }));
 }
+
+/** A braided sleeve, one diamond of the weave per tile: its strands as height, one going over the other by turns. */
+function braidHeight(x: number, y: number) {
+  const u = x / 64, v = y / 64;
+  const strand = (t: number) => { const d = ((t % 1) + 1) % 1 - 0.5; return Math.sqrt(Math.max(0, 1 - (2.1 * d) ** 2)); };
+  const a = strand((u + v) * 2), b = strand((u - v) * 2);
+  const over = Math.sin((u + v) * Math.PI * 2) * Math.sin((u - v) * Math.PI * 2) > 0;
+  return over ? Math.max(a, b * 0.55) : Math.max(b, a * 0.55);
+}
+const braidTone = () => { const t = pixelTex("braid-tone", 64, 64, (x, y) => { const v = 24 + 20 * braidHeight(x, y); return [v, v, v * 1.05]; }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+const braidNormal = () => { const t = normalTex("braid", 64, 64, braidHeight, 2.5); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 
 /**
- * A liquid cooler's hose along a path: a braided sleeve, soft and matte, with a ferrule crimped on at each end where it
- * meets a fitting. The path runs from the pump's fitting to the radiator's.
+ * A liquid cooler's hose from one fitting to another: a braided sleeve with a collar crimped on at each end. It leaves each
+ * fitting straight and bends evenly between them, sagging a little under its own weight (`sag`, the way down).
  */
-export function sleevedHose(kit: Kit, path: THREE.Vector3[], r: number) {
-  const g = new THREE.Group();
-  const curve = new THREE.CatmullRomCurve3(path, false, "centripetal");
-  const geo = new THREE.TubeGeometry(curve, 48, r, 10, false);
-  // One braid tile every 8 mm along the hose and two round it: the texture repeats in the shape, so every hose shares it.
+export function sleevedHose(kit: Kit, from: HoseEnd, to: HoseEnd, sag = new THREE.Vector3(0, -1, 0)) {
+  const g = new THREE.Group(), r = HOSE_R;
+  // Each end runs on as far as the other lies that way, so the hose makes one sweep and never swings past.
+  const gap = to.at.clone().sub(from.at), reach = gap.length();
+  const pull = (e: HoseEnd, way: 1 | -1) => e.at.clone().addScaledVector(e.dir, Math.max(reach * 0.25, gap.dot(e.dir) * way * 0.62));
+  const curve = new THREE.CubicBezierCurve3(from.at, pull(from, 1).addScaledVector(sag, reach * 0.04), pull(to, -1), to.at);
+  const geo = new THREE.TubeGeometry(curve, 56, r, 16, false);
+  // One braid tile every 5 mm along the hose and eight round it: the texture repeats in the shape, so every hose shares it.
   const L = curve.getLength(), uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * L) / 0.08, uv.getY(i) * 2);
-  const sleeve = new THREE.Mesh(geo, kit.M("#ffffff", { map: braid(), rough: 0.85 }));
-  sleeve.castShadow = true;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * L) / 0.05, uv.getY(i) * 8);
+  const sleeve = new THREE.Mesh(geo, withNormals(kit.M("#ffffff", { map: braidTone(), rough: 0.75 }), braidNormal(), 0.5));
+  sleeve.castShadow = true; sleeve.receiveShadow = true;
   g.add(sleeve);
-  const fer: THREE.BufferGeometry[] = [], z = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion();
-  for (const t of [0, 1]) {
-    const p = curve.getPointAt(t), into = curve.getTangentAt(t).multiplyScalar(t ? -1 : 1);
-    const f = turned([[0, 0], [r * 1.18, 0], [r * 1.3, 0.008], [r * 1.3, 0.062], [r * 1.18, 0.075], [r * 0.9, 0.075]], 16);
-    f.applyQuaternion(q.setFromUnitVectors(z, into));
-    f.translate(p.x, p.y, p.z);
-    fer.push(f);
-  }
-  const ferrules = new THREE.Mesh(joined(fer), kit.M("#1d1e21", { rough: 0.35 }));
-  ferrules.castShadow = true;
-  g.add(ferrules);
+  const collars = [from, to].map((e) => aimed(turned([[r * 1.02, 0], [r * 1.2, 0.004], [r * 1.24, 0.014], [r * 1.24, 0.034], [r * 1.17, 0.04], [r * 1.17, 0.048], [r * 1.24, 0.054], [r * 1.24, 0.098], [r * 1.16, 0.11], [r * 0.95, 0.112]], 28), e.at, e.dir));
+  const collar = new THREE.Mesh(joined(collars), kit.M("#26272b", { rough: 0.4 }));
+  collar.castShadow = true;
+  g.add(collar);
   return g;
 }
 
@@ -1917,14 +1850,14 @@ function wraith(kit: Kit, h: number, amd: boolean) {
  * head sits on the socket. A liquid cooler also has its radiator, with its fans, for the view to mount where the case
  * has room, and hoses: where the hoses leave the pump, in the head's frame.
  */
-export interface CoolerParts { head: THREE.Group; radiator?: THREE.Group; hoses?: THREE.Vector3[] }
+export interface CoolerParts { head: THREE.Group; radiator?: THREE.Group; hoses?: HoseEnd[] }
 
 /** The processor cooler in the board frame, centered on the socket at the board's surface. */
 /** clear: how far the memory beside the socket reaches up from the board, when the memory is drawn there. */
 export function makeCooler(kit: Kit, c: CoolerShape, fallbackFan: FanLook, clear?: number): CoolerParts {
   const h = mm(c.height);
   if (c.kind === "aio") {
-    const pump = c.look === "lf3" ? lf3Pump(kit) : pumpBlock(kit, c);
+    const pump = c.look === "lf3" ? lf3Pump(kit, clear) : pumpBlock(kit, c, clear);
     return { ...pump, radiator: makeRadiator(kit, c, fallbackFan) };
   }
   if (c.kind === "low-profile") return { head: wraith(kit, h, /\bamd\b|wraith/i.test(c.model)) };
@@ -1945,7 +1878,7 @@ export function makeCooler(kit: Kit, c: CoolerShape, fallbackFan: FanLook, clear
   const dual = c.kind === "dual-tower";
   const fs = mm(c.fanMm);
   return { head: towerCooler(kit, {
-    towers: dual ? [-0.3, 0.3] : [0], tw: dual ? 0.44 : 0.5, fw: fs + 0.05, z0: 0.34, z1: h - 0.07, fin: "#c9ccd0", tip: "#d6d8dc", saw: false,
+    towers: dual ? [-0.3, 0.3] : [0], tw: dual ? 0.44 : 0.5, fw: fs + 0.05, z0: 0.34, z1: h - 0.07, fin: "#c9ccd0", tip: "#d6d8dc", saw: false, cover: c.color === "#c9ccd0" ? "#26272b" : c.color,
     fan: fallbackFan, fanSize: fs, fanAt: dual ? [0, 0.645] : [0.38], fanZ: h / 2 + 0.06, pipesPerTower: 4, clear,
   }) };
 }
@@ -1974,6 +1907,44 @@ const ramRibs = () => canvasTex("ram-ribs", 4, 32, (g, w, h) => {
   for (let i = 0; i < h; i++) { const k = Math.round(255 * Math.sin((Math.PI * (i + 0.5)) / h) ** 0.7); g.fillStyle = `rgb(${k},${k},${k})`; g.fillRect(0, i, w, 1); }
 }, { data: true, repeat: [1, 25] });
 
+/**
+ * A stick Rig can't name: two pressed plates in satin black, a second, lighter panel raised on each with a groove cut across
+ * it at a slant, and a frosted bar along the top that the plates' edges dip to show, held by a dark clip at each end.
+ */
+function plainSpreader(kit: Kit, m: MemoryShape, g: THREE.Group) {
+  const H = mm(m.height), L = 1.33, y0 = -L / 2, y1 = L / 2, gap = 0.008, plate = 0.0165;
+  const out = (pts: [number, number][], from: number, depth: number, b: number) => {
+    const geo = slabZ(new THREE.Shape(pts.map(([y, z]) => new THREE.Vector2(y, z))), from, depth, b, 1, 2).applyMatrix4(YZX);
+    return [geo, geo.clone().rotateZ(Math.PI)];
+  };
+  const add = (geos: THREE.BufferGeometry[], mat: THREE.Material) => {
+    const mesh = new THREE.Mesh(joined(geos), mat);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    g.add(mesh);
+  };
+  const dip = H - 0.07, top = H - 0.022;
+  // The plates' top edge: full height at the ends and the middle, dipped between.
+  const edge: [number, number][] = [[y1, top], [y1 - 0.13, top], [y1 - 0.175, dip], [0.14, dip], [0.095, top], [-0.095, top], [-0.14, dip], [y0 + 0.175, dip], [y0 + 0.13, top], [y0, top]];
+  const dark = [...out([[y0, 0.055], [y1, 0.055], ...edge], gap, plate, 0.0035)];
+  // Clips over the ends of the bar and its middle, a hair proud of the plates.
+  for (const [a, b] of [[y0, y0 + 0.1], [y1 - 0.1, y1], [-0.06, 0.06]]) {
+    dark.push(block(-gap - plate - 0.0025, gap + plate + 0.0025, a, b, H - 0.05, H, 0.005).toNonIndexed());
+  }
+  for (const d of dark) d.deleteAttribute("uv");
+  add(dark, kit.M(m.color, { rough: 0.5 }));
+  const face = gap + plate - 0.002, zA = 0.085, zB = dip - 0.022, lean = (zB - zA) * 0.55, rise = 0.0095;
+  const panels: THREE.BufferGeometry[] = [];
+  // Cut by slanting grooves into a long panel and two short ones.
+  const cuts = [y0 + 0.03, 0.17, 0.3, y1 - 0.03];
+  for (let i = 0; i < 3; i++) {
+    const a = cuts[i] + (i ? 0.011 : 0), b = cuts[i + 1] - (i < 2 ? 0.011 : 0);
+    panels.push(...out([[a + (i ? 0 : 0.02), zA], [b - (i < 2 ? 0 : 0.02), zA], [b + (i < 2 ? lean : 0), zA + (i < 2 ? zB - zA : 0.02)], ...(i < 2 ? [] : [[b, zB] as [number, number]]), [a + (i ? lean : 0), zB], ...(i ? [] : [[a, zA + 0.02] as [number, number]])], face, rise, 0.0035));
+  }
+  add(panels, kit.M(new THREE.Color(m.color).lerp(new THREE.Color("#a9adb4"), 0.3), { rough: 0.42 }));
+  const bar = new THREE.Mesh(block(-0.019, 0.019, y0 + 0.06, y1 - 0.06, H - 0.1, H - 0.004, 0.008, 3), lamp(kit));
+  g.add(bar);
+}
+
 /** One memory stick in the board frame: X its thickness, Y its length (centered), Z up from the slot. */
 export function makeRam(kit: Kit, m: MemoryShape) {
   const g = new THREE.Group();
@@ -1991,6 +1962,7 @@ export function makeRam(kit: Kit, m: MemoryShape) {
   const pcb = new THREE.Mesh(pcbGeo, kit.M("#ffffff", { map: ramBoardArt(), rough: 0.5 }));
   pcb.castShadow = true;
   g.add(pcb);
+  if (look === "generic") { plainSpreader(kit, m, g); return g; }
 
   const lit = look === "vengeance-rgb" ? 0.085 : look === "dominator" ? 0.1 : 0;
   const top = H - lit;
@@ -2005,9 +1977,9 @@ export function makeRam(kit: Kit, m: MemoryShape) {
   };
   const shape = (p: [number, number][]) => new THREE.Shape(p.map(([y, z]) => new THREE.Vector2(y, z)));
   const color = look === "dominator" ? "#2b2d31" : m.color;
-  const spreader = kit.M(color, { rough: look === "generic" ? 0.65 : 0.5, roughMap: look === "generic" ? undefined : brushed([1, 4]) });
+  const spreader = kit.M(color, { rough: 0.5, roughMap: brushed([1, 4]) });
   // Each plate is thinner than the old flat slab by what its raised panels add, so the stick keeps its outer size.
-  const generic = look === "generic", gap = 0.008, plate = generic ? 0.026 : 0.023, c = generic ? 0.004 : 0.008;
+  const gap = 0.008, plate = 0.023, c = 0.008;
   const face = gap + plate;
   const pressed = (s: THREE.Shape, depth: number, ch: number) => {
     const geo = new THREE.ExtrudeGeometry(s, { depth: depth - 2 * ch, bevelEnabled: true, bevelSize: ch, bevelThickness: ch, bevelOffset: -ch, bevelSegments: 1, curveSegments: 1 });
@@ -2094,5 +2066,8 @@ export function makeRam(kit: Kit, m: MemoryShape) {
 /** Shape (Y, Z) pressed out along X: maps the shape's x to Y, its y to Z and the press to X. */
 const YZX = new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
-/** The default case and cooler fan when the model isn't known. */
-export const plainFan = (frame: string, blade = frame): FanLook => ({ blades: 7, blade, frame, hub: frame, sweep: -0.45, fill: 0.84 });
+/** The default case and cooler fan when the model isn't known: frosted blades in a frame of its color, its corner pads a
+ *  step nearer grey. */
+export const plainFan = (frame: string, blade = FROST): FanLook => ({
+  blades: 7, blade, frame, hub: frame, pads: `#${new THREE.Color(frame).lerp(new THREE.Color("#808388"), 0.2).getHexString()}`, sweep: -0.5, fill: 0.86,
+});
