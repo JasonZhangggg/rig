@@ -1,6 +1,6 @@
 // Ask looking at the PC before it plans, the steps it can propose, and taint, run on the person's device with their key.
 import { describe, expect, it } from "vitest";
-import { checkStep } from "@rig/core";
+import { checkStep, outsideNotice } from "@rig/core";
 import type { FakeRound } from "../src/testing";
 import { SEAL } from "../src/context";
 import { ask, atlas, chatSetup, lastToolResults, of, said, type Said } from "./harness";
@@ -431,6 +431,41 @@ describe("general command steps", () => {
     expect(await later({ ...cleanReply, seal: "eyJ0YWludGVkIjpmYWxzZX0.c2lnbmF0dXJl" })).toEqual([true]);
     // A clean answer's mark lets the next answer offer it.
     expect(await later(cleanReply)).toEqual([false]);
+  });
+
+  it("says on the card what was read, for each kind of text that counts as outside text", async () => {
+    const reading = (input: Record<string, unknown>): FakeRound => ({ tool: { name: "read_pc", input } });
+    const sentence = async (round: FakeRound, more: Partial<Said> & { attachments?: unknown[] } = {}) => {
+      const t = await chatSetup([round, propose([{ command: darkMode }]), { text: "." }]);
+      const question = { ...ask("Use dark mode")[0], ...more } as Said;
+      const p = of(await t.live([question]), "proposal")[0].proposal;
+      expect(p.tainted).toBe(true);
+      return outsideNotice(p.outside);
+    };
+    const says = (what: string) => `Rig read ${what} before suggesting this. Check it's what you asked for.`;
+    expect(await sentence({ blocks: [webFetch], tool: { name: "show_steps", input: { steps: ["Open Settings."] } } })).toBe(says("a web page"));
+    expect(await sentence(reading({ kind: "script", script: "Get-Service | Select-Object Name" }))).toBe(says("what a command on this PC printed"));
+    expect(await sentence(reading({ kind: "registry", key: "HKCU\\Environment" }))).toBe(says("settings and details on this PC"));
+    expect(await sentence(reading({ kind: "cim", class: "Win32_Service", properties: ["Name", "Description"] }))).toBe(says("settings and details on this PC"));
+    expect(await sentence(reading({ kind: "screens" }))).toBe(says("settings and details on this PC"));
+    expect(await sentence({ tool: { name: "read_timeline", input: { text: true } } })).toBe(says("logs on this PC"));
+    expect(await sentence({ tool: { name: "search_manuals", input: { query: "dark mode" } } })).toBe(says("a manual"));
+    expect(await sentence({ tool: { name: "read_recording", input: {} } })).toBe(says("a recording from this PC"));
+    expect(await sentence({ tool: { name: "app_windows", input: {} } })).toBe(says("app windows on this PC"));
+    // A file on the question itself: nothing else was read.
+    expect(await sentence(reading({ kind: "registry", key: THEME }), { attachments: [{ name: "crash.log", kind: "text", type: "text/plain", size: 5, data: "crash" }] })).toBe(says("a picture or file you attached"));
+  });
+
+  it("still marks the chat, in the general words, when an answer's mark names something this Rig doesn't know", async () => {
+    const t = await chatSetup(Array.from({ length: 6 }, (): FakeRound[] => [propose([{ command: darkMode }]), { text: "." }]).flat());
+    const after = async (seal: string) => {
+      const p = of(await t.live([...ask("Hi"), { from: "rig", text: "Hello.", seal }, ...ask("Use dark mode")]), "proposal")[0].proposal;
+      return p.tainted ? outsideNotice(p.outside) : null;
+    };
+    const general = "This was suggested after reading outside text, like a web page. Check it's what you asked for.";
+    expect(await after("device:tainted:command")).toBe("Rig read what a command on this PC printed before suggesting this. Check it's what you asked for.");
+    for (const seal of ["device:tainted", "device:tainted:", "device:tainted:telepathy", "device:tainted:command,telepathy"]) expect(await after(seal), seal).toBe(general);
+    expect(await after(SEAL.clean)).toBeNull();
   });
 
   it("sends calls beside steps when every step is a fix, and still takes calls from older prompts", async () => {

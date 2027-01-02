@@ -133,6 +133,15 @@ describe("the amber card", () => {
     expect(screen.getByText(/This was suggested after reading outside text/)).toBeTruthy();
   });
 
+  it("names what was read, and no web page when none was", () => {
+    show(demoProposal(card("registry")), { tainted: true, outside: ["command"] });
+    expect(screen.getByText("Rig read what a command on this PC printed before suggesting this. Check it's what you asked for.")).toBeTruthy();
+    expect(screen.queryByText(/web page/)).toBeNull();
+    cleanup();
+    show(demoProposal(card("registry")), { tainted: true, outside: ["log", "web", "command"] });
+    expect(screen.getByText("Rig read a web page, logs on this PC and more before suggesting this. Check it's what you asked for.")).toBeTruthy();
+  });
+
   it("can be turned down", () => {
     const on = show(demoProposal(card("registry")));
     fireEvent.click(button("Not now")!);
@@ -292,6 +301,16 @@ describe("the red card", () => {
     expect(apply.disabled).toBe(false);
     fireEvent.click(apply);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
+  });
+});
+
+describe("why a red card asks for its word, when the chat read outside text", () => {
+  it("names what was read, and no web page when none was", () => {
+    const c = card("uninstall");
+    show({ ...demoProposal(c), previews: [demoPreview(c, true)] }, { tainted: true, outside: ["command"] });
+    expect(screen.getByText("In this chat Rig read what a command on this PC printed, so it asks you to type the word before this runs.")).toBeTruthy();
+    expect(screen.queryByText(/web page/)).toBeNull();
+    expect((button("Apply") as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
