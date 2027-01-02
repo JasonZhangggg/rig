@@ -1,46 +1,23 @@
-$E = 'HKLM:\SOFTWARE\Microsoft\Enrollments'
-function Title($t) { "`n===== $t" }
-Title 'Windows'
-Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
-Title 'Enrollments as Windows came'
-Get-ChildItem $E -ErrorAction SilentlyContinue | ForEach-Object { $k = $_; "[$($k.PSChildName)] sub: $($k.GetSubKeyNames() -join ', ')"; foreach ($v in $k.GetValueNames()) { "   $v = $($k.GetValue($v))" } }
-Title 'dsregcmd'
-dsregcmd.exe /status | Select-String 'Joined|MdmUrl|TenantName'
 Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices; using System.Text;
-public static class Mdm {
-  [DllImport("mdmregistration.dll", CharSet = CharSet.Unicode)] public static extern int IsDeviceRegisteredWithManagement(out bool on, int cch, StringBuilder upn);
-  [DllImport("mdmregistration.dll", CharSet = CharSet.Unicode)] public static extern int IsManagementRegistrationAllowed(out bool on);
+using System; using System.Runtime.InteropServices;
+public static class J {
+  [DllImport("netapi32.dll", CharSet = CharSet.Unicode)] public static extern int NetGetJoinInformation(string s, out IntPtr name, out int status);
+  [DllImport("netapi32.dll", CharSet = CharSet.Unicode)] public static extern int NetGetAadJoinInformation(string t, out IntPtr info);
+  [DllImport("netapi32.dll", CharSet = CharSet.Unicode)] public static extern int DsRoleGetPrimaryDomainInformation(string s, int level, out IntPtr info);
 }
 '@
 function Ask($t) {
-  $on = $false; $sb = New-Object Text.StringBuilder 256
-  $hr = [Mdm]::IsDeviceRegisteredWithManagement([ref]$on, 256, $sb)
-  $g = (powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\guard.ps1" 2>&1 | Out-String)
-  "{0,-58} Windows API: {1} (0x{2:x8}) upn='{3}'   Rig guard: {4}" -f $t, $on, $hr, $sb, $(if ($g -match 'GUARD PASSED') { 'passes' } else { 'REFUSES' })
+  $n = [IntPtr]::Zero; $st = -1; $r = [J]::NetGetJoinInformation($null, [ref]$n, [ref]$st)
+  $i = [IntPtr]::Zero; $a = [J]::NetGetAadJoinInformation($null, [ref]$i)
+  $d = [IntPtr]::Zero; $x = [J]::DsRoleGetPrimaryDomainInformation($null, 1, [ref]$d); $role = if ($x -eq 0) { [Runtime.InteropServices.Marshal]::ReadInt32($d) } else { 'none' }
+  $c = try { (Get-CimInstance Win32_ComputerSystem).PartOfDomain } catch { $_.Exception.Message }
+  "$t | NetGetJoin: $r status $st | Aad: 0x$('{0:x8}' -f $a) info $i | DsRole: $x role $role | CIM PartOfDomain: $c"
 }
-Title 'Windows API against Rig guard'
 Ask 'as it came'
-$id = '{0A1B2C3D-1111-4222-8333-444455556666}'
-function Fake($t, $vals) {
-  New-Item "$E\$id" -Force | Out-Null
-  foreach ($k in $vals.Keys) { $v = $vals[$k]; New-ItemProperty "$E\$id" -Name $k -Value $v -PropertyType $(if ($v -is [int]) { 'DWord' } else { 'String' }) -Force | Out-Null }
-  Ask $t
-  Remove-Item "$E\$id" -Recurse -Force
-}
-foreach ($p in 'MS DM Server', 'MMPC', 'WMI_Bridge_Server', 'Local_Management', 'AnyVendor') {
-  Fake "state 1, provider $p, no type" @{ EnrollmentState = 1; ProviderID = $p }
-}
-foreach ($ty in 0..30) { Fake "state 1, MS DM Server, type $ty" @{ EnrollmentState = 1; ProviderID = 'MS DM Server'; EnrollmentType = $ty; UPN = 'a@b.c' } }
-foreach ($st in 0, 2, 3, 4) { Fake "state $st, MS DM Server, type 6" @{ EnrollmentState = $st; ProviderID = 'MS DM Server'; EnrollmentType = 6; UPN = 'a@b.c' } }
-Fake 'state 1, type 6, no provider' @{ EnrollmentState = 1; EnrollmentType = 6; UPN = 'a@b.c' }
-Title 'What the refusal prints in Windows PowerShell'
-New-Item "$E\$id" -Force | Out-Null; New-ItemProperty "$E\$id" -Name EnrollmentState -Value 1 -PropertyType DWord | Out-Null; New-ItemProperty "$E\$id" -Name ProviderID -Value 'x' | Out-Null
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\guard.ps1" 2>&1 | Out-String
-Remove-Item "$E\$id" -Recurse -Force
-Title 'Game Bar'
-Get-AppxPackage -AllUsers *Gaming* | Select-Object Name, Version | Format-Table
-'ms-gamingoverlay in HKCR: ' + (Test-Path 'Registry::HKEY_CLASSES_ROOT\ms-gamingoverlay')
-Get-ItemProperty 'HKCU:\System\GameConfigStore' -ErrorAction SilentlyContinue
-Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -ErrorAction SilentlyContinue
+Stop-Service LanmanWorkstation -Force; Set-Service LanmanWorkstation -StartupType Disabled; (Get-Service LanmanWorkstation).Status
+Ask 'Workstation service off'
+"as a standard account:"
+$pw = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid()) -AsPlainText -Force; New-LocalUser probe -Password $pw | Out-Null
+$acl = Get-ChildItem HKLM:\SOFTWARE\Microsoft\Enrollments | ForEach-Object { $k = $_; $ok = (Get-Acl $k.PSPath).Access | Where-Object { $_.IdentityReference -match 'Users|Everyone|ALL APP' } ; if (-not $ok) { "not readable by Users: $($k.PSChildName)" } }
+if ($acl) { $acl } else { 'every Enrollments entry is readable by Users' }
 exit 0
